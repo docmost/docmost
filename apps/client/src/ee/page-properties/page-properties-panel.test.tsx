@@ -175,6 +175,12 @@ describe("page properties", () => {
       name: "Edit property Reviewer",
     });
     expect(section()?.contains(edit)).toBe(true);
+    const addNext = screen.getByRole("button", { name: "Add property" });
+    expect(section()?.contains(addNext)).toBe(true);
+    fireEvent.click(addNext);
+    fireEvent.click(await screen.findByRole("button", { name: "Cancel" }));
+    const disclosure = screen.getByRole("button", { name: "Properties 1" });
+    fireEvent.click(disclosure);
     expect(screen.queryByRole("button", { name: "Add property" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Property actions" }));
     fireEvent.click(
@@ -184,7 +190,10 @@ describe("page properties", () => {
       await screen.findByRole("dialog", { name: "Add property" }),
     ).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
-    fireEvent.click(edit);
+    fireEvent.click(disclosure);
+    fireEvent.click(
+      screen.getByRole("button", { name: "Edit property Reviewer" }),
+    );
     fireEvent.click(await screen.findByRole("button", { name: "Delete" }));
     fireEvent.click(screen.getByRole("button", { name: "Delete property" }));
     await waitFor(() => expect(section()).toBeNull());
@@ -339,7 +348,7 @@ describe("page properties", () => {
     expect(await screen.findByText("In review")).toBeTruthy();
     expect(
       screen.queryByRole("button", {
-        name: /Edit property|Reorder |Edit value/,
+        name: /Add property|Edit property|Reorder |Edit value/,
       }),
     ).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Property actions" }));

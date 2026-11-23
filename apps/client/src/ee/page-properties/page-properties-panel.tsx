@@ -273,6 +273,17 @@ function Properties({
                   ))}
                 </dl>
               )}
+              {editable && (
+                <button
+                  type="button"
+                  className={classes.textButton}
+                  aria-haspopup="dialog"
+                  onClick={() => setDialog("create")}
+                >
+                  <IconPlus size={15} aria-hidden />
+                  {t("Add property")}
+                </button>
+              )}
             </div>
           </div>
         </section>

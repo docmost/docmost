@@ -78,11 +78,17 @@
 .disclosure,
 .textButton {
   flex: none;
-  gap: 6px;
   padding: 3px 4px;
   margin-inline-start: -4px;
   color: var(--property-muted);
   font-size: var(--mantine-font-size-xs);
+}
+
+.disclosure {
+  gap: 6px;
+}
+.textButton {
+  min-height: 28px;
 }
 
 .disclosure:hover,
@@ -139,8 +145,11 @@ button.label:focus-visible,
   line-height: 1.5;
 }
 
-.label {
+.label,
+.textButton {
   gap: 9px;
+}
+.label {
   width: calc(100% - 12px);
   padding: 4px 5px;
   margin-inline-start: -5px;
@@ -278,6 +287,9 @@ span.label {
   }
   .label {
     width: calc(100% - 4px);
+  }
+  .label,
+  .textButton {
     gap: 6px;
   }
   .handle {
