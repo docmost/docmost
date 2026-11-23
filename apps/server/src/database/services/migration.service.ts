@@ -1,7 +1,10 @@
+import { DatabaseMigrator } from '../database-migrator';
 import { Injectable, Logger } from '@nestjs/common';
 import * as path from 'path';
 import { promises as fs } from 'fs';
-import { Migrator, FileMigrationProvider } from 'kysely';
+import { FileMigrationProvider } from 'kysely';
+import { EnvironmentService } from '../../integrations/environment/environment.service';
+import { normalizePostgresUrl } from '../../common/helpers';
 import { InjectKysely } from 'nestjs-kysely';
 import { KyselyDB } from '@docmost/db/types/kysely.types';
 
@@ -9,21 +12,27 @@ import { KyselyDB } from '@docmost/db/types/kysely.types';
 export class MigrationService {
   private readonly logger = new Logger(`Database${MigrationService.name}`);
 
-  constructor(@InjectKysely() private readonly db: KyselyDB) {}
+  constructor(
+    @InjectKysely() private readonly db: KyselyDB,
+    private readonly environment: EnvironmentService,
+  ) {}
 
   async migrateToLatest(): Promise<void> {
-    const migrator = new Migrator({
-      db: this.db,
-      provider: new FileMigrationProvider({
-        fs,
-        path,
-        migrationFolder: path.join(__dirname, '..', 'migrations'),
-      }),
-    });
+    const migrator = new DatabaseMigrator(
+      {
+        db: this.db,
+        provider: new FileMigrationProvider({
+          fs,
+          path,
+          migrationFolder: path.join(__dirname, '..', 'migrations'),
+        }),
+      },
+      normalizePostgresUrl(this.environment.getDatabaseURL()),
+    );
 
     const { error, results } = await migrator.migrateToLatest();
 
-    if (results && results.length === 0) {
+    if (!error && results && results.length === 0) {
       this.logger.log('No pending database migrations');
       return;
     }

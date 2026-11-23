@@ -686,6 +686,8 @@ export interface PageVerifications {
   invalidatedById: string | null;
   verifiedHistoryId: string | null;
   rejectedHistoryId: string | null;
+  verifiedProperties: Json | null;
+  rejectedProperties: Json | null;
   data: Json | null;
   creatorId: string | null;
   createdAt: Generated<Timestamp>;
