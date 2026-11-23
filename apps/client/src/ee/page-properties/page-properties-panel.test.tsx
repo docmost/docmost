@@ -175,6 +175,15 @@ describe("page properties", () => {
       name: "Edit property Reviewer",
     });
     expect(section()?.contains(edit)).toBe(true);
+    expect(screen.queryByRole("button", { name: "Add property" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Property actions" }));
+    fireEvent.click(
+      await screen.findByRole("menuitem", { name: "Add property" }),
+    );
+    expect(
+      await screen.findByRole("dialog", { name: "Add property" }),
+    ).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
     fireEvent.click(edit);
     fireEvent.click(await screen.findByRole("button", { name: "Delete" }));
     fireEvent.click(screen.getByRole("button", { name: "Delete property" }));

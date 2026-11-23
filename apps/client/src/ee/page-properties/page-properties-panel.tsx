@@ -114,13 +114,14 @@ function Properties({
   const [reportOpened, setReportOpened] = useState(false);
   const setAddPropertyAction = useSetAtom(addPagePropertyActionAtom);
   const loaded = !query.isError && query.isFetchedAfterMount && !!query.data;
+  const showBylineAction = editable && loaded && properties.length === 0;
   useEffect(() => {
-    if (!editable || !loaded) return;
+    if (!showBylineAction) return;
     const action = { pageId, open: () => setDialog("create") };
     setAddPropertyAction(action);
     return () =>
       setAddPropertyAction((current) => (current === action ? null : current));
-  }, [editable, loaded, pageId, setAddPropertyAction]);
+  }, [showBylineAction, pageId, setAddPropertyAction]);
 
   const rowsId = useId();
   const className = clsx("print-hide", classes.panel);
