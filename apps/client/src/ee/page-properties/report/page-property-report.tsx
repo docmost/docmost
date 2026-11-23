@@ -98,8 +98,11 @@ function ReportContent({ pageId, spaceId, properties, onClose }: Props) {
   const [cursors, setCursors] = useState<(string | null)[]>([null]);
 
   const selected = ids.flatMap((id) => properties.filter((p) => p.id === id));
+  const selectedIds = selected.map((property) => property.id);
   const activeFilters = filters.filter((filter) =>
-    ids.includes(filter.fieldId),
+    selected.some(
+      (field) => field.id === filter.fieldId && field.type === filter.fieldType,
+    ),
   );
   const makeQuery = () => ({
     fields: selected.map(({ name, type }) => ({ name, type })),
@@ -107,12 +110,14 @@ function ReportContent({ pageId, spaceId, properties, onClose }: Props) {
       scope === "all" ? undefined : scope === "current" ? [spaceId] : spaces,
     labels,
     filters: activeFilters.map((filter) => ({
-      field: ids.indexOf(filter.fieldId),
+      field: selectedIds.indexOf(filter.fieldId),
       operator: filter.operator,
       value: needsValue(filter) ? filter.value : undefined,
     })),
     sort: {
-      field: ids.includes(sortId) ? ids.indexOf(sortId) : "title",
+      field: selectedIds.includes(sortId)
+        ? selectedIds.indexOf(sortId)
+        : "title",
       direction,
     },
     limit: 25,
@@ -194,7 +199,7 @@ function ReportContent({ pageId, spaceId, properties, onClose }: Props) {
         <Stack gap="sm" pb="sm">
           <MultiSelect
             label={t("Properties")}
-            value={ids}
+            value={selectedIds}
             maxValues={12}
             searchable
             data={properties.map((p) => ({ value: p.id, label: p.name }))}
@@ -254,7 +259,7 @@ function ReportContent({ pageId, spaceId, properties, onClose }: Props) {
             <Select
               label={t("Sort by")}
               allowDeselect={false}
-              value={ids.includes(sortId) ? sortId : "title"}
+              value={selectedIds.includes(sortId) ? sortId : "title"}
               data={[
                 { value: "title", label: t("Page title") },
                 ...selected.map((p) => ({ value: p.id, label: p.name })),
@@ -298,6 +303,15 @@ function ReportContent({ pageId, spaceId, properties, onClose }: Props) {
         </Group>
       ) : result.isError ? (
         <Alert color="red">{t("Could not load the property report.")}</Alert>
+      ) : cursor && result.data.items.length === 0 ? (
+        <Stack align="center" gap="xs" py="xl">
+          <Text size="sm" c="dimmed">
+            {t("The results changed while you were paging.")}
+          </Text>
+          <Button size="xs" variant="subtle" onClick={() => setCursors([null])}>
+            {t("Return to first page")}
+          </Button>
+        </Stack>
       ) : result.data.items.length === 0 ? (
         <Text size="sm" c="dimmed" ta="center" py="xl">
           {t("No pages match this report.")}

@@ -114,6 +114,7 @@ function Properties({
   const [reportOpened, setReportOpened] = useState(false);
   const setAddPropertyAction = useSetAtom(addPagePropertyActionAtom);
   const loaded = !query.isError && query.isFetchedAfterMount && !!query.data;
+  if (dialog && (!loaded || !editable)) setDialog(null);
   const showBylineAction = editable && loaded && properties.length === 0;
   useEffect(() => {
     if (!showBylineAction) return;
@@ -245,11 +246,13 @@ function Properties({
                       first={index === 0}
                       last={index === properties.length - 1}
                       onEdit={() => setDialog(property)}
-                      onChange={(value) =>
-                        mutation.mutate({
-                          action: "values/update",
-                          values: { [property.id]: value },
-                        })
+                      onChange={(edit) =>
+                        mutation
+                          .mutateAsync({ action: "values/update", ...edit })
+                          .then(
+                            () => true,
+                            () => false,
+                          )
                       }
                       onSaveChoices={(typeOptions, expectedSchemaVersion) =>
                         mutation.mutateAsync({

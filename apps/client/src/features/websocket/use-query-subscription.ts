@@ -1,4 +1,5 @@
 import React from "react";
+import { refreshPropertyReports } from "@/ee/page-properties/report/refresh-property-reports";
 import { socketAtom } from "@/features/websocket/atoms/socket-atom.ts";
 import { useAtom } from "jotai";
 import { InfiniteData, useQueryClient } from "@tanstack/react-query";
@@ -22,25 +23,40 @@ export const useQuerySubscription = () => {
 
   React.useEffect(() => {
     const refreshPageProperties = () => {
-      void queryClient.invalidateQueries({ queryKey: ["page-properties"] });
+      void queryClient.resetQueries({ queryKey: ["page-properties"] });
+      void queryClient.resetQueries({
+        queryKey: ["page-verification-changes"],
+      });
       void queryClient.resetQueries({ queryKey: ["page-property-report"] });
     };
     const onMessage = (data: WebSocketEvent) => {
       let entity = null;
 
       switch (data.operation) {
+        case "pagePropertiesChanged":
+          void queryClient.invalidateQueries({
+            predicate: ({ queryKey }) =>
+              queryKey[0] === "page-properties" && queryKey[2] === data.pageId,
+          });
+          void queryClient.invalidateQueries({
+            queryKey: ["page-verification-changes", data.pageId],
+          });
+          void refreshPropertyReports(queryClient);
+          break;
         case "accessChanged":
           refreshPageProperties();
           break;
         case "invalidate":
+          if (data.entity[0] === "page-labels")
+            void refreshPropertyReports(queryClient);
           queryClient.invalidateQueries({
             queryKey: [...data.entity, data.id].filter(Boolean),
           });
           break;
         case "commentCreated": {
-          const createCache = queryClient.getQueryData(
-            RQ_KEY(data.pageId),
-          ) as InfiniteData<IPagination<IComment>> | undefined;
+          const createCache = queryClient.getQueryData(RQ_KEY(data.pageId)) as
+            | InfiniteData<IPagination<IComment>>
+            | undefined;
 
           if (createCache && createCache.pages.length > 0) {
             const alreadyExists = createCache.pages.some((page) =>
@@ -62,9 +78,9 @@ export const useQuerySubscription = () => {
         }
         case "commentUpdated":
         case "commentResolved": {
-          const updateCache = queryClient.getQueryData(
-            RQ_KEY(data.pageId),
-          ) as InfiniteData<IPagination<IComment>> | undefined;
+          const updateCache = queryClient.getQueryData(RQ_KEY(data.pageId)) as
+            | InfiniteData<IPagination<IComment>>
+            | undefined;
 
           if (updateCache) {
             queryClient.setQueryData(RQ_KEY(data.pageId), {
@@ -80,9 +96,9 @@ export const useQuerySubscription = () => {
           break;
         }
         case "commentDeleted": {
-          const deleteCache = queryClient.getQueryData(
-            RQ_KEY(data.pageId),
-          ) as InfiniteData<IPagination<IComment>> | undefined;
+          const deleteCache = queryClient.getQueryData(RQ_KEY(data.pageId)) as
+            | InfiniteData<IPagination<IComment>>
+            | undefined;
 
           if (deleteCache) {
             queryClient.setQueryData(RQ_KEY(data.pageId), {
@@ -98,10 +114,12 @@ export const useQuerySubscription = () => {
           break;
         }
         case "addTreeNode":
+          void refreshPropertyReports(queryClient);
           invalidateOnCreatePage(data.payload.data);
           if (data.payload.restored) refreshPageTrashQueries(data.spaceId);
           break;
         case "moveTreeNode":
+          void queryClient.resetQueries({ queryKey: ["page-property-report"] });
           updateCacheOnMovePage(
             data.spaceId,
             data.payload.id,
@@ -111,6 +129,7 @@ export const useQuerySubscription = () => {
           );
           break;
         case "deleteTreeNode":
+          void queryClient.resetQueries({ queryKey: ["page-property-report"] });
           invalidateOnDeletePage(data.payload.node.id, data.spaceId);
           break;
         case "updateOne": {
@@ -134,7 +153,14 @@ export const useQuerySubscription = () => {
 
           if (entity === "pages") {
             if (data.payload.isBase === true) {
-              void queryClient.resetQueries({ queryKey: ["page-property-report"] });
+              void queryClient.resetQueries({
+                queryKey: ["page-property-report"],
+              });
+            } else if (
+              data.payload.title !== undefined ||
+              data.payload.isBase === false
+            ) {
+              void refreshPropertyReports(queryClient);
             }
             invalidateOnUpdatePage(
               data.spaceId,

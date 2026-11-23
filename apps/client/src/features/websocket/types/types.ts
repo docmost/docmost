@@ -101,6 +101,7 @@ export type SpaceArchiveUpdatedEvent = {
 
 export type WebSocketEvent =
   | { operation: "accessChanged" }
+  | { operation: "pagePropertiesChanged"; pageId: string }
   | InvalidateEvent
   | CommentCreatedEvent
   | CommentUpdatedEvent

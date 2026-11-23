@@ -26,6 +26,7 @@ import {
 } from "./page-properties-panel";
 import type { SelectTypeOptions } from "@/ee/base/types/base.types";
 import type { PageProperty } from "./page-property.types";
+import { refreshPropertyReports } from "./report/refresh-property-reports";
 
 vi.mock("@/main", async () => ({
   queryClient: new (await import("@tanstack/react-query")).QueryClient(),
@@ -156,12 +157,148 @@ afterEach(() => {
 });
 
 describe("page properties", () => {
+  it("coalesces changes during a report read and runs a trailing fresh query", async () => {
+    let finish!: () => void;
+    const requests = vi
+      .spyOn(client, "invalidateQueries")
+      .mockImplementationOnce(
+        () =>
+          new Promise<void>((resolve) => {
+            finish = resolve;
+          }),
+      )
+      .mockResolvedValue(undefined);
+    const pending = refreshPropertyReports(client);
+    await Promise.all(
+      Array.from({ length: 12 }, () => refreshPropertyReports(client)),
+    );
+    expect(requests).toHaveBeenCalledTimes(1);
+    finish();
+    await pending;
+    expect(requests).toHaveBeenCalledTimes(2);
+  });
+
+  it("removes the current value and open definition while access is being checked", async () => {
+    const socket = new EventEmitter();
+    store.set(
+      socketAtom as PrimitiveAtom<Socket | null>,
+      socket as unknown as Socket,
+    );
+    let finishRead!: () => void;
+    vi.mocked(api.post)
+      .mockResolvedValueOnce({ data: fields })
+      .mockImplementation(
+        () =>
+          new Promise((resolve) => {
+            finishRead = () => resolve({ data: fields });
+          }),
+      );
+    render(panel("one", true));
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Edit property Notes" }),
+    );
+    expect(await screen.findByDisplayValue("Notes")).toBeTruthy();
+    act(() => {
+      socket.emit("message", { operation: "accessChanged" });
+    });
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(screen.queryByText("Draft")).toBeNull();
+    await act(async () => finishRead());
+    expect(await screen.findByText("Draft")).toBeTruthy();
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("sends the value seen when typing began even after a remote update", async () => {
+    let stored = fields;
+    vi.mocked(api.post).mockImplementation(async (url) => {
+      if (url === read) return { data: stored };
+      throw new Error("Property value changed");
+    });
+    render(panel("one", true));
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Edit value for Notes" }),
+    );
+    const input = screen.getByRole("textbox", { name: "Notes" });
+    fireEvent.change(input, { target: { value: "Local draft" } });
+    stored = fields.map((field) =>
+      field.id === "p3" ? { ...field, value: "Remote edit" } : field,
+    );
+    act(() => {
+      client.setQueryData(["page-properties", "alice", "one"], stored);
+    });
+    fireEvent.keyDown(input, { key: "Enter" });
+    await waitFor(() =>
+      expect(api.post).toHaveBeenCalledWith(read + "/values/update", {
+        pageId: "one",
+        values: { p3: "Local draft" },
+        expectedValues: { p3: "Draft" },
+        expectedSchemaVersions: { p3: 1 },
+      }),
+    );
+    expect(await screen.findByText("Remote edit")).toBeTruthy();
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Unsaved edit" }),
+    );
+    expect(await screen.findByDisplayValue("Local draft")).toBeTruthy();
+  });
+
+  it("keeps the filter and sort tied to the selected column after an earlier field is deleted", async () => {
+    const columns = [fields[3], fields[2], fields[4]];
+    vi.mocked(api.post).mockImplementation(async (url) => ({
+      data: url === read ? columns : { items: [], nextCursor: null },
+    }));
+    render(<MemoryRouter>{panel()}</MemoryRouter>);
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Property actions" }),
+    );
+    fireEvent.click(
+      await screen.findByRole("menuitem", { name: "Property report" }),
+    );
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Configure report" }),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Add filter" }));
+    await choose("Filter property", "Estimate");
+    await choose("Filter operator", "Is empty");
+    await choose("Sort by", "Estimate");
+    act(() => {
+      client.setQueryData(
+        ["page-properties", "alice", "one"],
+        columns.slice(1),
+      );
+    });
+    await waitFor(() =>
+      expect(document.querySelectorAll("dt")).toHaveLength(2),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Apply" }));
+    await waitFor(() =>
+      expect(api.post).toHaveBeenCalledWith(
+        read + "/report",
+        expect.objectContaining({
+          fields: [
+            { name: "Estimate", type: "number" },
+            { name: "Approved", type: "checkbox" },
+          ],
+          filters: [expect.objectContaining({ field: 0, operator: "empty" })],
+          sort: { field: 0, direction: "asc" },
+        }),
+        expect.anything(),
+      ),
+    );
+  });
+
   it("keeps an empty page clear before creating its first field and after deleting its last", async () => {
     const field = { ...fields[3], name: "Reviewer", value: null };
-    vi.mocked(api.post)
-      .mockResolvedValueOnce({ data: [] })
-      .mockResolvedValueOnce({ data: field })
-      .mockResolvedValueOnce({ data: null });
+    let stored: PageProperty[] = [];
+    vi.mocked(api.post).mockImplementation(async (url) => {
+      if (url === read) return { data: stored };
+      if (url === read + "/create") {
+        stored = [field];
+        return { data: field };
+      }
+      stored = [];
+      return { data: null };
+    });
     const view = render(panel("one", true));
     const section = () => screen.queryByRole("region", { name: "Properties" });
     const add = await screen.findByRole("button", { name: "Add property" });
@@ -252,6 +389,15 @@ describe("page properties", () => {
 
   it.each([
     ["access changes", { operation: "accessChanged" }],
+    [
+      "another page's labels change",
+      {
+        operation: "invalidate",
+        entity: ["page-labels"],
+        id: "other-page",
+        spaceId: "space",
+      },
+    ],
     [
       "a reported page becomes a Base",
       {
@@ -406,9 +552,14 @@ describe("page properties", () => {
           );
         return { data: null };
       }
-      return {
-        data: [{ ...fields[3], value: (payload as ValuePatch).values.p3 }],
+      const updated = {
+        ...fields[3],
+        value: (payload as ValuePatch).values.p3,
       };
+      stored = stored.map((property) =>
+        property.id === updated.id ? updated : property,
+      );
+      return { data: [updated] };
     });
     render(panel("one", true));
     fireEvent.keyDown(
@@ -432,6 +583,8 @@ describe("page properties", () => {
       expect(api.post).toHaveBeenCalledWith(read + "/values/update", {
         pageId: "one",
         values: { p3: "Revised" },
+        expectedValues: { p3: "Draft" },
+        expectedSchemaVersions: { p3: 1 },
       }),
     );
     expect(await screen.findByText("Revised")).toBeTruthy();
@@ -456,9 +609,8 @@ describe("page properties", () => {
         };
         return { data: field };
       }
-      return {
-        data: [{ ...field, value: (payload as ValuePatch).values[field.id] }],
-      };
+      field = { ...field, value: (payload as ValuePatch).values[field.id] };
+      return { data: [field] };
     });
     render(panel("one", true));
     fireEvent.click(
@@ -473,7 +625,9 @@ describe("page properties", () => {
     );
     await waitFor(() => expect(screen.queryByRole("combobox")).toBeNull());
     expect(screen.getByText("Docs")).toBeTruthy();
-    const writes = vi.mocked(api.post).mock.calls.slice(1);
+    const writes = vi
+      .mocked(api.post)
+      .mock.calls.filter(([url]) => url !== read);
     const choice = (writes[0][1] as ChoiceUpdate).typeOptions.choices[0];
     expect(choice).toMatchObject({
       name: "Docs",
@@ -488,6 +642,8 @@ describe("page properties", () => {
     expect(writes[1][1]).toEqual({
       pageId: "one",
       values: { [field.id]: choice.id },
+      expectedValues: { [field.id]: null },
+      expectedSchemaVersions: { [field.id]: field.schemaVersion },
     });
   });
 
@@ -510,7 +666,15 @@ describe("page properties", () => {
         };
         return { data: field };
       }
-      field = { ...field, value: (body as ValuePatch).values[field.id] };
+      const changes = (
+        body as { selectionChanges: Record<string, Record<string, boolean>> }
+      ).selectionChanges[field.id];
+      const selected = new Set(Array.isArray(field.value) ? field.value : []);
+      for (const [id, add] of Object.entries(changes)) {
+        if (add) selected.add(id);
+        else selected.delete(id);
+      }
+      field = { ...field, value: [...selected] };
       return { data: [field] };
     });
     render(panel("one", true));

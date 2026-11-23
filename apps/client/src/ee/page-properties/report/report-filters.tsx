@@ -25,6 +25,7 @@ type Operator = keyof typeof operators;
 export type ReportFilter = {
   id: string;
   fieldId: string;
+  fieldType: PagePropertyType;
   operator: Operator;
   value: string | number | boolean;
 };
@@ -50,6 +51,7 @@ function initialFilter(property: PageProperty, id: string): ReportFilter {
   return {
     id,
     fieldId: property.id,
+    fieldType: property.type,
     operator: availableOperators(property.type)[0],
     value: property.type === "checkbox" ? true : "",
   };

@@ -37,6 +37,13 @@ export type SavePagePropertyChoices = (
   expectedSchemaVersion: number,
 ) => Promise<PageProperty>;
 
+export type PagePropertyValueEdit = {
+  expectedSchemaVersions: Record<string, number>;
+} & (
+  | { values: Record<string, unknown>; expectedValues: Record<string, unknown> }
+  | { selectionChanges: Record<string, Record<string, boolean>> }
+);
+
 export type PagePropertyChange =
   | ({ action: "create" } & PagePropertyDefinition)
   | ({
@@ -45,6 +52,6 @@ export type PagePropertyChange =
       expectedSchemaVersion: number;
       timeZone?: string;
     } & Partial<PagePropertyDefinition>)
-  | { action: "delete"; propertyId: string }
+  | { action: "delete"; propertyId: string; expectedSchemaVersion: number }
   | { action: "reorder"; propertyId: string; position: string }
-  | { action: "values/update"; values: Record<string, unknown> };
+  | ({ action: "values/update" } & PagePropertyValueEdit);

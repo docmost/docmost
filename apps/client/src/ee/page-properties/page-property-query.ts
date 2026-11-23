@@ -8,6 +8,7 @@ import { notifications } from "@mantine/notifications";
 import { useTranslation } from "react-i18next";
 import api from "@/lib/api-client";
 import { getApiErrorMessage } from "@/lib/api-error";
+import { refreshPropertyReports } from "./report/refresh-property-reports";
 import type { PageProperty, PagePropertyChange } from "./page-property.types";
 
 function byPosition(a: PageProperty, b: PageProperty) {
@@ -17,9 +18,20 @@ function byPosition(a: PageProperty, b: PageProperty) {
 
 function applyChange(properties: PageProperty[], change: PagePropertyChange) {
   if (change.action === "values/update") {
-    return properties.map((p) =>
-      p.id in change.values ? { ...p, value: change.values[p.id] } : p,
-    );
+    return properties.map((property) => {
+      if ("values" in change)
+        return property.id in change.values
+          ? { ...property, value: change.values[property.id] }
+          : property;
+      const updates = change.selectionChanges[property.id];
+      if (!updates) return property;
+      const ids = new Set(Array.isArray(property.value) ? property.value : []);
+      for (const [id, selected] of Object.entries(updates)) {
+        if (selected) ids.add(id);
+        else ids.delete(id);
+      }
+      return { ...property, value: ids.size ? [...ids] : null };
+    });
   }
   if (change.action === "reorder") {
     return properties
@@ -68,7 +80,6 @@ export function usePageProperties(pageId: string, userId: string) {
       return response?.data;
     },
     onSuccess: async (result, change) => {
-      await client.cancelQueries({ queryKey });
       client.setQueryData<PageProperty[]>(queryKey, (properties) => {
         if (!properties) return properties;
         if (change.action === "delete")
@@ -79,9 +90,11 @@ export function usePageProperties(pageId: string, userId: string) {
           merged.set(updated.id, updated);
         return [...merged.values()].sort(byPosition);
       });
-      void client.invalidateQueries({ queryKey: ["page-property-report"] });
-      if (change.action === "reorder")
-        await client.invalidateQueries({ queryKey });
+      void refreshPropertyReports(client);
+      void client.invalidateQueries({
+        queryKey: ["page-verification-changes", pageId],
+      });
+      await client.invalidateQueries({ queryKey });
     },
     onError: (error) => {
       notifications.show({

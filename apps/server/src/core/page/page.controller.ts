@@ -134,20 +134,15 @@ export class PageController {
   async addPageLabels(
     @Body() dto: AddLabelsDto,
     @AuthUser() user: User,
-    @AuthWorkspace() workspace: Workspace,
   ) {
     const page = await this.pageRepo.findById(dto.pageId);
-    if (!page || page.deletedAt) {
+    if (!page || page.deletedAt || page.workspaceId !== user.workspaceId) {
       throw new NotFoundException('Page not found');
     }
 
     await this.pageAccessService.validateCanEdit(page, user);
 
-    return this.labelService.addLabelsToPage(
-      page.id,
-      dto.names,
-      workspace.id,
-    );
+    return this.labelService.addLabelsToPage(page, dto.names);
   }
 
   @HttpCode(HttpStatus.OK)
@@ -157,17 +152,13 @@ export class PageController {
     @AuthUser() user: User,
   ) {
     const page = await this.pageRepo.findById(dto.pageId);
-    if (!page || page.deletedAt) {
+    if (!page || page.deletedAt || page.workspaceId !== user.workspaceId) {
       throw new NotFoundException('Page not found');
     }
 
     await this.pageAccessService.validateCanEdit(page, user);
 
-    await this.labelService.removeLabelFromPage(
-      page.id,
-      dto.labelId,
-      page.workspaceId,
-    );
+    await this.labelService.removeLabelFromPage(page, dto.labelId);
   }
 
   @ApiKeyScope('read')

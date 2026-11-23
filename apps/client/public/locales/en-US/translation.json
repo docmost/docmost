@@ -1292,6 +1292,11 @@
   "Filter operator": "Filter operator",
   "Filter property": "Filter property",
   "Filter value": "Filter value",
+  "The results changed while you were paging.": "The results changed while you were paging.",
+  "Return to first page": "Return to first page",
+  "Unsaved edit": "Unsaved edit",
+  "Your unsaved value": "Your unsaved value",
+  "Dismiss": "Dismiss",
   "No pages match this report.": "No pages match this report.",
   "Remove filter": "Remove filter",
   "Selected spaces": "Selected spaces",
@@ -2364,5 +2369,14 @@
   "This email is linked to a different account at your identity provider. Contact your workspace admin.": "This email is linked to a different account at your identity provider. Contact your workspace admin.",
   "Your identity provider didn't share an email address. Contact your workspace admin.": "Your identity provider didn't share an email address. Contact your workspace admin.",
   "Single sign-on isn't available on this workspace's plan. Contact your workspace admin.": "Single sign-on isn't available on this workspace's plan. Contact your workspace admin.",
-  "Something went wrong while signing you in. Try again, or contact your workspace admin if it keeps happening.": "Something went wrong while signing you in. Try again, or contact your workspace admin if it keeps happening."
+  "Something went wrong while signing you in. Try again, or contact your workspace admin if it keeps happening.": "Something went wrong while signing you in. Try again, or contact your workspace admin if it keeps happening.",
+  "Disable colors": "Disable colors",
+  "Rich text": "Rich text",
+  "Separators": "Separators",
+  "Currency code": "Currency code",
+  "Currency symbol": "Currency symbol",
+  "Property absent": "Property absent",
+  "Position {{position}}": "Position {{position}}",
+  "Page properties were not recorded for this version.": "Page properties were not recorded for this version.",
+  "Property changes": "Property changes"
 }

@@ -22,6 +22,7 @@ import { PagePropertyInput } from "./page-property-input";
 import { PagePropertyValue } from "./page-property-value";
 import type {
   PageProperty,
+  PagePropertyValueEdit,
   SavePagePropertyChoices,
 } from "./page-property.types";
 import classes from "./page-properties.module.css";
@@ -32,7 +33,7 @@ type Props = {
   first: boolean;
   last: boolean;
   onEdit: () => void;
-  onChange: (value: unknown) => void;
+  onChange: (edit: PagePropertyValueEdit) => Promise<boolean>;
   onSaveChoices: SavePagePropertyChoices;
   onReorder: (sourceId: string, targetId: string, edge: Edge) => void;
   onMove: (offset: -1 | 1) => void;

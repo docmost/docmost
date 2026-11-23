@@ -25,6 +25,10 @@ import {
   updateVerification,
   verifyPage,
 } from "@/ee/page-verification/services/page-verification-service";
+import { useAtomValue } from "jotai";
+import { userAtom } from "@/features/user/atoms/current-user-atom";
+import { useHasFeature } from "@/ee/hooks/use-feature";
+import { Feature } from "@/ee/features";
 import { notifications } from "@mantine/notifications";
 import { useTranslation } from "react-i18next";
 import { IPagination } from "@/lib/types";
@@ -58,9 +62,11 @@ export function usePageVerificationChangesQuery(
   pageId: string | undefined,
   enabled: boolean,
 ): UseQueryResult<IVerificationChanges, Error> {
+  const user = useAtomValue(userAtom);
+  const privateReview = useHasFeature(Feature.PAGE_PROPERTIES) && !!user;
   return useQuery({
-    queryKey: ["page-verification-changes", pageId],
-    queryFn: () => getVerificationChanges(pageId!),
+    queryKey: ["page-verification-changes", pageId, user?.id, privateReview],
+    queryFn: () => getVerificationChanges(pageId!, privateReview),
     enabled: enabled && !!pageId,
     staleTime: 0,
     gcTime: 0,

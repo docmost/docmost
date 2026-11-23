@@ -56,11 +56,25 @@ export type IPageVerificationInfo = {
 
 export type VerificationChangesBaselineKind = "verified" | "rejected";
 
+export type VerificationProperty = Pick<
+  import("@/ee/page-properties/page-property.types").PageProperty,
+  "id" | "name" | "type" | "typeOptions" | "value" | "position"
+>;
+
+export type VerificationPropertyChange = {
+  before: VerificationProperty | null;
+  after: VerificationProperty | null;
+  settingsChanged: boolean;
+  moved?: { from: number; to: number };
+};
+
 export type IVerificationChangesBaseline = {
   historyId: string;
   title: string | null;
   content: JSONContent;
-  hasChanges: boolean;
+  hasChanges: boolean | null;
+  documentChanged?: boolean;
+  propertyChanges?: VerificationPropertyChange[] | null;
 };
 
 export type IVerificationChanges = {

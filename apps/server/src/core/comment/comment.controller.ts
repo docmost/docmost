@@ -249,7 +249,7 @@ export class CommentController {
       await this.commentRepo.deleteComment(comment.id);
     }
 
-    this.wsService.emitCommentEvent(comment.spaceId, comment.pageId, {
+    this.wsService.emitPageEvent(comment.spaceId, comment.pageId, {
       operation: 'commentDeleted',
       pageId: comment.pageId,
       commentId: comment.id,

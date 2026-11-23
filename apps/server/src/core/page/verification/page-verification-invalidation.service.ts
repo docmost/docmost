@@ -4,6 +4,7 @@ import { Queue } from 'bullmq';
 import { KyselyTransaction } from '@docmost/db/types/kysely.types';
 import { QueueJob, QueueName } from '../../../integrations/queue/constants';
 import { IVerificationInvalidatedJob } from '../../../integrations/queue/constants/queue.interface';
+import { certifiedPropertySnapshot } from '@docmost/db/repos/page/page-property-snapshot';
 import { PageHistoryRepo } from '@docmost/db/repos/page/page-history.repo';
 import {
   shouldInvalidateVerification,
@@ -76,12 +77,20 @@ export class PageVerificationInvalidationService {
         invalidatedById: input.userId,
         updatedAt: now,
         ...(verifiedHistoryId && { verifiedHistoryId }),
+        ...(verification.verifiedAt &&
+          (!isQms || verification.status === 'approved') && {
+            verifiedProperties: certifiedPropertySnapshot(
+              verification.pageId,
+              verification.workspaceId,
+            ),
+          }),
         ...(isQms && {
           status: 'draft',
           rejectedAt: null,
           rejectedById: null,
           rejectionComment: null,
           rejectedHistoryId: null,
+          rejectedProperties: null,
         }),
       })
       .where('id', '=', verification.id)

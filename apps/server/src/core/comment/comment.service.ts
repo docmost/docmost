@@ -144,7 +144,7 @@ export class CommentService {
       createCommentDto.parentCommentId,
     );
 
-    this.wsService.emitCommentEvent(page.spaceId, page.id, {
+    this.wsService.emitPageEvent(page.spaceId, page.id, {
       operation: 'commentCreated',
       pageId: page.id,
       comment,
@@ -205,7 +205,7 @@ export class CommentService {
     comment.editedAt = editedAt;
     comment.updatedAt = editedAt;
 
-    this.wsService.emitCommentEvent(comment.spaceId, comment.pageId, {
+    this.wsService.emitPageEvent(comment.spaceId, comment.pageId, {
       operation: 'commentUpdated',
       pageId: comment.pageId,
       comment,
@@ -279,7 +279,7 @@ export class CommentService {
       includeResolvedBy: true,
     });
 
-    this.wsService.emitCommentEvent(comment.spaceId, comment.pageId, {
+    this.wsService.emitPageEvent(comment.spaceId, comment.pageId, {
       operation: 'commentResolved',
       pageId: comment.pageId,
       comment: updatedComment,

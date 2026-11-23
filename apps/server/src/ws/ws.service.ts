@@ -125,27 +125,31 @@ export class WsService {
     }
   }
 
-  async emitCommentEvent(
+  async emitPageEvent(
     spaceId: string,
     pageId: string,
     data: any,
   ): Promise<void> {
-    const room = getSpaceRoomName(spaceId);
+    try {
+      const room = getSpaceRoomName(spaceId);
 
-    const hasRestrictions = await this.spaceHasRestrictions(spaceId);
-    if (!hasRestrictions) {
-      this.server.to(room).emit('message', data);
-      return;
+      const hasRestrictions = await this.spaceHasRestrictions(spaceId);
+      if (!hasRestrictions) {
+        this.server.to(room).emit('message', data);
+        return;
+      }
+
+      const isRestricted =
+        await this.pagePermissionRepo.hasRestrictedAncestor(pageId);
+      if (!isRestricted) {
+        this.server.to(room).emit('message', data);
+        return;
+      }
+
+      await this.broadcastToAuthorizedUsers(room, null, pageId, data);
+    } catch (err) {
+      this.logger.warn({ err, pageId }, 'Could not notify page viewers');
     }
-
-    const isRestricted =
-      await this.pagePermissionRepo.hasRestrictedAncestor(pageId);
-    if (!isRestricted) {
-      this.server.to(room).emit('message', data);
-      return;
-    }
-
-    await this.broadcastToAuthorizedUsers(room, null, pageId, data);
   }
 
   async emitToUsers(userIds: string[], data: any): Promise<void> {

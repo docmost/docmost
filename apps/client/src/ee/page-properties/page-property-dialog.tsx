@@ -198,7 +198,11 @@ export function PagePropertyDialog({
                   loading={saving}
                   onClick={() =>
                     onSave(
-                      { action: "delete", propertyId: property.id },
+                      {
+                        action: "delete",
+                        propertyId: property.id,
+                        expectedSchemaVersion: property.schemaVersion,
+                      },
                       onClose,
                     )
                   }
