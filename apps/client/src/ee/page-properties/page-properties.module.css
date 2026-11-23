@@ -13,6 +13,22 @@
   flex-shrink: 0;
 }
 
+/* Keep pickers in the dialog's focus trap, outside the scrollable form. */
+.dialogContent {
+  display: flex;
+  flex-direction: column;
+  overflow: visible;
+}
+
+.dialogHeader {
+  flex-shrink: 0;
+  z-index: auto;
+}
+
+.dialogBody {
+  overflow-y: auto;
+}
+
 @media (max-width: $mantine-breakpoint-sm) {
   .panel {
     margin-inline: 1rem;

@@ -194,6 +194,31 @@ describe("page properties", () => {
     expect(screen.queryByRole("button", { name: "Add property" })).toBeNull();
   });
 
+  it("keeps the type list in the private dialog and outside its scrolling form", async () => {
+    vi.mocked(api.post).mockResolvedValue({ data: [] });
+    render(panel("one", true, "default"));
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Add property" }),
+    );
+    const dialog = await screen.findByRole("dialog", { name: "Add property" });
+    const name = screen.getByRole("textbox", { name: "Name" });
+    fireEvent.change(name, { target: { value: "Contact" } });
+    fireEvent.click(screen.getByRole("combobox", { name: "Type" }));
+    const option = await screen.findByText("Email");
+    expect(dialog.contains(option)).toBe(true);
+    expect(option.closest(".print-hide")).toBeTruthy();
+    const body = document.getElementById(
+      dialog.getAttribute("aria-describedby")!,
+    );
+    expect(body?.contains(name)).toBe(true);
+    expect(body?.contains(option)).toBe(false);
+    fireEvent.click(option);
+    expect(screen.getByDisplayValue("Contact")).toBe(name);
+    expect(screen.getByDisplayValue("Email")).toBe(
+      screen.getByRole("combobox", { name: "Type" }),
+    );
+  });
+
   it("keeps the portalled report and its column picker inside the print exclusion", async () => {
     vi.mocked(api.post).mockImplementation(async (url) => ({
       data: url === read ? fields : { items: [], nextCursor: null },

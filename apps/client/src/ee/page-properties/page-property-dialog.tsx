@@ -9,7 +9,7 @@ import {
   Text,
   TextInput,
 } from "@mantine/core";
-import { IconTrash } from "@tabler/icons-react";
+import { IconCheck, IconTrash } from "@tabler/icons-react";
 import { useTranslation } from "react-i18next";
 import { PropertyOptions } from "@/ee/base/components/property/property-options";
 import { isLossyConversion } from "@/ee/base/components/property/conversion-warning";
@@ -30,6 +30,7 @@ import {
   type PagePropertyChange,
   type PagePropertyType,
 } from "./page-property.types";
+import classes from "./page-properties.module.css";
 
 type Props = {
   pageId: string;
@@ -62,7 +63,9 @@ export function PagePropertyDialog({
   const [confirmation, setConfirmation] = useState<
     "delete" | "removeTime" | "convert" | null
   >(null);
-  const [dropdownNode, setDropdownNode] = useState<HTMLDivElement | null>(null);
+  const [dropdownTarget, setDropdownTarget] = useState<HTMLDivElement | null>(
+    null,
+  );
   const trimmedName = name.trim();
   const duplicate = properties.some(
     (p) =>
@@ -150,149 +153,185 @@ export function PagePropertyDialog({
   };
 
   return (
-    <Modal
+    <Modal.Root
       opened
       onClose={onClose}
-      title={
-        confirmation === "delete"
-          ? t("Delete property")
-          : property
-            ? t("Edit property")
-            : t("Add property")
-      }
       centered
       size="sm"
+      classNames={{
+        content: classes.dialogContent,
+        header: classes.dialogHeader,
+        body: classes.dialogBody,
+      }}
     >
-      {confirmation === "delete" && (
-        <Stack>
-          <Text size="sm">
-            {t("Delete {{name}} and its value from this page?", {
-              name: property.name,
-            })}
-          </Text>
-          <Group justify="flex-end" gap="xs">
-            <Button
-              variant="default"
-              size="xs"
-              onClick={() => setConfirmation(null)}
-            >
-              {t("Cancel")}
-            </Button>
-            <Button
-              color="red"
-              size="xs"
+      <Modal.Overlay />
+      <Modal.Content ref={setDropdownTarget}>
+        <Modal.Header>
+          <Modal.Title>
+            {confirmation === "delete"
+              ? t("Delete property")
+              : property
+                ? t("Edit property")
+                : t("Add property")}
+          </Modal.Title>
+          <Modal.CloseButton aria-label={t("Close")} />
+        </Modal.Header>
+        <Modal.Body>
+          {confirmation === "delete" && (
+            <Stack>
+              <Text size="sm">
+                {t("Delete {{name}} and its value from this page?", {
+                  name: property.name,
+                })}
+              </Text>
+              <Group justify="flex-end" gap="xs">
+                <Button
+                  variant="default"
+                  size="xs"
+                  onClick={() => setConfirmation(null)}
+                >
+                  {t("Cancel")}
+                </Button>
+                <Button
+                  color="red"
+                  size="xs"
+                  loading={saving}
+                  onClick={() =>
+                    onSave(
+                      { action: "delete", propertyId: property.id },
+                      onClose,
+                    )
+                  }
+                >
+                  {t("Delete property")}
+                </Button>
+              </Group>
+            </Stack>
+          )}
+          {confirmation === "removeTime" && (
+            <RemoveTimeConfirmation
+              propertyName={property.name}
+              description={t(
+                "The date keeps its day in your time zone and loses the time.",
+              )}
               loading={saving}
-              onClick={() =>
-                onSave({ action: "delete", propertyId: property.id }, onClose)
-              }
-            >
-              {t("Delete property")}
-            </Button>
-          </Group>
-        </Stack>
-      )}
-      {confirmation === "removeTime" && (
-        <RemoveTimeConfirmation
-          propertyName={property.name}
-          description={t(
-            "The date keeps its day in your time zone and loses the time.",
+              onCancel={() => setConfirmation(null)}
+              onConfirm={apply}
+            />
           )}
-          loading={saving}
-          onCancel={() => setConfirmation(null)}
-          onConfirm={apply}
-        />
-      )}
-      {confirmation === "convert" && (
-        <PropertyChangeConfirmation
-          title={t("Change type to {{label}}?", {
-            label: t(getDescriptor(type).labelKey),
-          })}
-          description={t(
-            "Changing the type may replace or clear the current value.",
-          )}
-          confirmLabel={t("Apply")}
-          destructive
-          loading={saving}
-          onCancel={() => setConfirmation(null)}
-          onConfirm={apply}
-        />
-      )}
-      <Stack
-        gap="sm"
-        ref={setDropdownNode}
-        style={{ display: confirmation ? "none" : undefined }}
-      >
-        <TextInput
-          label={t("Name")}
-          size="sm"
-          value={name}
-          data-autofocus
-          maxLength={255}
-          onChange={(event) => setName(event.currentTarget.value)}
-          onKeyDown={(event) => {
-            if (event.key === "Enter" && !event.nativeEvent.isComposing) save();
-          }}
-          error={duplicate && t("A property with this name already exists")}
-        />
-        <Select
-          label={t("Type")}
-          size="sm"
-          allowDeselect={false}
-          value={type}
-          leftSection={<TypeIcon size={16} />}
-          data={PAGE_PROPERTY_TYPES.map((kind) => ({
-            value: kind,
-            label: t(getDescriptor(kind).labelKey),
-          }))}
-          comboboxProps={{ withinPortal: false }}
-          onChange={changeType}
-        />
-        <PropertyOptions
-          key={type}
-          property={{ pageId, name, ...config }}
-          onUpdate={setOptions}
-          onDirtyChange={setOptionsDirty}
-          onClose={onClose}
-          hideButtons
-          dropdownPortalTarget={dropdownNode}
-        />
-        {type === "number" && (
-          <TextInput
-            size="xs"
-            label={t("Unit")}
-            value={unit}
-            maxLength={64}
-            onChange={(event) => setUnit(event.currentTarget.value)}
-          />
-        )}
-        <Divider />
-        <Group justify={property ? "space-between" : "flex-end"} gap="xs">
-          {property && (
-            <Button
-              size="xs"
-              variant="subtle"
-              color="red"
-              leftSection={<IconTrash size={14} />}
-              onClick={() => setConfirmation("delete")}
-            >
-              {t("Delete")}
-            </Button>
-          )}
-          <Group gap="xs">
-            <Button variant="default" size="xs" onClick={onClose}>
-              {t("Cancel")}
-            </Button>
-            <Button
-              size="xs"
+          {confirmation === "convert" && (
+            <PropertyChangeConfirmation
+              title={t("Change type to {{label}}?", {
+                label: t(getDescriptor(type).labelKey),
+              })}
+              description={t(
+                "Changing the type may replace or clear the current value.",
+              )}
+              confirmLabel={t("Apply")}
+              destructive
               loading={saving}
-              disabled={!trimmedName || duplicate}
-              onClick={save}
-            >
-              {property ? t("Save") : t("Create property")}
-            </Button>
-          </Group>
-        </Group>
-      </Stack>
-    </Modal>
+              onCancel={() => setConfirmation(null)}
+              onConfirm={apply}
+            />
+          )}
+          <Stack
+            gap="sm"
+            style={{ display: confirmation ? "none" : undefined }}
+          >
+            <TextInput
+              label={t("Name")}
+              size="sm"
+              value={name}
+              data-autofocus
+              maxLength={255}
+              onChange={(event) => setName(event.currentTarget.value)}
+              onKeyDown={(event) => {
+                if (event.key === "Enter" && !event.nativeEvent.isComposing)
+                  save();
+              }}
+              error={duplicate && t("A property with this name already exists")}
+            />
+            <Select
+              label={t("Type")}
+              size="sm"
+              allowDeselect={false}
+              value={type}
+              leftSection={<TypeIcon size={16} />}
+              data={PAGE_PROPERTY_TYPES.map((kind) => ({
+                value: kind,
+                label: t(getDescriptor(kind).labelKey),
+              }))}
+              comboboxProps={{
+                portalProps: { target: dropdownTarget },
+                shadow: "sm",
+              }}
+              floatingHeight="viewport"
+              renderOption={({ option, checked }) => {
+                const Icon = getDescriptor(option.value).icon;
+                return (
+                  <Group gap="xs" wrap="nowrap" flex={1}>
+                    <Icon
+                      size={16}
+                      color="var(--mantine-color-dimmed)"
+                      aria-hidden
+                    />
+                    <Text component="span" size="sm" flex={1}>
+                      {option.label}
+                    </Text>
+                    {checked && <IconCheck size={14} aria-hidden />}
+                  </Group>
+                );
+              }}
+              onChange={changeType}
+            />
+            <PropertyOptions
+              key={type}
+              property={{ pageId, name, ...config }}
+              onUpdate={setOptions}
+              onDirtyChange={setOptionsDirty}
+              onClose={onClose}
+              hideButtons
+              dropdownPortalTarget={dropdownTarget}
+            />
+            {type === "number" && (
+              <TextInput
+                size="xs"
+                label={t("Unit")}
+                value={unit}
+                maxLength={64}
+                onChange={(event) => setUnit(event.currentTarget.value)}
+              />
+            )}
+            <Divider />
+            <Group justify={property ? "space-between" : "flex-end"} gap="xs">
+              {property && (
+                <Button
+                  size="xs"
+                  variant="subtle"
+                  color="red"
+                  leftSection={<IconTrash size={14} />}
+                  onClick={() => setConfirmation("delete")}
+                >
+                  {t("Delete")}
+                </Button>
+              )}
+              <Group gap="xs">
+                <Button variant="default" size="xs" onClick={onClose}>
+                  {t("Cancel")}
+                </Button>
+                <Button
+                  size="xs"
+                  loading={saving}
+                  disabled={!trimmedName || duplicate}
+                  onClick={save}
+                >
+                  {property ? t("Save") : t("Create property")}
+                </Button>
+              </Group>
+            </Group>
+          </Stack>
+        </Modal.Body>
+      </Modal.Content>
+    </Modal.Root>
   );
 }
