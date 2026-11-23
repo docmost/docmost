@@ -59,7 +59,7 @@ describe('PageRepo restorePage', () => {
       },
     });
     const pagePermissionRepo = {
-      copyInheritedRestriction: jest.fn(async () => {
+      preserveRestrictionsOnDetach: jest.fn(async () => {
         steps.push('copy');
       }),
     };
@@ -88,7 +88,7 @@ describe('PageRepo restorePage', () => {
 
       await repo.restorePage(PAGE_ID, WORKSPACE_ID);
 
-      expect(pagePermissionRepo.copyInheritedRestriction).toHaveBeenCalledWith(
+      expect(pagePermissionRepo.preserveRestrictionsOnDetach).toHaveBeenCalledWith(
         [PAGE_ID],
         expect.anything(),
       );
@@ -108,7 +108,7 @@ describe('PageRepo restorePage', () => {
     await repo.restorePage(PAGE_ID, WORKSPACE_ID);
 
     expect(detachQueries()).toEqual([]);
-    expect(pagePermissionRepo.copyInheritedRestriction).not.toHaveBeenCalled();
+    expect(pagePermissionRepo.preserveRestrictionsOnDetach).not.toHaveBeenCalled();
   });
 
   it('restores only descendants in the same space as their parent', async () => {

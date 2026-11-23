@@ -285,76 +285,69 @@ export class PageRepo {
   }
 
   async restorePage(pageId: string, workspaceId: string): Promise<void> {
-    // First, check if the page being restored has a deleted parent
-    const pageToRestore = await this.db
-      .selectFrom('pages')
-      .select(['id', 'parentPageId', 'spaceId'])
-      .where('id', '=', pageId)
-      .executeTakeFirst();
-
-    if (!pageToRestore) {
-      return;
-    }
-
-    // Check if the parent is also deleted
-    let shouldDetachFromParent = false;
-    if (pageToRestore.parentPageId) {
-      const parent = await this.db
-        .selectFrom('pages')
-        .select(['id', 'deletedAt', 'spaceId'])
-        .where('id', '=', pageToRestore.parentPageId)
-        .executeTakeFirst();
-
-      // If parent is deleted or in another space, we should detach this page from it
-      shouldDetachFromParent =
-        !parent ||
-        parent.deletedAt !== null ||
-        parent.spaceId !== pageToRestore.spaceId;
-    }
-
-    // Find all descendants to restore
-    const pages = await this.db
-      .withRecursive('page_descendants', (db) =>
-        db
+    const pageIds = await this.db
+      .transaction()
+      .setIsolationLevel('repeatable read')
+      .execute(async (trx) => {
+        const root = await trx
           .selectFrom('pages')
-          .select(['id', 'spaceId'])
+          .select(['id', 'parentPageId', 'spaceId'])
           .where('id', '=', pageId)
-          .unionAll((exp) =>
-            exp
-              .selectFrom('pages as p')
-              .select(['p.id', 'p.spaceId'])
-              .innerJoin('page_descendants as pd', 'pd.id', 'p.parentPageId')
-              .whereRef('p.spaceId', '=', 'pd.spaceId'),
-          ),
-      )
-      .selectFrom('page_descendants')
-      .selectAll()
-      .execute();
+          .where('workspaceId', '=', workspaceId)
+          .forUpdate()
+          .executeTakeFirst();
+        if (!root) return [];
 
-    const pageIds = pages.map((p) => p.id);
+        if (root.parentPageId) {
+          const parent = await trx
+            .selectFrom('pages')
+            .select(['deletedAt', 'spaceId'])
+            .where('id', '=', root.parentPageId)
+            .executeTakeFirst();
+          if (!parent || parent.deletedAt || parent.spaceId !== root.spaceId) {
+            await this.pagePermissionRepo.preserveRestrictionsOnDetach(
+              [pageId],
+              trx,
+            );
+            await trx
+              .updateTable('pages')
+              .set({ parentPageId: null })
+              .where('id', '=', pageId)
+              .execute();
+          }
+        }
 
-    // Restore all pages, but only detach the root page if its parent is deleted
-    await this.db
-      .updateTable('pages')
-      .set({ deletedById: null, deletedAt: null })
-      .where('id', 'in', pageIds)
-      .execute();
-
-    // If we need to detach the restored page from its deleted parent
-    if (shouldDetachFromParent) {
-      await executeTx(this.db, async (trx) => {
-        await this.pagePermissionRepo.copyInheritedRestriction([pageId], trx);
-        await trx
+        const restored = await trx
+          .withRecursive('page_descendants', (db) =>
+            db
+              .selectFrom('pages')
+              .select(['id', 'spaceId'])
+              .where('id', '=', pageId)
+              .unionAll((exp) =>
+                exp
+                  .selectFrom('pages as p')
+                  .select(['p.id', 'p.spaceId'])
+                  .innerJoin(
+                    'page_descendants as pd',
+                    'pd.id',
+                    'p.parentPageId',
+                  )
+                  .whereRef('p.spaceId', '=', 'pd.spaceId')
+                  .where('p.workspaceId', '=', workspaceId),
+              ),
+          )
           .updateTable('pages')
-          .set({ parentPageId: null })
-          .where('id', '=', pageId)
+          .set({ deletedById: null, deletedAt: null })
+          .where('id', 'in', (eb) =>
+            eb.selectFrom('page_descendants').select('id'),
+          )
+          .returning('id')
           .execute();
+        return restored.map((p) => p.id);
       });
+    if (pageIds.length) {
+      this.eventEmitter.emit(EventName.PAGE_RESTORED, { pageIds, workspaceId });
     }
-    this.eventEmitter.emit(EventName.PAGE_RESTORED, {
-      pageIds: pageIds,
-      workspaceId: workspaceId,
-    });
   }
 
   async getRecentPagesInSpace(spaceId: string, pagination: PaginationOptions) {
@@ -620,7 +613,11 @@ export class PageRepo {
 
   async getPageAndDescendants(
     parentPageId: string,
-    opts: { includeContent: boolean; trx?: KyselyTransaction },
+    opts: {
+      includeContent: boolean;
+      trx?: KyselyTransaction;
+      copySource?: { userId: string; workspaceId: string; spaceId: string };
+    },
   ) {
     return dbOrTx(this.db, opts.trx)
       .withRecursive('page_hierarchy', (db) =>
@@ -643,6 +640,16 @@ export class PageRepo {
           ])
           .$if(opts?.includeContent, (qb) => qb.select('content'))
           .where('id', '=', parentPageId)
+          .$if(!!opts.copySource, (qb) =>
+            qb
+              .where('workspaceId', '=', opts.copySource.workspaceId)
+              .where('spaceId', '=', opts.copySource.spaceId)
+              .where(
+                'spaceId',
+                'in',
+                this.spaceMemberRepo.getUserSpaceIdsQuery(opts.copySource.userId),
+              ),
+          )
           .where('deletedAt', 'is', null)
           .unionAll((exp) =>
             exp
@@ -687,10 +694,12 @@ export class PageRepo {
         SELECT m.source_id, m.target_id
         FROM unnest(${[...pageIds.keys()]}::uuid[], ${[...pageIds.values()]}::uuid[])
           AS m(source_id, target_id)
-        JOIN pages source ON source.id = m.source_id
-        JOIN pages target ON target.id = m.target_id AND target.workspace_id = source.workspace_id
-        WHERE source.workspace_id = ${actor.workspaceId} AND source.space_id = ${sourceSpaceId}
-          AND source.deleted_at IS NULL AND NOT source.is_base AND NOT target.is_base
+        JOIN pages ON pages.id = m.source_id
+        JOIN pages target ON target.id = m.target_id AND target.workspace_id = pages.workspace_id
+        WHERE pages.workspace_id = ${actor.workspaceId} AND pages.space_id = ${sourceSpaceId}
+          AND pages.space_id IN (${this.spaceMemberRepo.getUserSpaceIdsQuery(actor.id)})
+          AND ${this.pagePermissionRepo.canUserAccessPageExpression(actor.id, actor.workspaceId)}
+          AND pages.deleted_at IS NULL AND NOT pages.is_base AND NOT target.is_base
       ), fields AS (
         INSERT INTO base_properties (metadata_page_id, scope, id, name, type, position, type_options, workspace_id)
         SELECT c.target_id, 'page', p.id, p.name, p.type, p.position, p.type_options, p.workspace_id

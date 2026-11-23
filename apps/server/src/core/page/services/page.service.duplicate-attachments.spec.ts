@@ -67,6 +67,7 @@ function makeService(pageContent: any = content, extraRows: any[] = []) {
 
   const inserted: any[] = [];
   const trx = {
+    selectFrom: () => selectQuery,
     insertInto: () => ({
       values: (values: any) => ({
         execute: async () => {
@@ -84,11 +85,11 @@ function makeService(pageContent: any = content, extraRows: any[] = []) {
       ...extraRows,
     ],
   };
+  const setIsolationLevel = jest.fn(() => ({
+    execute: (callback: (t: unknown) => Promise<unknown>) => callback(trx),
+  }));
   const db = {
-    transaction: () => ({
-      execute: (callback: (t: unknown) => Promise<unknown>) => callback(trx),
-    }),
-    selectFrom: () => selectQuery,
+    transaction: () => ({ setIsolationLevel }),
     insertInto: () => ({
       values: () => ({ execute: async () => undefined }),
     }),
@@ -130,12 +131,12 @@ function makeService(pageContent: any = content, extraRows: any[] = []) {
     {} as any,
     {} as any,
   );
-  return { service, page, inserted, storageService, pageRepo, pagePermissionRepo, trx };
+  return { service, page, inserted, storageService, pageRepo, pagePermissionRepo, trx, setIsolationLevel };
 }
 
 describe('PageService.duplicatePage', () => {
   it('copies the metadata of the permitted pages in the transaction creating the copies', async () => {
-    const { service, page, inserted, pageRepo, pagePermissionRepo, trx } = makeService();
+    const { service, page, inserted, pageRepo, pagePermissionRepo, trx, setIsolationLevel } = makeService();
     const privateChild = { ...page, id: OUTSIDE_PAGE_ID, parentPageId: page.id };
     const grandchild = {
       ...page, id: '019a1f00-0000-7000-8000-000000000007', parentPageId: privateChild.id,
@@ -145,6 +146,10 @@ describe('PageService.duplicatePage', () => {
 
     await service.duplicatePage(page, undefined, user, { copyPageProperties: true });
 
+    expect(setIsolationLevel).toHaveBeenCalledWith('repeatable read');
+    expect(pagePermissionRepo.filterAccessiblePageIds).toHaveBeenCalledWith(
+      expect.objectContaining({ userId: user.id, trx }),
+    );
     expect(inserted[0]).toHaveLength(1);
     expect(pageRepo.copyPageProperties).toHaveBeenCalledWith(
       new Map([[page.id, inserted[0][0].id]]), SPACE_ID, user, trx,
@@ -171,7 +176,7 @@ describe('PageService.duplicatePage', () => {
   });
 
   it('records the duplicating user as creator of the copied files', async () => {
-    const { service, page } = makeService();
+    const { service, page, trx } = makeService();
     const otherUser = '019a1f00-0000-7000-8000-000000000006';
     const rows = [
       makeAttachmentRow(FILE_ID, 'report.pdf'),
@@ -182,7 +187,7 @@ describe('PageService.duplicatePage', () => {
       where: () => selectQuery,
       execute: async () => rows,
     };
-    (service as any).db.selectFrom = () => selectQuery;
+    trx.selectFrom = () => selectQuery;
     const attachmentInserts: any[] = [];
     (service as any).db.insertInto = () => ({
       values: (values: any) => ({
