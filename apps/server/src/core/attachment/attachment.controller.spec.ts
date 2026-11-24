@@ -1,12 +1,15 @@
 import { randomBytes } from 'crypto';
 import { tmpdir } from 'os';
 import { join } from 'path';
+import { Readable } from 'node:stream';
 import * as bytes from 'bytes';
 import * as fs from 'fs-extra';
 import { FastifyInstance } from 'fastify';
 import { ForbiddenException, NotFoundException } from '@nestjs/common';
+import { validate } from 'class-validator';
 import { BlockBlobClient } from '@azure/storage-blob';
 import { AttachmentController } from './attachment.controller';
+import { DiscardDiagramDraftDto } from './dto/attachment.dto';
 import { MAX_AVATAR_SIZE } from './attachment.constants';
 import { AttachmentService } from './services/attachment.service';
 import { StorageService } from '../../integrations/storage/storage.service';
@@ -35,7 +38,20 @@ const USER = { id: 'user-id' };
 const WORKSPACE = { id: 'workspace-id', hostname: 'docs' };
 const PAGE_ID = 'page-id';
 const ATTACHMENT_ID = '0195f9d2-7d3e-7b1a-9c3f-1a2b3c4d5e6f';
-const EXISTING_KEY = `${WORKSPACE.id}/files/${ATTACHMENT_ID}/diagram.pdf`;
+const PUBLISH_ID = '20000000-0000-4000-8000-000000000002';
+const DRAWIO = 'diagram.drawio.svg';
+const EXCALIDRAW = 'diagram.excalidraw.svg';
+const EXISTING_KEY = `${WORKSPACE.id}/files/${ATTACHMENT_ID}/${DRAWIO}`;
+const pageDiagram = {
+  id: ATTACHMENT_ID,
+  pageId: PAGE_ID,
+  workspaceId: WORKSPACE.id,
+  type: 'file',
+  diagramType: 'drawio',
+  fileName: DRAWIO,
+  fileExt: '.svg',
+  filePath: EXISTING_KEY,
+};
 
 interface StorageFixture {
   driver: StorageDriver;
@@ -152,14 +168,22 @@ describe.each([
 
   const attachmentRepo = {
     findById: jest.fn(),
+    findDiagramPublish: jest.fn(),
+    findSurvivingDiagramRevision: jest.fn(),
+    findDiagramHistory: jest.fn(),
     insertAttachment: jest.fn(),
     updateAttachment: jest.fn(),
   };
+  const draftService = { write: jest.fn(), read: jest.fn(), discard: jest.fn() };
   const attachmentQueue = { add: jest.fn(), remove: jest.fn() };
   const auditService = { log: jest.fn() };
   const templateRepo = { findById: jest.fn() };
   const spaceMemberRepo = { getUserSpaceRoles: jest.fn() };
   const templateAccessService = { findEditableTemplate: jest.fn() };
+  const pageAccessService = {
+    validateCanEdit: jest.fn(),
+    validateCanView: jest.fn(),
+  };
   const moduleRef = { get: jest.fn(() => templateAccessService) };
   let controllerRef: AttachmentController;
 
@@ -186,18 +210,11 @@ describe.each([
     routeError = new Promise((resolve) => (markRouteDone = resolve));
     fileReceived = new Promise((resolve) => (markFileReceived = resolve));
 
-    attachmentRepo.findById.mockResolvedValue({
-      id: ATTACHMENT_ID,
-      pageId: PAGE_ID,
-      fileExt: '.pdf',
-      workspaceId: WORKSPACE.id,
-    });
+    attachmentRepo.findById.mockResolvedValue(pageDiagram);
     attachmentRepo.insertAttachment.mockImplementation(async (row) => row);
     attachmentRepo.updateAttachment.mockImplementation(async (row, id) => ({
+      ...(await attachmentRepo.findById(id)),
       ...row,
-      id,
-      fileName: 'diagram.pdf',
-      fileExt: '.pdf',
     }));
 
     storage = await createStorage();
@@ -220,19 +237,20 @@ describe.each([
       {
         findById: async () => {
           markFileReceived();
-          return { id: PAGE_ID, spaceId: 'space-id' };
+          return { id: PAGE_ID, spaceId: 'space-id', workspaceId: WORKSPACE.id };
         },
       } as any,
       attachmentRepo as any,
       { getFileUploadSizeLimit: () => uploadLimit } as any,
       {} as any,
-      { validateCanEdit: async () => undefined } as any,
+      pageAccessService as any,
       { getUrl: () => 'https://docs.example.com' } as any,
       auditService as any,
       templateRepo as any,
       spaceMemberRepo as any,
       moduleRef as any,
       {} as any,
+      draftService as any,
     );
     controllerRef = controller;
 
@@ -259,12 +277,235 @@ describe.each([
           USER as any,
           WORKSPACE as any,
         ),
+      '/attachments/diagram-draft': (req, res) =>
+        controller.readDiagramDraft(req.body, USER as any, WORKSPACE as any, res),
     });
   });
 
   afterEach(async () => {
     await app.close();
     await storage.cleanup();
+  });
+
+  describe('diagram names', () => {
+    const rename = () =>
+      controllerRef.renameDiagram(
+        { attachmentId: ATTACHMENT_ID, name: 'Network 100% café' },
+        USER as any,
+        WORKSPACE as any,
+      );
+
+    it.each(['drawio', 'excalidraw'])(
+      'renames a %s attachment without writing a file',
+      async (diagramType) => {
+        attachmentRepo.findById.mockResolvedValue({
+          ...pageDiagram,
+          diagramType,
+        });
+        const content = Buffer.from('<svg/>');
+        await storage.put(EXISTING_KEY, content);
+        const keys = await storage.leftovers();
+        const renamed = await rename();
+        expect(renamed).toMatchObject({
+          id: ATTACHMENT_ID,
+          filePath: EXISTING_KEY,
+          fileName: `Network 100% café.${diagramType}.svg`,
+        });
+        expect(await storage.leftovers()).toEqual(keys);
+        expect(await storage.read(EXISTING_KEY)).toEqual(content);
+        expect(attachmentRepo.insertAttachment).not.toHaveBeenCalled();
+        expect(pageAccessService.validateCanEdit).toHaveBeenCalledWith(
+          expect.objectContaining({ id: PAGE_ID }),
+          USER,
+        );
+      },
+    );
+
+    it.each([{ diagramType: null }, { workspaceId: 'other' }])(
+      'rejects an ineligible attachment',
+      async (patch) => {
+        attachmentRepo.findById.mockResolvedValue({ ...pageDiagram, ...patch });
+        await expect(rename()).rejects.toThrow(NotFoundException);
+        expect(attachmentRepo.updateAttachment).not.toHaveBeenCalled();
+      },
+    );
+
+    it('checks edit permission on the owning page or template', async () => {
+      pageAccessService.validateCanEdit.mockRejectedValueOnce(
+        new ForbiddenException(),
+      );
+      await expect(rename()).rejects.toThrow(ForbiddenException);
+      attachmentRepo.findById.mockResolvedValue({
+        ...pageDiagram,
+        pageId: null,
+        templateId: 'template',
+      });
+      templateAccessService.findEditableTemplate.mockRejectedValueOnce(
+        new ForbiddenException(),
+      );
+      await expect(rename()).rejects.toThrow(ForbiddenException);
+      expect(attachmentRepo.updateAttachment).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('private diagram drafts', () => {
+    const baseAttachmentId = '40000000-0000-4000-8000-000000000004';
+    const checkpointId = '60000000-0000-4000-8000-000000000006';
+    const draft = {
+      draftId: ATTACHMENT_ID,
+      pageId: PAGE_ID,
+      type: 'drawio' as const,
+    };
+    it('autosaves to the authenticated editor’s draft without uploading a page attachment', async () => {
+      draftService.write.mockImplementation(async (_key, file) => {
+        await file.toBuffer();
+        return checkpointId;
+      });
+      const response = await postFile(DRAWIO, Buffer.from('<svg/>'), {
+        ...draft,
+        publishId: PUBLISH_ID,
+        baseAttachmentId,
+        expectedCheckpointId: ATTACHMENT_ID,
+      });
+      expect(response.statusCode).toBe(200);
+      expect(response.json()).toEqual({ checkpointId });
+      const key = [
+        WORKSPACE.id,
+        USER.id,
+        'page',
+        PAGE_ID,
+        'drawio',
+        ATTACHMENT_ID,
+      ].join('/');
+      expect(draftService.write).toHaveBeenCalledWith(key, expect.anything(), {
+        publishId: PUBLISH_ID,
+        baseAttachmentId,
+        expectedCheckpointId: ATTACHMENT_ID,
+      });
+      draftService.read.mockResolvedValueOnce({
+        stream: Readable.from([Buffer.from('<svg/>')]),
+        checkpointId,
+        publishId: PUBLISH_ID,
+        baseAttachmentId,
+      });
+      const recovered = await app.inject({
+        method: 'POST',
+        url: '/attachments/diagram-draft',
+        payload: draft,
+      });
+      expect(draftService.read).toHaveBeenCalledWith(key);
+      expect(recovered.body).toBe('<svg/>');
+      expect(recovered.headers['x-diagram-checkpoint-id']).toBe(checkpointId);
+      expect(recovered.headers['x-diagram-publish-id']).toBe(PUBLISH_ID);
+      expect(recovered.headers['x-diagram-base-attachment-id']).toBe(
+        baseAttachmentId,
+      );
+      expect(attachmentRepo.insertAttachment).not.toHaveBeenCalled();
+      expect(attachmentRepo.updateAttachment).not.toHaveBeenCalled();
+      expect(auditService.log).not.toHaveBeenCalled();
+      await controllerRef.discardDiagramDraft(
+        { ...draft, checkpointId },
+        { id: 'other' } as any,
+        WORKSPACE as any,
+      );
+      expect(draftService.discard).toHaveBeenCalledWith(
+        key.replace(USER.id, 'other'),
+        checkpointId,
+      );
+    });
+
+    it('identifies template checkpoints without a publish ID or base revision', async () => {
+      const templateId = '50000000-0000-4000-8000-000000000005';
+      const target = { draftId: ATTACHMENT_ID, type: 'excalidraw', templateId };
+      templateAccessService.findEditableTemplate.mockResolvedValue({
+        id: templateId,
+      });
+      draftService.write.mockImplementation(async (_key, file) => {
+        await file.toBuffer();
+        return checkpointId;
+      });
+      const saved = await app.inject({
+        method: 'POST',
+        url: '/files/upload',
+        headers: MULTIPART_HEADERS,
+        payload: multipartBody(EXCALIDRAW, Buffer.from('<svg/>'), target),
+      });
+      expect(saved.statusCode).toBe(200);
+      expect(saved.json()).toEqual({ checkpointId });
+      expect(draftService.write).toHaveBeenCalledWith(
+        [
+          WORKSPACE.id,
+          USER.id,
+          'template',
+          templateId,
+          'excalidraw',
+          ATTACHMENT_ID,
+        ].join('/'),
+        expect.anything(),
+        { publishId: undefined, baseAttachmentId: undefined },
+      );
+      draftService.read.mockResolvedValueOnce({
+        stream: Readable.from(['<svg/>']),
+        checkpointId,
+      });
+      const read = await app.inject({
+        method: 'POST',
+        url: '/attachments/diagram-draft',
+        payload: target,
+      });
+      expect(read.body).toBe('<svg/>');
+      expect(read.headers['x-diagram-checkpoint-id']).toBe(checkpointId);
+      expect(read.headers['x-diagram-base-attachment-id']).toBeUndefined();
+      expect(read.headers['x-diagram-publish-id']).toBeUndefined();
+    });
+
+    it.each([
+      { ...draft, baseAttachmentId: 'invalid' },
+      { ...draft, baseAttachmentId: '' },
+      { type: 'drawio', baseAttachmentId },
+      { ...draft, expectedCheckpointId: 'invalid' },
+      { ...draft, expectedCheckpointId: '' },
+      { type: 'drawio', expectedCheckpointId: checkpointId },
+    ])('rejects malformed or misplaced draft fields %j', async (fields) => {
+      const response = await postFile(DRAWIO, Buffer.from('<svg/>'), fields);
+      expect(response.statusCode).toBe(400);
+      expect(draftService.write).not.toHaveBeenCalled();
+      expect(attachmentRepo.insertAttachment).not.toHaveBeenCalled();
+    });
+
+    it.each([undefined, '', 'invalid'])(
+      'rejects discard with checkpoint ID %p',
+      async (id) => {
+        const dto = Object.assign(new DiscardDiagramDraftDto(), draft, {
+          checkpointId: id,
+        });
+        const errors = await validate(dto);
+        expect(errors.map(({ property }) => property)).toEqual(['checkpointId']);
+      },
+    );
+
+    it('checks current editing permission before reading or discarding a draft', async () => {
+      pageAccessService.validateCanEdit
+        .mockRejectedValueOnce(new ForbiddenException())
+        .mockRejectedValueOnce(new ForbiddenException());
+      await expect(
+        controllerRef.readDiagramDraft(
+          draft,
+          USER as any,
+          WORKSPACE as any,
+          {} as any,
+        ),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+      await expect(
+        controllerRef.discardDiagramDraft(
+          { ...draft, checkpointId },
+          USER as any,
+          WORKSPACE as any,
+        ),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+      expect(draftService.read).not.toHaveBeenCalled();
+      expect(draftService.discard).not.toHaveBeenCalled();
+    });
   });
 
   describe('cover uploads', () => {
@@ -335,15 +576,14 @@ describe.each([
 
     it('refuses to overwrite a template file from a page upload', async () => {
       attachmentRepo.findById.mockResolvedValue({
-        id: ATTACHMENT_ID,
-        pageId: PAGE_ID,
+        ...pageDiagram,
+        pageId: null,
         templateId: 'template-id',
-        fileExt: '.pdf',
-        workspaceId: WORKSPACE.id,
       });
 
-      const response = await post(randomBytes(1024), {
+      const response = await postFile(DRAWIO, randomBytes(1024), {
         attachmentId: ATTACHMENT_ID,
+        type: 'drawio',
       });
 
       expect(response.statusCode).toBe(400);
@@ -384,12 +624,15 @@ describe.each([
 
   describe('template uploads', () => {
     const TEMPLATE_ID = '0195f9d2-7d3e-7b1a-9c3f-aaaaaaaaaaaa';
-    const postTemplateFile = (fields: Record<string, string>) =>
+    const postTemplateFile = (
+      fields: Record<string, string>,
+      fileName = 'diagram.pdf',
+    ) =>
       app.inject({
         method: 'POST',
         url: '/files/upload',
         headers: MULTIPART_HEADERS,
-        payload: multipartBody('diagram.pdf', randomBytes(1024), fields),
+        payload: multipartBody(fileName, randomBytes(1024), fields),
       });
 
     beforeEach(() => {
@@ -493,7 +736,7 @@ describe.each([
       expect(row.pageId).toBeUndefined();
     });
 
-    it("overwrites the template's own file", async () => {
+    it("creates a new revision of the template's own diagram", async () => {
       templateAccessService.findEditableTemplate.mockResolvedValue({
         id: TEMPLATE_ID,
         spaceId: null,
@@ -502,18 +745,27 @@ describe.each([
         id: ATTACHMENT_ID,
         pageId: null,
         templateId: TEMPLATE_ID,
-        fileExt: '.pdf',
+        type: 'file',
+        diagramType: 'excalidraw',
+        fileName: EXCALIDRAW,
+        fileExt: '.svg',
+        filePath: `${WORKSPACE.id}/files/${ATTACHMENT_ID}/${EXCALIDRAW}`,
         workspaceId: WORKSPACE.id,
       });
 
-      const response = await postTemplateFile({
-        templateId: TEMPLATE_ID,
-        attachmentId: ATTACHMENT_ID,
-      });
+      const response = await postTemplateFile(
+        {
+          templateId: TEMPLATE_ID,
+          previousAttachmentId: ATTACHMENT_ID,
+          type: 'excalidraw',
+        },
+        EXCALIDRAW,
+      );
 
       expect(response.statusCode).toBe(200);
-      expect(attachmentRepo.updateAttachment).toHaveBeenCalled();
-      expect(attachmentRepo.insertAttachment).not.toHaveBeenCalled();
+      expect(attachmentRepo.updateAttachment).not.toHaveBeenCalled();
+      expect(response.json().id).not.toBe(ATTACHMENT_ID);
+      expect(response.json().diagramId).toBe(ATTACHMENT_ID);
     });
 
     it("refuses to overwrite a page's file from a template upload", async () => {
@@ -522,10 +774,10 @@ describe.each([
         spaceId: null,
       });
 
-      const response = await postTemplateFile({
-        templateId: TEMPLATE_ID,
-        attachmentId: ATTACHMENT_ID,
-      });
+      const response = await postTemplateFile(
+        { templateId: TEMPLATE_ID, attachmentId: ATTACHMENT_ID, type: 'drawio' },
+        DRAWIO,
+      );
 
       expect(response.statusCode).toBe(400);
       expect(await storage.leftovers()).toEqual([]);
@@ -546,6 +798,74 @@ describe.each([
       expect(response.statusCode).toBe(400);
       expect(attachmentRepo.insertAttachment).not.toHaveBeenCalled();
     });
+  });
+
+  it('checks current page access when a deleted attachment opens diagram history', async () => {
+    const deletedId = '0195f9d2-7d3e-7b1a-9c3f-1a2b3c4d5e70';
+    const read = () =>
+      controllerRef.diagramHistory(
+        { attachmentId: deletedId },
+        USER as any,
+        WORKSPACE as any,
+      );
+    attachmentRepo.findById.mockResolvedValue(undefined);
+    attachmentRepo.findSurvivingDiagramRevision.mockResolvedValue(pageDiagram);
+    const history = [{ id: ATTACHMENT_ID, version: 1 }];
+    attachmentRepo.findDiagramHistory.mockResolvedValue(history);
+
+    await expect(read()).resolves.toEqual({ items: history });
+    expect(attachmentRepo.findSurvivingDiagramRevision).toHaveBeenCalledWith(
+      deletedId,
+      WORKSPACE.id,
+    );
+    expect(attachmentRepo.findDiagramHistory).toHaveBeenCalledWith(
+      pageDiagram,
+      undefined,
+    );
+    pageAccessService.validateCanView.mockRejectedValueOnce(
+      new ForbiddenException(),
+    );
+    await expect(read()).rejects.toBeInstanceOf(ForbiddenException);
+    attachmentRepo.findSurvivingDiagramRevision.mockResolvedValueOnce(undefined);
+    await expect(read()).rejects.toBeInstanceOf(NotFoundException);
+    expect(attachmentRepo.findDiagramHistory).toHaveBeenCalledTimes(1);
+  });
+
+  it('returns the displayed revision with the first history page when it falls outside the page', async () => {
+    const creator = { id: USER.id, name: 'Editor', avatarUrl: null };
+    const displayed = {
+      ...pageDiagram,
+      createdAt: new Date(),
+      diagramVersion: 1,
+      creator,
+    };
+    attachmentRepo.findById.mockResolvedValue(displayed);
+    const items = [{ id: PUBLISH_ID, version: 27 }];
+    attachmentRepo.findDiagramHistory.mockResolvedValue(items);
+    const read = (beforeVersion?: number) =>
+      controllerRef.diagramHistory(
+        { attachmentId: displayed.id, beforeVersion },
+        USER as any,
+        WORKSPACE as any,
+      );
+    await expect(read()).resolves.toEqual({
+      items,
+      current: {
+        id: displayed.id,
+        fileName: displayed.fileName,
+        createdAt: displayed.createdAt,
+        version: 1,
+        creator,
+      },
+    });
+    await expect(read(27)).resolves.toEqual({ items });
+    expect(attachmentRepo.findById).toHaveBeenLastCalledWith(displayed.id, {
+      includeCreator: false,
+    });
+    expect(attachmentRepo.findDiagramHistory).toHaveBeenLastCalledWith(
+      displayed,
+      27,
+    );
   });
 
   describe('template files', () => {
@@ -634,6 +954,21 @@ describe.each([
         attachmentRepo.findById.mockResolvedValueOnce(undefined);
         return info().catch((err) => err);
       };
+
+      it('returns the stored diagram type independently of the filename', async () => {
+        attachmentRepo.findById.mockResolvedValue({
+          ...FILE,
+          type: 'file',
+          fileName: 'workflow.svg',
+          diagramType: 'excalidraw',
+        });
+        templateRepo.findById.mockResolvedValue({ id: FILE.templateId });
+
+        await expect(info()).resolves.toMatchObject({
+          fileName: 'workflow.svg',
+          diagramType: 'excalidraw',
+        });
+      });
 
       it('answers a non-member exactly like an unknown id', async () => {
         const expected = await unknownIdError();
@@ -770,20 +1105,236 @@ describe.each([
       await storage.put(EXISTING_KEY, existing);
     });
 
+    it.each<[string, string, Record<string, string>]>([
+      ['report.pdf', 'report.pdf', {}],
+      ['logo.svg', 'logo.svg', { type: 'file' }],
+      ['logo.svg', DRAWIO, { type: 'drawio' }],
+      [DRAWIO, DRAWIO, { type: 'drawio' }],
+      ['plan.svg', 'plan.svg', { type: 'drawio' }],
+      [EXCALIDRAW, EXCALIDRAW, { type: 'excalidraw' }],
+    ])(
+      'refuses to overwrite unflagged %s with %s and fields %j',
+      async (storedName, incomingName, fields) => {
+        const upload = await postFile(storedName, existing);
+        expect(upload.statusCode).toBe(200);
+        const attachment = upload.json();
+        expect(attachment.diagramType).toBeNull();
+        attachmentRepo.findById.mockResolvedValue(attachment);
+
+        const replacement = Buffer.from('replacement');
+        const response = await postFile(incomingName, replacement, {
+          attachmentId: attachment.id,
+          ...fields,
+        });
+
+        expect(response.statusCode).toBe(400);
+        expect(await storage.read(attachment.filePath)).toEqual(existing);
+        expect(attachmentRepo.updateAttachment).not.toHaveBeenCalled();
+      },
+    );
+
+    it.each([
+      { sourceType: 'drawio', publishType: 'drawio' },
+      { sourceType: null, publishType: 'drawio' },
+      { sourceType: null, publishType: 'excalidraw' },
+    ])(
+      'publishes one $publishType edit from a source of type $sourceType and preserves it',
+      async ({ sourceType, publishType }) => {
+        attachmentRepo.findById.mockResolvedValue({
+          ...pageDiagram,
+          diagramType: sourceType,
+          fileExt: '.SVG',
+        });
+        const published = new Map();
+        attachmentRepo.findDiagramPublish.mockImplementation((id) =>
+          published.get(id),
+        );
+        attachmentRepo.insertAttachment.mockImplementation(async (row) => {
+          published.set(row.diagramPublishId, row);
+          return row;
+        });
+        const fields = {
+          type: publishType,
+          previousAttachmentId: ATTACHMENT_ID,
+          publishId: PUBLISH_ID,
+        };
+        const bytes = Buffer.from('<svg/>');
+        const write = jest.spyOn(storage.driver, 'upload');
+        const first = await postFile('Edited.svg', bytes, fields);
+        const replay = await postFile('Edited.svg', bytes, fields);
+        expect([first.statusCode, replay.statusCode]).toEqual([200, 200]);
+        const attachment = first.json();
+        expect(attachment.id).not.toBe(ATTACHMENT_ID);
+        expect(attachment.diagramId ?? null).toBe(
+          sourceType ? ATTACHMENT_ID : null,
+        );
+        expect(attachment.diagramType).toBe(publishType);
+        expect(attachment.fileName).toBe(sourceType ? DRAWIO : 'Edited.svg');
+        expect(replay.json().id).toBe(attachment.id);
+        expect(await storage.read(attachment.filePath)).toEqual(bytes);
+        expect(await storage.read(EXISTING_KEY)).toEqual(existing);
+        expect(write).toHaveBeenCalledTimes(1);
+        expect(attachmentRepo.insertAttachment).toHaveBeenCalledTimes(1);
+        expect(attachmentRepo.updateAttachment).not.toHaveBeenCalled();
+        expect(auditService.log).toHaveBeenCalledTimes(1);
+      },
+    );
+
+    it('checks current edit access and the upload limit on a publish replay', async () => {
+      const fields = { type: 'drawio', publishId: PUBLISH_ID };
+      pageAccessService.validateCanEdit.mockRejectedValueOnce(
+        new ForbiddenException(),
+      );
+      const denied = await postFile(DRAWIO, Buffer.from('<svg/>'), fields);
+      expect(denied.statusCode).toBe(403);
+      expect(attachmentRepo.findDiagramPublish).not.toHaveBeenCalled();
+
+      attachmentRepo.findDiagramPublish.mockResolvedValueOnce(pageDiagram);
+      const oversized = await postFile(
+        DRAWIO,
+        Buffer.alloc(bytes(uploadLimit) + 1),
+        fields,
+      );
+      expect(oversized.statusCode).toBe(413);
+      expect(attachmentRepo.insertAttachment).not.toHaveBeenCalled();
+      expect(auditService.log).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      { type: 'file', publishId: PUBLISH_ID },
+      { type: 'drawio', publishId: 'invalid' },
+    ])('rejects an invalid diagram publish with %j', async (fields) => {
+      const response = await postFile(DRAWIO, Buffer.from('<svg/>'), fields);
+      expect(response.statusCode).toBe(400);
+      expect(attachmentRepo.findDiagramPublish).not.toHaveBeenCalled();
+      expect(attachmentRepo.insertAttachment).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['drawio', DRAWIO],
+      ['excalidraw', EXCALIDRAW],
+      ['drawio', 'Network-plan.SVG'],
+      ['excalidraw', 'Network-plan.SVG'],
+      ['drawio', 'Network #1 café.drawio.svg'],
+      ['excalidraw', 'Network #1 café.excalidraw.svg'],
+    ])(
+      'publishes type %s and file %s to a fresh ID and keeps the original bytes',
+      async (diagramType, fileName) => {
+        const upload = await postFile(fileName, Buffer.from('<svg/>'), {
+          type: diagramType,
+        });
+        expect(upload.statusCode).toBe(200);
+        const attachment = upload.json();
+        expect(attachment).toMatchObject({ type: 'file', fileName, diagramType });
+        attachmentRepo.findById.mockResolvedValue(attachment);
+
+        const content = Buffer.from('<svg><circle r="5"/></svg>');
+        const response = await postFile('export.svg', content, {
+          previousAttachmentId: attachment.id,
+          type: diagramType,
+        });
+        expect(response.statusCode).toBe(200);
+        expect(response.json()).toMatchObject({
+          diagramId: attachment.id,
+          diagramType,
+          fileName,
+
+        });
+        expect(response.json().id).not.toBe(attachment.id);
+        expect(await storage.read(response.json().filePath)).toEqual(content);
+        expect(await storage.read(attachment.filePath)).toEqual(Buffer.from('<svg/>'));
+        expect(attachmentRepo.insertAttachment).toHaveBeenCalledTimes(2);
+      },
+    );
+
+    it.each([
+      ['diagram', DRAWIO],
+      ['drawio', 'report.pdf'],
+      ['excalidraw', 'scene.html'],
+    ])('rejects type %s with filename %s', async (type, fileName) => {
+      const response = await postFile(fileName, existing, { type });
+      expect(response.statusCode).toBe(400);
+      expect(attachmentRepo.insertAttachment).not.toHaveBeenCalled();
+    });
+
+    it('publishes a new revision for a backfilled diagram whose importer stored an uppercase extension', async () => {
+      attachmentRepo.findById.mockResolvedValue({
+        ...pageDiagram,
+        fileExt: '.SVG',
+      });
+      const content = Buffer.from('<svg/>');
+      const response = await postFile(DRAWIO, content, {
+        previousAttachmentId: ATTACHMENT_ID,
+        type: 'drawio',
+      });
+
+      expect(response.statusCode).toBe(200);
+      expect(await storage.read(EXISTING_KEY)).toEqual(existing);
+      expect(await storage.read(response.json().filePath)).toEqual(content);
+    });
+
+    it.each<Record<string, string>>([
+      {},
+      { type: 'file' },
+      { type: 'diagram' },
+      { type: 'drawio' },
+      { type: 'excalidraw' },
+    ])(
+      'rejects an existing attachment ID on every upload with %j',
+      async (fields) => {
+        const response = await postFile(DRAWIO, Buffer.from('replacement'), {
+          attachmentId: ATTACHMENT_ID,
+          ...fields,
+        });
+
+        expect(response.statusCode).toBe(400);
+        expect(await storage.read(EXISTING_KEY)).toEqual(existing);
+        expect(attachmentRepo.updateAttachment).not.toHaveBeenCalled();
+      },
+    );
+
+    it.each([
+      { pageId: 'another-page' },
+      { workspaceId: 'another-workspace' },
+      { type: 'page-cover' },
+      { diagramType: null, pageId: 'another-page' },
+      { diagramType: null, pageId: null, templateId: 'another-template' },
+      { diagramType: null, workspaceId: 'another-workspace' },
+      { diagramType: null, type: 'page-cover' },
+      { diagramType: null, fileExt: '.pdf' },
+      { diagramType: null, aiChatId: 'another-chat' },
+      { diagramType: null, deletedAt: new Date() },
+      { diagramType: 'excalidraw' },
+    ])(
+      'rejects a revision for a stored attachment with %j',
+      async (other) => {
+        attachmentRepo.findById.mockResolvedValue({ ...pageDiagram, ...other });
+        const response = await postFile(DRAWIO, randomBytes(1024), {
+          previousAttachmentId: ATTACHMENT_ID,
+          type: 'drawio',
+        });
+        expect(response.statusCode).toBe(400);
+        expect(await storage.read(EXISTING_KEY)).toEqual(existing);
+        expect(attachmentRepo.insertAttachment).not.toHaveBeenCalled();
+        expect(attachmentRepo.updateAttachment).not.toHaveBeenCalled();
+      },
+    );
+
     it.each([
       ['below', bytes('1mb')],
       ['exactly at', bytes('2mb')],
-    ])('replaces the file with one %s the limit', async (_label, size) => {
+    ])('creates a revision %s the limit', async (_label, size) => {
       const content = randomBytes(size);
 
-      const response = await post(content, { attachmentId: ATTACHMENT_ID });
+      const response = await postFile(DRAWIO, content, {
+        previousAttachmentId: ATTACHMENT_ID,
+        type: 'drawio',
+      });
 
       expect(response.statusCode).toBe(200);
-      expect(await storage.read(EXISTING_KEY)).toEqual(content);
-      expect(attachmentRepo.updateAttachment).toHaveBeenCalledWith(
-        expect.objectContaining({ fileSize: size }),
-        ATTACHMENT_ID,
-      );
+      expect(await storage.read(EXISTING_KEY)).toEqual(existing);
+      expect(await storage.read(response.json().filePath)).toEqual(content);
+      expect(response.json().fileSize).toBe(size);
     });
 
     it.each([
@@ -794,8 +1345,9 @@ describe.each([
       async (_label, limit, size) => {
         uploadLimit = limit;
 
-        const response = await post(randomBytes(bytes(size)), {
-          attachmentId: ATTACHMENT_ID,
+        const response = await postFile(DRAWIO, randomBytes(bytes(size)), {
+          previousAttachmentId: ATTACHMENT_ID,
+          type: 'drawio',
         });
 
         expect(response.statusCode).toBe(413);
@@ -813,16 +1365,17 @@ describe.each([
         app,
         '/files/upload',
         Buffer.concat([
-          multipartHead('diagram.pdf', {
+          multipartHead(DRAWIO, {
             pageId: PAGE_ID,
-            attachmentId: ATTACHMENT_ID,
+            previousAttachmentId: ATTACHMENT_ID,
+            type: 'drawio',
           }),
           randomBytes(1024),
         ]),
         fileReceived,
       );
 
-      expect((await routeError).message).toBe('Error processing file upload.');
+      expect(await routeError).toBeInstanceOf(Error);
       expect(await storage.read(EXISTING_KEY)).toEqual(existing);
       expect(attachmentRepo.updateAttachment).not.toHaveBeenCalled();
     });

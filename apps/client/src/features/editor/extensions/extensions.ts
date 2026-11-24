@@ -148,6 +148,7 @@ import MentionView from "@/features/editor/components/mention/mention-view.tsx";
 import LinkView from "@/features/editor/components/link/link-view.tsx";
 import i18n from "@/i18n.ts";
 import { MarkdownClipboard } from "@/features/editor/extensions/markdown-clipboard.ts";
+import { DiagramClipboard } from "./diagram-clipboard";
 import EmojiCommand from "./emoji-command";
 import { countWords } from "alfaaz";
 import AutoJoiner from "@/features/editor/extensions/autojoiner.ts";
@@ -224,7 +225,14 @@ export const mainExtensions = [
   Heading.configure({ translate: (label) => i18n.t(label) }),
   SectionAnchor,
   UniqueID.configure({
-    types: ["heading", "paragraph", "transclusionSource", "sectionAnchor"],
+    types: [
+      "heading",
+      "paragraph",
+      "transclusionSource",
+      "sectionAnchor",
+      "drawio",
+      "excalidraw",
+    ],
     filterTransaction: (transaction) => !isChangeOrigin(transaction),
   }),
   Placeholder.configure({
@@ -481,6 +489,7 @@ export const mainExtensions = [
       };
     },
   }),
+  DiagramClipboard,
   MarkdownClipboard.configure({
     transformPastedText: true,
   }),

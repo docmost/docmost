@@ -5,6 +5,7 @@ import {
   type ResolvedPos,
 } from '@tiptap/pm/model';
 import type { Transaction } from '@tiptap/pm/state';
+import { v7 as uuid7 } from 'uuid';
 import { generateNodeId } from '../utils';
 
 export const tabLabelAt = (index: number) => `Tab ${index + 1}`;
@@ -41,14 +42,35 @@ export function getPanelContentPos(
   return tabPos + 1 + tabs.child(index).child(0).nodeSize + 1;
 }
 
-export function withFreshTabIds(fragment: Fragment): Fragment {
+export function withFreshTabIds(
+  fragment: Fragment,
+  options?: { duplicateDiagrams: boolean },
+): Fragment {
   const nodes: PMNode[] = [];
   fragment.forEach((node) => {
+    if (
+      options?.duplicateDiagrams &&
+      (node.type.name === 'drawio' || node.type.name === 'excalidraw')
+    ) {
+      // A published copy would otherwise reopen the draft keyed by its attachment ID.
+      nodes.push(
+        node.type.create(
+          {
+            ...node.attrs,
+            id: generateNodeId(),
+            draftId: node.attrs.attachmentId ? uuid7() : null,
+          },
+          node.content,
+          node.marks,
+        ),
+      );
+      return;
+    }
     if (node.isTextblock || node.isLeaf) {
       nodes.push(node);
       return;
     }
-    const content = withFreshTabIds(node.content);
+    const content = withFreshTabIds(node.content, options);
     nodes.push(
       node.type.name === 'tab'
         ? node.type.create(
