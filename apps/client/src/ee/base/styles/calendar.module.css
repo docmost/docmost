@@ -30,6 +30,11 @@
   text-transform: uppercase;
 }
 
+/* one step below the embed's base name */
+[data-embedded] .title {
+  font-size: var(--mantine-font-size-md);
+}
+
 .notice {
   display: inline-flex;
   align-items: center;

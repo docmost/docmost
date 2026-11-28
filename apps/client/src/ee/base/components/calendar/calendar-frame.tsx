@@ -41,6 +41,7 @@ export function CalendarFrame({
   return (
     <div
       data-calendar-root
+      data-embedded={embedded || undefined}
       className={clsx(classes.calendar, embedded ? classes.calendarEmbed : classes.calendarFullPage)}
       onDragEnter={containEventDrag}
       onDragOver={containEventDrag}
