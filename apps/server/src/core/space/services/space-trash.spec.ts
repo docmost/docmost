@@ -206,6 +206,16 @@ describe('SpaceService trash', () => {
     expect(auditService.log).not.toHaveBeenCalled();
   });
 
+  it('leaves a space restored before the purge alone', async () => {
+    const { service, spaceRepo, auditService } = buildService();
+    spaceRepo.findById.mockResolvedValue(space);
+    await service.permanentlyDeleteSpace('space-1', 'ws-1', { bySystem: true });
+    expect(spaceRepo.deleteSpace).not.toHaveBeenCalled();
+    expect(spaceRepo.updateSpace).not.toHaveBeenCalled();
+    expect(auditService.log).not.toHaveBeenCalled();
+    expect(auditService.logWithContext).not.toHaveBeenCalled();
+  });
+
   it('shuts out live clients when permanently deleting an active space', async () => {
     const { service, spaceRepo, wsService, collabAccessService } =
       buildService();

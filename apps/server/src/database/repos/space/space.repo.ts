@@ -265,6 +265,19 @@ export class SpaceRepo {
     });
   }
 
+  async getTrashedSpaceIdsBefore(
+    workspaceId: string,
+    before: Date,
+  ): Promise<string[]> {
+    const rows = await this.db
+      .selectFrom('spaces')
+      .select('spaces.id')
+      .where('workspaceId', '=', workspaceId)
+      .where('spaces.deletedAt', '<', before)
+      .execute();
+    return rows.map((row) => row.id);
+  }
+
   async getTrashedSpaces(workspaceId: string, pagination: PaginationOptions) {
     let query = this.db
       .selectFrom('spaces')

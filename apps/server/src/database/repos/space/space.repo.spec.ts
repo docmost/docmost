@@ -71,4 +71,13 @@ describe('SpaceRepo trashed spaces', () => {
     expect(sql).toMatch(/order by .*deleted_at.* desc/i);
     expect(sql).toContain('f_unaccent(name)');
   });
+
+  it('finds trashed spaces older than a cutoff', async () => {
+    await repo
+      .getTrashedSpaceIdsBefore('ws-1', new Date('2026-11-01T00:00:00Z'))
+      .catch(() => undefined);
+    expect(queries[queries.length - 1].sql).toMatch(
+      /"spaces"\."deleted_at" < \$\d+/,
+    );
+  });
 });

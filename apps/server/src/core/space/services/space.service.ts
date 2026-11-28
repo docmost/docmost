@@ -444,6 +444,10 @@ export class SpaceService {
       throw new NotFoundException('Space not found');
     }
 
+    if (opts?.bySystem && !space.deletedAt) {
+      return;
+    }
+
     if (!space.deletedAt) {
       await this.spaceRepo.updateSpace(
         { deletedAt: new Date() },
