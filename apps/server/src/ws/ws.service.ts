@@ -211,6 +211,14 @@ export class WsService {
     }
   }
 
+  async removeSpaceBaseSubscribersWithoutAccess(spaceId: string): Promise<void> {
+    try {
+      await this.baseRealtime.removeSpaceSubscribersWithoutAccess(spaceId);
+    } catch (err) {
+      this.logger.error({ err }, 'Failed to remove space base subscribers');
+    }
+  }
+
   emitToSpace(spaceId: string, data: any): void {
     this.server.to(getSpaceRoomName(spaceId)).emit('message', data);
   }

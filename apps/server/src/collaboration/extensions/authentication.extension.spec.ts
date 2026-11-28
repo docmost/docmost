@@ -52,6 +52,9 @@ async function makeExtension(
         deletedAt: null,
       })),
       getPageAndDescendants: jest.fn(async (id: string) => [{ id }, { id: 'child_page' }]),
+      getPageIdsInSpaces: jest.fn(async (pageIds: string[]) =>
+        pageIds.filter((id) => id !== 'page_other_space'),
+      ),
     } as any,
     spaceMemberRepo as any,
     pagePermissionRepo as any,
@@ -99,6 +102,20 @@ describe('AuthenticationExtension access recheck', () => {
     expect(downgraded.readOnly).toBe(true);
     expect(downgraded.sendStateless).toHaveBeenCalledWith(READ_ACCESS);
     expect(downgraded.close).not.toHaveBeenCalled();
+  });
+
+  it('rechecks connections on pages of a changed space only', async () => {
+    const inSpace = makeConnection('user_1');
+    const elsewhere = makeConnection('user_1');
+    const { extension } = await makeExtension(
+      { user_1: undefined },
+      { 'page.page_1': [inSpace], 'page.page_other_space': [elsewhere] },
+    );
+
+    await extension.recheckAccess({ spaceIds: ['space_1'] });
+
+    expect(inSpace.close).toHaveBeenCalledWith(Forbidden);
+    expect(elsewhere.close).not.toHaveBeenCalled();
   });
 
   it('rechecks connections on pages under a changed page only', async () => {

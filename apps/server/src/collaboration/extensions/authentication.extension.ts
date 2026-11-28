@@ -120,6 +120,7 @@ export class AuthenticationExtension implements Extension {
   async recheckAccess({
     userIds = [],
     pageIds = [],
+    spaceIds = [],
   }: CollabAccessRecheck): Promise<void> {
     if (!this.instance?.documents.size) return;
 
@@ -130,6 +131,16 @@ export class AuthenticationExtension implements Extension {
         includeContent: false,
       });
       pages.forEach((page) => recheckPageIds.add(page.id));
+    }
+    if (spaceIds.length > 0) {
+      const openPageIds = [...this.instance.documents.values()].map(
+        (document) => getPageId(document.name),
+      );
+      const spacePageIds = await this.pageRepo.getPageIdsInSpaces(
+        openPageIds,
+        spaceIds,
+      );
+      spacePageIds.forEach((id) => recheckPageIds.add(id));
     }
 
     for (const document of this.instance.documents.values()) {
