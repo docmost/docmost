@@ -18,7 +18,6 @@ import {
   IconRotate2,
   IconSitemap,
   IconSuperscript,
-  IconTimeline,
   IconTable,
   IconTag,
   IconTags,
@@ -27,6 +26,7 @@ import {
 import IconExcalidraw from "@/components/icons/icon-excalidraw";
 import IconMermaid from "@/components/icons/icon-mermaid";
 import IconDrawio from "@/components/icons/icon-drawio";
+import { IconChartGantt } from "@/components/icons/icon-chart-gantt";
 import {
   AirtableIcon,
   FigmaIcon,
@@ -195,7 +195,7 @@ export const MoreInsertsGroup: FC<Props> = ({ editor, templateMode }) => {
         {!templateMode && (
           <Tooltip label={upgradeLabel} disabled={hasTimeline} position="right">
             <Menu.Item
-              leftSection={<IconTimeline size={16} />}
+              leftSection={<IconChartGantt size={16} />}
               aria-disabled={!hasTimeline}
               closeMenuOnClick={hasTimeline}
               style={{ opacity: hasTimeline ? undefined : 0.7 }}

@@ -6,12 +6,12 @@ import {
   IconTable,
   IconLayoutKanban,
   IconCalendar,
-  IconTimeline,
   IconForms,
   IconTemplate,
   IconChevronDown,
   type TablerIcon,
 } from "@tabler/icons-react";
+import { IconChartGantt } from "@/components/icons/icon-chart-gantt";
 import { useTranslation } from "react-i18next";
 import { useAtomValue } from "jotai";
 import { ErrorBoundary } from "react-error-boundary";
@@ -128,7 +128,7 @@ export function EmptyPageGetStarted({
     {
       key: "timeline",
       label: t("Timeline"),
-      icon: IconTimeline,
+      icon: IconChartGantt,
       color: "teal",
       template: "timeline",
       locked: !hasTimeline,

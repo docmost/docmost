@@ -27,7 +27,6 @@ import {
   IconPageBreak,
   IconCalendar,
   IconCalendarMonth,
-  IconTimeline,
   IconClock,
   IconClockHour3,
   IconAppWindow,
@@ -56,6 +55,7 @@ import IconMermaid from "@/components/icons/icon-mermaid";
 import IconDrawio from "@/components/icons/icon-drawio";
 import { IconColumns4 } from "@/components/icons/icon-columns-4";
 import { IconColumns5 } from "@/components/icons/icon-columns-5";
+import { IconChartGantt } from "@/components/icons/icon-chart-gantt";
 import i18n from "@/i18n.ts";
 import { isBetaBaseForms } from "@/lib/config.ts";
 import {
@@ -437,7 +437,7 @@ const CommandGroups: SlashMenuGroupedItemsType = {
       title: "Timeline",
       description: "Insert a timeline on this page",
       searchTerms: ["timeline", "gantt", "roadmap", "schedule", "database"],
-      icon: IconTimeline,
+      icon: IconChartGantt,
       requiresFeature: Feature.BASE_TIMELINE,
       requiresBases: true,
       command: ({ editor, range }: CommandProps) => {
