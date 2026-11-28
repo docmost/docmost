@@ -206,14 +206,11 @@ export class SpaceController {
       );
     }
 
-    const space = await this.spaceRepo.findById(dto.spaceId, workspace.id);
-    if (!space) {
-      throw new NotFoundException('Space not found');
-    }
-    const ability = await this.spaceAbility.createForUser(user, space.id);
-    if (ability.cannot(SpaceCaslAction.Manage, SpaceCaslSubject.Settings)) {
-      throw new ForbiddenException();
-    }
+    const space = await this.findManageableSpace(
+      dto.spaceId,
+      user,
+      workspace.id,
+    );
     return this.spaceService.trashSpace(space, user);
   }
 

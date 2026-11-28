@@ -444,6 +444,15 @@ export class SpaceService {
       throw new NotFoundException('Space not found');
     }
 
+    if (!space.deletedAt) {
+      await this.spaceRepo.updateSpace(
+        { deletedAt: new Date() },
+        space.id,
+        space.workspaceId,
+      );
+      await this.shutOutLiveClients(spaceId);
+    }
+
     await this.spaceRepo.deleteSpace(spaceId, workspaceId);
     await this.attachmentQueue.add(QueueJob.DELETE_SPACE_ATTACHMENTS, space);
 
@@ -457,9 +466,14 @@ export class SpaceService {
           name: space.name,
           slug: space.slug,
           description: space.description,
+          visibility: space.visibility,
           isPersonal: space.isPersonal,
+          settings: space.settings,
+          archivedAt: space.archivedAt,
           deletedAt: space.deletedAt,
           deletedById: space.deletedById,
+          creatorId: space.creatorId,
+          createdAt: space.createdAt,
         },
       },
     };
@@ -470,10 +484,6 @@ export class SpaceService {
       );
     } else {
       this.auditService.log(payload);
-    }
-
-    if (!space.deletedAt) {
-      await this.shutOutLiveClients(spaceId);
     }
   }
 

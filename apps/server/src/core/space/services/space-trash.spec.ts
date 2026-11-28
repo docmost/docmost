@@ -7,6 +7,10 @@ import { QueueJob } from 'src/integrations/queue/constants';
 
 const space = {
   id: 'space-1',
+  visibility: 'private',
+  settings: null,
+  creatorId: 'creator-1',
+  createdAt: new Date('2026-01-01'),
   workspaceId: 'ws-1',
   name: 'Eng',
   slug: 'eng',
@@ -169,12 +173,19 @@ describe('SpaceService trash', () => {
       expect.objectContaining({
         event: 'space.deleted',
         changes: {
-          before: expect.objectContaining({
+          before: {
             name: 'Eng',
             slug: 'eng',
+            description: 'd',
+            visibility: 'private',
             isPersonal: false,
+            settings: null,
+            archivedAt: null,
+            deletedAt: expect.any(Date),
             deletedById: 'user-1',
-          }),
+            creatorId: 'creator-1',
+            createdAt: new Date('2026-01-01'),
+          },
         },
       }),
     );
@@ -207,6 +218,21 @@ describe('SpaceService trash', () => {
     expect(collabAccessService.recheckAccess).toHaveBeenCalledWith({
       spaceIds: ['space-1'],
     });
+    expect(spaceRepo.updateSpace).toHaveBeenCalledWith(
+      { deletedAt: expect.any(Date) },
+      'space-1',
+      'ws-1',
+    );
+    const order = (fn: jest.Mock) => fn.mock.invocationCallOrder[0];
+    expect(order(spaceRepo.updateSpace)).toBeLessThan(
+      order(wsService.emitToSpace),
+    );
+    expect(order(collabAccessService.recheckAccess)).toBeLessThan(
+      order(spaceRepo.deleteSpace),
+    );
+    expect(order(wsService.removeSpaceBaseSubscribersWithoutAccess)).toBeLessThan(
+      order(spaceRepo.deleteSpace),
+    );
   });
 
   it('404s an unknown space on restore and permanent delete', async () => {
