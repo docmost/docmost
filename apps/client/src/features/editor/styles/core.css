@@ -334,6 +334,11 @@
   padding-right: 0;
 }
 
+/* view tabs sit close under a base page's title */
+.base-page-title .ProseMirror h1 {
+  margin-bottom: 0.25em;
+}
+
 /* Definite height so the inner .tableScrollport scrolls and the sticky table
  * header pins. Flow on print, else it emits a trailing blank page. */
 .base-page-root {

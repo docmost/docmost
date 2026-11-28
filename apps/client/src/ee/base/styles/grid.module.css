@@ -385,6 +385,10 @@
   flex-wrap: wrap;
 }
 
+:global(.base-page-root) .toolbar {
+  margin-bottom: 0;
+}
+
 .toolbarRight {
   margin-left: auto;
   display: flex;
