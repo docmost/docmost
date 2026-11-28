@@ -194,7 +194,15 @@ const CommandList = ({
                     </Text>
                   </div>
 
-                  {disabled && <UpgradeBadge />}
+                  {disabled && (
+                    <UpgradeBadge
+                      label={
+                        item.requiresFeature === Feature.BASE_TIMELINE
+                          ? t("Enterprise")
+                          : undefined
+                      }
+                    />
+                  )}
                 </Group>
               </UnstyledButton>
               </Tooltip>

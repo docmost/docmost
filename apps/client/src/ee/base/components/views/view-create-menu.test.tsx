@@ -168,16 +168,16 @@ describe("ViewCreateMenu", () => {
     );
   });
 
-  it("locks Timeline behind an upgrade and keeps the menu open when it is clicked", () => {
+  it("locks Timeline behind the Enterprise badge and keeps the menu open when it is clicked", () => {
     features.current = ["bases"];
     openMenu(baseWith([title, due]));
 
     const item = timelineItem();
     expect(item.getAttribute("aria-disabled")).toBe("true");
-    expect(within(item).getByText("Upgrade")).toBeTruthy();
+    expect(within(item).getByText("Enterprise")).toBeTruthy();
 
     fireEvent.click(item);
     expect(createView).not.toHaveBeenCalled();
-    expect(menuItems()).toEqual(["Table", "Kanban", "Calendar", "TimelineUpgrade"]);
+    expect(menuItems()).toEqual(["Table", "Kanban", "Calendar", "TimelineEnterprise"]);
   });
 });

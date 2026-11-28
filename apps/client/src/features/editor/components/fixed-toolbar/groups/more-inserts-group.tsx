@@ -199,7 +199,7 @@ export const MoreInsertsGroup: FC<Props> = ({ editor, templateMode }) => {
               aria-disabled={!hasTimeline}
               closeMenuOnClick={hasTimeline}
               style={{ opacity: hasTimeline ? undefined : 0.7 }}
-              rightSection={!hasTimeline && <UpgradeBadge />}
+              rightSection={!hasTimeline && <UpgradeBadge label={t("Enterprise")} />}
               onClick={() => {
                 if (hasTimeline)
                   insertBaseEmbedBlock(editor, { template: "timeline" });
