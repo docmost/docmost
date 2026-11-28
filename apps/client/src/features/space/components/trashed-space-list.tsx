@@ -71,7 +71,7 @@ export default function TrashedSpaceList({
         <Table highlightOnHover verticalSpacing="sm" layout="fixed">
           <Table.Thead>
             <Table.Tr>
-              <Table.Th>{t("Space")}</Table.Th>
+              <Table.Th w="40%">{t("Space")}</Table.Th>
               <Table.Th style={{ whiteSpace: "nowrap" }}>
                 {t("Deleted by")}
               </Table.Th>
@@ -117,7 +117,7 @@ export default function TrashedSpaceList({
                         name={space.name}
                       />
                       <div style={{ minWidth: 0, overflow: "hidden" }}>
-                        <Group gap="xs" wrap="nowrap">
+                        <Group gap="xs" wrap="wrap" style={{ rowGap: 2 }}>
                           <AutoTooltipText fz="sm" fw={500} lineClamp={1}>
                             {space.name}
                           </AutoTooltipText>

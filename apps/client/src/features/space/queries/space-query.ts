@@ -201,11 +201,14 @@ export function useUpdateSpaceMutation() {
   });
 }
 
+export const DELETE_SPACE_MUTATION_KEY = ["delete-space"];
+
 export function useDeleteSpaceMutation() {
   const queryClient = useQueryClient();
   const { t } = useTranslation();
 
   return useMutation({
+    mutationKey: DELETE_SPACE_MUTATION_KEY,
     mutationFn: (data: Partial<ISpace>) => deleteSpace(data.id),
     onSuccess: (data, variables) => {
       notifications.show({ message: t("Space moved to trash") });

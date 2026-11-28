@@ -22,6 +22,7 @@ import { ISpace } from "../space/types/space.types";
 import {
   applySpaceArchiveChange,
   applySpaceRemoval,
+  DELETE_SPACE_MUTATION_KEY,
 } from "../space/queries/space-query";
 import { IComment } from "@/features/comment/types/comment.types";
 
@@ -181,8 +182,20 @@ export const useQuerySubscription = () => {
           const slug = queryClient
             .getQueriesData<ISpace>({ queryKey: ["space"] })
             .find(([, cached]) => cached?.id === data.spaceId)?.[1]?.slug;
+          // this tab's own delete navigates and shows its toast itself
+          const deletingHere =
+            queryClient.isMutating({
+              mutationKey: DELETE_SPACE_MUTATION_KEY,
+              predicate: (mutation) =>
+                (mutation.state.variables as Partial<ISpace>)?.id ===
+                data.spaceId,
+            }) > 0;
           applySpaceRemoval(queryClient, data.spaceId);
-          if (slug && isInsideSpace(window.location.pathname, slug)) {
+          if (
+            !deletingHere &&
+            slug &&
+            isInsideSpace(window.location.pathname, slug)
+          ) {
             navigateRef.current(APP_ROUTE.HOME);
             notifications.show({
               message: tRef.current("This space was deleted"),
