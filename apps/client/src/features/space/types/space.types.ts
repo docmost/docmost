@@ -25,6 +25,8 @@ export interface ISpaceSettings {
 
 export type SpaceListStatus = "active" | "archived" | "all";
 
+export type SpaceListView = SpaceListStatus | "trash";
+
 export type ISpaceHomePage = {
   id: string;
   slugId: string;
@@ -46,6 +48,9 @@ export interface ISpace {
   archivedAt?: Date | null;
   archivedById?: string | null;
   archivedBy?: { id: string; name: string; avatarUrl: string } | null;
+  deletedAt?: Date | null;
+  deletedBy?: { id: string; name: string; avatarUrl: string } | null;
+  permissions?: { canRestore: boolean; canPermanentlyDelete: boolean };
   memberCount?: number;
   isPublished?: boolean;
   spaceId?: string;

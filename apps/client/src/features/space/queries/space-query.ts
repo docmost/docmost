@@ -26,6 +26,8 @@ import {
   deleteSpace,
   archiveSpace,
   unarchiveSpace,
+  getTrashedSpaces,
+  restoreSpace,
 } from "@/features/space/services/space-service.ts";
 import { notifications } from "@mantine/notifications";
 import { IPagination, QueryParams } from "@/lib/types.ts";
@@ -48,8 +50,9 @@ const spacesQuery = (params?: QueryParams) =>
 
 export function useGetSpacesQuery(
   params?: QueryParams,
+  enabled = true,
 ): UseQueryResult<IPagination<ISpace>, Error> {
-  return useQuery(spacesQuery(params));
+  return useQuery({ ...spacesQuery(params), enabled });
 }
 
 export const SPACES_PAGE_SIZE = 30;
@@ -59,6 +62,19 @@ export function prefetchSpacesPage() {
   void queryClient.prefetchQuery(
     spacesQuery({ limit: SPACES_PAGE_SIZE, query: "", status: "active" }),
   );
+}
+
+export function useTrashedSpacesQuery(
+  params: QueryParams,
+  enabled: boolean,
+): UseQueryResult<IPagination<ISpace>, Error> {
+  return useQuery({
+    queryKey: ["trashed-spaces", params],
+    queryFn: () => getTrashedSpaces(params),
+    placeholderData: keepPreviousData,
+    refetchOnMount: true,
+    enabled,
+  });
 }
 
 export function useHasArchivedSpaces(enabled: boolean): boolean {
@@ -231,6 +247,45 @@ export function useDeleteSpaceMutation() {
       queryClient.invalidateQueries({
         predicate: (item) => ["spaces"].includes(item.queryKey[0] as string),
       });
+    },
+    onError: (error) => {
+      notifications.show({
+        message: getApiErrorMessage(error, t("Something went wrong")),
+        color: "red",
+      });
+    },
+  });
+}
+
+export function useRestoreSpaceMutation() {
+  const queryClient = useQueryClient();
+  const { t } = useTranslation();
+
+  return useMutation<ISpace, Error, string>({
+    mutationFn: restoreSpace,
+    onSuccess: () => {
+      notifications.show({ message: t("Space restored") });
+      queryClient.invalidateQueries({ queryKey: ["trashed-spaces"] });
+      queryClient.invalidateQueries({ queryKey: ["spaces"] });
+    },
+    onError: (error) => {
+      notifications.show({
+        message: getApiErrorMessage(error, t("Something went wrong")),
+        color: "red",
+      });
+    },
+  });
+}
+
+export function usePermanentlyDeleteSpaceMutation() {
+  const queryClient = useQueryClient();
+  const { t } = useTranslation();
+
+  return useMutation<void, Error, string>({
+    mutationFn: (spaceId) => deleteSpace(spaceId, { permanentlyDelete: true }),
+    onSuccess: () => {
+      notifications.show({ message: t("Space deleted successfully") });
+      queryClient.invalidateQueries({ queryKey: ["trashed-spaces"] });
     },
     onError: (error) => {
       notifications.show({

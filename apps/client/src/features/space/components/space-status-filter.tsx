@@ -1,15 +1,17 @@
 import { Select } from "@mantine/core";
 import { useTranslation } from "react-i18next";
-import { SpaceListStatus } from "@/features/space/types/space.types.ts";
+import { SpaceListView } from "@/features/space/types/space.types.ts";
 
 interface SpaceStatusFilterProps {
-  status: SpaceListStatus;
-  onChange: (status: SpaceListStatus) => void;
+  status: SpaceListView;
+  onChange: (status: SpaceListView) => void;
+  showTrash?: boolean;
 }
 
 export default function SpaceStatusFilter({
   status,
   onChange,
+  showTrash,
 }: SpaceStatusFilterProps) {
   const { t } = useTranslation();
 
@@ -22,10 +24,11 @@ export default function SpaceStatusFilter({
         { value: "active", label: t("Active spaces") },
         { value: "archived", label: t("Archived spaces") },
         { value: "all", label: t("All spaces") },
+        ...(showTrash ? [{ value: "trash", label: t("Trash") }] : []),
       ]}
       value={status}
       onChange={(value) => {
-        if (value && value !== status) onChange(value as SpaceListStatus);
+        if (value && value !== status) onChange(value as SpaceListView);
       }}
       allowDeselect={false}
       checkIconPosition="right"
