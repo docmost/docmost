@@ -509,6 +509,7 @@ function BaseViewContent({
       {embedded ? <BaseEmbedTitle pageId={pageId} /> : null}
       {timelineLocked && (
         <UpgradeAlert
+          compact
           message={t("Timeline is available in the Docmost Enterprise edition.")}
           mb="xs"
         />
