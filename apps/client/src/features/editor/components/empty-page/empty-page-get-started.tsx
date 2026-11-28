@@ -6,6 +6,7 @@ import {
   IconTable,
   IconLayoutKanban,
   IconCalendar,
+  IconTimeline,
   IconForms,
   IconTemplate,
 } from "@tabler/icons-react";
@@ -46,6 +47,7 @@ export function EmptyPageGetStarted({
   const titleEditor = useAtomValue(titleEditorAtom);
   const isSynced = useAtomValue(yjsSyncedAtom);
   const hasBases = useHasFeature(Feature.BASES);
+  const hasTimeline = useHasFeature(Feature.BASE_TIMELINE);
   const hasTemplates = useHasFeature(Feature.TEMPLATES);
   const convertMutation = useConvertPageToBaseMutation();
   const [
@@ -135,6 +137,19 @@ export function EmptyPageGetStarted({
               convertMutation.mutate({ pageId, template: "calendar" }),
             disabled: convertMutation.isPending,
           },
+          ...(hasTimeline
+            ? [
+                {
+                  key: "timeline",
+                  label: t("Timeline"),
+                  icon: IconTimeline,
+                  color: "teal",
+                  onClick: () =>
+                    convertMutation.mutate({ pageId, template: "timeline" }),
+                  disabled: convertMutation.isPending,
+                },
+              ]
+            : []),
           ...(isBetaBaseForms()
             ? [
                 {

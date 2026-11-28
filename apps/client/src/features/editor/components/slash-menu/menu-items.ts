@@ -27,6 +27,7 @@ import {
   IconPageBreak,
   IconCalendar,
   IconCalendarMonth,
+  IconTimeline,
   IconClock,
   IconClockHour3,
   IconAppWindow,
@@ -74,6 +75,7 @@ import { notifications } from "@mantine/notifications";
 import { isIntegrationInstalled } from "@/features/integration/utils/installed-integrations";
 import { requestMicrosoftPicker } from "@/features/microsoft/atoms/microsoft-atoms";
 import { isCloud } from "@/lib/config";
+import { Feature } from "@/ee/features";
 
 const CommandGroups: SlashMenuGroupedItemsType = {
   basic: [
@@ -429,6 +431,17 @@ const CommandGroups: SlashMenuGroupedItemsType = {
       requiresBases: true,
       command: ({ editor, range }: CommandProps) => {
         insertBaseEmbedBlock(editor, { range, template: "calendar" });
+      },
+    },
+    {
+      title: "Timeline",
+      description: "Insert a timeline on this page",
+      searchTerms: ["timeline", "gantt", "roadmap", "schedule", "database"],
+      icon: IconTimeline,
+      requiresFeature: Feature.BASE_TIMELINE,
+      requiresBases: true,
+      command: ({ editor, range }: CommandProps) => {
+        insertBaseEmbedBlock(editor, { range, template: "timeline" });
       },
     },
     {
