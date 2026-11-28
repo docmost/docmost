@@ -27,6 +27,7 @@ const paidFeatures: { name: string; enterpriseOnly?: boolean }[] = [
   { name: "SharePoint & Azure DevOps Integrations", enterpriseOnly: true },
   { name: "Read Confirmation*", enterpriseOnly: true },
   { name: "Advanced Confluence Migration", enterpriseOnly: true },
+  { name: "Timeline View", enterpriseOnly: true },
 ];
 
 export default function OssDetails() {

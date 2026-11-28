@@ -58,6 +58,7 @@ import { CalendarErrorFallback } from "@/ee/base/components/calendar/calendar-er
 import { CalendarFrame } from "@/ee/base/components/calendar/calendar-frame";
 import { CalendarSkeleton } from "@/ee/base/components/calendar/calendar-skeleton";
 import type { CalendarEventDisplay } from "@/ee/base/components/calendar/calendar-event";
+import frameClasses from "@/ee/base/styles/calendar-frame.module.css";
 
 type BaseCalendarProps = {
   base: IBase;
@@ -367,32 +368,34 @@ export function BaseCalendar({ base, view, pageId, embedded, viewFilter }: BaseC
           />
         )}
       >
-        {windowLayout === "mobile" ? (
-          <CalendarMobileMonth
-            {...viewProps}
-            calendarWindow={calendarWindow}
-            onDateSelect={setDate}
-          />
-        ) : windowLayout === "week" ? (
-          <CalendarWeek
-            key={kind}
-            {...viewProps}
-            {...interactionProps}
-            kind={kind}
-            height={surfaceHeight}
-            showWeekends={showWeekends}
-          />
-        ) : (
-          <CalendarMonth
-            {...viewProps}
-            {...interactionProps}
-            kind={kind}
-            calendarWindow={calendarWindow}
-            height={surfaceHeight}
-            showWeekends={showWeekends}
-            overlaysDisabled={!!openRowId}
-          />
-        )}
+        <div className={frameClasses.grid}>
+          {windowLayout === "mobile" ? (
+            <CalendarMobileMonth
+              {...viewProps}
+              calendarWindow={calendarWindow}
+              onDateSelect={setDate}
+            />
+          ) : windowLayout === "week" ? (
+            <CalendarWeek
+              key={kind}
+              {...viewProps}
+              {...interactionProps}
+              kind={kind}
+              height={surfaceHeight}
+              showWeekends={showWeekends}
+            />
+          ) : (
+            <CalendarMonth
+              {...viewProps}
+              {...interactionProps}
+              kind={kind}
+              calendarWindow={calendarWindow}
+              height={surfaceHeight}
+              showWeekends={showWeekends}
+              overlaysDisabled={!!openRowId}
+            />
+          )}
+        </div>
       </ErrorBoundary>
     );
   }

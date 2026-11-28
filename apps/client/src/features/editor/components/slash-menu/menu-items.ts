@@ -55,6 +55,7 @@ import IconMermaid from "@/components/icons/icon-mermaid";
 import IconDrawio from "@/components/icons/icon-drawio";
 import { IconColumns4 } from "@/components/icons/icon-columns-4";
 import { IconColumns5 } from "@/components/icons/icon-columns-5";
+import { IconChartGantt } from "@/components/icons/icon-chart-gantt";
 import i18n from "@/i18n.ts";
 import { isBetaBaseForms } from "@/lib/config.ts";
 import {
@@ -74,6 +75,7 @@ import { notifications } from "@mantine/notifications";
 import { isIntegrationInstalled } from "@/features/integration/utils/installed-integrations";
 import { requestMicrosoftPicker } from "@/features/microsoft/atoms/microsoft-atoms";
 import { isCloud } from "@/lib/config";
+import { Feature } from "@/ee/features";
 
 const CommandGroups: SlashMenuGroupedItemsType = {
   basic: [
@@ -429,6 +431,17 @@ const CommandGroups: SlashMenuGroupedItemsType = {
       requiresBases: true,
       command: ({ editor, range }: CommandProps) => {
         insertBaseEmbedBlock(editor, { range, template: "calendar" });
+      },
+    },
+    {
+      title: "Timeline",
+      description: "Insert a timeline on this page",
+      searchTerms: ["timeline", "gantt", "roadmap", "schedule", "database"],
+      icon: IconChartGantt,
+      requiresFeature: Feature.BASE_TIMELINE,
+      requiresBases: true,
+      command: ({ editor, range }: CommandProps) => {
+        insertBaseEmbedBlock(editor, { range, template: "timeline" });
       },
     },
     {
