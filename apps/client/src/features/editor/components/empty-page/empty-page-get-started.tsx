@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useState } from "react";
-import { Button, Menu } from "@mantine/core";
+import { Button, Menu, Tooltip } from "@mantine/core";
 import { useDisclosure } from "@mantine/hooks";
 import { notifications } from "@mantine/notifications";
 import {
@@ -23,6 +23,8 @@ import {
   yjsSyncedAtom,
 } from "@/features/editor/atoms/editor-atoms";
 import { useHasFeature } from "@/ee/hooks/use-feature";
+import { useUpgradeLabel } from "@/ee/hooks/use-upgrade-label";
+import { UpgradeBadge } from "@/ee/components/upgrade-badge";
 import { Feature } from "@/ee/features";
 import { ITemplate, type TemplateVariableValues } from "@/ee/template/types/template.types";
 import { applyTemplate } from "@/ee/template/services/template-service.ts";
@@ -52,6 +54,7 @@ export function EmptyPageGetStarted({
   const hasBases = useHasFeature(Feature.BASES);
   const hasTimeline = useHasFeature(Feature.BASE_TIMELINE);
   const hasTemplates = useHasFeature(Feature.TEMPLATES);
+  const upgradeLabel = useUpgradeLabel();
   const convertMutation = useConvertPageToBaseMutation();
   const [
     templatePickerOpened,
@@ -117,13 +120,19 @@ export function EmptyPageGetStarted({
     icon: TablerIcon;
     color: string;
     template?: BaseTemplate;
+    locked?: boolean;
   }[] = [
     { key: "table", label: t("Table"), icon: IconTable, color: "blue" },
     { key: "kanban", label: t("Kanban"), icon: IconLayoutKanban, color: "violet", template: "kanban" },
     { key: "calendar", label: t("Calendar"), icon: IconCalendar, color: "orange", template: "calendar" },
-    ...(hasTimeline
-      ? [{ key: "timeline", label: t("Timeline"), icon: IconTimeline, color: "teal", template: "timeline" as const }]
-      : []),
+    {
+      key: "timeline",
+      label: t("Timeline"),
+      icon: IconTimeline,
+      color: "teal",
+      template: "timeline",
+      locked: !hasTimeline,
+    },
     ...(isBetaBaseForms()
       ? [{ key: "form", label: t("Form"), icon: IconForms, color: "green", template: "form" as const }]
       : []),
@@ -156,17 +165,28 @@ export function EmptyPageGetStarted({
                 </Menu.Target>
                 <Menu.Dropdown>
                   {baseItems.map((item) => (
-                    <Menu.Item
+                    <Tooltip
                       key={item.key}
-                      leftSection={
-                        <item.icon size={18} color={`var(--mantine-color-${item.color}-6)`} />
-                      }
-                      onClick={() =>
-                        convertMutation.mutate({ pageId, template: item.template })
-                      }
+                      label={upgradeLabel}
+                      disabled={!item.locked}
+                      position="right"
                     >
-                      {item.label}
-                    </Menu.Item>
+                      <Menu.Item
+                        leftSection={
+                          <item.icon size={18} color={`var(--mantine-color-${item.color}-6)`} />
+                        }
+                        rightSection={item.locked && <UpgradeBadge />}
+                        aria-disabled={item.locked}
+                        closeMenuOnClick={!item.locked}
+                        style={{ opacity: item.locked ? 0.7 : undefined }}
+                        onClick={() => {
+                          if (!item.locked)
+                            convertMutation.mutate({ pageId, template: item.template });
+                        }}
+                      >
+                        {item.label}
+                      </Menu.Item>
+                    </Tooltip>
                   ))}
                 </Menu.Dropdown>
               </Menu>
