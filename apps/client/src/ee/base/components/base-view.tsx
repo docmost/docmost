@@ -66,6 +66,8 @@ type BaseViewProps = {
    *  embedded ANDs that with the host editor's editability. */
   editable?: boolean;
   titleSlot?: React.ReactNode;
+  /** Static stand-in while the base loads, so the live titleSlot mounts only once. */
+  loadingTitleSlot?: React.ReactNode;
 };
 
 const CsvImportModal = lazy(
@@ -76,7 +78,8 @@ export function BasePageView({
   page,
   editable,
   titleSlot,
-}: Pick<BaseViewProps, "editable" | "titleSlot"> & { page: IPage }) {
+  loadingTitleSlot,
+}: Pick<BaseViewProps, "editable" | "titleSlot" | "loadingTitleSlot"> & { page: IPage }) {
   if (page.deletedAt) {
     return (
       <>
@@ -86,7 +89,14 @@ export function BasePageView({
     );
   }
 
-  return <BaseView pageId={page.id} editable={editable} titleSlot={titleSlot} />;
+  return (
+    <BaseView
+      pageId={page.id}
+      editable={editable}
+      titleSlot={titleSlot}
+      loadingTitleSlot={loadingTitleSlot}
+    />
+  );
 }
 
 export function BaseView(props: BaseViewProps) {
@@ -114,7 +124,13 @@ function BaseCsvImport({ pageId }: { pageId: string }) {
   );
 }
 
-function BaseViewContent({ pageId, embedded, editable = true, titleSlot }: BaseViewProps) {
+function BaseViewContent({
+  pageId,
+  embedded,
+  editable = true,
+  titleSlot,
+  loadingTitleSlot,
+}: BaseViewProps) {
   const { t } = useTranslation();
   // Subscribe so other clients' edits, schema changes, and async-job completions reconcile into cache.
   useBaseSocket(pageId);
@@ -438,7 +454,13 @@ function BaseViewContent({ pageId, embedded, editable = true, titleSlot }: BaseV
   );
 
   if (baseLoading || (loadsRows && rowsLoading && !isTimeline)) {
-    return <BaseTableSkeleton />;
+    if (embedded) return <BaseTableSkeleton />;
+    return (
+      <div className={kanbanClasses.standalone}>
+        <div className={kanbanClasses.bandWrap}>{loadingTitleSlot}</div>
+        <BaseTableSkeleton />
+      </div>
+    );
   }
   if (baseError) {
     return (

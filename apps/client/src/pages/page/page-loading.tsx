@@ -1,5 +1,6 @@
 import { Button, Container, Skeleton } from "@mantine/core";
 import { IconFileOff } from "@tabler/icons-react";
+import clsx from "clsx";
 import { useAtomValue } from "jotai";
 import { useLayoutEffect, useMemo, useRef } from "react";
 import { useTranslation } from "react-i18next";
@@ -124,6 +125,15 @@ export function PageLoading({ page }: { page?: IPage }) {
   return <PageLoadingContent {...layout} />;
 }
 
+export function BaseLoadingTitle({ title }: { title: string | null | undefined }) {
+  const { t } = useTranslation();
+  return (
+    <h1 className={clsx(classes.loadingTitle, classes.loadingBaseTitle)} dir="auto">
+      {getPageTitle(title, true, t)}
+    </h1>
+  );
+}
+
 export function PageLoadingContent({
   preview,
   fullWidth,
@@ -131,6 +141,24 @@ export function PageLoadingContent({
   hasCover,
 }: ReturnType<typeof usePageLayout>) {
   const { t } = useTranslation();
+
+  if (preview?.isBase) {
+    return (
+      <div className={classes.loadingBase} aria-busy="true">
+        <BaseLoadingTitle title={preview.title} />
+        <div className={classes.loadingBaseToolbar} aria-hidden>
+          <Skeleton height={22} width={44} radius="sm" animate={false} />
+          <Skeleton height={22} width={64} radius="sm" animate={false} />
+          <Skeleton height={22} width={48} radius="sm" animate={false} />
+        </div>
+        <div role="status" aria-label={t("Loading…")} className={classes.loadingBaseRows}>
+          <Skeleton height={12} width="88%" animate={false} />
+          <Skeleton height={12} width="72%" animate={false} />
+          <Skeleton height={12} width="80%" animate={false} />
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div>

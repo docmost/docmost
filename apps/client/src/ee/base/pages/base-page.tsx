@@ -29,6 +29,12 @@ export default function BasePage() {
     return <EmptyState icon={IconTable} title={t("Failed to load base")} />;
   }
 
+  const title = (
+    <Title order={3} mb="xs">
+      {page.icon ? `${page.icon} ` : ""}{getPageTitle(page.title, true, t)}
+    </Title>
+  );
+
   return (
     <Container
       fluid
@@ -42,11 +48,8 @@ export default function BasePage() {
       <BasePageView
         page={page}
         editable={hasBases && (page.permissions?.canEdit ?? false)}
-        titleSlot={
-          <Title order={3} mb="xs">
-            {page.icon ? `${page.icon} ` : ""}{getPageTitle(page.title, true, t)}
-          </Title>
-        }
+        titleSlot={title}
+        loadingTitleSlot={title}
       />
     </Container>
   );

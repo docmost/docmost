@@ -12,6 +12,11 @@
   margin-bottom: var(--mantine-spacing-xs);
 }
 
+/* matches the full-page toolbar in grid.module.css */
+:global(.base-page-root) .toolbar {
+  margin-bottom: 0;
+}
+
 .toolbarTabs {
   display: flex;
   gap: 6px;

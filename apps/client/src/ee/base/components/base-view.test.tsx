@@ -1,6 +1,7 @@
 import { MantineProvider } from "@mantine/core";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { useEffect } from "react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { IBase, IBaseRow, IBaseView } from "@/ee/base/types/base.types";
@@ -14,7 +15,11 @@ vi.hoisted(() => {
 });
 const features = vi.hoisted(() => ({ current: [] as string[] }));
 const cloud = vi.hoisted(() => ({ current: false }));
-const fixture = vi.hoisted(() => ({ base: undefined as unknown, rows: undefined as unknown }));
+const fixture = vi.hoisted(() => ({
+  base: undefined as unknown,
+  baseLoading: false,
+  rows: undefined as unknown,
+}));
 
 vi.mock("@/main.tsx", async () => ({
   queryClient: new (await import("@tanstack/react-query")).QueryClient(),
@@ -36,7 +41,11 @@ vi.mock("@/lib/config", async (importOriginal) => ({
 }));
 vi.mock("@/ee/base/hooks/use-base-socket", () => ({ useBaseSocket: () => {} }));
 vi.mock("@/ee/base/queries/base-query", () => ({
-  useBaseQuery: () => ({ data: fixture.base, isLoading: false, error: null }),
+  useBaseQuery: () => ({
+    data: fixture.baseLoading ? undefined : fixture.base,
+    isLoading: fixture.baseLoading,
+    error: null,
+  }),
 }));
 vi.mock("@/ee/base/queries/base-row-query", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/ee/base/queries/base-row-query")>()),
@@ -159,6 +168,7 @@ beforeEach(() => {
   features.current = ["bases", "bases:timeline"];
   cloud.current = false;
   fixture.base = baseWith([timelineView(), tableView]);
+  fixture.baseLoading = false;
   queryClient.clear();
   vi.mocked(updateRow).mockReset();
   stubScrollerLayout(1000, 600);
@@ -254,5 +264,41 @@ describe("BaseView timeline licensing", () => {
     expect(document.querySelector('[data-timeline-row="new"]')).not.toBeNull();
     expect(screen.getByRole("button", { name: "Timeline settings" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Table properties" })).toBeTruthy();
+  });
+});
+
+describe("BaseView loading", () => {
+  it("keeps the live title out of the loading skeleton so it mounts once", async () => {
+    let titleMounts = 0;
+    function LiveTitle() {
+      useEffect(() => {
+        titleMounts += 1;
+      }, []);
+      return <h1>Live title</h1>;
+    }
+    const baseView = () => (
+      <QueryClientProvider client={queryClient}>
+        <MantineProvider env="test">
+          <MemoryRouter>
+            <BaseView
+              pageId="base-1"
+              titleSlot={<LiveTitle />}
+              loadingTitleSlot={<h1>Loading title</h1>}
+            />
+          </MemoryRouter>
+        </MantineProvider>
+      </QueryClientProvider>
+    );
+
+    fixture.baseLoading = true;
+    const { rerender } = render(baseView());
+    expect(screen.getByText("Loading title")).toBeTruthy();
+    expect(titleMounts).toBe(0);
+
+    fixture.baseLoading = false;
+    rerender(baseView());
+    await screen.findByText("Live title");
+    expect(screen.queryByText("Loading title")).toBeNull();
+    expect(titleMounts).toBe(1);
   });
 });
