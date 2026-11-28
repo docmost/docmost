@@ -29,6 +29,7 @@ export class SpaceRepo {
     opts?: {
       includeMemberCount?: boolean;
       includeArchivedBy?: boolean;
+      includeDeleted?: boolean;
       withLock?: boolean;
       trx?: KyselyTransaction;
     },
@@ -41,6 +42,9 @@ export class SpaceRepo {
       .$if(opts?.includeMemberCount, (qb) => qb.select(this.withMemberCount))
       .$if(opts?.includeArchivedBy, (qb) => qb.select(this.withArchivedBy))
       .select((eb) => this.withIsPublished(eb))
+      .$if(!opts?.includeDeleted, (qb) =>
+        qb.where('spaces.deletedAt', 'is', null),
+      )
       .where('workspaceId', '=', workspaceId);
 
     if (isValidUUID(spaceId)) {
@@ -59,13 +63,16 @@ export class SpaceRepo {
   async findBySlug(
     slug: string,
     workspaceId: string,
-    opts?: { includeMemberCount: boolean },
+    opts?: { includeMemberCount?: boolean; includeDeleted?: boolean },
   ): Promise<Space> {
     return await this.db
       .selectFrom('spaces')
       .selectAll('spaces')
       .$if(opts?.includeMemberCount, (qb) => qb.select(this.withMemberCount))
       .select((eb) => this.withIsPublished(eb))
+      .$if(!opts?.includeDeleted, (qb) =>
+        qb.where('spaces.deletedAt', 'is', null),
+      )
       .where(sql`LOWER(slug)`, '=', sql`LOWER(${slug})`)
       .where('workspaceId', '=', workspaceId)
       .executeTakeFirst();
@@ -81,6 +88,7 @@ export class SpaceRepo {
       ])
       .where('spaces.id', '=', spaceId)
       .where('spaces.workspaceId', '=', workspaceId)
+      .where('spaces.deletedAt', 'is', null)
       .executeTakeFirst();
   }
 

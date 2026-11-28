@@ -152,3 +152,27 @@ describe('SpaceMemberRepo getSharedSpacesPaginated', () => {
     expect(boundAfter(query, '"user_id" = ')).toEqual(['target-1', 'target-1']);
   });
 });
+
+describe('SpaceMemberRepo trashed spaces', () => {
+  let repo: SpaceMemberRepo;
+  let queries: CompiledQuery[];
+
+  beforeEach(() => {
+    ({ repo, queries } = buildRepo());
+  });
+
+  it('drops trashed spaces from both membership branches, always', () => {
+    const { sql } = repo.getUserSpaceIdsQuery('user-1').compile();
+    expect(countOf(sql, '"spaces"."deleted_at" is null')).toBe(2);
+  });
+
+  it('finds no role in a trashed space', async () => {
+    await repo.getUserSpaceRoles('user-1', 'space-1', { skipCache: true });
+    expect(countOf(queries[queries.length - 1].sql, '"spaces"."deleted_at" is null')).toBe(2);
+  });
+
+  it('gives nobody access to a trashed space', async () => {
+    await repo.getUserIdsWithSpaceAccess(['user-1'], 'space-1');
+    expect(queries[queries.length - 1].sql).toContain('"spaces"."deleted_at" is null');
+  });
+});
