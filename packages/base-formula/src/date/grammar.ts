@@ -38,6 +38,8 @@ export function utcMs(
   second = 0,
   millisecond = 0,
 ): number {
+  // Date.UTC reads years 0 to 99 as 1900 to 1999.
+  if (year >= 100) return Date.UTC(year, month - 1, day, hour, minute, second, millisecond);
   const d = new Date(0);
   d.setUTCFullYear(year, month - 1, day);
   d.setUTCHours(hour, minute, second, millisecond);
@@ -49,9 +51,14 @@ export function lastDayOfMonth(year: number, month: number): number {
 }
 
 function isRealDay(year: number, month: number, day: number): boolean {
-  return (
-    month >= 1 && month <= 12 && day >= 1 && day <= lastDayOfMonth(year, month)
-  );
+  if (month < 1 || month > 12 || day < 1) return false;
+  let days = 31;
+  if (month === 2) {
+    days = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0) ? 29 : 28;
+  } else if (month === 4 || month === 6 || month === 9 || month === 11) {
+    days = 30;
+  }
+  return day <= days;
 }
 
 export function readYmd(s: string): {
@@ -150,7 +157,16 @@ export function toCanonicalInstant(s: string): string | null {
 }
 
 export function isCanonicalInstant(s: string): boolean {
-  return typeof s === 'string' && toCanonicalInstant(s) === s;
+  // Same answer as toCanonicalInstant(s) === s.
+  const m = typeof s === 'string' ? EXACT_INSTANT.exec(s) : null;
+  return (
+    m !== null &&
+    Number(m[1]) >= 1 &&
+    isRealDay(Number(m[1]), Number(m[2]), Number(m[3])) &&
+    Number(m[4]) <= 23 &&
+    Number(m[5]) <= 59 &&
+    Number(m[6]) <= 59
+  );
 }
 
 export function partKind(s: string): DateKind | null {
