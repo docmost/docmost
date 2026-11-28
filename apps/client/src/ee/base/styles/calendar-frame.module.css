@@ -27,6 +27,16 @@
 
 .calendarEmbed .surface {
   height: 640px;
+  margin-left: calc(-1 * var(--embed-extend-l, 0px));
+  margin-right: calc(-1 * var(--embed-extend-r, 0px));
+  padding-left: var(--embed-grid-pad-left, 0px);
+  padding-right: var(--embed-grid-pad-right, 0px);
+}
+
+/* Like the table: starts on the page line, reaches the right edge, pans into the left gutter. */
+.calendarEmbed .grid,
+.calendarEmbed .skeleton {
+  width: calc(100% + var(--embed-extend-r, 0px));
 }
 
 .header {
