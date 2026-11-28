@@ -1,4 +1,4 @@
-const PRESS_TARGETS = "[data-timeline-bar], [data-timeline-creatable]";
+const PRESS_TARGETS = "[data-timeline-bar], [data-timeline-creatable], [data-timeline-resize]";
 
 export function isTimelinePress(event: Event): boolean {
   return (

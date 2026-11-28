@@ -89,6 +89,11 @@ import {
   restorePointerCapture,
   stubPointerEvents,
 } from "./pointer-test-utils";
+import {
+  restoreScrollerLayout,
+  setScrollerWidth,
+  stubScrollerLayout,
+} from "./scroller-layout-test-utils";
 
 const TODAY = ymdToDay("2026-11-28");
 const SCROLLER_WIDTH = 1000;
@@ -136,40 +141,6 @@ const launch = row("r1", {
   status: "doing",
 });
 const someday = row("r2", { title: "Someday" });
-
-const layoutProps = ["clientWidth", "clientHeight", "offsetWidth", "offsetHeight"] as const;
-const layoutSizes: Record<(typeof layoutProps)[number], number> = {
-  clientWidth: SCROLLER_WIDTH,
-  offsetWidth: SCROLLER_WIDTH,
-  clientHeight: SCROLLER_HEIGHT,
-  offsetHeight: SCROLLER_HEIGHT,
-};
-
-function setScrollerWidth(width: number) {
-  layoutSizes.clientWidth = width;
-  layoutSizes.offsetWidth = width;
-}
-const originalLayout = new Map<string, PropertyDescriptor | undefined>();
-
-function stubScrollerLayout() {
-  for (const prop of layoutProps) {
-    originalLayout.set(prop, Object.getOwnPropertyDescriptor(HTMLElement.prototype, prop));
-    Object.defineProperty(HTMLElement.prototype, prop, {
-      configurable: true,
-      get(this: HTMLElement) {
-        return this.hasAttribute("data-timeline-scroller") ? layoutSizes[prop] : 0;
-      },
-    });
-  }
-}
-
-function restoreScrollerLayout() {
-  for (const [prop, descriptor] of originalLayout) {
-    if (descriptor) Object.defineProperty(HTMLElement.prototype, prop, descriptor);
-    else delete (HTMLElement.prototype as unknown as Record<string, unknown>)[prop];
-  }
-  originalLayout.clear();
-}
 
 const scrollTo = vi.fn(function (this: HTMLElement, options: ScrollToOptions) {
   if (options.left !== undefined) this.scrollLeft = options.left;
@@ -297,10 +268,9 @@ beforeEach(() => {
   scrollTo.mockClear();
   cardFieldRenders.count = 0;
   getDefaultStore().set(timelineLocalSettingsAtomFamily("v1"), {});
-  setScrollerWidth(SCROLLER_WIDTH);
   frames = [];
   viewer.current = { timeZone: "UTC", weekStart: 1, today: "2026-11-28" };
-  stubScrollerLayout();
+  stubScrollerLayout(SCROLLER_WIDTH, SCROLLER_HEIGHT);
   Object.defineProperty(HTMLElement.prototype, "scrollTo", { configurable: true, value: scrollTo });
   vi.stubGlobal("requestAnimationFrame", (frame: FrameRequestCallback) => frames.push(frame));
   vi.stubGlobal("cancelAnimationFrame", vi.fn());
@@ -830,5 +800,89 @@ describe("BaseTimeline interactions", () => {
     renderTimeline({ view: timelineView({ zoom: "quarter" }), rows: [launch, short] });
     expect(handlesOf("r1")).toEqual(["start", "end"]);
     expect(handlesOf("r3")).toEqual([]);
+  });
+});
+
+describe("BaseTimeline table panel", () => {
+  const resizer = () => document.querySelector<HTMLElement>("[data-timeline-resize]")!;
+  const tableWidth = () => canvasVar("--timeline-table-width");
+
+  it("resizes the table by its edge and saves the width once for editors", () => {
+    renderTimeline();
+    press(resizer(), 400);
+    movePointer(resizer(), 450);
+    movePointer(resizer(), 470.6);
+    expect(tableWidth()).toBe("470.6px");
+    expect(document.body.style.cursor).toBe("col-resize");
+    expect(updateTimelineConfig).not.toHaveBeenCalled();
+
+    releasePointer(resizer(), 470.6);
+    expect(updateTimelineConfig).toHaveBeenCalledTimes(1);
+    expect(updateTimelineConfig).toHaveBeenCalledWith({ tableWidth: 471 });
+    expect(tableWidth()).toBe("471px");
+    expect(document.body.style.cursor).toBe("");
+  });
+
+  it("keeps the table between its minimum and 60% of the timeline", () => {
+    renderTimeline();
+    press(resizer(), 400);
+    movePointer(resizer(), 1400);
+    expect(tableWidth()).toBe("600px");
+    movePointer(resizer(), -400);
+    expect(tableWidth()).toBe("180px");
+
+    movePointer(resizer(), 1400);
+    releasePointer(resizer(), 1400);
+    expect(updateTimelineConfig).toHaveBeenCalledWith({ tableWidth: 600 });
+  });
+
+  it("keeps a viewer's table width local", () => {
+    renderTimeline({ editable: false });
+    dragPointer(resizer(), 400, 470);
+    expect(updateTimelineConfig).not.toHaveBeenCalled();
+    expect(tableWidth()).toBe("470px");
+    cleanup();
+
+    renderTimeline({ editable: false });
+    expect(tableWidth()).toBe("470px");
+  });
+
+  it("saves nothing for a press without a drag or a cancelled drag", () => {
+    renderTimeline();
+    dragPointer(resizer(), 400, 400);
+    press(resizer(), 400);
+    movePointer(resizer(), 470);
+    fireEvent.pointerCancel(resizer(), pointer(470));
+
+    expect(tableWidth()).toBe("400px");
+    expect(updateTimelineConfig).not.toHaveBeenCalled();
+    expect(document.body.style.cursor).toBe("");
+  });
+
+  it("puts the cursor back when the timeline goes away mid-resize", () => {
+    renderTimeline();
+    press(resizer(), 400);
+    movePointer(resizer(), 470);
+    cleanup();
+    expect(document.body.style.cursor).toBe("");
+  });
+
+  it("offers no resize edge while the table is hidden", () => {
+    renderTimeline({ view: timelineView({ showTable: false }) });
+    expect(document.querySelector("[data-timeline-resize]")).toBeNull();
+  });
+
+  it("lets editors choose the table's columns", () => {
+    renderTimeline();
+    fireEvent.click(screen.getByRole("button", { name: "Table properties" }));
+    expect(screen.getByText("Table properties")).toBeTruthy();
+
+    fireEvent.click(screen.getByText("Owner"));
+    expect(updateTimelineConfig).toHaveBeenCalledWith({ tablePropertyIds: ["status", "owner"] });
+  });
+
+  it("keeps the column chooser from viewers", () => {
+    renderTimeline({ editable: false });
+    expect(screen.queryByRole("button", { name: "Table properties" })).toBeNull();
   });
 });

@@ -17,8 +17,12 @@ import {
 } from "@/ee/base/components/form/form-definition";
 import { usePageQuery } from "@/features/page/queries/page-query";
 import { isBetaBaseForms } from "@/lib/config.ts";
+import { Feature } from "@/ee/features";
+import { useHasFeature } from "@/ee/hooks/use-feature";
+import { useUpgradeLabel } from "@/ee/hooks/use-upgrade-label";
+import { UpgradeBadge } from "@/ee/components/upgrade-badge";
 
-type Panel = "types" | "groupBy" | "calendarBy";
+type Panel = "types" | "groupBy" | "calendarBy" | "timelineBy";
 
 type ViewCreateMenuProps = {
   base: IBase;
@@ -32,6 +36,8 @@ export function ViewCreateMenu({ base, pageId }: ViewCreateMenuProps) {
   const dropdownRef = useRef<HTMLDivElement>(null);
   const createViewMutation = useCreateViewMutation();
   const editable = useBaseEditable();
+  const hasTimeline = useHasFeature(Feature.BASE_TIMELINE);
+  const upgradeLabel = useUpgradeLabel();
   const { createDateProperty, isCreating } = useCreateCalendarDateProperty(
     pageId,
     base.properties,
@@ -45,6 +51,10 @@ export function ViewCreateMenu({ base, pageId }: ViewCreateMenuProps) {
     (p) => p.type === "select" || p.type === "status",
   );
   const dateProperties = getCalendarDateProperties(base.properties);
+  const soleDateProperty =
+    dateProperties.length === 1 && dateProperties[0].type === "date"
+      ? dateProperties[0]
+      : undefined;
 
   const close = useCallback(() => {
     setOpened(false);
@@ -90,12 +100,34 @@ export function ViewCreateMenu({ base, pageId }: ViewCreateMenuProps) {
   );
 
   const handleCalendarClick = useCallback(() => {
-    if (dateProperties.length === 1 && dateProperties[0].type === "date") {
-      handleCalendarByPick(dateProperties[0].id);
+    if (soleDateProperty) {
+      handleCalendarByPick(soleDateProperty.id);
     } else {
       setPanel("calendarBy");
     }
-  }, [dateProperties, handleCalendarByPick]);
+  }, [soleDateProperty, handleCalendarByPick]);
+
+  const handleTimelineByPick = useCallback(
+    (propertyId: string) => {
+      submitView({
+        name: t("Timeline"),
+        type: "timeline",
+        config: { timeline: { datePropertyId: propertyId } },
+      });
+    },
+    [submitView, t],
+  );
+
+  const handleTimelineClick = useCallback(() => {
+    if (soleDateProperty) {
+      handleTimelineByPick(soleDateProperty.id);
+    } else {
+      setPanel("timelineBy");
+    }
+  }, [soleDateProperty, handleTimelineByPick]);
+
+  const handleDatePropertyPick =
+    panel === "timelineBy" ? handleTimelineByPick : handleCalendarByPick;
 
   const handleCreateForm = useCallback(() => {
     const title = page?.title?.trim().slice(0, 300);
@@ -167,6 +199,17 @@ export function ViewCreateMenu({ base, pageId }: ViewCreateMenuProps) {
             <Menu.Item leftSection={<VIEW_TYPE_ICONS.calendar size={14} />} onClick={handleCalendarClick}>
               {t("Calendar")}
             </Menu.Item>
+            <Tooltip label={upgradeLabel} disabled={hasTimeline} position="right">
+              <Menu.Item
+                leftSection={<VIEW_TYPE_ICONS.timeline size={14} />}
+                rightSection={!hasTimeline && <UpgradeBadge />}
+                aria-disabled={!hasTimeline}
+                style={{ opacity: hasTimeline ? undefined : 0.7 }}
+                onClick={hasTimeline ? handleTimelineClick : undefined}
+              >
+                {t("Timeline")}
+              </Menu.Item>
+            </Tooltip>
             {isBetaBaseForms() && (
               <Menu.Item leftSection={<VIEW_TYPE_ICONS.form size={14} />} onClick={handleCreateForm}>
                 {t("Form")}
@@ -196,10 +239,10 @@ export function ViewCreateMenu({ base, pageId }: ViewCreateMenuProps) {
           </>
         )}
 
-        {panel === "calendarBy" && (
+        {(panel === "calendarBy" || panel === "timelineBy") && (
           <>
             <Menu.Item leftSection={<IconArrowLeft size={14} />} onClick={() => setPanel("types")}>
-              {t("Calendar by")}
+              {panel === "calendarBy" ? t("Calendar by") : t("Timeline by")}
             </Menu.Item>
             <Menu.Divider />
             {dateProperties.map((p) => {
@@ -208,7 +251,7 @@ export function ViewCreateMenu({ base, pageId }: ViewCreateMenuProps) {
                 <Menu.Item
                   key={p.id}
                   leftSection={Icon ? <Icon size={14} /> : undefined}
-                  onClick={() => handleCalendarByPick(p.id)}
+                  onClick={() => handleDatePropertyPick(p.id)}
                 >
                   {p.name}
                 </Menu.Item>
@@ -221,7 +264,7 @@ export function ViewCreateMenu({ base, pageId }: ViewCreateMenuProps) {
                   leftSection={isCreating ? <Loader size={14} /> : <IconPlus size={14} />}
                   disabled={isCreating}
                   onClick={() =>
-                    createDateProperty((property) => handleCalendarByPick(property.id))
+                    createDateProperty((property) => handleDatePropertyPick(property.id))
                   }
                 >
                   {t("Create date property")}

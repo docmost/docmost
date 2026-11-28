@@ -2444,5 +2444,13 @@
   "This timeline has no date property yet.": "This timeline has no date property yet.",
   "Choose a date property to show records on the timeline.": "Choose a date property to show records on the timeline.",
   "Create a date property to show records on the timeline.": "Create a date property to show records on the timeline.",
-  "Timeline by": "Timeline by"
+  "Timeline by": "Timeline by",
+  "Timeline": "Timeline",
+  "Timeline settings": "Timeline settings",
+  "Separate end date": "Separate end date",
+  "Needs another date property": "Needs another date property",
+  "Bar properties": "Bar properties",
+  "Table properties": "Table properties",
+  "Timeline is available in the Docmost Enterprise edition.": "Timeline is available in the Docmost Enterprise edition.",
+  "Timeline is available on the Business plan.": "Timeline is available on the Business plan."
 }

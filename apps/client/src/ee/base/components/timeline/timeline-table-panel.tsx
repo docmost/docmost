@@ -1,22 +1,41 @@
-import { memo } from "react";
+import {
+  memo,
+  PointerEvent as ReactPointerEvent,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import { ActionIcon, Tooltip, UnstyledButton } from "@mantine/core";
-import { IconChevronsLeft, IconChevronsRight } from "@tabler/icons-react";
+import {
+  IconAdjustments,
+  IconChevronsLeft,
+  IconChevronsRight,
+} from "@tabler/icons-react";
 import { useTranslation } from "react-i18next";
-import { IBaseProperty, IBaseRow } from "@/ee/base/types/base.types";
+import { IBase, IBaseProperty, IBaseRow, IBaseView } from "@/ee/base/types/base.types";
 import {
   getDescriptor,
   systemAccessorFor,
 } from "@/ee/base/property-types/property-type.registry";
 import { CardField } from "@/ee/base/components/kanban/card-field/card-field";
+import { TimelineTableProperties } from "@/ee/base/components/timeline/timeline-table-properties";
 import classes from "@/ee/base/styles/timeline.module.css";
 
 type TimelineTableHeaderProps = {
+  base: IBase;
+  view: IBaseView;
+  pageId: string;
+  editable: boolean;
   titleProperty: IBaseProperty | undefined;
   properties: IBaseProperty[];
   onHide: () => void;
 };
 
 export const TimelineTableHeader = memo(function TimelineTableHeader({
+  base,
+  view,
+  pageId,
+  editable,
   titleProperty,
   properties,
   onHide,
@@ -25,6 +44,20 @@ export const TimelineTableHeader = memo(function TimelineTableHeader({
   return (
     <div className={classes.tableHeader} data-timeline-table>
       <div className={classes.tableHeaderActions}>
+        {editable && (
+          <TimelineTableProperties base={base} view={view} pageId={pageId}>
+            <Tooltip label={t("Table properties")} withinPortal>
+              <ActionIcon
+                variant="subtle"
+                color="gray"
+                size="sm"
+                aria-label={t("Table properties")}
+              >
+                <IconAdjustments size={16} />
+              </ActionIcon>
+            </Tooltip>
+          </TimelineTableProperties>
+        )}
         <Tooltip label={t("Hide table")} withinPortal>
           <ActionIcon
             variant="subtle"
@@ -59,6 +92,86 @@ function TimelineColumnLabel({
     <div className={classes.tableColumn}>
       {TypeIcon && <TypeIcon size={14} className={classes.tableColumnIcon} aria-hidden />}
       <span className={classes.tableColumnName}>{property?.name ?? fallback}</span>
+    </div>
+  );
+}
+
+type TimelineTableResizerProps = {
+  width: number;
+  onResize: (width: number) => void;
+  onResizeEnd: (width: number | null) => void;
+};
+
+export function TimelineTableResizer({ width, onResize, onResizeEnd }: TimelineTableResizerProps) {
+  const [resizing, setResizing] = useState(false);
+  const cancelRef = useRef<(() => void) | null>(null);
+  useEffect(() => () => cancelRef.current?.(), []);
+
+  const handlePointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (event.button !== 0 || event.pointerType === "touch") return;
+    cancelRef.current?.();
+    const handle = event.currentTarget;
+    const { pointerId, clientX: startX } = event;
+    const startWidth = width;
+    const bodyCursor = document.body.style.cursor;
+    let next: number | null = null;
+
+    const finish = () => {
+      window.removeEventListener("pointermove", handleMove);
+      window.removeEventListener("pointerup", handleUp);
+      window.removeEventListener("pointercancel", handleCancel);
+      document.body.style.cursor = bodyCursor;
+      delete document.body.dataset.timelineDragging;
+      if (handle.hasPointerCapture(pointerId)) handle.releasePointerCapture(pointerId);
+      cancelRef.current = null;
+      setResizing(false);
+    };
+
+    const cancel = () => {
+      finish();
+      onResizeEnd(null);
+    };
+
+    const handleMove = (e: PointerEvent) => {
+      if (e.pointerId !== pointerId) return;
+      if ((e.buttons & 1) === 0) {
+        cancel();
+        return;
+      }
+      if (next === null && e.clientX === startX) return;
+      next = startWidth + e.clientX - startX;
+      onResize(next);
+    };
+
+    const handleUp = (e: PointerEvent) => {
+      if (e.pointerId !== pointerId) return;
+      finish();
+      onResizeEnd(next);
+    };
+
+    const handleCancel = (e: PointerEvent) => {
+      if (e.pointerId === pointerId) cancel();
+    };
+
+    document.body.style.cursor = "col-resize";
+    document.body.dataset.timelineDragging = "";
+    window.addEventListener("pointermove", handleMove);
+    window.addEventListener("pointerup", handleUp);
+    window.addEventListener("pointercancel", handleCancel);
+    handle.setPointerCapture(pointerId);
+    cancelRef.current = cancel;
+    setResizing(true);
+  };
+
+  return (
+    <div className={classes.tableResizer}>
+      <div
+        className={classes.tableResizeHandle}
+        data-timeline-resize
+        data-resizing={resizing || undefined}
+        onPointerDown={handlePointerDown}
+        onMouseDown={(event) => event.preventDefault()}
+      />
     </div>
   );
 }

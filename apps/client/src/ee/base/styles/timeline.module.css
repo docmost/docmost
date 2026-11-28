@@ -211,6 +211,45 @@
   left: 6px;
 }
 
+.tableResizer {
+  position: sticky;
+  left: 0;
+  z-index: 4;
+  flex: none;
+  width: 0;
+}
+
+.tableResizeHandle {
+  position: absolute;
+  top: 0;
+  left: calc(var(--timeline-table-width) - 3px);
+  width: 6px;
+  height: var(--timeline-viewport-height);
+  cursor: col-resize;
+  user-select: none;
+}
+
+.tableResizeHandle::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 2px;
+  width: 2px;
+  background-color: transparent;
+  transition: background-color 150ms ease;
+}
+
+.tableResizeHandle[data-resizing]::after {
+  background-color: var(--mantine-color-blue-5);
+}
+
+@media (hover: hover) {
+  .tableResizeHandle:hover::after {
+    background-color: var(--mantine-color-blue-5);
+  }
+}
+
 .background {
   position: absolute;
   top: 0;

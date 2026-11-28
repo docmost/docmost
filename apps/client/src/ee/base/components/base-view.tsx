@@ -49,7 +49,10 @@ import { usePageQuery } from "@/features/page/queries/page-query";
 import type { IPage } from "@/features/page/types/page.types";
 import { DeletedPageBanner } from "@/features/page/trash/components/deleted-page-banner";
 import { buildPageUrl } from "@/features/page/page.utils";
-import { getAppUrl, isBetaBaseForms } from "@/lib/config.ts";
+import { getAppUrl, isBetaBaseForms, isCloud } from "@/lib/config.ts";
+import { Feature } from "@/ee/features";
+import { useHasFeature } from "@/ee/hooks/use-feature";
+import { UpgradeAlert } from "@/ee/components/upgrade-alert";
 import { useNavigate } from "react-router-dom";
 import classes from "@/ee/base/styles/grid.module.css";
 import viewClasses from "@/ee/base/styles/base-view.module.css";
@@ -198,8 +201,6 @@ function BaseViewContent({ pageId, embedded, editable = true, titleSlot }: BaseV
   const activeFilter = effectiveFilter;
   const activeSorts = effectiveSorts;
 
-  const canSave = editable;
-
   // Gate on base to avoid a "bland" list request before the active view's
   // config resolves, which would double network traffic for sorted/filtered views.
   const isKanban = activeView?.type === "kanban";
@@ -215,6 +216,11 @@ function BaseViewContent({ pageId, embedded, editable = true, titleSlot }: BaseV
     hasNextPage,
     isFetchingNextPage,
   } = useBaseRowsQuery(base && loadsRows ? pageId : undefined, activeFilter, activeSorts);
+
+  const hasTimelineFeature = useHasFeature(Feature.BASE_TIMELINE);
+  const timelineLocked = isTimeline && !hasTimelineFeature;
+  const viewEditable = editable && !timelineLocked;
+  const canSave = viewEditable;
 
   const updateRowMutation = useUpdateRowMutation();
   const createRowMutation = useCreateRowMutation();
@@ -478,6 +484,16 @@ function BaseViewContent({ pageId, embedded, editable = true, titleSlot }: BaseV
       {banner}
       {toolbar}
       {embedded ? <BaseEmbedTitle pageId={pageId} /> : null}
+      {timelineLocked && (
+        <UpgradeAlert
+          message={
+            isCloud()
+              ? t("Timeline is available on the Business plan.")
+              : t("Timeline is available in the Docmost Enterprise edition.")
+          }
+          mb="xs"
+        />
+      )}
     </div>
   );
 
@@ -489,7 +505,7 @@ function BaseViewContent({ pageId, embedded, editable = true, titleSlot }: BaseV
       table={table}
       pageId={pageId}
       embedded={embedded}
-      editable={editable}
+      editable={viewEditable}
       isFiltered={isFiltered}
       hasNextPage={!!hasNextPage}
       isFetchingNextPage={isFetchingNextPage}
@@ -554,7 +570,7 @@ function BaseViewContent({ pageId, embedded, editable = true, titleSlot }: BaseV
   if (isTimeline) {
     const timeline = rowsLoading ? <TimelineSkeleton embedded={embedded} /> : viewRenderer(null);
     return (
-      <BaseEditableProvider editable={editable}>
+      <BaseEditableProvider editable={viewEditable}>
         <RowExpandProvider value={handleExpandRow}>
           {embedded ? (
             <>

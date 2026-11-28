@@ -46,6 +46,7 @@ import { TimelineBackground } from "@/ee/base/components/timeline/timeline-backg
 import {
   TimelineShowTableButton,
   TimelineTableHeader,
+  TimelineTableResizer,
 } from "@/ee/base/components/timeline/timeline-table-panel";
 import { TimelineNewRow, TimelineRow } from "@/ee/base/components/timeline/timeline-row";
 import {
@@ -176,10 +177,17 @@ function TimelineView({
     TIMELINE_MIN_TABLE_WIDTH,
     Math.min(TIMELINE_MAX_TABLE_WIDTH, scrollerSize.width * TABLE_SHARE_LIMIT),
   );
+  const storedTableWidth = localSettings.tableWidth ?? config?.tableWidth;
+  const [tableResize, setTableResize] = useState<{ width: number; committed: boolean } | null>(
+    null,
+  );
+  useLayoutEffect(() => {
+    setTableResize((current) => (current?.committed ? null : current));
+  }, [storedTableWidth]);
   const tableWidth = showTable
     ? Math.min(
         Math.max(
-          localSettings.tableWidth ?? config?.tableWidth ?? defaultTableWidth,
+          tableResize?.width ?? storedTableWidth ?? defaultTableWidth,
           TIMELINE_MIN_TABLE_WIDTH,
         ),
         maxTableWidth,
@@ -302,6 +310,26 @@ function TimelineView({
   );
   const hideTable = useCallback(() => handleShowTableChange(false), [handleShowTableChange]);
   const showTableAgain = useCallback(() => handleShowTableChange(true), [handleShowTableChange]);
+  const handleTableResize = useCallback(
+    (width: number) => setTableResize({ width, committed: false }),
+    [],
+  );
+  const handleTableResizeEnd = useCallback(
+    (width: number | null) => {
+      const next =
+        width === null
+          ? null
+          : Math.round(Math.min(Math.max(width, TIMELINE_MIN_TABLE_WIDTH), maxTableWidth));
+      if (next === null || next === storedTableWidth) {
+        setTableResize(null);
+        return;
+      }
+      setTableResize({ width: next, committed: true });
+      if (editable) updateTimelineConfig({ tableWidth: next });
+      else setViewerSettings((prev) => ({ ...prev, tableWidth: next }));
+    },
+    [maxTableWidth, storedTableWidth, editable, updateTimelineConfig, setViewerSettings],
+  );
 
   const handleStep = useCallback(
     (direction: 1 | -1) =>
@@ -365,6 +393,7 @@ function TimelineView({
     "--timeline-axis-height": `${TIMELINE_AXIS_HEIGHT}px`,
     "--timeline-bar-height": `${TIMELINE_BAR_HEIGHT}px`,
     "--timeline-table-width": `${tableWidth}px`,
+    "--timeline-viewport-height": `${scrollerSize.height}px`,
     "--timeline-table-columns": [
       `minmax(min(${TIMELINE_TITLE_MIN_WIDTH}px, 100%), 1fr)`,
       ...tableProperties.map(() => `${TIMELINE_PROPERTY_COLUMN_WIDTH}px`),
@@ -396,11 +425,22 @@ function TimelineView({
           >
             <div className={classes.axisRow} data-timeline-axis>
               {showTable ? (
-                <TimelineTableHeader
-                  titleProperty={titleProperty}
-                  properties={tableProperties}
-                  onHide={hideTable}
-                />
+                <>
+                  <TimelineTableResizer
+                    width={tableWidth}
+                    onResize={handleTableResize}
+                    onResizeEnd={handleTableResizeEnd}
+                  />
+                  <TimelineTableHeader
+                    base={base}
+                    view={view}
+                    pageId={pageId}
+                    editable={editable}
+                    titleProperty={titleProperty}
+                    properties={tableProperties}
+                    onHide={hideTable}
+                  />
+                </>
               ) : (
                 <TimelineShowTableButton onShow={showTableAgain} />
               )}
