@@ -424,8 +424,8 @@ export class SpaceService {
       resourceId: space.id,
       spaceId: space.id,
       changes: {
-        before: { deletedAt: space.deletedAt },
-        after: { name: space.name, deletedAt: restored.deletedAt },
+        before: { deletedAt: space.deletedAt, deletedById: space.deletedById },
+        after: { name: space.name, deletedAt: null },
       },
     });
 

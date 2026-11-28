@@ -113,7 +113,13 @@ describe('SpaceService trash', () => {
       'ws-1',
     );
     expect(auditService.log).toHaveBeenCalledWith(
-      expect.objectContaining({ event: 'space.restored' }),
+      expect.objectContaining({
+        event: 'space.restored',
+        changes: {
+          before: { deletedAt: expect.any(Date), deletedById: 'user-1' },
+          after: { name: 'Eng', deletedAt: null },
+        },
+      }),
     );
   });
 
