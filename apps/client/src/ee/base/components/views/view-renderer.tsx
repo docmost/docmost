@@ -1,6 +1,7 @@
 import { lazy, Suspense, useState } from "react";
 import { Table } from "@tanstack/react-table";
 import { ErrorBoundary } from "react-error-boundary";
+import { useTranslation } from "react-i18next";
 import {
   IBase,
   IBaseRow,
@@ -13,12 +14,20 @@ import { BaseForm } from "@/ee/base/components/form/base-form";
 import { CalendarFrame } from "@/ee/base/components/calendar/calendar-frame";
 import { CalendarErrorFallback } from "@/ee/base/components/calendar/calendar-error-fallback";
 import { CalendarSkeleton } from "@/ee/base/components/calendar/calendar-skeleton";
+import { TimelineSkeleton } from "@/ee/base/components/timeline/timeline-skeleton";
+import type { BaseTimelineProps } from "@/ee/base/components/timeline/base-timeline";
 
 const loadBaseCalendar = () =>
   import("@/ee/base/components/calendar/base-calendar").then((m) => ({
     default: m.BaseCalendar,
   }));
 const BaseCalendar = lazy(loadBaseCalendar);
+
+const loadBaseTimeline = () =>
+  import("@/ee/base/components/timeline/base-timeline").then((m) => ({
+    default: m.BaseTimeline,
+  }));
+const BaseTimeline = lazy(loadBaseTimeline);
 
 type CalendarBoundaryProps = {
   base: IBase;
@@ -48,6 +57,29 @@ function CalendarBoundary({ view, embedded, ...props }: CalendarBoundaryProps) {
         }
       >
         <Calendar key={view.id} view={view} embedded={embedded} {...props} />
+      </Suspense>
+    </ErrorBoundary>
+  );
+}
+
+function TimelineBoundary({ view, embedded, ...props }: BaseTimelineProps) {
+  const { t } = useTranslation();
+  const [Timeline, setTimeline] = useState(() => BaseTimeline);
+  return (
+    <ErrorBoundary
+      resetKeys={[view.id]}
+      onReset={() => setTimeline(() => lazy(loadBaseTimeline))}
+      fallbackRender={({ resetErrorBoundary }) => (
+        <CalendarFrame embedded={embedded}>
+          <CalendarErrorFallback
+            title={t("Failed to load timeline")}
+            onRetry={resetErrorBoundary}
+          />
+        </CalendarFrame>
+      )}
+    >
+      <Suspense fallback={<TimelineSkeleton embedded={embedded} />}>
+        <Timeline key={view.id} view={view} embedded={embedded} {...props} />
       </Suspense>
     </ErrorBoundary>
   );
@@ -117,6 +149,22 @@ export function ViewRenderer(props: ViewRendererProps) {
         pageId={props.pageId}
         embedded={props.embedded}
         viewFilter={props.activeFilter}
+      />
+    );
+  }
+
+  if (viewType === "timeline") {
+    return (
+      <TimelineBoundary
+        base={props.base}
+        view={props.effectiveView!}
+        pageId={props.pageId}
+        rows={props.rows}
+        hasNextPage={props.hasNextPage}
+        isFetchingNextPage={props.isFetchingNextPage}
+        onFetchNextPage={props.onFetchNextPage}
+        editable={props.editable}
+        embedded={props.embedded}
       />
     );
   }

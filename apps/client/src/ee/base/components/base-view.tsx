@@ -39,6 +39,7 @@ import { BaseToolbar } from "@/ee/base/components/base-toolbar";
 import { BaseViewDraftBanner } from "@/ee/base/components/base-view-draft-banner";
 import { BaseEmbedTitle } from "@/ee/base/components/base-embed-title";
 import { BaseTableSkeleton } from "@/ee/base/components/base-table-skeleton";
+import { TimelineSkeleton } from "@/ee/base/components/timeline/timeline-skeleton";
 import { ViewRenderer } from "@/ee/base/components/views/view-renderer";
 import { RowDetailModal } from "@/ee/base/components/row-detail-modal/row-detail-modal";
 import { useRowDetailModal } from "@/ee/base/hooks/use-row-detail-modal";
@@ -204,6 +205,7 @@ function BaseViewContent({ pageId, embedded, editable = true, titleSlot }: BaseV
   const isKanban = activeView?.type === "kanban";
   const isForm = activeView?.type === "form";
   const isCalendar = activeView?.type === "calendar";
+  const isTimeline = activeView?.type === "timeline";
   const loadsRows = !isKanban && !isForm && !isCalendar;
 
   const {
@@ -428,7 +430,7 @@ function BaseViewContent({ pageId, embedded, editable = true, titleSlot }: BaseV
     [editable, pageId, reorderRow],
   );
 
-  if (baseLoading || (loadsRows && rowsLoading)) {
+  if (baseLoading || (loadsRows && rowsLoading && !isTimeline)) {
     return <BaseTableSkeleton />;
   }
   if (baseError) {
@@ -545,6 +547,34 @@ function BaseViewContent({ pageId, embedded, editable = true, titleSlot }: BaseV
             {viewRenderer(null)}
           </div>
         )}
+      </BaseEditableProvider>
+    );
+  }
+
+  if (isTimeline) {
+    const timeline = rowsLoading ? <TimelineSkeleton embedded={embedded} /> : viewRenderer(null);
+    return (
+      <BaseEditableProvider editable={editable}>
+        <RowExpandProvider value={handleExpandRow}>
+          {embedded ? (
+            <>
+              {band}
+              {timeline}
+            </>
+          ) : (
+            <div className={kanbanClasses.standalone}>
+              {band}
+              {timeline}
+            </div>
+          )}
+        </RowExpandProvider>
+        <RowDetailModal
+          base={base}
+          rows={rows}
+          openRowId={openRowId}
+          onClose={closeRow}
+          onNavigate={handleRowNavigate}
+        />
       </BaseEditableProvider>
     );
   }
