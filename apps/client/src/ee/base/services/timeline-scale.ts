@@ -33,7 +33,7 @@ export const TIMELINE_SCALES: Record<TimelineZoom, TimelineScale> = {
   twoWeeks: { zoom: "twoWeeks", pxPerDay: 80, halfRangeDays: 365, tick: "day", band: "month", snapMinutes: 1440, shadeWeekends: true },
   month: { zoom: "month", pxPerDay: 40, halfRangeDays: 730, tick: "day", band: "month", snapMinutes: 1440, shadeWeekends: true },
   quarter: { zoom: "quarter", pxPerDay: 12, halfRangeDays: 1460, tick: "week", band: "month", snapMinutes: 1440, shadeWeekends: false },
-  year: { zoom: "year", pxPerDay: 5, halfRangeDays: 3650, tick: "week", band: "year", snapMinutes: 1440, shadeWeekends: false },
+  year: { zoom: "year", pxPerDay: 5, halfRangeDays: 3650, tick: "week", band: "month", snapMinutes: 1440, shadeWeekends: false },
   fiveYears: { zoom: "fiveYears", pxPerDay: 1, halfRangeDays: 7300, tick: "month", band: "year", snapMinutes: 1440, shadeWeekends: false },
 };
 

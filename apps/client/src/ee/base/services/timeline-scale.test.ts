@@ -79,6 +79,13 @@ describe("buildBands", () => {
   });
 });
 
+describe("buildBands at year zoom", () => {
+  it("uses month segments", () => {
+    const bands = buildBands(TIMELINE_SCALES.year, 20785, 20790, "en-US");
+    expect(bands.map((b) => b.label)).toEqual(["November", "December"]);
+  });
+});
+
 describe("formatPeriod", () => {
   it("names the visible period for each zoom", () => {
     expect(formatPeriod(TIMELINE_SCALES.month, 20785, "en-US")).toBe("November 2026");
