@@ -30,6 +30,10 @@ export const useQuerySubscription = () => {
   const [socket] = useAtom(socketAtom);
   const navigate = useNavigate();
   const { t } = useTranslation();
+  const navigateRef = React.useRef(navigate);
+  const tRef = React.useRef(t);
+  navigateRef.current = navigate;
+  tRef.current = t;
 
   React.useEffect(() => {
     socket?.on("message", (event) => {
@@ -179,12 +183,14 @@ export const useQuerySubscription = () => {
             .find(([, cached]) => cached?.id === data.spaceId)?.[1]?.slug;
           applySpaceRemoval(queryClient, data.spaceId);
           if (slug && isInsideSpace(window.location.pathname, slug)) {
-            navigate(APP_ROUTE.HOME);
-            notifications.show({ message: t("This space was deleted") });
+            navigateRef.current(APP_ROUTE.HOME);
+            notifications.show({
+              message: tRef.current("This space was deleted"),
+            });
           }
           break;
         }
       }
     });
-  }, [queryClient, socket, navigate, t]);
+  }, [queryClient, socket]);
 };
