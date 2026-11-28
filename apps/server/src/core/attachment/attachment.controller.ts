@@ -59,6 +59,7 @@ import WorkspaceAbilityFactory from '../casl/abilities/workspace-ability.factory
 import { PageRepo } from '@docmost/db/repos/page/page.repo';
 import { TemplateRepo } from '@docmost/db/repos/template/template.repo';
 import { SpaceMemberRepo } from '@docmost/db/repos/space/space-member.repo';
+import { SpaceRepo } from '@docmost/db/repos/space/space.repo';
 import { AttachmentRepo } from '@docmost/db/repos/attachment/attachment.repo';
 import { validate as isValidUUID } from 'uuid';
 import { EnvironmentService } from '../../integrations/environment/environment.service';
@@ -100,6 +101,7 @@ export class AttachmentController {
     private readonly templateRepo: TemplateRepo,
     private readonly spaceMemberRepo: SpaceMemberRepo,
     private readonly moduleRef: ModuleRef,
+    private readonly spaceRepo: SpaceRepo,
   ) {}
 
   @UseGuards(JwtAuthGuard)
@@ -313,6 +315,14 @@ export class AttachmentController {
       !attachment.spaceId ||
       jwtPayload.pageId !== attachment.pageId
     ) {
+      throw new NotFoundException('File not found');
+    }
+
+    const space = await this.spaceRepo.findById(
+      attachment.spaceId,
+      workspace.id,
+    );
+    if (!space) {
       throw new NotFoundException('File not found');
     }
 
