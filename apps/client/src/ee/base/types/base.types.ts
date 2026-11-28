@@ -29,9 +29,9 @@ export type BasePropertyType =
   | 'formula'
   | 'longText';
 
-export type BaseViewType = 'table' | 'kanban' | 'calendar' | 'form';
+export type BaseViewType = 'table' | 'kanban' | 'calendar' | 'timeline' | 'form';
 
-export type BaseTemplate = 'kanban' | 'calendar' | 'form';
+export type BaseTemplate = 'kanban' | 'calendar' | 'timeline' | 'form';
 
 export type Choice = {
   id: string;
@@ -233,6 +233,29 @@ export type CalendarViewConfig = {
   showWeekends?: boolean;
 };
 
+export type TimelineZoom =
+  | 'hours'
+  | 'day'
+  | 'week'
+  | 'twoWeeks'
+  | 'month'
+  | 'quarter'
+  | 'year'
+  | 'fiveYears';
+
+export type TimelineViewConfig = {
+  datePropertyId?: string;
+  endPropertyId?: string;
+  zoom?: TimelineZoom;
+  showTable?: boolean;
+  tableWidth?: number;
+  tablePropertyIds?: string[];
+};
+
+export type TimelineViewConfigPatch = {
+  [K in keyof TimelineViewConfig]?: TimelineViewConfig[K] | null;
+};
+
 export type ViewConfig = {
   sorts?: ViewSortConfig[];
   filter?: FilterGroup;
@@ -246,6 +269,7 @@ export type ViewConfig = {
   choiceOrder?: string[];
   form?: FormConfig;
   calendar?: CalendarViewConfig;
+  timeline?: TimelineViewConfig;
 };
 
 export type FormFieldConfig = {
@@ -360,7 +384,9 @@ export type SubmitFormPreviewInput = {
 };
 
 export type ViewConfigPatch = {
-  [K in keyof ViewConfig]?: ViewConfig[K] | null;
+  [K in keyof Omit<ViewConfig, 'timeline'>]?: ViewConfig[K] | null;
+} & {
+  timeline?: TimelineViewConfigPatch | null;
 };
 
 export type IBaseView = {

@@ -21,6 +21,7 @@ export const Feature = {
   PERSONAL_SPACES: 'spaces:personal',
   DOCX_EXPORT: 'export:docx',
   BASES: 'bases',
+  BASE_TIMELINE: 'bases:timeline',
   INTEGRATIONS: 'integrations',
   INTEGRATIONS_ADVANCED: 'integrations:advanced',
   OAUTH: 'oauth',
