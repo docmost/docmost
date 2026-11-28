@@ -111,6 +111,23 @@ describe("trashed spaces", () => {
     ).toBeTruthy();
   });
 
+  it("shows Unknown when the trashing user is gone", () => {
+    render(
+      <TrashedSpaceList
+        search=""
+        cursor={undefined}
+        goNext={vi.fn()}
+        goPrev={vi.fn()}
+      />,
+      { wrapper },
+    );
+
+    const rowB = screen.getByRole("button", { name: "Actions for B" }).closest("tr") as HTMLElement;
+    expect(rowB.textContent).toContain("Unknown");
+    const rowA = screen.getByRole("button", { name: "Actions for A" }).closest("tr") as HTMLElement;
+    expect(rowA.textContent).not.toContain("Unknown");
+  });
+
   it("offers Trash in the status filter only when asked", () => {
     const { unmount } = render(
       <SpaceStatusFilter status="active" onChange={vi.fn()} />,

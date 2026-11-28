@@ -149,7 +149,13 @@ export default function TrashedSpaceList({
                     </Group>
                   </Table.Td>
                   <Table.Td>
-                    <UserInfo user={space.deletedBy} size="sm" />
+                    {space.deletedBy ? (
+                      <UserInfo user={space.deletedBy} size="sm" />
+                    ) : (
+                      <Text size="sm" c="dimmed">
+                        {t("Unknown")}
+                      </Text>
+                    )}
                   </Table.Td>
                   <Table.Td>
                     <Text
