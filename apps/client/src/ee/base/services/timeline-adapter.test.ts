@@ -48,6 +48,9 @@ describe("resolveTimelineSource", () => {
     expect(
       resolveTimelineSource([start, prop("end", "text")], { datePropertyId: "start", endPropertyId: "end" })?.end,
     ).toBeUndefined();
+    expect(
+      resolveTimelineSource([start, prop("end", "createdAt")], { datePropertyId: "start", endPropertyId: "end" })?.end,
+    ).toBeUndefined();
   });
 });
 
@@ -122,6 +125,17 @@ describe("applyTimelineEdit", () => {
   });
 });
 
+describe("applyTimelineEdit short ranges", () => {
+  const hour = { startDay: 10, endDay: 10 + 1 / 24 };
+
+  it("never moves an edge against the drag when the range is under minDays", () => {
+    expect(applyTimelineEdit(hour, { mode: "start", deltaDays: 0.1 }, 1)).toEqual(hour);
+    expect(applyTimelineEdit(hour, { mode: "start", deltaDays: 0 }, 1)).toEqual(hour);
+    expect(applyTimelineEdit(hour, { mode: "end", deltaDays: -0.1 }, 1).endDay).toBe(hour.endDay);
+    expect(applyTimelineEdit(hour, { mode: "end", deltaDays: 0 }, 1)).toEqual(hour);
+  });
+});
+
 describe("rangeToCells", () => {
   const single: TimelineDateSource = { start: dateProp("d") };
   const day = ymdToDay("2026-11-03");
@@ -146,12 +160,59 @@ describe("rangeToCells", () => {
     expect(rangeToCells({ startDay: day, endDay: day + 1 }, row({}), source, "UTC")).toBeNull();
   });
 
-  it("writes both properties and keeps the start cell's own end", () => {
-    const two: TimelineDateSource = { start: dateProp("s"), end: dateProp("e") };
+  const two: TimelineDateSource = { start: dateProp("s"), end: dateProp("e") };
+  const moveTwo = (cells: Record<string, unknown>, deltaDays: number) => {
+    const r = row(cells);
+    const range = readTimelineRange(r, two, "UTC")!;
+    const written = rangeToCells(applyTimelineEdit(range, { mode: "move", deltaDays }, 1), r, two, "UTC");
+    return { written, reread: readTimelineRange(row({ ...cells, ...written }), two, "UTC") };
+  };
+
+  it("moves the start cell's own end with its start", () => {
     const r = row({ s: { start: "2026-11-03", end: "2026-11-30" }, e: { start: "2026-11-05" } });
     expect(rangeToCells({ startDay: day + 1, endDay: day + 4 }, r, two, "UTC")).toEqual({
-      s: { start: "2026-11-04", end: "2026-11-30" },
+      s: { start: "2026-11-04", end: "2026-12-01" },
       e: { start: "2026-11-06" },
+    });
+  });
+
+  it("writes both properties when the start passes its own end (case A)", () => {
+    const { written, reread } = moveTwo({ s: { start: "2026-11-03", end: "2026-11-30" }, e: { start: "2026-11-05" } }, 30);
+    expect(written).toEqual({ s: { start: "2026-12-03", end: "2026-12-30" }, e: { start: "2026-12-05" } });
+    expect(reread).toEqual({ startDay: ymdToDay("2026-12-03"), endDay: ymdToDay("2026-12-05") + 1 });
+  });
+
+  it("writes both properties when the end cell has its own end (case B)", () => {
+    const { written, reread } = moveTwo(
+      { s: { start: "2026-11-03" }, e: { start: "2026-11-05", end: "2026-11-07" } },
+      5,
+    );
+    expect(written).toEqual({ s: { start: "2026-11-08" }, e: { start: "2026-11-10", end: "2026-11-12" } });
+    expect(reread).toEqual({ startDay: ymdToDay("2026-11-08"), endDay: ymdToDay("2026-11-10") + 1 });
+  });
+
+  it("returns null for the whole edit when one side would be invalid", () => {
+    const r = row({ s: { start: "2026-11-03" }, e: { start: "2026-11-05" } });
+    const past = ymdToDay("9999-12-30");
+    expect(rangeToCells({ startDay: past, endDay: past + 5 }, r, two, "UTC")).toBeNull();
+  });
+
+  it("keeps an explicit one-hour datetime end", () => {
+    const dt: TimelineDateSource = { start: dateProp("d", "datetime") };
+    const r = row({ d: { start: "2026-11-28T08:00:00.000Z", end: "2026-11-28T09:00:00.000Z" } });
+    const range = readTimelineRange(r, dt, "UTC")!;
+    expect(rangeToCells(range, r, dt, "UTC")).toBeNull();
+    expect(rangeToCells(applyTimelineEdit(range, { mode: "move", deltaDays: 1 }, 1 / 24), r, dt, "UTC")).toEqual({
+      d: { start: "2026-11-29T08:00:00.000Z", end: "2026-11-29T09:00:00.000Z" },
+    });
+  });
+
+  it("collapses a datetime cell that had no end", () => {
+    const dt: TimelineDateSource = { start: dateProp("d", "datetime") };
+    const r = row({ d: { start: "2026-11-28T08:00:00.000Z" } });
+    const range = readTimelineRange(r, dt, "UTC")!;
+    expect(rangeToCells(applyTimelineEdit(range, { mode: "move", deltaDays: 1 }, 1 / 24), r, dt, "UTC")).toEqual({
+      d: { start: "2026-11-29T08:00:00.000Z" },
     });
   });
 

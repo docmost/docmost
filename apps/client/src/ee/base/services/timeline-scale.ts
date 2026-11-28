@@ -38,6 +38,7 @@ export const TIMELINE_SCALES: Record<TimelineZoom, TimelineScale> = {
 };
 
 const MS_PER_DAY = 86_400_000;
+const EPSILON = 1e-9;
 const SECONDS_PER_DAY = 86_400;
 const WALL = /^(\d{4}-\d{2}-\d{2})[ T](\d{2}):(\d{2})(?::(\d{2}))?$/;
 
@@ -121,8 +122,8 @@ export function buildTicks(
       scale.tick === "quarterHour"
         ? { hour: "numeric", minute: "2-digit", hour12 }
         : { hour: "numeric", hour12 };
-    for (let i = 0; first + i / perDay <= toDay; i++) {
-      const day = first + i / perDay;
+    for (let k = Math.floor(fromDay * perDay + EPSILON); k / perDay <= toDay; k++) {
+      const day = k / perDay;
       ticks.push({ day, label: format(locale, timeOptions, day), isToday: false });
     }
     return ticks;
@@ -132,7 +133,7 @@ export function buildTicks(
     const withWeekday = scale.zoom === "week" || scale.zoom === "twoWeeks";
     for (let day = first; day <= toDay; day++) {
       const label = withWeekday
-        ? `${format(locale, { weekday: "narrow" }, day)} ${format(locale, { day: "numeric" }, day)}`
+        ? `${format(locale, { weekday: "short" }, day)} ${format(locale, { day: "numeric" }, day)}`
         : format(locale, { day: "numeric" }, day);
       ticks.push({ day, label, isToday: day === todayDay });
     }
@@ -174,11 +175,9 @@ export function buildBands(
   let start = isYear ? startOfYearDay(first) : startOfMonthDay(first);
   while (start <= toDay) {
     const end = isYear ? nextYearDay(start) : nextMonthDay(start);
-    bands.push({
-      start,
-      end,
-      label: format(locale, isYear ? { year: "numeric" } : { month: "long" }, start),
-    });
+    const january = new Date(start * MS_PER_DAY).getUTCMonth() === 0;
+    const monthOptions: Intl.DateTimeFormatOptions = january ? { month: "long", year: "numeric" } : { month: "long" };
+    bands.push({ start, end, label: format(locale, isYear ? { year: "numeric" } : monthOptions, start) });
     start = end;
   }
   return bands;

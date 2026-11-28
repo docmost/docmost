@@ -56,6 +56,16 @@ describe("buildTicks", () => {
     expect(quarters.map((t) => t.label)).toEqual(["12:00 AM", "12:15 AM", "12:30 AM", "12:45 AM", "1:00 AM"]);
   });
 
+  it("labels week and two-week days with the short weekday", () => {
+    expect(buildTicks(TIMELINE_SCALES.week, 20785, 20785, opts)[0].label).toBe("Sat 28");
+  });
+
+  it("starts sub-day ticks at or before fromDay", () => {
+    const ticks = buildTicks(TIMELINE_SCALES.day, 20785 + 2.5 / 24, 20785 + 4 / 24, opts);
+    expect(ticks.map((t) => t.label)).toEqual(["2 AM", "3 AM", "4 AM"]);
+    expect(ticks[0].day).toBeLessThanOrEqual(20785 + 2.5 / 24);
+  });
+
   it("lists month starts at the widest zoom", () => {
     const ticks = buildTicks(TIMELINE_SCALES.fiveYears, 20785, 20850, opts);
     expect(ticks.map((t) => dayToYmd(t.day))).toEqual(["2026-12-01", "2027-01-01", "2027-02-01"]);
@@ -76,6 +86,13 @@ describe("buildBands", () => {
       "Nov 29, 2026",
     ]);
     expect(buildBands(TIMELINE_SCALES.fiveYears, 20785, 21100, "en-US").map((b) => b.label)).toEqual(["2026", "2027"]);
+  });
+});
+
+describe("band labels", () => {
+  it("adds the year on January only", () => {
+    const labels = buildBands(TIMELINE_SCALES.month, ymdToDay("2026-12-15"), ymdToDay("2027-02-10"), "en-US").map((b) => b.label);
+    expect(labels).toEqual(["December", "January 2027", "February"]);
   });
 });
 

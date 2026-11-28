@@ -20,7 +20,6 @@ import { fromWallString, toWallString } from "@/ee/base/utils/wall-clock";
 import {
   dayToWall,
   dayToYmd,
-  snapDay,
   wallToDay,
   ymdToDay,
   type TimelineScale,
@@ -61,7 +60,7 @@ export function resolveTimelineSource(
   const start = properties.find((p) => p.id === config?.datePropertyId);
   if (!start || !isCalendarDateSourceType(start.type)) return null;
   const end = properties.find((p) => p.id === config?.endPropertyId);
-  if (!end || end.id === start.id || !isCalendarDateSourceType(end.type)) return { start };
+  if (!end || end.id === start.id || end.type !== "date") return { start };
   return { start, end };
 }
 
@@ -109,8 +108,10 @@ export function applyTimelineEdit(
   const { startDay, endDay } = range;
   const { mode, deltaDays } = edit;
   if (mode === "move") return { startDay: startDay + deltaDays, endDay: endDay + deltaDays };
-  if (mode === "start") return { startDay: Math.min(startDay + deltaDays, endDay - minDays), endDay };
-  return { startDay, endDay: Math.max(endDay + deltaDays, startDay + minDays) };
+  if (mode === "start") {
+    return { startDay: Math.min(startDay + deltaDays, Math.max(startDay, endDay - minDays)), endDay };
+  }
+  return { startDay, endDay: Math.max(endDay + deltaDays, Math.min(endDay, startDay + minDays)) };
 }
 
 function dayToPart(day: number, kind: DateKind, timeZone: string, isEnd: boolean): string {
@@ -118,10 +119,15 @@ function dayToPart(day: number, kind: DateKind, timeZone: string, isEnd: boolean
   return fromWallString(dayToWall(day), timeZone);
 }
 
+function shiftPart(part: string, kind: DateKind, days: number, timeZone: string): string {
+  if (kind === "date") return dayToYmd(ymdToDay(part) + days);
+  return fromWallString(dayToWall(wallToDay(toWallString(part, timeZone)) + days), timeZone);
+}
+
 function toNextCell(next: DateCell, current: DateCell | null, kind: DateKind): DateCell | null {
   const cell = normalizeDateCell(next, kind);
-  if (cell === INVALID_DATE || !cell || dateCellsEqual(cell, current)) return null;
-  return cell;
+  if (cell === INVALID_DATE || !cell) throw new RangeError("Invalid timeline cell");
+  return dateCellsEqual(cell, current) ? null : cell;
 }
 
 export function rangeToCells(
@@ -133,25 +139,33 @@ export function rangeToCells(
   if (!isTimelineSourceEditable(source)) return null;
   try {
     const startRead = readCell(row, source.start);
-    if (!startRead) return null;
+    if (!startRead?.cell) return null;
     const { cell: current, kind } = startRead;
     const isDefaultLength = Math.abs(range.endDay - range.startDay - defaultLength(kind)) < EPSILON;
     const start = dayToPart(range.startDay, kind, timeZone, false);
     const cells: Record<string, unknown> = {};
 
     if (!source.end) {
-      const end = isDefaultLength ? undefined : dayToPart(range.endDay, kind, timeZone, true);
-      const next = toNextCell(end && end !== start ? { start, end } : { start }, current, kind);
+      const keepsEnd = kind === "date" || current.end !== undefined || !isDefaultLength;
+      const end = dayToPart(range.endDay, kind, timeZone, true);
+      const next = toNextCell(keepsEnd ? { start, end } : { start }, current, kind);
       return next ? { [source.start.id]: next } : null;
     }
 
-    const nextStart = toNextCell({ ...current, start }, current, kind);
+    const startShift = partToDay(start, kind, timeZone) - partToDay(current.start, kind, timeZone);
+    const ownEnd = current.end ? shiftPart(current.end, kind, startShift, timeZone) : undefined;
+    const nextStart = toNextCell(ownEnd ? { start, end: ownEnd } : { start }, current, kind);
     if (nextStart) cells[source.start.id] = nextStart;
 
     const endRead = readCell(row, source.end);
     if (endRead && !(endRead.cell === null && isDefaultLength)) {
-      const end = dayToPart(range.endDay, endRead.kind, timeZone, true);
-      const nextEnd = toNextCell({ ...endRead.cell, start: end }, endRead.cell, endRead.kind);
+      const endStart = dayToPart(range.endDay, endRead.kind, timeZone, true);
+      const old = endRead.cell;
+      const endShift = old
+        ? partToDay(endStart, endRead.kind, timeZone) - partToDay(old.start, endRead.kind, timeZone)
+        : 0;
+      const endOwn = old?.end ? shiftPart(old.end, endRead.kind, endShift, timeZone) : undefined;
+      const nextEnd = toNextCell(endOwn ? { start: endStart, end: endOwn } : { start: endStart }, old, endRead.kind);
       if (nextEnd) cells[source.end.id] = nextEnd;
     }
     return Object.keys(cells).length > 0 ? cells : null;
