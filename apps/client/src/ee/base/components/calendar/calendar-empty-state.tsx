@@ -35,9 +35,14 @@ export function CalendarEmptyState({
   );
 
   const isTimeline = variant === "timeline";
+  const timelineEndId = view.config?.timeline?.endPropertyId;
   const chooseDateProperty = (datePropertyId: string) =>
     isTimeline
-      ? updateTimelineConfig({ datePropertyId })
+      ? updateTimelineConfig(
+          datePropertyId === timelineEndId
+            ? { datePropertyId, endPropertyId: null }
+            : { datePropertyId },
+        )
       : updateCalendarConfig({ datePropertyId });
   const configured = isTimeline
     ? view.config?.timeline?.datePropertyId

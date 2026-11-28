@@ -417,7 +417,7 @@
   right: 0;
 }
 
-.barHandle::after {
+.barHandle[data-grip]::after {
   content: "";
   position: absolute;
   top: 50%;

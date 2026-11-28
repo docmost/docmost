@@ -8,6 +8,7 @@ import { CardField } from "@/ee/base/components/kanban/card-field/card-field";
 import classes from "@/ee/base/styles/timeline.module.css";
 
 const MIN_RESIZABLE_WIDTH = 24;
+const MIN_GRIP_WIDTH = 48;
 
 type TimelineBarProps = {
   row: IBaseRow;
@@ -44,7 +45,9 @@ export function TimelineBar({
   const right = Math.min(end, trackWidth);
   const clippedStart = start < left;
   const clippedEnd = end > right;
-  const withHandles = resizable && right - left >= MIN_RESIZABLE_WIDTH;
+  const width = right - left;
+  const withHandles = resizable && width >= MIN_RESIZABLE_WIDTH;
+  const withGrips = width >= MIN_GRIP_WIDTH;
 
   const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.key !== "Enter" && event.key !== " ") return;
@@ -61,12 +64,17 @@ export function TimelineBar({
       role="button"
       tabIndex={0}
       aria-label={t("Open {{title}}, {{dates}}", { title, dates: formatRange(range) })}
-      style={{ left, width: right - left }}
+      style={{ left, width }}
       onKeyDown={handleKeyDown}
       {...pointerProps}
     >
       {withHandles && !clippedStart && (
-        <span className={classes.barHandle} data-timeline-handle="start" aria-hidden />
+        <span
+          className={classes.barHandle}
+          data-timeline-handle="start"
+          data-grip={withGrips || undefined}
+          aria-hidden
+        />
       )}
       <div className={classes.barLabelLayer}>
         <div className={classes.barLabel}>
@@ -84,7 +92,12 @@ export function TimelineBar({
         </div>
       </div>
       {withHandles && !clippedEnd && (
-        <span className={classes.barHandle} data-timeline-handle="end" aria-hidden />
+        <span
+          className={classes.barHandle}
+          data-timeline-handle="end"
+          data-grip={withGrips || undefined}
+          aria-hidden
+        />
       )}
     </div>
   );

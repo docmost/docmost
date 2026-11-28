@@ -4,7 +4,7 @@ import { useAtom } from "jotai";
 import { useQueryClient } from "@tanstack/react-query";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import * as liveRegion from "@atlaskit/pragmatic-drag-and-drop-live-region";
-import { dateKindOfProperty } from "@docmost/base-formula/client";
+import { dateKindOfProperty, type DateKind } from "@docmost/base-formula/client";
 import {
   IBase,
   IBaseProperty,
@@ -34,7 +34,11 @@ import {
   type TimelineDateSource,
   type TimelineRange,
 } from "@/ee/base/services/timeline-adapter";
-import { dateTypeOptionsOf, resolveTimeFormat } from "@/ee/base/utils/date-format";
+import {
+  dateTypeOptionsOf,
+  resolveTimeFormat,
+  type TimeFormat,
+} from "@/ee/base/utils/date-format";
 import { orderProperties } from "@/ee/base/utils/property-order";
 import { useViewerDateContext } from "@/ee/base/hooks/use-viewer-date-context";
 import { useRowDetailModal } from "@/ee/base/hooks/use-row-detail-modal";
@@ -72,11 +76,21 @@ const OVERSCAN = 10;
 const FETCH_AHEAD_ROWS = 20;
 const STEP_FRACTION = 0.8;
 const REVEAL_LEAD_PX = 32;
+const NARROW_SCROLLER_WIDTH = 640;
 const MS_PER_DAY = 86_400_000;
 const NO_LOCAL_SETTINGS: TimelineLocalSettings = {};
 const UNDATED_ROW: Pick<IBaseRow, "cells"> = { cells: {} };
 
 const estimateRowSize = () => TIMELINE_ROW_HEIGHT;
+
+const rangeDateFormat = (locale: string, kind: DateKind | null, timeFormat: TimeFormat) =>
+  new Intl.DateTimeFormat(locale, {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+    ...(kind === "datetime" ? { hour: "numeric", minute: "2-digit", hour12: timeFormat === "12h" } : {}),
+    timeZone: "UTC",
+  });
 
 export type BaseTimelineProps = {
   base: IBase;
@@ -158,9 +172,13 @@ function TimelineView({
     TIMELINE_SCALES[localSettings.zoom ?? config?.zoom ?? DEFAULT_TIMELINE_ZOOM] ??
     TIMELINE_SCALES[DEFAULT_TIMELINE_ZOOM];
   const { pxPerDay } = scale;
-  const showTable = localSettings.showTable ?? config?.showTable ?? true;
 
   const [scrollerSize, setScrollerSize] = useState({ width: 0, height: 0 });
+  const narrow = scrollerSize.width < NARROW_SCROLLER_WIDTH;
+  const [narrowShowTable, setNarrowShowTable] = useState(false);
+  const showTable = narrow
+    ? narrowShowTable
+    : (localSettings.showTable ?? config?.showTable ?? true);
   const handleTableWidthSave = useCallback(
     (width: number) => {
       if (editable) updateTimelineConfig({ tableWidth: width });
@@ -206,27 +224,22 @@ function TimelineView({
 
   const kind = dateKindOfProperty(source.start.type, source.start.typeOptions);
   const timeFormat = resolveTimeFormat(dateTypeOptionsOf(source.start.typeOptions).timeFormat, locale);
-  const rangeFormat = useMemo(
-    () =>
-      new Intl.DateTimeFormat(locale, {
-        month: "short",
-        day: "numeric",
-        year: "numeric",
-        ...(kind === "datetime" ? { hour: "numeric", minute: "2-digit", hour12: timeFormat === "12h" } : {}),
-        timeZone: "UTC",
-      }),
-    [locale, kind, timeFormat],
-  );
-  const formatRange = useCallback(
-    (range: TimelineRange) => {
-      const lastDay = kind === "datetime" ? range.endDay : Math.ceil(range.endDay) - 1;
-      return rangeFormat.formatRange(
-        new Date(range.startDay * MS_PER_DAY),
-        new Date(lastDay * MS_PER_DAY),
-      );
-    },
-    [rangeFormat, kind],
-  );
+  const endProperty = source.end ?? source.start;
+  const endKind = dateKindOfProperty(endProperty.type, endProperty.typeOptions);
+  const endTimeFormat = resolveTimeFormat(dateTypeOptionsOf(endProperty.typeOptions).timeFormat, locale);
+  const formatRange = useMemo(() => {
+    const startFormat = rangeDateFormat(locale, kind, timeFormat);
+    const endFormat = rangeDateFormat(locale, endKind, endTimeFormat);
+    const sameFormat = kind === endKind && (kind !== "datetime" || timeFormat === endTimeFormat);
+    return (range: TimelineRange) => {
+      const start = new Date(range.startDay * MS_PER_DAY);
+      const lastDay = endKind === "datetime" ? range.endDay : Math.ceil(range.endDay) - 1;
+      const end = new Date(lastDay * MS_PER_DAY);
+      return sameFormat
+        ? startFormat.formatRange(start, end)
+        : `${startFormat.format(start)} → ${endFormat.format(end)}`;
+    };
+  }, [locale, kind, timeFormat, endKind, endTimeFormat]);
 
   const { openRow } = useRowDetailModal(pageId);
   const openRowRef = useRef(openRow);
@@ -285,10 +298,11 @@ function TimelineView({
   );
   const handleShowTableChange = useCallback(
     (next: boolean) => {
-      if (editable) updateTimelineConfig({ showTable: next });
+      if (narrow) setNarrowShowTable(next);
+      else if (editable) updateTimelineConfig({ showTable: next });
       else setViewerSettings((prev) => ({ ...prev, showTable: next }));
     },
-    [editable, updateTimelineConfig, setViewerSettings],
+    [narrow, editable, updateTimelineConfig, setViewerSettings],
   );
   const hideTable = useCallback(() => handleShowTableChange(false), [handleShowTableChange]);
   const showTableAgain = useCallback(() => handleShowTableChange(true), [handleShowTableChange]);

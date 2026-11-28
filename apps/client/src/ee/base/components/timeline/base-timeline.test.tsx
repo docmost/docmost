@@ -327,6 +327,33 @@ describe("BaseTimeline", () => {
     expect(bar("r2")).toBeNull();
   });
 
+  it("formats a bar's start and end each by its own property", () => {
+    const deadline = {
+      id: "deadline",
+      pageId: "base-1",
+      name: "Deadline",
+      type: "date",
+      position: "a6",
+      typeOptions: { includeTime: true },
+      isPrimary: false,
+    };
+    const withDeadline = { ...base, properties: [...base.properties, deadline] } as unknown as IBase;
+    const timed = row("r1", {
+      title: "Launch",
+      due: { start: "2026-11-20" },
+      deadline: { start: "2026-11-24T15:00:00.000Z" },
+    });
+    renderTimeline({
+      base: withDeadline,
+      view: timelineView({ endPropertyId: "deadline" }),
+      rows: [timed],
+    });
+
+    expect(bar("r1")!.getAttribute("aria-label")).toMatch(
+      /^Open Launch, Nov 20, 2026 → Nov 24, 2026, 3:00\sPM$/,
+    );
+  });
+
   it("draws a bar no wider than the rendered window and marks the ends it cuts", () => {
     const decade = row("r4", { title: "Decade", due: { start: "2020-01-01", end: "2030-12-31" } });
     const longAgo = row("r5", { title: "Long ago", due: { start: "2020-01-01" } });
@@ -414,10 +441,44 @@ describe("BaseTimeline", () => {
     expect(document.querySelector("[data-timeline-table]")).toBeNull();
   });
 
+  it("starts with the table hidden on a narrow timeline and keeps toggling it local", () => {
+    setScrollerWidth(375);
+    renderTimeline();
+    expect(document.querySelector("[data-timeline-table]")).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "Show table" }));
+    expect(document.querySelector("[data-timeline-table]")).not.toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Hide table" }));
+    expect(document.querySelector("[data-timeline-table]")).toBeNull();
+    expect(updateTimelineConfig).not.toHaveBeenCalled();
+  });
+
+  it("uses the saved table choice on a wide timeline", () => {
+    setScrollerWidth(1200);
+    renderTimeline();
+    expect(document.querySelector("[data-timeline-table]")).not.toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "Hide table" }));
+    expect(updateTimelineConfig).toHaveBeenCalledWith({ showTable: false });
+  });
+
   it("shows the empty state when the date property is gone", () => {
     renderTimeline({ view: timelineView({ datePropertyId: "gone" }) });
     expect(screen.getByText("This timeline's date property is no longer available.")).toBeTruthy();
     expect(document.querySelector("[data-timeline-scroller]")).toBeNull();
+  });
+
+  it("drops the stored end date when the empty state picks it as the start", () => {
+    renderTimeline({ view: timelineView({ datePropertyId: "gone", endPropertyId: "finish" }) });
+    const pick = (name: string) => {
+      fireEvent.click(screen.getByRole("combobox", { name: "Timeline by" }));
+      fireEvent.click(screen.getByRole("option", { name }));
+    };
+
+    pick("Due");
+    expect(updateTimelineConfig).toHaveBeenLastCalledWith({ datePropertyId: "due" });
+    pick("Finish");
+    expect(updateTimelineConfig).toHaveBeenLastCalledWith({ datePropertyId: "finish", endPropertyId: null });
   });
 
   it("asks for the next page once when scrolling nears the end", () => {
@@ -800,6 +861,20 @@ describe("BaseTimeline interactions", () => {
     renderTimeline({ view: timelineView({ zoom: "quarter" }), rows: [launch, short] });
     expect(handlesOf("r1")).toEqual(["start", "end"]);
     expect(handlesOf("r3")).toEqual([]);
+  });
+
+  it("draws resize grips only on bars at least 48px wide", () => {
+    const short = row("r3", { title: "Review", due: { start: "2026-11-26", end: "2026-11-28" } });
+    renderTimeline({ view: timelineView({ zoom: "quarter" }), rows: [launch, short] });
+    const grips = (rowId: string) =>
+      Array.from(bar(rowId)!.querySelectorAll("[data-timeline-handle]")).map((el) =>
+        el.hasAttribute("data-grip"),
+      );
+
+    expect(bar("r1")!.style.width).toBe("60px");
+    expect(grips("r1")).toEqual([true, true]);
+    expect(bar("r3")!.style.width).toBe("36px");
+    expect(grips("r3")).toEqual([false, false]);
   });
 });
 

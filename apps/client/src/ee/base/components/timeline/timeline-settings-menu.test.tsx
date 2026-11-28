@@ -159,6 +159,18 @@ describe("TimelineSettingsMenu", () => {
     expect(createProperty).toHaveBeenCalledWith({ pageId: "base-1", name: "Date", type: "date" });
   });
 
+  it("keeps the end date controls disabled until there is a start date", () => {
+    openSettings({ datePropertyId: "gone", endPropertyId: "finish" });
+    expect(toggle("Separate end date").checked).toBe(true);
+    expect(toggle("Separate end date").disabled).toBe(true);
+    expect((screen.getByRole("combobox", { name: "End date" }) as HTMLInputElement).disabled).toBe(true);
+    cleanup();
+
+    openSettings({ datePropertyId: undefined }, [title, owner]);
+    const createEnd = screen.getByRole("button", { name: "Create end date property" }) as HTMLButtonElement;
+    expect(createEnd.disabled).toBe(true);
+  });
+
   it("offers no end date property to create while another date property exists", () => {
     openSettings();
     expect(screen.queryByRole("button", { name: "Create end date property" })).toBeNull();

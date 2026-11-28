@@ -41,6 +41,7 @@ export function TimelineSettingsMenu({ base, view, pageId }: TimelineSettingsMen
   const endPropertyId =
     endProperties.find((p) => p.id === timelineConfig?.endPropertyId)?.id ?? null;
   const needsEndProperty = endProperties.length === 0;
+  const hasStart = datePropertyId !== null;
 
   const handleDatePropertyChange = (value: string | null) => {
     if (!value || value === datePropertyId) return;
@@ -112,7 +113,7 @@ export function TimelineSettingsMenu({ base, view, pageId }: TimelineSettingsMen
             label={t("Separate end date")}
             description={needsEndProperty ? t("Needs another date property") : undefined}
             checked={endPropertyId !== null}
-            disabled={needsEndProperty}
+            disabled={needsEndProperty || !hasStart}
             onChange={(event) =>
               updateTimelineConfig({
                 endPropertyId: event.currentTarget.checked ? endProperties[0].id : null,
@@ -127,6 +128,7 @@ export function TimelineSettingsMenu({ base, view, pageId }: TimelineSettingsMen
               justify="flex-start"
               leftSection={<IconPlus size={14} />}
               loading={isCreating}
+              disabled={!hasStart}
               onClick={() =>
                 createDateProperty((property) =>
                   updateTimelineConfig({ endPropertyId: property.id }),
@@ -146,6 +148,7 @@ export function TimelineSettingsMenu({ base, view, pageId }: TimelineSettingsMen
                 aria-label={t("End date")}
                 data={endProperties.map((p) => ({ value: p.id, label: p.name }))}
                 value={endPropertyId}
+                disabled={!hasStart}
                 onChange={(value) => {
                   if (value && value !== endPropertyId) {
                     updateTimelineConfig({ endPropertyId: value });

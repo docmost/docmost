@@ -168,7 +168,7 @@ describe("ViewCreateMenu", () => {
     );
   });
 
-  it("locks Timeline behind an upgrade without the feature", () => {
+  it("locks Timeline behind an upgrade and keeps the menu open when it is clicked", () => {
     features.current = ["bases"];
     openMenu(baseWith([title, due]));
 
