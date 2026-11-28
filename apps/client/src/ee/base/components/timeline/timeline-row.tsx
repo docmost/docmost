@@ -1,5 +1,4 @@
-import { memo, useMemo, useSyncExternalStore } from "react";
-import clsx from "clsx";
+import { memo, useEffect, useMemo, useSyncExternalStore } from "react";
 import { ActionIcon } from "@mantine/core";
 import { IconArrowLeft, IconArrowRight, IconPlus } from "@tabler/icons-react";
 import { useTranslation } from "react-i18next";
@@ -40,6 +39,7 @@ type TimelineRowProps = {
   formatRange: (range: TimelineRange) => string;
   bindBar: TimelineDrag["bindBar"];
   bindTrack: TimelineDrag["bindTrack"];
+  clearHover: TimelineDrag["clearHover"];
   onOpen: (rowId: string) => void;
   onReveal: (range: TimelineRange) => void;
 };
@@ -64,10 +64,12 @@ export const TimelineRow = memo(function TimelineRow({
   formatRange,
   bindBar,
   bindTrack,
+  clearHover,
   onOpen,
   onReveal,
 }: TimelineRowProps) {
   const { t } = useTranslation();
+  useEffect(() => () => clearHover(row.id), [clearHover, row.id]);
   const range = useMemo(() => readTimelineRange(row, source, timeZone), [row, source, timeZone]);
   const shown = range && (previewRange ?? range);
   const side = useSyncExternalStore(subscribeVisible, () => {
@@ -108,7 +110,8 @@ export const TimelineRow = memo(function TimelineRow({
         />
       )}
       <div
-        className={clsx(classes.track, creatable && classes.trackCreatable)}
+        className={classes.track}
+        data-timeline-creatable={creatable || undefined}
         {...(creatable ? bindTrack(row) : {})}
       >
         {side === "left" && reveal}
@@ -141,6 +144,7 @@ type TimelineNewRowProps = {
   placeholderRange: TimelineRange | null;
   dayToX: (day: number) => number;
   bindTrack: TimelineDrag["bindTrack"];
+  clearHover: TimelineDrag["clearHover"];
   onCreate: (range: TimelineRange | null) => void;
 };
 
@@ -151,9 +155,11 @@ export const TimelineNewRow = memo(function TimelineNewRow({
   placeholderRange,
   dayToX,
   bindTrack,
+  clearHover,
   onCreate,
 }: TimelineNewRowProps) {
   const { t } = useTranslation();
+  useEffect(() => () => clearHover(NEW_ROW_ID), [clearHover]);
   const button = (
     <button type="button" className={classes.newRowButton} onClick={() => onCreate(null)}>
       <IconPlus size={14} aria-hidden />
@@ -164,7 +170,8 @@ export const TimelineNewRow = memo(function TimelineNewRow({
     <div className={classes.row} data-timeline-row={NEW_ROW_ID} style={{ top }}>
       {showTable && <div className={classes.tableCell}>{button}</div>}
       <div
-        className={clsx(classes.track, editable && classes.trackCreatable)}
+        className={classes.track}
+        data-timeline-creatable={editable || undefined}
         {...bindTrack(NEW_ROW_ID)}
       >
         {!showTable && <span className={classes.trackStart}>{button}</span>}

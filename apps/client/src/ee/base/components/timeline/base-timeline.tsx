@@ -78,7 +78,7 @@ const REVEAL_LEAD_PX = 32;
 const TABLE_SHARE_LIMIT = 0.6;
 const MS_PER_DAY = 86_400_000;
 const NO_LOCAL_SETTINGS: TimelineLocalSettings = {};
-const UNDATED_ROW = { cells: {} } as IBaseRow;
+const UNDATED_ROW: Pick<IBaseRow, "cells"> = { cells: {} };
 
 const estimateRowSize = () => TIMELINE_ROW_HEIGHT;
 
@@ -321,7 +321,7 @@ function TimelineView({
     [scrollToDay, pxPerDay],
   );
 
-  const { preview, hoverRange, bindBar, bindTrack } = useTimelineDrag({
+  const { preview, hoverRange, bindBar, bindTrack, clearHover } = useTimelineDrag({
     scale,
     source,
     xToDay,
@@ -446,6 +446,7 @@ function TimelineView({
                       placeholderRange={previewRange ?? placeholderRange}
                       dayToX={dayToX}
                       bindTrack={bindTrack}
+                      clearHover={clearHover}
                       onCreate={handleCreate}
                     />
                   );
@@ -472,6 +473,7 @@ function TimelineView({
                     formatRange={formatRange}
                     bindBar={bindBar}
                     bindTrack={bindTrack}
+                    clearHover={clearHover}
                     onOpen={handleOpen}
                     onReveal={handleReveal}
                   />

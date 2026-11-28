@@ -1,5 +1,6 @@
 import {
   DOMAttributes,
+  MouseEvent as ReactMouseEvent,
   PointerEvent as ReactPointerEvent,
   RefObject,
   useCallback,
@@ -35,7 +36,7 @@ export type TimelineHover = { rowId: string; range: TimelineRange; placeholder: 
 
 export type TimelinePointerProps = Pick<
   DOMAttributes<HTMLDivElement>,
-  "onClick" | "onPointerDown" | "onPointerMove" | "onPointerEnter" | "onPointerLeave"
+  "onClick" | "onMouseDown" | "onPointerDown" | "onPointerMove" | "onPointerEnter" | "onPointerLeave"
 >;
 
 export type TimelineDrag = {
@@ -43,6 +44,7 @@ export type TimelineDrag = {
   hoverRange: TimelineHover | null;
   bindBar: (row: IBaseRow, range: TimelineRange) => TimelinePointerProps;
   bindTrack: (target: IBaseRow | typeof NEW_ROW_ID) => TimelinePointerProps;
+  clearHover: (rowId: string) => void;
 };
 
 type UseTimelineDragArgs = {
@@ -97,6 +99,14 @@ export function useTimelineDrag(args: UseTimelineDragArgs): TimelineDrag {
   }, [rows]);
   useEffect(() => () => cancelRef.current?.(), []);
 
+  const clearHover = useCallback(
+    (rowId: string) => setHoverRange((current) => (current?.rowId === rowId ? null : current)),
+    [],
+  );
+  const blockPressDefault = useCallback((event: ReactMouseEvent) => {
+    if (cancelRef.current) event.preventDefault();
+  }, []);
+
   const startGesture = useCallback(
     (
       event: ReactPointerEvent<HTMLElement>,
@@ -107,7 +117,6 @@ export function useTimelineDrag(args: UseTimelineDragArgs): TimelineDrag {
       const startDay = dayAtPointer(argsRef.current, event.clientX);
       if (startDay === null) return;
       cancelRef.current?.();
-      event.preventDefault();
       const element = event.currentTarget;
       const { pointerId, clientX: startX, clientY: startY } = event;
       let clientX = startX;
@@ -211,6 +220,7 @@ export function useTimelineDrag(args: UseTimelineDragArgs): TimelineDrag {
         const { onCommit, onCreate, rows } = argsRef.current;
         if (rowId === NEW_ROW_ID) {
           setPreview(null);
+          setHoverRange(null);
           onCreate(final);
           return;
         }
@@ -218,7 +228,9 @@ export function useTimelineDrag(args: UseTimelineDragArgs): TimelineDrag {
         const changed = mode === "create" || !sameRange(final, origin);
         const sent = !!row && changed && onCommit(row, final, mode);
         setPreview(sent ? { rowId, range: final, committed: true } : null);
-        if (mode !== "create") setHoverRange({ rowId, range: sent ? final : origin, placeholder: false });
+        setHoverRange(
+          mode === "create" ? null : { rowId, range: sent ? final : origin, placeholder: false },
+        );
       };
 
       const handleCancel = (e: PointerEvent) => {
@@ -256,9 +268,9 @@ export function useTimelineDrag(args: UseTimelineDragArgs): TimelineDrag {
         setHoverRange({ rowId: row.id, range, placeholder: false });
       },
       onPointerLeave: () => {
-        if (cancelRef.current) return;
-        setHoverRange((current) => (current?.rowId === row.id ? null : current));
+        if (!cancelRef.current) clearHover(row.id);
       },
+      onMouseDown: editable ? blockPressDefault : undefined,
       onPointerDown: editable
         ? (event) => {
             if (event.button !== 0 || event.pointerType === "touch") return;
@@ -271,7 +283,7 @@ export function useTimelineDrag(args: UseTimelineDragArgs): TimelineDrag {
           }
         : undefined,
     }),
-    [editable, startGesture],
+    [editable, startGesture, clearHover, blockPressDefault],
   );
 
   const bindTrack = useCallback(
@@ -295,9 +307,9 @@ export function useTimelineDrag(args: UseTimelineDragArgs): TimelineDrag {
           });
         },
         onPointerLeave: () => {
-          if (cancelRef.current) return;
-          setHoverRange((current) => (current?.rowId === rowId ? null : current));
+          if (!cancelRef.current) clearHover(rowId);
         },
+        onMouseDown: blockPressDefault,
         onPointerDown: (event) => {
           if (event.button !== 0 || event.pointerType === "touch" || isOnButton(event)) return;
           const range = placeholderAt(event.clientX);
@@ -305,8 +317,8 @@ export function useTimelineDrag(args: UseTimelineDragArgs): TimelineDrag {
         },
       };
     },
-    [editable, startGesture],
+    [editable, startGesture, clearHover, blockPressDefault],
   );
 
-  return { preview, hoverRange, bindBar, bindTrack };
+  return { preview, hoverRange, bindBar, bindTrack, clearHover };
 }

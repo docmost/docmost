@@ -92,6 +92,7 @@ export const TimelineAxis = memo(function TimelineAxis({
         <TimelineAxisRange
           range={range}
           originDay={originDay}
+          trackWidth={trackWidth}
           scale={scale}
           locale={locale}
           hour12={hour12}
@@ -105,13 +106,22 @@ export const TimelineAxis = memo(function TimelineAxis({
 type TimelineAxisRangeProps = {
   range: TimelineRange;
   originDay: number;
+  trackWidth: number;
   scale: TimelineScale;
   locale: string;
   hour12: boolean;
   withTime: boolean;
 };
 
-function TimelineAxisRange({ range, originDay, scale, locale, hour12, withTime }: TimelineAxisRangeProps) {
+function TimelineAxisRange({
+  range,
+  originDay,
+  trackWidth,
+  scale,
+  locale,
+  hour12,
+  withTime,
+}: TimelineAxisRangeProps) {
   const showTime = withTime && (scale.tick === "quarterHour" || scale.tick === "hour");
   const format = useMemo(
     () =>
@@ -121,6 +131,10 @@ function TimelineAxisRange({ range, originDay, scale, locale, hour12, withTime }
       }),
     [locale, showTime, hour12],
   );
+  const startX = (range.startDay - originDay) * scale.pxPerDay;
+  const endX = (range.endDay - originDay) * scale.pxPerDay;
+  if (endX <= 0 || startX >= trackWidth) return null;
+  const left = Math.max(startX, 0);
   const start = format.format(dateOf(range.startDay));
   const end = format.format(dateOf(showTime ? range.endDay : Math.ceil(range.endDay - EPSILON) - 1));
 
@@ -128,10 +142,7 @@ function TimelineAxisRange({ range, originDay, scale, locale, hour12, withTime }
     <div
       className={classes.axisRange}
       data-timeline-axis-range
-      style={{
-        left: (range.startDay - originDay) * scale.pxPerDay,
-        width: (range.endDay - range.startDay) * scale.pxPerDay,
-      }}
+      style={{ left, width: Math.min(endX, trackWidth) - left }}
     >
       <span className={classes.axisRangeLabel}>{start}</span>
       {end !== start && <span className={classes.axisRangeLabel}>{end}</span>}

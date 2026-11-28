@@ -80,16 +80,15 @@ import { flattenRows } from "@/ee/base/queries/base-row-query";
 import { timelineLocalSettingsAtomFamily } from "@/ee/base/atoms/base-atoms";
 import { ymdToDay } from "@/ee/base/services/timeline-scale";
 import { BaseTimeline, type BaseTimelineProps } from "./base-timeline";
-
-class TestPointerEvent extends MouseEvent {
-  readonly pointerId: number;
-  readonly pointerType: string;
-  constructor(type: string, init: PointerEventInit = {}) {
-    super(type, init);
-    this.pointerId = init.pointerId ?? 1;
-    this.pointerType = init.pointerType ?? "mouse";
-  }
-}
+import {
+  dragPointer,
+  movePointer,
+  pointer,
+  press,
+  releasePointer,
+  restorePointerCapture,
+  stubPointerEvents,
+} from "./pointer-test-utils";
 
 const TODAY = ymdToDay("2026-11-28");
 const SCROLLER_WIDTH = 1000;
@@ -216,7 +215,7 @@ function renderTimeline(props: Partial<BaseTimelineProps> = {}) {
   return { onFetchNextPage, rerender: (next: Partial<BaseTimelineProps>) => view.rerender(timeline(next)) };
 }
 
-const ROWS_KEY = ["base-rows", "base-1", "timeline-test"];
+const ROWS_KEY = ["base-rows", "base-1"];
 
 function setCachedRows(rows: IBaseRow[]) {
   queryClient.setQueryData<InfiniteData<IBaseRowsPage>>(ROWS_KEY, {
@@ -249,25 +248,6 @@ function CachedTimeline() {
 function renderCachedTimeline() {
   setCachedRows([launch, someday]);
   render(withProviders(<CachedTimeline />));
-}
-
-const pointer = (clientX: number, init: PointerEventInit = {}) => ({
-  pointerId: 1,
-  pointerType: "mouse",
-  clientX,
-  clientY: 100,
-  ...init,
-});
-const press = (target: Element, clientX: number, init: PointerEventInit = {}) =>
-  fireEvent.pointerDown(target, pointer(clientX, { button: 0, buttons: 1, ...init }));
-const movePointer = (target: Element, clientX: number, init: PointerEventInit = {}) =>
-  fireEvent.pointerMove(target, pointer(clientX, { buttons: 1, ...init }));
-const releasePointer = (target: Element, clientX: number, init: PointerEventInit = {}) =>
-  fireEvent.pointerUp(target, pointer(clientX, { button: 0, buttons: 0, ...init }));
-function dragPointer(target: Element, from: number, to: number, init: PointerEventInit = {}) {
-  press(target, from, init);
-  movePointer(target, to, init);
-  releasePointer(target, to, init);
 }
 
 const LAUNCH_LEFT = (ymdToDay("2026-11-20") - MONTH_ORIGIN) * 40;
@@ -324,12 +304,7 @@ beforeEach(() => {
   Object.defineProperty(HTMLElement.prototype, "scrollTo", { configurable: true, value: scrollTo });
   vi.stubGlobal("requestAnimationFrame", (frame: FrameRequestCallback) => frames.push(frame));
   vi.stubGlobal("cancelAnimationFrame", vi.fn());
-  vi.stubGlobal("PointerEvent", TestPointerEvent);
-  Object.assign(HTMLElement.prototype, {
-    setPointerCapture: vi.fn(),
-    releasePointerCapture: vi.fn(),
-    hasPointerCapture: vi.fn(() => false),
-  });
+  stubPointerEvents();
   vi.stubGlobal(
     "ResizeObserver",
     class {
@@ -353,9 +328,8 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   restoreScrollerLayout();
-  for (const name of ["scrollTo", "setPointerCapture", "releasePointerCapture", "hasPointerCapture"]) {
-    delete (HTMLElement.prototype as unknown as Record<string, unknown>)[name];
-  }
+  delete (HTMLElement.prototype as unknown as Record<string, unknown>).scrollTo;
+  restorePointerCapture();
   vi.unstubAllGlobals();
 });
 
@@ -397,6 +371,12 @@ describe("BaseTimeline", () => {
     expect(decadeBar.getAttribute("aria-label")).toContain("2020");
     expect(bar("r5")).toBeNull();
     expect(screen.getByRole("button", { name: "Scroll to Long ago" })).toBeTruthy();
+
+    fireEvent.pointerEnter(decadeBar, pointer(500));
+    expect(axisRange()!.style.left).toBe("0px");
+    expect(axisRange()!.style.width).toBe(`${2 * 14 * 6912}px`);
+    expect(within(axisRange()!).getByText("Jan 1")).toBeTruthy();
+    expect(within(axisRange()!).getByText("Dec 31")).toBeTruthy();
   });
 
   it("opens the row from its bar by click and by keyboard", () => {
@@ -763,6 +743,7 @@ describe("BaseTimeline interactions", () => {
   it("lets viewers open bars but not drag, resize or place dates", () => {
     renderTimeline({ editable: false });
     expect(handlesOf("r1")).toEqual([]);
+    expect(fireEvent.mouseDown(bar("r1")!, { button: 0 })).toBe(true);
     dragPointer(bar("r1")!, 500, 620);
     expect(leftOf("r1")).toBe(`${LAUNCH_LEFT}px`);
     fireEvent.pointerMove(trackOf("r2"), pointer(700));
@@ -805,6 +786,43 @@ describe("BaseTimeline interactions", () => {
     movePointer(bar("r1")!, 620);
     expect(within(axisRange()!).getByText("Nov 23")).toBeTruthy();
     expect(within(axisRange()!).getByText("Nov 27")).toBeTruthy();
+  });
+
+  it("lets outside listeners see a press on a bar while blocking its drag and text selection", () => {
+    renderTimeline();
+    const outside = vi.fn();
+    document.addEventListener("mousedown", outside);
+    try {
+      expect(press(bar("r1")!, 500)).toBe(true);
+      expect(fireEvent.mouseDown(bar("r1")!, { button: 0, buttons: 1 })).toBe(false);
+      expect(outside).toHaveBeenCalledTimes(1);
+      releasePointer(bar("r1")!, 500);
+      fireEvent.click(bar("r1")!);
+      expect(openRow).toHaveBeenCalledWith("r1");
+    } finally {
+      document.removeEventListener("mousedown", outside);
+    }
+  });
+
+  it("clears the placeholder and the axis range once an undated row gets its dates", async () => {
+    renderCachedTimeline();
+    fireEvent.pointerMove(trackOf("r2"), pointer(700));
+    expect(within(axisRange()!).getByText("Nov 28")).toBeTruthy();
+    press(trackOf("r2"), 700);
+    releasePointer(trackOf("r2"), 700);
+
+    await waitFor(() => expect(bar("r2")).not.toBeNull());
+    expect(axisRange()).toBeNull();
+    expect(placeholderIn("r2")).toBeNull();
+  });
+
+  it("drops the axis range when the hovered row goes away", () => {
+    const { rerender } = renderTimeline();
+    fireEvent.pointerEnter(bar("r1")!, pointer(500));
+    expect(axisRange()).not.toBeNull();
+
+    rerender({ rows: [someday] });
+    expect(axisRange()).toBeNull();
   });
 
   it("leaves resize handles off bars too narrow to grab", () => {

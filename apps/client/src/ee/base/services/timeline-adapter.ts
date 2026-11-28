@@ -35,11 +35,14 @@ const MINUTES_PER_DAY = 1440;
 const HOUR = 1 / 24;
 const EPSILON = 1e-9;
 
-function readCell(row: IBaseRow, property: IBaseProperty): { cell: DateCell | null; kind: DateKind } | null {
+function rawValue(row: IBaseRow, property: IBaseProperty): unknown {
+  const accessor = property.type === "date" ? null : systemAccessorFor(property.type);
+  return accessor ? accessor(row) : row.cells[property.id];
+}
+
+function readCell(raw: unknown, property: IBaseProperty): { cell: DateCell | null; kind: DateKind } | null {
   const kind = dateKindOfProperty(property.type, property.typeOptions);
   if (!kind) return null;
-  const accessor = property.type === "date" ? null : systemAccessorFor(property.type);
-  const raw = accessor ? accessor(row) : row.cells[property.id];
   let cell = readDateCell(raw, kind);
   if (!cell && raw && typeof raw === "object") cell = readDateCell({ start: (raw as DateCell).start }, kind);
   return { cell, kind };
@@ -70,14 +73,14 @@ export function readTimelineRange(
   timeZone: string,
 ): TimelineRange | null {
   try {
-    const startRead = readCell(row, source.start);
+    const startRead = readCell(rawValue(row, source.start), source.start);
     if (!startRead?.cell) return null;
     const startDay = partToDay(startRead.cell.start, startRead.kind, timeZone);
 
     let endPart: string | undefined = startRead.cell.end;
     let endKind = startRead.kind;
     if (source.end) {
-      const endRead = readCell(row, source.end);
+      const endRead = readCell(rawValue(row, source.end), source.end);
       endPart = endRead?.cell?.start;
       endKind = endRead?.kind ?? endKind;
     }
@@ -137,13 +140,13 @@ function toNextCell(next: DateCell, current: DateCell | null, kind: DateKind): D
 
 export function rangeToCells(
   range: TimelineRange,
-  row: IBaseRow,
+  row: Pick<IBaseRow, "cells">,
   source: TimelineDateSource,
   timeZone: string,
 ): Record<string, unknown> | null {
   if (!isTimelineSourceEditable(source)) return null;
   try {
-    const startRead = readCell(row, source.start);
+    const startRead = readCell(row.cells[source.start.id], source.start);
     if (!startRead) return null;
     const { cell: current, kind } = startRead;
     const isDefaultLength = Math.abs(range.endDay - range.startDay - defaultLength(kind)) < EPSILON;
@@ -164,7 +167,7 @@ export function rangeToCells(
     const nextStart = toNextCell(ownEnd ? { start, end: ownEnd } : { start }, current, kind);
     if (nextStart) cells[source.start.id] = nextStart;
 
-    const endRead = readCell(row, source.end);
+    const endRead = readCell(row.cells[source.end.id], source.end);
     if (endRead && !(endRead.cell === null && isDefaultLength)) {
       const endStart = dayToPart(range.endDay, endRead.kind, timeZone, true);
       const old = endRead.cell;

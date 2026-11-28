@@ -319,7 +319,7 @@
   margin-left: auto;
 }
 
-.trackCreatable {
+.track[data-timeline-creatable] {
   cursor: pointer;
 }
 
