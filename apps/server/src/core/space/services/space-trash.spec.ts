@@ -27,7 +27,7 @@ function buildService() {
     updateSpace: jest
       .fn()
       .mockImplementation(async (values) => ({ ...space, ...values })),
-    deleteSpace: jest.fn().mockResolvedValue(undefined),
+    deleteSpace: jest.fn().mockResolvedValue(1),
   };
   const attachmentQueue = { add: jest.fn() };
   const auditService = { log: jest.fn(), logWithContext: jest.fn() };
@@ -130,9 +130,9 @@ describe('SpaceService trash', () => {
   it('treats restoring an active space as a no-op', async () => {
     const { service, spaceRepo, auditService } = buildService();
     spaceRepo.findById.mockResolvedValue(space);
-    await expect(service.restoreSpace('space-1', 'ws-1')).resolves.toEqual(
-      space,
-    );
+    await expect(service.restoreSpace('space-1', 'ws-1')).resolves.toEqual({
+      id: 'space-1',
+    });
     expect(spaceRepo.updateSpace).not.toHaveBeenCalled();
     expect(auditService.log).not.toHaveBeenCalled();
   });
@@ -243,6 +243,44 @@ describe('SpaceService trash', () => {
     expect(order(wsService.removeSpaceBaseSubscribersWithoutAccess)).toBeLessThan(
       order(spaceRepo.deleteSpace),
     );
+  });
+
+  it('uses the resolved id when permanently deleting an active space by slug', async () => {
+    const { service, spaceRepo, wsService, collabAccessService } =
+      buildService();
+    spaceRepo.findById.mockResolvedValue(space);
+    await service.permanentlyDeleteSpace('eng', 'ws-1');
+    expect(spaceRepo.deleteSpace).toHaveBeenCalledWith('space-1', 'ws-1');
+    expect(wsService.emitToSpace).toHaveBeenCalledWith(
+      'space-1',
+      expect.anything(),
+    );
+    expect(collabAccessService.recheckAccess).toHaveBeenCalledWith({
+      spaceIds: ['space-1'],
+    });
+  });
+
+  it('leaves a space trashed after the purge cutoff alone', async () => {
+    const { service, spaceRepo } = buildService();
+    spaceRepo.findById.mockResolvedValue({
+      ...space,
+      deletedAt: new Date('2026-11-20'),
+    });
+    await service.permanentlyDeleteSpace('space-1', 'ws-1', {
+      bySystem: true,
+      trashedBefore: new Date('2026-11-10'),
+    });
+    expect(spaceRepo.deleteSpace).not.toHaveBeenCalled();
+  });
+
+  it('skips the attachment job and audit when another purge deleted the row', async () => {
+    const { service, spaceRepo, attachmentQueue, auditService } =
+      buildService();
+    spaceRepo.findById.mockResolvedValue({ ...space, deletedAt: new Date() });
+    spaceRepo.deleteSpace.mockResolvedValue(0);
+    await service.permanentlyDeleteSpace('space-1', 'ws-1');
+    expect(attachmentQueue.add).not.toHaveBeenCalled();
+    expect(auditService.log).not.toHaveBeenCalled();
   });
 
   it('404s an unknown space on restore and permanent delete', async () => {

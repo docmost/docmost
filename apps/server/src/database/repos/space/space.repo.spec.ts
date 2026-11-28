@@ -70,6 +70,7 @@ describe('SpaceRepo trashed spaces', () => {
     expect(sql).toContain('"spaces"."deleted_at" is not null');
     expect(sql).toMatch(/order by .*deleted_at.* desc/i);
     expect(sql).toContain('f_unaccent(name)');
+    expect(sql).not.toContain('"settings"');
   });
 
   it('finds trashed spaces older than a cutoff', async () => {

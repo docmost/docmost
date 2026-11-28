@@ -79,12 +79,12 @@ describe('SpaceTrashCleanupService', () => {
     expect(spaceService.permanentlyDeleteSpace).toHaveBeenCalledWith(
       'space-1',
       'ws-1',
-      { bySystem: true },
+      { bySystem: true, trashedBefore: before },
     );
     expect(spaceService.permanentlyDeleteSpace).toHaveBeenCalledWith(
       'space-2',
       'ws-1',
-      { bySystem: true },
+      { bySystem: true, trashedBefore: before },
     );
   });
 

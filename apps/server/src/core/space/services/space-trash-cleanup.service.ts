@@ -46,7 +46,7 @@ export class SpaceTrashCleanupService {
             await this.spaceService.permanentlyDeleteSpace(
               spaceId,
               workspace.id,
-              { bySystem: true },
+              { bySystem: true, trashedBefore: retentionDate },
             );
             totalCleaned++;
           } catch (error) {

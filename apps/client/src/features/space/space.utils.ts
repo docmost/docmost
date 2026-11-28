@@ -10,6 +10,7 @@ export function includeSpace(
 }
 
 export function isInsideSpace(pathname: string, spaceSlug: string): boolean {
-  const spaceUrl = getSpaceUrl(spaceSlug);
+  const spaceUrl = getSpaceUrl(spaceSlug).toLowerCase();
+  pathname = pathname.toLowerCase();
   return pathname === spaceUrl || pathname.startsWith(spaceUrl + "/");
 }

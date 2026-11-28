@@ -295,7 +295,17 @@ export class SpaceRepo {
   async getTrashedSpaces(workspaceId: string, pagination: PaginationOptions) {
     let query = this.db
       .selectFrom('spaces')
-      .selectAll('spaces')
+      .select([
+        'spaces.id',
+        'spaces.name',
+        'spaces.slug',
+        'spaces.description',
+        'spaces.logo',
+        'spaces.isPersonal',
+        'spaces.archivedAt',
+        'spaces.deletedAt',
+        'spaces.workspaceId',
+      ])
       .select((eb) => this.withDeletedBy(eb))
       .where('workspaceId', '=', workspaceId)
       .where('spaces.deletedAt', 'is not', null);
@@ -382,16 +392,20 @@ export class SpaceRepo {
     ).as('deletedBy');
   }
 
-  async deleteSpace(spaceId: string, workspaceId: string): Promise<void> {
-    await this.db
+  async deleteSpace(spaceId: string, workspaceId: string): Promise<number> {
+    const result = await this.db
       .deleteFrom('spaces')
       .where('id', '=', spaceId)
       .where('workspaceId', '=', workspaceId)
-      .execute();
+      .executeTakeFirst();
 
-    this.eventEmitter.emit(EventName.SPACE_DELETED, {
-      spaceId,
-      workspaceId,
-    });
+    const deleted = Number(result.numDeletedRows);
+    if (deleted > 0) {
+      this.eventEmitter.emit(EventName.SPACE_DELETED, {
+        spaceId,
+        workspaceId,
+      });
+    }
+    return deleted;
   }
 }

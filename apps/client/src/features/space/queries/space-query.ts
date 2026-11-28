@@ -228,8 +228,12 @@ export function useRestoreSpaceMutation() {
     mutationFn: restoreSpace,
     onSuccess: () => {
       notifications.show({ message: t("Space restored") });
-      queryClient.invalidateQueries({ queryKey: ["trashed-spaces"] });
-      queryClient.invalidateQueries({ queryKey: ["spaces"] });
+      queryClient.invalidateQueries({
+        predicate: (item) =>
+          [...ARCHIVE_REFRESHED_QUERIES, "trashed-spaces"].includes(
+            item.queryKey[0] as string,
+          ),
+      });
     },
     onError: (error) => {
       notifications.show({

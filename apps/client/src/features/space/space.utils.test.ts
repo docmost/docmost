@@ -21,6 +21,8 @@ describe("isInsideSpace", () => {
     ["/s/eng", true],
     ["/s/eng/p/roadmap-abc123", true],
     ["/s/engineering", false],
+    ["/s/ENG/p/x", true],
+    ["/s/ENGINEERING", false],
     ["/home", false],
   ])("%s is inside eng: %s", (pathname, expected) => {
     expect(isInsideSpace(pathname, "eng")).toBe(expected);

@@ -389,7 +389,10 @@ export class SpaceService {
     await this.shutOutLiveClients(space.id);
   }
 
-  async restoreSpace(spaceId: string, workspaceId: string): Promise<Space> {
+  async restoreSpace(
+    spaceId: string,
+    workspaceId: string,
+  ): Promise<Space | { id: string }> {
     const space = await this.spaceRepo.findById(spaceId, workspaceId, {
       includeDeleted: true,
     });
@@ -398,7 +401,7 @@ export class SpaceService {
     }
 
     if (!space.deletedAt) {
-      return space;
+      return { id: space.id };
     }
 
     let restored: Space;
@@ -435,7 +438,7 @@ export class SpaceService {
   async permanentlyDeleteSpace(
     spaceId: string,
     workspaceId: string,
-    opts?: { bySystem?: boolean },
+    opts?: { bySystem?: boolean; trashedBefore?: Date },
   ): Promise<void> {
     const space = await this.spaceRepo.findById(spaceId, workspaceId, {
       includeDeleted: true,
@@ -444,8 +447,13 @@ export class SpaceService {
       throw new NotFoundException('Space not found');
     }
 
-    if (opts?.bySystem && !space.deletedAt) {
-      return;
+    if (opts?.bySystem) {
+      const expired =
+        space.deletedAt &&
+        (!opts.trashedBefore || space.deletedAt < opts.trashedBefore);
+      if (!expired) {
+        return;
+      }
     }
 
     if (!space.deletedAt) {
@@ -454,17 +462,20 @@ export class SpaceService {
         space.id,
         space.workspaceId,
       );
-      await this.shutOutLiveClients(spaceId);
+      await this.shutOutLiveClients(space.id);
     }
 
-    await this.spaceRepo.deleteSpace(spaceId, workspaceId);
+    const deleted = await this.spaceRepo.deleteSpace(space.id, workspaceId);
+    if (deleted === 0) {
+      return;
+    }
     await this.attachmentQueue.add(QueueJob.DELETE_SPACE_ATTACHMENTS, space);
 
     const payload = {
       event: AuditEvent.SPACE_DELETED,
       resourceType: AuditResource.SPACE,
-      resourceId: spaceId,
-      spaceId: spaceId,
+      resourceId: space.id,
+      spaceId: space.id,
       changes: {
         before: {
           name: space.name,

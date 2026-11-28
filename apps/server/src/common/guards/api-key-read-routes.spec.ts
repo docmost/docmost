@@ -45,6 +45,7 @@ const READ_ROUTES = [
   'POST /spaces/export',
   'POST /spaces/info',
   'POST /spaces/members',
+  'POST /spaces/trash',
   'POST /spaces/watch-status',
   'POST /spaces/watched-ids',
   'POST /users/info',
