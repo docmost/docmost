@@ -8,6 +8,7 @@ import {
   PostgresQueryCompiler,
 } from 'kysely';
 import { SpaceRepo } from './space.repo';
+import { PaginationOptions } from '../../pagination/pagination-options';
 
 function buildRepo() {
   const queries: CompiledQuery[] = [];
@@ -59,5 +60,15 @@ describe('SpaceRepo trashed spaces', () => {
   it("keeps a trashed space's slug taken", async () => {
     await repo.slugExists('eng', 'ws-1').catch(() => undefined);
     expect(queries[queries.length - 1].sql).not.toContain('deleted_at');
+  });
+
+  it('lists only trashed spaces of the workspace, newest first', async () => {
+    await repo
+      .getTrashedSpaces('ws-1', { limit: 20, query: 'eng' } as PaginationOptions)
+      .catch(() => undefined);
+    const { sql } = queries[queries.length - 1];
+    expect(sql).toContain('"spaces"."deleted_at" is not null');
+    expect(sql).toMatch(/order by .*deleted_at.* desc/i);
+    expect(sql).toContain('f_unaccent(name)');
   });
 });

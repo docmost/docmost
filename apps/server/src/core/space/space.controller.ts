@@ -230,6 +230,35 @@ export class SpaceController {
     return this.spaceService.restoreSpace(dto.spaceId, workspace.id);
   }
 
+  @ApiKeyScope('read')
+  @HttpCode(HttpStatus.OK)
+  @Post('trash')
+  async getTrashedSpaces(
+    @Body() pagination: PaginationOptions,
+    @AuthUser() user: User,
+    @AuthWorkspace() workspace: Workspace,
+  ) {
+    const ability = this.workspaceAbility.createForUser(user, workspace);
+    if (
+      ability.cannot(WorkspaceCaslAction.Manage, WorkspaceCaslSubject.Space)
+    ) {
+      throw new ForbiddenException();
+    }
+
+    const result = await this.spaceRepo.getTrashedSpaces(
+      workspace.id,
+      pagination,
+    );
+    const permissions = {
+      canRestore: true,
+      canPermanentlyDelete: canPermanentlyDeleteSpace(user),
+    };
+    return {
+      ...result,
+      items: result.items.map((space) => ({ ...space, permissions })),
+    };
+  }
+
   @HttpCode(HttpStatus.OK)
   @Post('archive')
   async archiveSpace(

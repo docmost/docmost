@@ -265,6 +265,43 @@ export class SpaceRepo {
     });
   }
 
+  async getTrashedSpaces(workspaceId: string, pagination: PaginationOptions) {
+    let query = this.db
+      .selectFrom('spaces')
+      .selectAll('spaces')
+      .select((eb) => this.withDeletedBy(eb))
+      .where('workspaceId', '=', workspaceId)
+      .where('spaces.deletedAt', 'is not', null);
+
+    if (pagination.query) {
+      query = query.where((eb) =>
+        eb(
+          sql`f_unaccent(name)`,
+          'ilike',
+          sql`f_unaccent(${'%' + pagination.query + '%'})`,
+        ).or(
+          sql`f_unaccent(description)`,
+          'ilike',
+          sql`f_unaccent(${'%' + pagination.query + '%'})`,
+        ),
+      );
+    }
+
+    return executeWithCursorPagination(query, {
+      perPage: pagination.limit,
+      cursor: pagination.cursor,
+      beforeCursor: pagination.beforeCursor,
+      fields: [
+        { expression: 'deletedAt', direction: 'desc' },
+        { expression: 'id', direction: 'desc' },
+      ],
+      parseCursor: (cursor) => ({
+        deletedAt: new Date(cursor.deletedAt),
+        id: cursor.id,
+      }),
+    });
+  }
+
   withMemberCount(eb: ExpressionBuilder<DB, 'spaces'>) {
     const subquery = eb
       .selectFrom('spaceMembers')
@@ -307,6 +344,15 @@ export class SpaceRepo {
         .select(['users.id', 'users.name', 'users.avatarUrl'])
         .whereRef('users.id', '=', 'spaces.archivedById'),
     ).as('archivedBy');
+  }
+
+  withDeletedBy(eb: ExpressionBuilder<DB, 'spaces'>) {
+    return jsonObjectFrom(
+      eb
+        .selectFrom('users')
+        .select(['users.id', 'users.name', 'users.avatarUrl'])
+        .whereRef('users.id', '=', 'spaces.deletedById'),
+    ).as('deletedBy');
   }
 
   async deleteSpace(spaceId: string, workspaceId: string): Promise<void> {
