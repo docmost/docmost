@@ -201,6 +201,8 @@ function BaseViewContent({ pageId, embedded, editable = true, titleSlot }: BaseV
   const activeFilter = effectiveFilter;
   const activeSorts = effectiveSorts;
 
+  const canSave = editable;
+
   // Gate on base to avoid a "bland" list request before the active view's
   // config resolves, which would double network traffic for sorted/filtered views.
   const isKanban = activeView?.type === "kanban";
@@ -220,7 +222,6 @@ function BaseViewContent({ pageId, embedded, editable = true, titleSlot }: BaseV
   const hasTimelineFeature = useHasFeature(Feature.BASE_TIMELINE);
   const timelineLocked = isTimeline && !hasTimelineFeature;
   const viewEditable = editable && !timelineLocked;
-  const canSave = viewEditable;
 
   const updateRowMutation = useUpdateRowMutation();
   const createRowMutation = useCreateRowMutation();
@@ -568,9 +569,13 @@ function BaseViewContent({ pageId, embedded, editable = true, titleSlot }: BaseV
   }
 
   if (isTimeline) {
-    const timeline = rowsLoading ? <TimelineSkeleton embedded={embedded} /> : viewRenderer(null);
+    const timeline = rowsLoading ? (
+      <TimelineSkeleton embedded={embedded} />
+    ) : (
+      <BaseEditableProvider editable={viewEditable}>{viewRenderer(null)}</BaseEditableProvider>
+    );
     return (
-      <BaseEditableProvider editable={viewEditable}>
+      <BaseEditableProvider editable={editable}>
         <RowExpandProvider value={handleExpandRow}>
           {embedded ? (
             <>

@@ -1,6 +1,6 @@
 import { MantineProvider } from "@mantine/core";
 import { QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { IBase, IBaseRow, IBaseView } from "@/ee/base/types/base.types";
@@ -62,9 +62,14 @@ vi.mock("@/ee/security/hooks/use-export-disabled", () => ({
   useExportDisabled: () => ({ exportDisabled: false, exportDisabledLabel: null }),
 }));
 vi.mock("@/ee/security/hooks/use-disable-print", () => ({ useDisablePrint: () => {} }));
-vi.mock("@/ee/base/components/row-detail-modal/row-detail-modal", () => ({
-  RowDetailModal: () => null,
-}));
+vi.mock("@/ee/base/components/row-detail-modal/row-detail-modal", async () => {
+  const { createElement } = await import("react");
+  const { useBaseEditable } = await import("@/ee/base/context/base-editable");
+  return {
+    RowDetailModal: () =>
+      createElement("output", { "data-row-modal-editable": String(useBaseEditable()) }),
+  };
+});
 vi.mock("@/features/page/trash/components/deleted-page-banner", () => ({
   DeletedPageBanner: () => null,
 }));
@@ -92,6 +97,7 @@ import { updateRow } from "@/ee/base/services/base-service";
 import { BaseView } from "./base-view";
 import {
   dragPointer,
+  pointer,
   restorePointerCapture,
   stubPointerEvents,
 } from "./timeline/pointer-test-utils";
@@ -100,35 +106,39 @@ import {
   stubScrollerLayout,
 } from "./timeline/scroller-layout-test-utils";
 
-const timelineView = {
-  id: "v1",
-  pageId: "base-1",
-  name: "Roadmap",
-  type: "timeline",
-  position: "a0",
-  config: { timeline: { datePropertyId: "due" } },
-} as unknown as IBaseView;
-const base = {
-  id: "base-1",
-  spaceId: "space-1",
-  name: "Plan",
-  properties: [
-    { id: "title", pageId: "base-1", name: "Title", type: "text", position: "a0", typeOptions: {}, isPrimary: true },
-    { id: "due", pageId: "base-1", name: "Due", type: "date", position: "a1", typeOptions: {}, isPrimary: false },
-  ],
-  views: [timelineView],
-} as unknown as IBase;
+const timelineView = (datePropertyId = "due") =>
+  ({
+    id: "v1",
+    pageId: "base-1",
+    name: "Roadmap",
+    type: "timeline",
+    position: "a0",
+    config: { timeline: { datePropertyId } },
+  }) as unknown as IBaseView;
+const tableView = { id: "v2", pageId: "base-1", name: "All", type: "table", position: "a1", config: {} } as unknown as IBaseView;
+const baseWith = (views: IBaseView[]) =>
+  ({
+    id: "base-1",
+    spaceId: "space-1",
+    name: "Plan",
+    properties: [
+      { id: "title", pageId: "base-1", name: "Title", type: "text", position: "a0", typeOptions: {}, isPrimary: true },
+      { id: "due", pageId: "base-1", name: "Due", type: "date", position: "a1", typeOptions: {}, isPrimary: false },
+    ],
+    views,
+  }) as unknown as IBase;
 const row = (id: string, cells: Record<string, unknown>) =>
   ({ id, pageId: "base-1", cells, position: id }) as unknown as IBaseRow;
-fixture.base = base;
 fixture.rows = {
   pages: [{ items: [row("r1", { title: "Launch", due: { start: "2026-11-20", end: "2026-11-24" } }), row("r2", { title: "Someday" })] }],
   pageParams: [null],
 };
 
 const bar = () => document.querySelector<HTMLElement>('[data-timeline-bar="r1"]');
+const rowModalEditable = () =>
+  document.querySelector("[data-row-modal-editable]")!.getAttribute("data-row-modal-editable");
 
-async function renderTimelineView() {
+function renderBaseView() {
   render(
     <QueryClientProvider client={queryClient}>
       <MantineProvider env="test">
@@ -138,12 +148,17 @@ async function renderTimelineView() {
       </MantineProvider>
     </QueryClientProvider>,
   );
+}
+
+async function renderTimelineView() {
+  renderBaseView();
   await waitFor(() => expect(bar()).not.toBeNull(), { timeout: 5000 });
 }
 
 beforeEach(() => {
   features.current = ["bases", "bases:timeline"];
   cloud.current = false;
+  fixture.base = baseWith([timelineView(), tableView]);
   queryClient.clear();
   vi.mocked(updateRow).mockReset();
   stubScrollerLayout(1000, 600);
@@ -188,12 +203,42 @@ describe("BaseView timeline licensing", () => {
     const left = bar()!.style.left;
     dragPointer(bar()!, 500, 620);
     expect(bar()!.style.left).toBe(left);
+    const undatedTrack = document.querySelector('[data-timeline-row="r2"] > :last-child')!;
+    fireEvent.pointerMove(undatedTrack, pointer(700));
+    expect(document.querySelector("[data-timeline-placeholder]")).toBeNull();
     expect(updateRow).not.toHaveBeenCalled();
 
     expect(screen.queryByRole("button", { name: "Timeline settings" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Bar properties" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Table properties" })).toBeNull();
+  });
+
+  it("keeps the base around a locked timeline editable", async () => {
+    features.current = ["bases"];
+    await renderTimelineView();
+
     expect(screen.getByRole("button", { name: "Add view" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Import CSV" })).toBeTruthy();
+    expect(rowModalEditable()).toBe("true");
+
+    fireEvent.click(screen.getByRole("button", { name: "Roadmap" }));
+    expect(screen.getByText("Rename")).toBeTruthy();
+    expect(screen.getByText("Delete view")).toBeTruthy();
+  });
+
+  it("keeps a locked timeline's empty state read-only", async () => {
+    features.current = ["bases"];
+    fixture.base = baseWith([timelineView("gone"), tableView]);
+    renderBaseView();
+
+    expect(
+      await screen.findByText(
+        "Records will appear here once someone with edit access chooses a date property.",
+        {},
+        { timeout: 5000 },
+      ),
+    ).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Create date property" })).toBeNull();
   });
 
   it("names the Business plan on cloud", async () => {

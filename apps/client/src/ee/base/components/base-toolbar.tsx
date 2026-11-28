@@ -44,6 +44,8 @@ import {
   formPreviewAtomFamily,
 } from "@/ee/base/atoms/base-atoms";
 import { useBaseEditable } from "@/ee/base/context/base-editable";
+import { Feature } from "@/ee/features";
+import { useHasFeature } from "@/ee/hooks/use-feature";
 import { useTranslation } from "react-i18next";
 import classes from "@/ee/base/styles/grid.module.css";
 import toolbarClasses from "@/ee/base/styles/base-toolbar.module.css";
@@ -94,7 +96,9 @@ export function BaseToolbar({
   const isCalendar = activeView?.type === "calendar";
   const isTimeline = activeView?.type === "timeline";
   const editable = useBaseEditable();
-  const showCardProperties = isKanban || ((isCalendar || isTimeline) && editable);
+  const hasTimelineFeature = useHasFeature(Feature.BASE_TIMELINE);
+  const showTimelineSettings = isTimeline && editable && hasTimelineFeature;
+  const showCardProperties = isKanban || (isCalendar && editable) || showTimelineSettings;
   const cardPropertiesLabel = isTimeline ? t("Bar properties") : t("Card properties");
   const [formPreview, setFormPreview] = useAtom(
     formPreviewAtomFamily(activeView?.id ?? ""),
@@ -346,7 +350,7 @@ export function BaseToolbar({
           <CalendarSettingsMenu base={base} view={activeView} pageId={base.id} />
         )}
 
-        {isTimeline && activeView && editable && (
+        {showTimelineSettings && activeView && (
           <TimelineSettingsMenu base={base} view={activeView} pageId={base.id} />
         )}
 

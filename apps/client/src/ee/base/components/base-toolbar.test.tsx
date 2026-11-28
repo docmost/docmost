@@ -6,6 +6,7 @@ import type { Table } from "@tanstack/react-table";
 import type { IBase, IBaseRow, IBaseView } from "@/ee/base/types/base.types";
 
 const editable = vi.hoisted(() => ({ current: true }));
+const features = vi.hoisted(() => ({ current: [] as string[] }));
 
 vi.mock("@/main.tsx", async () => ({
   queryClient: new (await import("@tanstack/react-query")).QueryClient(),
@@ -19,6 +20,9 @@ vi.mock("react-i18next", () => ({
 }));
 vi.mock("@/ee/base/context/base-editable", () => ({
   useBaseEditable: () => editable.current,
+}));
+vi.mock("@/ee/hooks/use-feature", () => ({
+  useHasFeature: (feature: string) => features.current.includes(feature),
 }));
 vi.mock("@/ee/security/hooks/use-export-disabled", () => ({
   useExportDisabled: () => ({ exportDisabled: false, exportDisabledLabel: null }),
@@ -81,6 +85,7 @@ function renderToolbar(activeView: IBaseView = view) {
 }
 
 beforeEach(() => {
+  features.current = ["bases", "bases:timeline"];
   stubMatchMedia();
   vi.stubGlobal(
     "ResizeObserver",
@@ -142,6 +147,17 @@ describe("BaseToolbar", () => {
     expect(screen.queryByRole("button", { name: "Timeline settings" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Bar properties" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Hide properties" })).toBeNull();
+  });
+
+  it("keeps a locked timeline's settings and bar properties from editors", () => {
+    editable.current = true;
+    features.current = ["bases"];
+    renderToolbar(timelineView);
+    expect(screen.getByRole("button", { name: "Filter" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Sort" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Import CSV" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Timeline settings" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Bar properties" })).toBeNull();
   });
 
   it("keeps Card properties on a kanban", () => {

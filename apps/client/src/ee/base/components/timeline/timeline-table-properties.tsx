@@ -20,6 +20,12 @@ export function TimelineTableProperties({
   const updateTimelineConfig = useUpdateTimelineConfig(pageId, view.id);
   const tablePropertyIds = view.config?.timeline?.tablePropertyIds ?? [];
 
+  const saveTablePropertyIds = (ids: string[]) => {
+    const unchanged =
+      ids.length === tablePropertyIds.length && ids.every((id, i) => id === tablePropertyIds[i]);
+    if (!unchanged) updateTimelineConfig({ tablePropertyIds: ids });
+  };
+
   return (
     <KanbanCardProperties
       base={base}
@@ -28,11 +34,9 @@ export function TimelineTableProperties({
       title={t("Table properties")}
       visibleIds={tablePropertyIds}
       order={tablePropertyIds}
-      onChangeVisible={(ids) => updateTimelineConfig({ tablePropertyIds: ids })}
+      onChangeVisible={saveTablePropertyIds}
       onChangeOrder={(ids) =>
-        updateTimelineConfig({
-          tablePropertyIds: ids.filter((id) => tablePropertyIds.includes(id)),
-        })
+        saveTablePropertyIds(ids.filter((id) => tablePropertyIds.includes(id)))
       }
     >
       {children}

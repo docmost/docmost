@@ -859,6 +859,115 @@ describe("BaseTimeline table panel", () => {
     expect(document.body.style.cursor).toBe("");
   });
 
+  it("cancels the resize when the pointer moves with no button pressed", () => {
+    renderTimeline();
+    press(resizer(), 400);
+    movePointer(resizer(), 470);
+    movePointer(resizer(), 480, { buttons: 0 });
+    expect(tableWidth()).toBe("400px");
+    expect(document.body.style.cursor).toBe("");
+
+    releasePointer(resizer(), 480);
+    expect(updateTimelineConfig).not.toHaveBeenCalled();
+  });
+
+  it("saves nothing for a drag back to the start", () => {
+    renderTimeline();
+    press(resizer(), 400);
+    movePointer(resizer(), 470);
+    movePointer(resizer(), 400.2);
+    releasePointer(resizer(), 400.2);
+    expect(updateTimelineConfig).not.toHaveBeenCalled();
+    expect(tableWidth()).toBe("400px");
+  });
+
+  it("keeps a wider saved width when a drag pushes against the limit", () => {
+    renderTimeline({ view: timelineView({ tableWidth: 900 }) });
+    expect(tableWidth()).toBe("600px");
+    dragPointer(resizer(), 600, 700);
+    expect(updateTimelineConfig).not.toHaveBeenCalled();
+    expect(tableWidth()).toBe("600px");
+  });
+
+  it("names the resize edge for assistive technology", () => {
+    renderTimeline();
+    const edge = screen.getByRole("separator", { name: "Resize table" });
+    expect(edge).toBe(resizer());
+    expect(edge.getAttribute("aria-orientation")).toBe("vertical");
+    expect(edge.getAttribute("aria-valuenow")).toBe("400");
+    expect(edge.getAttribute("aria-valuemin")).toBe("180");
+    expect(edge.getAttribute("aria-valuemax")).toBe("600");
+    expect(edge.tabIndex).toBe(0);
+  });
+
+  it("resizes the table with the arrow keys and saves once the presses settle", () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      renderTimeline();
+      const edge = resizer();
+      fireEvent.keyDown(edge, { key: "ArrowRight" });
+      fireEvent.keyDown(edge, { key: "ArrowRight" });
+      fireEvent.keyDown(edge, { key: "ArrowLeft" });
+      fireEvent.keyDown(edge, { key: "ArrowRight" });
+      expect(tableWidth()).toBe("432px");
+      expect(edge.getAttribute("aria-valuenow")).toBe("432");
+
+      act(() => vi.advanceTimersByTime(499));
+      expect(updateTimelineConfig).not.toHaveBeenCalled();
+      act(() => vi.advanceTimersByTime(1));
+      expect(updateTimelineConfig).toHaveBeenCalledTimes(1);
+      expect(updateTimelineConfig).toHaveBeenCalledWith({ tableWidth: 432 });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("keeps a viewer's keyboard resize within the bounds and local", () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      renderTimeline({ editable: false });
+      for (let step = 0; step < 20; step += 1) fireEvent.keyDown(resizer(), { key: "ArrowLeft" });
+      expect(tableWidth()).toBe("180px");
+      act(() => vi.advanceTimersByTime(500));
+      expect(updateTimelineConfig).not.toHaveBeenCalled();
+      cleanup();
+
+      renderTimeline({ editable: false });
+      expect(tableWidth()).toBe("180px");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("saves a pending keyboard resize once when the edge is pressed before it settles", () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      renderTimeline();
+      fireEvent.keyDown(resizer(), { key: "ArrowRight" });
+      dragPointer(resizer(), 416, 416);
+      expect(updateTimelineConfig).toHaveBeenCalledTimes(1);
+      expect(updateTimelineConfig).toHaveBeenCalledWith({ tableWidth: 416 });
+      expect(tableWidth()).toBe("416px");
+
+      act(() => vi.advanceTimersByTime(500));
+      expect(updateTimelineConfig).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("saves a pending keyboard resize when the table is hidden before it settles", () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      const { rerender } = renderTimeline();
+      fireEvent.keyDown(resizer(), { key: "ArrowRight" });
+      rerender({ view: timelineView({ showTable: false }) });
+      expect(updateTimelineConfig).toHaveBeenCalledWith({ tableWidth: 416 });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("puts the cursor back when the timeline goes away mid-resize", () => {
     renderTimeline();
     press(resizer(), 400);

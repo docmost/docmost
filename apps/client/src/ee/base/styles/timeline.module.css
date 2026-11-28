@@ -240,7 +240,12 @@
   transition: background-color 150ms ease;
 }
 
-.tableResizeHandle[data-resizing]::after {
+.tableResizeHandle:focus-visible {
+  outline: none;
+}
+
+.tableResizeHandle[data-resizing]::after,
+.tableResizeHandle:focus-visible::after {
   background-color: var(--mantine-color-blue-5);
 }
 

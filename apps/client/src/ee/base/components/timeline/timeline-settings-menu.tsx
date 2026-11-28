@@ -40,6 +40,7 @@ export function TimelineSettingsMenu({ base, view, pageId }: TimelineSettingsMen
   );
   const endPropertyId =
     endProperties.find((p) => p.id === timelineConfig?.endPropertyId)?.id ?? null;
+  const needsEndProperty = endProperties.length === 0;
 
   const handleDatePropertyChange = (value: string | null) => {
     if (!value || value === datePropertyId) return;
@@ -91,18 +92,50 @@ export function TimelineSettingsMenu({ base, view, pageId }: TimelineSettingsMen
             allowDeselect={false}
             comboboxProps={{ withinPortal: false }}
           />
+          <Button
+            variant="subtle"
+            color="gray"
+            size="xs"
+            justify="flex-start"
+            leftSection={<IconPlus size={14} />}
+            loading={isCreating}
+            onClick={() =>
+              createDateProperty((property) =>
+                updateTimelineConfig({ datePropertyId: property.id }),
+              )
+            }
+          >
+            {t("Create date property")}
+          </Button>
           <Switch
             size="xs"
             label={t("Separate end date")}
-            description={endProperties.length === 0 ? t("Needs another date property") : undefined}
+            description={needsEndProperty ? t("Needs another date property") : undefined}
             checked={endPropertyId !== null}
-            disabled={endProperties.length === 0}
+            disabled={needsEndProperty}
             onChange={(event) =>
               updateTimelineConfig({
                 endPropertyId: event.currentTarget.checked ? endProperties[0].id : null,
               })
             }
           />
+          {needsEndProperty && (
+            <Button
+              variant="subtle"
+              color="gray"
+              size="xs"
+              justify="flex-start"
+              leftSection={<IconPlus size={14} />}
+              loading={isCreating}
+              onClick={() =>
+                createDateProperty((property) =>
+                  updateTimelineConfig({ endPropertyId: property.id }),
+                )
+              }
+            >
+              {t("Create end date property")}
+            </Button>
+          )}
           {endPropertyId && (
             <>
               <Text size="xs" fw={600} c="dimmed">
@@ -123,25 +156,6 @@ export function TimelineSettingsMenu({ base, view, pageId }: TimelineSettingsMen
               />
             </>
           )}
-          <Button
-            variant="subtle"
-            color="gray"
-            size="xs"
-            justify="flex-start"
-            leftSection={<IconPlus size={14} />}
-            loading={isCreating}
-            onClick={() =>
-              createDateProperty((property) =>
-                updateTimelineConfig(
-                  datePropertyId
-                    ? { endPropertyId: property.id }
-                    : { datePropertyId: property.id },
-                ),
-              )
-            }
-          >
-            {t("Create date property")}
-          </Button>
           <Switch
             size="xs"
             label={t("Show table")}

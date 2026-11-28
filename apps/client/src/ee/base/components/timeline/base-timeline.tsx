@@ -53,6 +53,7 @@ import {
   todayMarkerDay,
   useTimelineViewport,
 } from "@/ee/base/components/timeline/use-timeline-viewport";
+import { useTimelineTableWidth } from "@/ee/base/components/timeline/use-timeline-table-width";
 import {
   NEW_ROW_ID,
   useTimelineDrag,
@@ -61,13 +62,8 @@ import {
 import {
   TIMELINE_AXIS_HEIGHT,
   TIMELINE_BAR_HEIGHT,
-  TIMELINE_DEFAULT_TABLE_WIDTH,
-  TIMELINE_MAX_DEFAULT_TABLE_WIDTH,
-  TIMELINE_MAX_TABLE_WIDTH,
-  TIMELINE_MIN_TABLE_WIDTH,
   TIMELINE_PROPERTY_COLUMN_WIDTH,
   TIMELINE_ROW_HEIGHT,
-  TIMELINE_TITLE_DEFAULT_WIDTH,
   TIMELINE_TITLE_MIN_WIDTH,
 } from "@/ee/base/components/timeline/timeline.constants";
 import classes from "@/ee/base/styles/timeline.module.css";
@@ -76,7 +72,6 @@ const OVERSCAN = 10;
 const FETCH_AHEAD_ROWS = 20;
 const STEP_FRACTION = 0.8;
 const REVEAL_LEAD_PX = 32;
-const TABLE_SHARE_LIMIT = 0.6;
 const MS_PER_DAY = 86_400_000;
 const NO_LOCAL_SETTINGS: TimelineLocalSettings = {};
 const UNDATED_ROW: Pick<IBaseRow, "cells"> = { cells: {} };
@@ -166,33 +161,20 @@ function TimelineView({
   const showTable = localSettings.showTable ?? config?.showTable ?? true;
 
   const [scrollerSize, setScrollerSize] = useState({ width: 0, height: 0 });
-  const defaultTableWidth = Math.min(
-    Math.max(
-      TIMELINE_TITLE_DEFAULT_WIDTH + TIMELINE_PROPERTY_COLUMN_WIDTH * tableProperties.length,
-      TIMELINE_DEFAULT_TABLE_WIDTH,
-    ),
-    TIMELINE_MAX_DEFAULT_TABLE_WIDTH,
+  const handleTableWidthSave = useCallback(
+    (width: number) => {
+      if (editable) updateTimelineConfig({ tableWidth: width });
+      else setViewerSettings((prev) => ({ ...prev, tableWidth: width }));
+    },
+    [editable, updateTimelineConfig, setViewerSettings],
   );
-  const maxTableWidth = Math.max(
-    TIMELINE_MIN_TABLE_WIDTH,
-    Math.min(TIMELINE_MAX_TABLE_WIDTH, scrollerSize.width * TABLE_SHARE_LIMIT),
-  );
-  const storedTableWidth = localSettings.tableWidth ?? config?.tableWidth;
-  const [tableResize, setTableResize] = useState<{ width: number; committed: boolean } | null>(
-    null,
-  );
-  useLayoutEffect(() => {
-    setTableResize((current) => (current?.committed ? null : current));
-  }, [storedTableWidth]);
-  const tableWidth = showTable
-    ? Math.min(
-        Math.max(
-          tableResize?.width ?? storedTableWidth ?? defaultTableWidth,
-          TIMELINE_MIN_TABLE_WIDTH,
-        ),
-        maxTableWidth,
-      )
-    : 0;
+  const { tableWidth, maxTableWidth, resizeTable, endTableResize } = useTimelineTableWidth({
+    showTable,
+    columnCount: tableProperties.length,
+    scrollerWidth: scrollerSize.width,
+    savedWidth: localSettings.tableWidth ?? config?.tableWidth,
+    onSave: handleTableWidthSave,
+  });
   const trackViewportWidth = Math.max(scrollerSize.width - tableWidth, 0);
 
   const {
@@ -310,26 +292,6 @@ function TimelineView({
   );
   const hideTable = useCallback(() => handleShowTableChange(false), [handleShowTableChange]);
   const showTableAgain = useCallback(() => handleShowTableChange(true), [handleShowTableChange]);
-  const handleTableResize = useCallback(
-    (width: number) => setTableResize({ width, committed: false }),
-    [],
-  );
-  const handleTableResizeEnd = useCallback(
-    (width: number | null) => {
-      const next =
-        width === null
-          ? null
-          : Math.round(Math.min(Math.max(width, TIMELINE_MIN_TABLE_WIDTH), maxTableWidth));
-      if (next === null || next === storedTableWidth) {
-        setTableResize(null);
-        return;
-      }
-      setTableResize({ width: next, committed: true });
-      if (editable) updateTimelineConfig({ tableWidth: next });
-      else setViewerSettings((prev) => ({ ...prev, tableWidth: next }));
-    },
-    [maxTableWidth, storedTableWidth, editable, updateTimelineConfig, setViewerSettings],
-  );
 
   const handleStep = useCallback(
     (direction: 1 | -1) =>
@@ -428,8 +390,9 @@ function TimelineView({
                 <>
                   <TimelineTableResizer
                     width={tableWidth}
-                    onResize={handleTableResize}
-                    onResizeEnd={handleTableResizeEnd}
+                    maxWidth={maxTableWidth}
+                    onResize={resizeTable}
+                    onResizeEnd={endTableResize}
                   />
                   <TimelineTableHeader
                     base={base}

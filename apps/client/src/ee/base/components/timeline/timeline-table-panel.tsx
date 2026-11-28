@@ -1,7 +1,10 @@
 import {
+  KeyboardEvent as ReactKeyboardEvent,
   memo,
   PointerEvent as ReactPointerEvent,
+  useCallback,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
 } from "react";
@@ -19,7 +22,11 @@ import {
 } from "@/ee/base/property-types/property-type.registry";
 import { CardField } from "@/ee/base/components/kanban/card-field/card-field";
 import { TimelineTableProperties } from "@/ee/base/components/timeline/timeline-table-properties";
+import { TIMELINE_MIN_TABLE_WIDTH } from "@/ee/base/components/timeline/timeline.constants";
 import classes from "@/ee/base/styles/timeline.module.css";
+
+const KEY_STEP_PX = 16;
+const KEY_SETTLE_MS = 500;
 
 type TimelineTableHeaderProps = {
   base: IBase;
@@ -98,18 +105,57 @@ function TimelineColumnLabel({
 
 type TimelineTableResizerProps = {
   width: number;
+  maxWidth: number;
   onResize: (width: number) => void;
   onResizeEnd: (width: number | null) => void;
 };
 
-export function TimelineTableResizer({ width, onResize, onResizeEnd }: TimelineTableResizerProps) {
+export function TimelineTableResizer({
+  width,
+  maxWidth,
+  onResize,
+  onResizeEnd,
+}: TimelineTableResizerProps) {
+  const { t } = useTranslation();
   const [resizing, setResizing] = useState(false);
   const cancelRef = useRef<(() => void) | null>(null);
-  useEffect(() => () => cancelRef.current?.(), []);
+  const keyResizeRef = useRef<{ width: number; timer: ReturnType<typeof setTimeout> } | null>(null);
+  const onResizeEndRef = useRef(onResizeEnd);
+  useLayoutEffect(() => {
+    onResizeEndRef.current = onResizeEnd;
+  });
+
+  const settleKeyResize = useCallback(() => {
+    const pending = keyResizeRef.current;
+    if (!pending) return;
+    keyResizeRef.current = null;
+    clearTimeout(pending.timer);
+    onResizeEndRef.current(pending.width);
+  }, []);
+
+  useEffect(
+    () => () => {
+      cancelRef.current?.();
+      settleKeyResize();
+    },
+    [settleKeyResize],
+  );
+
+  const handleKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
+    const step =
+      event.key === "ArrowLeft" ? -KEY_STEP_PX : event.key === "ArrowRight" ? KEY_STEP_PX : 0;
+    if (step === 0 || cancelRef.current) return;
+    event.preventDefault();
+    const next = Math.min(Math.max(width + step, TIMELINE_MIN_TABLE_WIDTH), maxWidth);
+    onResize(next);
+    if (keyResizeRef.current) clearTimeout(keyResizeRef.current.timer);
+    keyResizeRef.current = { width: next, timer: setTimeout(settleKeyResize, KEY_SETTLE_MS) };
+  };
 
   const handlePointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
     if (event.button !== 0 || event.pointerType === "touch") return;
     cancelRef.current?.();
+    settleKeyResize();
     const handle = event.currentTarget;
     const { pointerId, clientX: startX } = event;
     const startWidth = width;
@@ -129,7 +175,7 @@ export function TimelineTableResizer({ width, onResize, onResizeEnd }: TimelineT
 
     const cancel = () => {
       finish();
-      onResizeEnd(null);
+      onResizeEndRef.current(null);
     };
 
     const handleMove = (e: PointerEvent) => {
@@ -146,7 +192,7 @@ export function TimelineTableResizer({ width, onResize, onResizeEnd }: TimelineT
     const handleUp = (e: PointerEvent) => {
       if (e.pointerId !== pointerId) return;
       finish();
-      onResizeEnd(next);
+      onResizeEndRef.current(next);
     };
 
     const handleCancel = (e: PointerEvent) => {
@@ -167,8 +213,16 @@ export function TimelineTableResizer({ width, onResize, onResizeEnd }: TimelineT
     <div className={classes.tableResizer}>
       <div
         className={classes.tableResizeHandle}
+        role="separator"
+        aria-orientation="vertical"
+        aria-label={t("Resize table")}
+        aria-valuenow={Math.round(width)}
+        aria-valuemin={TIMELINE_MIN_TABLE_WIDTH}
+        aria-valuemax={Math.round(maxWidth)}
+        tabIndex={0}
         data-timeline-resize
         data-resizing={resizing || undefined}
+        onKeyDown={handleKeyDown}
         onPointerDown={handlePointerDown}
         onMouseDown={(event) => event.preventDefault()}
       />

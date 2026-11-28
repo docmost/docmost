@@ -145,13 +145,23 @@ describe("TimelineSettingsMenu", () => {
     expect(updateTimelineConfig).toHaveBeenCalledWith({ endPropertyId: "review" });
   });
 
-  it("explains why a separate end date needs another date property", () => {
+  it("offers to create an end date property when there is no other date property", async () => {
+    vi.mocked(createProperty).mockResolvedValue(property("new", "Date", "date"));
     openSettings({}, [title, due, created, owner]);
     const separateEnd = screen.getByRole("switch", {
       name: "Separate end date Needs another date property",
     }) as HTMLInputElement;
     expect(separateEnd.disabled).toBe(true);
     expect(separateEnd.checked).toBe(false);
+
+    fireEvent.click(screen.getByRole("button", { name: "Create end date property" }));
+    await waitFor(() => expect(updateTimelineConfig).toHaveBeenCalledWith({ endPropertyId: "new" }));
+    expect(createProperty).toHaveBeenCalledWith({ pageId: "base-1", name: "Date", type: "date" });
+  });
+
+  it("offers no end date property to create while another date property exists", () => {
+    openSettings();
+    expect(screen.queryByRole("button", { name: "Create end date property" })).toBeNull();
   });
 
   it("shows and hides the table", () => {
@@ -161,20 +171,13 @@ describe("TimelineSettingsMenu", () => {
     expect(updateTimelineConfig).toHaveBeenCalledWith({ showTable: false });
   });
 
-  it("uses a new date property as the end date", async () => {
-    vi.mocked(createProperty).mockResolvedValue(property("new", "Date 1", "date"));
-    openSettings();
-    fireEvent.click(screen.getByRole("button", { name: "Create date property" }));
-
-    await waitFor(() => expect(updateTimelineConfig).toHaveBeenCalledWith({ endPropertyId: "new" }));
-    expect(createProperty).toHaveBeenCalledWith({ pageId: "base-1", name: "Date", type: "date" });
-  });
-
-  it("draws a timeline without a start by a new date property", async () => {
+  it("draws the timeline by a new date property and keeps the end date", async () => {
     vi.mocked(createProperty).mockResolvedValue(property("new", "Date", "date"));
-    openSettings({ datePropertyId: "gone" });
+    openSettings({ endPropertyId: "finish" });
     fireEvent.click(screen.getByRole("button", { name: "Create date property" }));
 
     await waitFor(() => expect(updateTimelineConfig).toHaveBeenCalledWith({ datePropertyId: "new" }));
+    expect(updateTimelineConfig).toHaveBeenCalledTimes(1);
+    expect(createProperty).toHaveBeenCalledWith({ pageId: "base-1", name: "Date", type: "date" });
   });
 });
