@@ -208,45 +208,8 @@ export function useDeleteSpaceMutation() {
   return useMutation({
     mutationFn: (data: Partial<ISpace>) => deleteSpace(data.id),
     onSuccess: (data, variables) => {
-      notifications.show({ message: t("Space deleted successfully") });
-
-      if (variables.slug) {
-        queryClient.removeQueries({
-          queryKey: ["space", variables.slug],
-          exact: true,
-        });
-      }
-
-      // Remove space-specific queries
-      if (variables.id) {
-        queryClient.removeQueries({
-          queryKey: ["space", variables.id],
-          exact: true,
-        });
-
-        // Invalidate recent changes
-        queryClient.invalidateQueries({
-          queryKey: ["recent-changes"],
-        });
-
-        queryClient.invalidateQueries({
-          queryKey: ["recent-changes", variables.id],
-        });
-      }
-
-      // Update spaces list cache
-      /* const spaces = queryClient.getQueryData(["spaces"]) as any;
-      if (spaces) {
-        spaces.items = spaces.items?.filter(
-          (space: ISpace) => space.id !== variables.id,
-        );
-        queryClient.setQueryData(["spaces"], spaces);
-      }*/
-
-      // Invalidate all spaces queries to refresh lists
-      queryClient.invalidateQueries({
-        predicate: (item) => ["spaces"].includes(item.queryKey[0] as string),
-      });
+      notifications.show({ message: t("Space moved to trash") });
+      applySpaceRemoval(queryClient, variables.id);
     },
     onError: (error) => {
       notifications.show({
@@ -324,6 +287,20 @@ export function applySpaceArchiveChange(
   // refetchOnMount is off app-wide, so inactive copies are dropped to load fresh
   const refreshed = (item: { queryKey: readonly unknown[] }) =>
     ARCHIVE_REFRESHED_QUERIES.includes(item.queryKey[0] as string);
+  queryClient.removeQueries({ predicate: refreshed, type: "inactive" });
+  queryClient.invalidateQueries({ predicate: refreshed });
+}
+
+export function applySpaceRemoval(queryClient: QueryClient, spaceId: string) {
+  queryClient.removeQueries({
+    queryKey: ["space"],
+    predicate: (item) => (item.state.data as ISpace | undefined)?.id === spaceId,
+  });
+
+  const refreshed = (item: { queryKey: readonly unknown[] }) =>
+    [...ARCHIVE_REFRESHED_QUERIES, "trashed-spaces"].includes(
+      item.queryKey[0] as string,
+    );
   queryClient.removeQueries({ predicate: refreshed, type: "inactive" });
   queryClient.invalidateQueries({ predicate: refreshed });
 }

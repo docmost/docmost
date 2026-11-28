@@ -1,4 +1,5 @@
 import { ISpace } from "@/features/space/types/space.types";
+import { getSpaceUrl } from "@/lib/config.ts";
 
 export function includeSpace(
   spaces: ISpace[],
@@ -6,4 +7,9 @@ export function includeSpace(
 ): ISpace[] {
   if (!space || spaces.some((item) => item.id === space.id)) return spaces;
   return [space, ...spaces];
+}
+
+export function isInsideSpace(pathname: string, spaceSlug: string): boolean {
+  const spaceUrl = getSpaceUrl(spaceSlug);
+  return pathname === spaceUrl || pathname.startsWith(spaceUrl + "/");
 }

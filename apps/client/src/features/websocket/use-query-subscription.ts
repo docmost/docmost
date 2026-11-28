@@ -13,12 +13,23 @@ import {
   invalidateOnUpdatePage,
 } from "../page/queries/page-query";
 import { RQ_KEY } from "../comment/queries/comment-query";
-import { applySpaceArchiveChange } from "../space/queries/space-query";
+import { useNavigate } from "react-router-dom";
+import { useTranslation } from "react-i18next";
+import { notifications } from "@mantine/notifications";
+import APP_ROUTE from "@/lib/app-route";
+import { isInsideSpace } from "../space/space.utils";
+import { ISpace } from "../space/types/space.types";
+import {
+  applySpaceArchiveChange,
+  applySpaceRemoval,
+} from "../space/queries/space-query";
 import { IComment } from "@/features/comment/types/comment.types";
 
 export const useQuerySubscription = () => {
   const queryClient = useQueryClient();
   const [socket] = useAtom(socketAtom);
+  const navigate = useNavigate();
+  const { t } = useTranslation();
 
   React.useEffect(() => {
     socket?.on("message", (event) => {
@@ -162,7 +173,18 @@ export const useQuerySubscription = () => {
             data.archivedBy ?? null,
           );
           break;
+        case "spaceDeleted": {
+          const slug = queryClient
+            .getQueriesData<ISpace>({ queryKey: ["space"] })
+            .find(([, cached]) => cached?.id === data.spaceId)?.[1]?.slug;
+          applySpaceRemoval(queryClient, data.spaceId);
+          if (slug && isInsideSpace(window.location.pathname, slug)) {
+            navigate(APP_ROUTE.HOME);
+            notifications.show({ message: t("This space was deleted") });
+          }
+          break;
+        }
       }
     });
-  }, [queryClient, socket]);
+  }, [queryClient, socket, navigate, t]);
 };
