@@ -15,6 +15,8 @@ import { AuthWorkspace } from '../../common/decorators/auth-workspace.decorator'
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { OAuthScope } from '../../common/decorators/oauth-scope.decorator';
 import { SpaceIdDto } from './dto/space-id.dto';
+import { DeleteSpaceDto } from './dto/delete-space.dto';
+import { canPermanentlyDeleteSpace } from './space.utils';
 import { PaginationOptions } from '@docmost/db/pagination/pagination-options';
 import { SpaceMemberService } from './services/space-member.service';
 import { User, Workspace } from '@docmost/db/types/entity.types';
@@ -188,18 +190,47 @@ export class SpaceController {
   @HttpCode(HttpStatus.OK)
   @Post('delete')
   async deleteSpace(
-    @Body() spaceIdDto: SpaceIdDto,
+    @Body() dto: DeleteSpaceDto,
     @AuthUser() user: User,
     @AuthWorkspace() workspace: Workspace,
   ) {
-    const ability = await this.spaceAbility.createForUser(
-      user,
-      spaceIdDto.spaceId,
-    );
+    if (dto.permanentlyDelete) {
+      if (!canPermanentlyDeleteSpace(user)) {
+        throw new ForbiddenException(
+          'Only workspace owners can permanently delete spaces',
+        );
+      }
+      return this.spaceService.permanentlyDeleteSpace(
+        dto.spaceId,
+        workspace.id,
+      );
+    }
+
+    const space = await this.spaceRepo.findById(dto.spaceId, workspace.id);
+    if (!space) {
+      throw new NotFoundException('Space not found');
+    }
+    const ability = await this.spaceAbility.createForUser(user, space.id);
     if (ability.cannot(SpaceCaslAction.Manage, SpaceCaslSubject.Settings)) {
       throw new ForbiddenException();
     }
-    return this.spaceService.deleteSpace(spaceIdDto.spaceId, workspace.id);
+    return this.spaceService.trashSpace(space, user);
+  }
+
+  @HttpCode(HttpStatus.OK)
+  @Post('restore')
+  async restoreSpace(
+    @Body() dto: SpaceIdDto,
+    @AuthUser() user: User,
+    @AuthWorkspace() workspace: Workspace,
+  ) {
+    const ability = this.workspaceAbility.createForUser(user, workspace);
+    if (
+      ability.cannot(WorkspaceCaslAction.Manage, WorkspaceCaslSubject.Space)
+    ) {
+      throw new ForbiddenException();
+    }
+    return this.spaceService.restoreSpace(dto.spaceId, workspace.id);
   }
 
   @HttpCode(HttpStatus.OK)

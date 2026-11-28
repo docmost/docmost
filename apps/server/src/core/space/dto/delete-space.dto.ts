@@ -1,6 +1,8 @@
-import { IsString } from 'class-validator';
+import { IsBoolean, IsOptional } from 'class-validator';
+import { SpaceIdDto } from './space-id.dto';
 
-export class DeleteSpaceDto {
-  @IsString()
-  spaceId: string;
+export class DeleteSpaceDto extends SpaceIdDto {
+  @IsOptional()
+  @IsBoolean()
+  permanentlyDelete?: boolean;
 }
