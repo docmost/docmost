@@ -111,6 +111,47 @@ describe("useTimelineViewport", () => {
     );
   });
 
+  it("waits until a drag on the scrollbar ends before re-centring, then re-centres once", () => {
+    const { result, scroller } = renderViewport();
+    const before = result.current.originDay;
+    const middle = before + (2_000 + VIEWPORT / 2) / month.pxPerDay;
+
+    act(() => {
+      scroller.dispatchEvent(new Event("pointerdown", { bubbles: true }));
+    });
+    scrollTo(scroller, 2_000);
+    scrollTo(scroller, 1_000);
+    scrollTo(scroller, 2_000);
+    expect(result.current.originDay).toBe(before);
+
+    act(() => {
+      window.dispatchEvent(new Event("pointerup"));
+    });
+    const after = result.current.originDay;
+    expect(after).toBe(Math.floor(middle) - month.halfRangeDays);
+    expect(result.current.centerDay()).toBeCloseTo(middle);
+
+    act(() => {
+      window.dispatchEvent(new Event("pointerup"));
+    });
+    scrollTo(scroller, scroller.scrollLeft);
+    expect(result.current.originDay).toBe(after);
+  });
+
+  it("re-centres during a drag that starts on the content", () => {
+    const { result, scroller } = renderViewport();
+    const content = document.createElement("div");
+    scroller.appendChild(content);
+    const before = result.current.originDay;
+
+    act(() => {
+      content.dispatchEvent(new Event("pointerdown", { bubbles: true }));
+    });
+    scrollTo(scroller, 2_000);
+
+    expect(result.current.originDay).not.toBe(before);
+  });
+
   it("keeps the window while the viewport stays clear of the edges and tells subscribers what is visible", () => {
     const { result, scroller } = renderViewport();
     const before = result.current.originDay;

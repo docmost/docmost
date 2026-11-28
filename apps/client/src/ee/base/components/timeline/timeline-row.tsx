@@ -20,6 +20,7 @@ type TimelineRowProps = {
   source: TimelineDateSource;
   timeZone: string;
   dayToX: (day: number) => number;
+  trackWidth: number;
   titleProperty: IBaseProperty | undefined;
   barProperties: IBaseProperty[];
   tableProperties: IBaseProperty[];
@@ -38,6 +39,7 @@ export const TimelineRow = memo(function TimelineRow({
   source,
   timeZone,
   dayToX,
+  trackWidth,
   titleProperty,
   barProperties,
   tableProperties,
@@ -97,6 +99,7 @@ export const TimelineRow = memo(function TimelineRow({
             properties={barProperties}
             pageId={pageId}
             dayToX={dayToX}
+            trackWidth={trackWidth}
             formatRange={formatRange}
             onOpen={onOpen}
           />

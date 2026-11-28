@@ -17,6 +17,7 @@ const viewer = vi.hoisted(() => ({
 }));
 const openRow = vi.hoisted(() => vi.fn());
 const updateTimelineConfig = vi.hoisted(() => vi.fn());
+const cardFieldRenders = vi.hoisted(() => ({ count: 0 }));
 
 vi.mock("@/main.tsx", async () => ({
   queryClient: new (await import("@tanstack/react-query")).QueryClient(),
@@ -38,6 +39,18 @@ vi.mock("@/ee/base/queries/base-view-query", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/ee/base/queries/base-view-query")>()),
   useUpdateTimelineConfig: () => updateTimelineConfig,
 }));
+vi.mock("@/ee/base/components/kanban/card-field/card-field", async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import("@/ee/base/components/kanban/card-field/card-field")>();
+  const { createElement } = await import("react");
+  return {
+    ...actual,
+    CardField: (props: Parameters<typeof actual.CardField>[0]) => {
+      cardFieldRenders.count += 1;
+      return createElement(actual.CardField, props);
+    },
+  };
+});
 vi.mock("@mantine/notifications", () => ({ notifications: { show: vi.fn() } }));
 vi.mock("@/ee/base/services/base-service", () => ({
   listRows: vi.fn(),
@@ -56,15 +69,17 @@ vi.mock("@/ee/base/services/base-service", () => ({
   reorderProperty: vi.fn(),
 }));
 
+import { getDefaultStore } from "jotai";
 import { queryClient } from "@/main.tsx";
 import { createRow } from "@/ee/base/services/base-service";
+import { timelineLocalSettingsAtomFamily } from "@/ee/base/atoms/base-atoms";
 import { ymdToDay } from "@/ee/base/services/timeline-scale";
 import { BaseTimeline, type BaseTimelineProps } from "./base-timeline";
 
 const TODAY = ymdToDay("2026-11-28");
 const SCROLLER_WIDTH = 1000;
 const SCROLLER_HEIGHT = 600;
-const TABLE_WIDTH = 280;
+const TABLE_WIDTH = 240 + 160;
 const TRACK_VIEWPORT = SCROLLER_WIDTH - TABLE_WIDTH;
 const MONTH_ORIGIN = TODAY - 730;
 
@@ -113,6 +128,11 @@ const layoutSizes: Record<(typeof layoutProps)[number], number> = {
   clientHeight: SCROLLER_HEIGHT,
   offsetHeight: SCROLLER_HEIGHT,
 };
+
+function setScrollerWidth(width: number) {
+  layoutSizes.clientWidth = width;
+  layoutSizes.offsetWidth = width;
+}
 const originalLayout = new Map<string, PropertyDescriptor | undefined>();
 
 function stubScrollerLayout() {
@@ -175,6 +195,8 @@ function renderTimeline(props: Partial<BaseTimelineProps> = {}) {
 }
 
 const scroller = () => document.querySelector<HTMLElement>("[data-timeline-scroller]")!;
+const canvasVar = (name: string) =>
+  document.querySelector<HTMLElement>("[data-timeline-axis]")!.parentElement!.style.getPropertyValue(name);
 const bar = (rowId: string) => document.querySelector<HTMLElement>(`[data-timeline-bar="${rowId}"]`);
 const lines = () =>
   Array.from(document.querySelectorAll("[data-timeline-row]")).map((el) =>
@@ -196,6 +218,9 @@ beforeEach(() => {
   updateTimelineConfig.mockReset();
   vi.mocked(createRow).mockReset();
   scrollTo.mockClear();
+  cardFieldRenders.count = 0;
+  getDefaultStore().set(timelineLocalSettingsAtomFamily("v1"), {});
+  setScrollerWidth(SCROLLER_WIDTH);
   frames = [];
   viewer.current = { timeZone: "UTC", weekStart: 1, today: "2026-11-28" };
   stubScrollerLayout();
@@ -247,8 +272,25 @@ describe("BaseTimeline", () => {
     const launchBar = bar("r1")!;
     expect(launchBar.style.left).toBe(`${(ymdToDay("2026-11-20") - MONTH_ORIGIN) * 40}px`);
     expect(launchBar.style.width).toBe(`${5 * 40}px`);
+    expect(launchBar.hasAttribute("data-clipped-start")).toBe(false);
+    expect(launchBar.hasAttribute("data-clipped-end")).toBe(false);
     expect(launchBar.getAttribute("aria-label")).toMatch(/^Open Launch, /);
     expect(bar("r2")).toBeNull();
+  });
+
+  it("draws a bar no wider than the rendered window and marks the ends it cuts", () => {
+    const decade = row("r4", { title: "Decade", due: { start: "2020-01-01", end: "2030-12-31" } });
+    const longAgo = row("r5", { title: "Long ago", due: { start: "2020-01-01" } });
+    renderTimeline({ view: timelineView({ zoom: "hours" }), rows: [decade, longAgo] });
+
+    const decadeBar = bar("r4")!;
+    expect(decadeBar.style.left).toBe("0px");
+    expect(decadeBar.style.width).toBe(`${2 * 14 * 6912}px`);
+    expect(decadeBar.hasAttribute("data-clipped-start")).toBe(true);
+    expect(decadeBar.hasAttribute("data-clipped-end")).toBe(true);
+    expect(decadeBar.getAttribute("aria-label")).toContain("2020");
+    expect(bar("r5")).toBeNull();
+    expect(screen.getByRole("button", { name: "Scroll to Long ago" })).toBeTruthy();
   });
 
   it("opens the row from its bar by click and by keyboard", () => {
@@ -272,9 +314,34 @@ describe("BaseTimeline", () => {
     expect(openRow).toHaveBeenLastCalledWith("r1");
   });
 
+  it("draws the table panel down to the bottom of the timeline", () => {
+    renderTimeline();
+    const panel = document.querySelector<HTMLElement>("[data-timeline-panel]")!;
+    expect(panel.parentElement!.style.height).toBe(`${SCROLLER_HEIGHT - 52}px`);
+  });
+
+  it.each([
+    ["no columns", {}, "280px"],
+    ["one column", { tablePropertyIds: ["status"] }, "400px"],
+    ["two columns", { tablePropertyIds: ["status", "owner"] }, "560px"],
+    ["three columns", { tablePropertyIds: ["status", "owner", "due"] }, "560px"],
+    ["a stored width", { tablePropertyIds: ["status", "owner"], tableWidth: 300 }, "300px"],
+  ])("sizes the table for %s", (_name, timeline, width) => {
+    renderTimeline({ view: timelineView({ tablePropertyIds: [], ...timeline }) });
+    expect(canvasVar("--timeline-table-width")).toBe(width);
+  });
+
+  it("caps the table at 60% of the timeline and keeps the title column at least 200px", () => {
+    setScrollerWidth(800);
+    renderTimeline({ view: timelineView({ tablePropertyIds: ["status", "owner"] }) });
+    expect(canvasVar("--timeline-table-width")).toBe("480px");
+    expect(canvasVar("--timeline-table-columns")).toBe("minmax(min(200px, 100%), 1fr) 160px 160px");
+  });
+
   it("hides the table when the view says so", () => {
     renderTimeline({ view: timelineView({ showTable: false }) });
     expect(document.querySelector("[data-timeline-table]")).toBeNull();
+    expect(document.querySelector("[data-timeline-panel]")).toBeNull();
     expect(screen.getByRole("button", { name: "Show table" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "New" })).toBeTruthy();
   });
@@ -343,6 +410,45 @@ describe("BaseTimeline", () => {
     expect(updateTimelineConfig).not.toHaveBeenCalled();
     expect(screen.getByRole("button", { name: "Zoom: Week" })).toBeTruthy();
     expect(bar("r1")!.style.width).toBe(`${5 * 180}px`);
+  });
+
+  it("keeps a viewer's zoom and table choice when the timeline remounts, and not for editors", () => {
+    renderTimeline({ editable: false });
+    fireEvent.click(screen.getByRole("button", { name: "Zoom: Month" }));
+    fireEvent.click(screen.getByRole("menuitemradio", { name: "Week" }));
+    fireEvent.click(screen.getByRole("button", { name: "Hide table" }));
+    cleanup();
+
+    renderTimeline({ editable: false });
+    expect(screen.getByRole("button", { name: "Zoom: Week" })).toBeTruthy();
+    expect(document.querySelector("[data-timeline-table]")).toBeNull();
+    cleanup();
+
+    renderTimeline();
+    expect(screen.getByRole("button", { name: "Zoom: Month" })).toBeTruthy();
+    expect(document.querySelector("[data-timeline-table]")).not.toBeNull();
+  });
+
+  it("re-renders no row while horizontal scrolling leaves every row's off-screen side alone", () => {
+    const kickoff = row("r3", { title: "Kickoff", due: { start: "2026-01-10" }, status: "doing" });
+    const view = {
+      ...timelineView(),
+      config: {
+        visiblePropertyIds: ["status"],
+        timeline: { datePropertyId: "due", tablePropertyIds: ["status"] },
+      },
+    } as unknown as IBaseView;
+    renderTimeline({ view, rows: [launch, someday, kickoff] });
+    const start = scroller().scrollLeft;
+    expect(cardFieldRenders.count).toBeGreaterThan(0);
+    cardFieldRenders.count = 0;
+
+    scrollHorizontally(start + 40);
+    scrollHorizontally(start - 40);
+    expect(cardFieldRenders.count).toBe(0);
+
+    scrollHorizontally(start + 2_000);
+    expect(cardFieldRenders.count).toBeGreaterThan(0);
   });
 
   it("scrolls back to today", () => {

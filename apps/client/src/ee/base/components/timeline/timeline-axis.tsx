@@ -52,7 +52,7 @@ export const TimelineAxis = memo(function TimelineAxis({
   const centred = scale.tick === "day";
 
   return (
-    <div className={classes.axisTrack} style={{ width: trackWidth }}>
+    <div className={classes.axisTrack} style={{ width: trackWidth }} aria-hidden>
       <div className={classes.bands}>
         {bands.map((band) => {
           const start = Math.max(band.start, fromDay);

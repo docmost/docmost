@@ -1,13 +1,6 @@
-import {
-  memo,
-  useCallback,
-  useEffect,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { useAtom } from "jotai";
 import { useQueryClient } from "@tanstack/react-query";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { dateKindOfProperty } from "@docmost/base-formula/client";
@@ -18,13 +11,16 @@ import {
   IBaseView,
   TimelineZoom,
 } from "@/ee/base/types/base.types";
+import {
+  timelineLocalSettingsAtomFamily,
+  type TimelineLocalSettings,
+} from "@/ee/base/atoms/base-atoms";
 import { useUpdateTimelineConfig } from "@/ee/base/queries/base-view-query";
 import { useCreateRowMutation } from "@/ee/base/queries/base-row-query";
 import {
   DEFAULT_TIMELINE_ZOOM,
   TIMELINE_SCALES,
   ymdToDay,
-  type TimelineScale,
 } from "@/ee/base/services/timeline-scale";
 import {
   resolveTimelineSource,
@@ -39,6 +35,7 @@ import { CalendarFrame } from "@/ee/base/components/calendar/calendar-frame";
 import { CalendarEmptyState } from "@/ee/base/components/calendar/calendar-empty-state";
 import { TimelineHeader } from "@/ee/base/components/timeline/timeline-header";
 import { TimelineAxis } from "@/ee/base/components/timeline/timeline-axis";
+import { TimelineBackground } from "@/ee/base/components/timeline/timeline-background";
 import {
   TimelineShowTableButton,
   TimelineTableHeader,
@@ -52,10 +49,13 @@ import {
   TIMELINE_AXIS_HEIGHT,
   TIMELINE_BAR_HEIGHT,
   TIMELINE_DEFAULT_TABLE_WIDTH,
+  TIMELINE_MAX_DEFAULT_TABLE_WIDTH,
   TIMELINE_MAX_TABLE_WIDTH,
   TIMELINE_MIN_TABLE_WIDTH,
   TIMELINE_PROPERTY_COLUMN_WIDTH,
   TIMELINE_ROW_HEIGHT,
+  TIMELINE_TITLE_DEFAULT_WIDTH,
+  TIMELINE_TITLE_MIN_WIDTH,
 } from "@/ee/base/components/timeline/timeline.constants";
 import classes from "@/ee/base/styles/timeline.module.css";
 
@@ -64,13 +64,11 @@ const FETCH_AHEAD_ROWS = 20;
 const STEP_FRACTION = 0.8;
 const REVEAL_LEAD_PX = 32;
 const TABLE_SHARE_LIMIT = 0.6;
-const TITLE_MIN_WIDTH = 120;
 const NEW_ROW_KEY = "new";
 const MS_PER_DAY = 86_400_000;
-const MINUTE_MS = 60_000;
+const NO_LOCAL_SETTINGS: TimelineLocalSettings = {};
 
 const estimateRowSize = () => TIMELINE_ROW_HEIGHT;
-const weekdayOf = (day: number) => (((Math.floor(day) + 4) % 7) + 7) % 7;
 
 export type BaseTimelineProps = {
   base: IBase;
@@ -124,48 +122,8 @@ function TimelineView({
   const createRow = useCreateRowMutation().mutate;
   const updateTimelineConfig = useUpdateTimelineConfig(pageId, view.id);
   const config = view.config?.timeline;
-
-  const [localZoom, setLocalZoom] = useState<TimelineZoom | null>(null);
-  const scale =
-    TIMELINE_SCALES[localZoom ?? config?.zoom ?? DEFAULT_TIMELINE_ZOOM] ??
-    TIMELINE_SCALES[DEFAULT_TIMELINE_ZOOM];
-  const { pxPerDay } = scale;
-  const [localShowTable, setLocalShowTable] = useState<boolean | null>(null);
-  const showTable = localShowTable ?? config?.showTable ?? true;
-
-  const [scrollerWidth, setScrollerWidth] = useState(0);
-  const maxTableWidth = Math.max(
-    TIMELINE_MIN_TABLE_WIDTH,
-    Math.min(TIMELINE_MAX_TABLE_WIDTH, scrollerWidth * TABLE_SHARE_LIMIT),
-  );
-  const tableWidth = showTable
-    ? Math.min(
-        Math.max(config?.tableWidth ?? TIMELINE_DEFAULT_TABLE_WIDTH, TIMELINE_MIN_TABLE_WIDTH),
-        maxTableWidth,
-      )
-    : 0;
-  const trackViewportWidth = Math.max(scrollerWidth - tableWidth, 0);
-
-  const {
-    scrollerRef,
-    originDay,
-    trackWidth,
-    dayToX,
-    subscribeVisible,
-    getVisibleDays,
-    scrollToDay,
-    centerDay,
-  } = useTimelineViewport({ viewId: view.id, scale, trackViewportWidth });
-
-  useLayoutEffect(() => {
-    const scroller = scrollerRef.current;
-    if (!scroller) return;
-    const measure = () => setScrollerWidth(scroller.clientWidth);
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(scroller);
-    return () => observer.disconnect();
-  }, [scrollerRef]);
+  const [viewerSettings, setViewerSettings] = useAtom(timelineLocalSettingsAtomFamily(view.id));
+  const localSettings = editable ? NO_LOCAL_SETTINGS : viewerSettings;
 
   const titleProperty = useMemo(() => base.properties.find((p) => p.isPrimary), [base.properties]);
   const visiblePropertyIds = view.config?.visiblePropertyIds;
@@ -185,6 +143,61 @@ function TimelineView({
         .filter((p): p is IBaseProperty => !!p && !p.isPrimary),
     [base.properties, tablePropertyIds],
   );
+
+  const scale =
+    TIMELINE_SCALES[localSettings.zoom ?? config?.zoom ?? DEFAULT_TIMELINE_ZOOM] ??
+    TIMELINE_SCALES[DEFAULT_TIMELINE_ZOOM];
+  const { pxPerDay } = scale;
+  const showTable = localSettings.showTable ?? config?.showTable ?? true;
+
+  const [scrollerSize, setScrollerSize] = useState({ width: 0, height: 0 });
+  const defaultTableWidth = Math.min(
+    Math.max(
+      TIMELINE_TITLE_DEFAULT_WIDTH + TIMELINE_PROPERTY_COLUMN_WIDTH * tableProperties.length,
+      TIMELINE_DEFAULT_TABLE_WIDTH,
+    ),
+    TIMELINE_MAX_DEFAULT_TABLE_WIDTH,
+  );
+  const maxTableWidth = Math.max(
+    TIMELINE_MIN_TABLE_WIDTH,
+    Math.min(TIMELINE_MAX_TABLE_WIDTH, scrollerSize.width * TABLE_SHARE_LIMIT),
+  );
+  const tableWidth = showTable
+    ? Math.min(
+        Math.max(
+          localSettings.tableWidth ?? config?.tableWidth ?? defaultTableWidth,
+          TIMELINE_MIN_TABLE_WIDTH,
+        ),
+        maxTableWidth,
+      )
+    : 0;
+  const trackViewportWidth = Math.max(scrollerSize.width - tableWidth, 0);
+
+  const {
+    scrollerRef,
+    originDay,
+    trackWidth,
+    dayToX,
+    subscribeVisible,
+    getVisibleDays,
+    scrollToDay,
+    centerDay,
+  } = useTimelineViewport({ viewId: view.id, scale, trackViewportWidth });
+
+  useLayoutEffect(() => {
+    const scroller = scrollerRef.current;
+    if (!scroller) return;
+    const measure = () =>
+      setScrollerSize((prev) =>
+        prev.width === scroller.clientWidth && prev.height === scroller.clientHeight
+          ? prev
+          : { width: scroller.clientWidth, height: scroller.clientHeight },
+      );
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(scroller);
+    return () => observer.disconnect();
+  }, [scrollerRef]);
 
   const kind = dateKindOfProperty(source.start.type, source.start.typeOptions);
   const timeFormat = resolveTimeFormat(dateTypeOptionsOf(source.start.typeOptions).timeFormat, locale);
@@ -238,16 +251,16 @@ function TimelineView({
   const handleZoomChange = useCallback(
     (zoom: TimelineZoom) => {
       if (editable) updateTimelineConfig({ zoom });
-      else setLocalZoom(zoom);
+      else setViewerSettings((prev) => ({ ...prev, zoom }));
     },
-    [editable, updateTimelineConfig],
+    [editable, updateTimelineConfig, setViewerSettings],
   );
   const handleShowTableChange = useCallback(
     (next: boolean) => {
       if (editable) updateTimelineConfig({ showTable: next });
-      else setLocalShowTable(next);
+      else setViewerSettings((prev) => ({ ...prev, showTable: next }));
     },
-    [editable, updateTimelineConfig],
+    [editable, updateTimelineConfig, setViewerSettings],
   );
   const hideTable = useCallback(() => handleShowTableChange(false), [handleShowTableChange]);
   const showTableAgain = useCallback(() => handleShowTableChange(true), [handleShowTableChange]);
@@ -291,6 +304,10 @@ function TimelineView({
     onFetchNextPage();
   }, [lastIndex, rows.length, hasNextPage, isFetchingNextPage, onFetchNextPage]);
 
+  const bodyHeight = Math.max(
+    virtualizer.getTotalSize(),
+    scrollerSize.height - TIMELINE_AXIS_HEIGHT,
+  );
   const canvasStyle = {
     width: tableWidth + trackWidth,
     "--timeline-row-height": `${TIMELINE_ROW_HEIGHT}px`,
@@ -298,7 +315,7 @@ function TimelineView({
     "--timeline-bar-height": `${TIMELINE_BAR_HEIGHT}px`,
     "--timeline-table-width": `${tableWidth}px`,
     "--timeline-table-columns": [
-      `minmax(${TITLE_MIN_WIDTH}px, 1fr)`,
+      `minmax(min(${TIMELINE_TITLE_MIN_WIDTH}px, 100%), 1fr)`,
       ...tableProperties.map(() => `${TIMELINE_PROPERTY_COLUMN_WIDTH}px`),
     ].join(" "),
   } as React.CSSProperties;
@@ -349,7 +366,7 @@ function TimelineView({
                 hour12={timeFormat === "12h"}
               />
             </div>
-            <div className={classes.body}>
+            <div className={classes.rows} style={{ height: bodyHeight }}>
               <TimelineBackground
                 scale={scale}
                 originDay={originDay}
@@ -358,42 +375,42 @@ function TimelineView({
                 today={today}
                 timeZone={timeZone}
               />
-              <div className={classes.rows} style={{ height: virtualizer.getTotalSize() }}>
-                {virtualItems.map((item) => {
-                  const top = item.start - TIMELINE_AXIS_HEIGHT;
-                  const row = rows[item.index];
-                  if (!row) {
-                    return (
-                      <TimelineNewRow
-                        key={NEW_ROW_KEY}
-                        top={top}
-                        showTable={showTable}
-                        onCreate={handleCreate}
-                      />
-                    );
-                  }
+              {showTable && <div className={classes.tablePanel} data-timeline-panel />}
+              {virtualItems.map((item) => {
+                const top = item.start - TIMELINE_AXIS_HEIGHT;
+                const row = rows[item.index];
+                if (!row) {
                   return (
-                    <TimelineRow
-                      key={row.id}
-                      row={row}
+                    <TimelineNewRow
+                      key={NEW_ROW_KEY}
                       top={top}
-                      source={source}
-                      timeZone={timeZone}
-                      dayToX={dayToX}
-                      titleProperty={titleProperty}
-                      barProperties={barProperties}
-                      tableProperties={tableProperties}
                       showTable={showTable}
-                      pageId={pageId}
-                      subscribeVisible={subscribeVisible}
-                      getVisibleDays={getVisibleDays}
-                      formatRange={formatRange}
-                      onOpen={handleOpen}
-                      onReveal={handleReveal}
+                      onCreate={handleCreate}
                     />
                   );
-                })}
-              </div>
+                }
+                return (
+                  <TimelineRow
+                    key={row.id}
+                    row={row}
+                    top={top}
+                    source={source}
+                    timeZone={timeZone}
+                    dayToX={dayToX}
+                    trackWidth={trackWidth}
+                    titleProperty={titleProperty}
+                    barProperties={barProperties}
+                    tableProperties={tableProperties}
+                    showTable={showTable}
+                    pageId={pageId}
+                    subscribeVisible={subscribeVisible}
+                    getVisibleDays={getVisibleDays}
+                    formatRange={formatRange}
+                    onOpen={handleOpen}
+                    onReveal={handleReveal}
+                  />
+                );
+              })}
             </div>
           </div>
         )}
@@ -401,69 +418,3 @@ function TimelineView({
     </CalendarFrame>
   );
 }
-
-type TimelineBackgroundProps = {
-  scale: TimelineScale;
-  originDay: number;
-  trackWidth: number;
-  weekStart: number;
-  today: string;
-  timeZone: string;
-};
-
-const TimelineBackground = memo(function TimelineBackground({
-  scale,
-  originDay,
-  trackWidth,
-  weekStart,
-  today,
-  timeZone,
-}: TimelineBackgroundProps) {
-  const subDay = scale.tick === "quarterHour" || scale.tick === "hour";
-  const [, setMinute] = useState(0);
-  useEffect(() => {
-    if (!subDay) return;
-    const timer = setInterval(() => setMinute((minute) => minute + 1), MINUTE_MS);
-    return () => clearInterval(timer);
-  }, [subDay]);
-
-  const { pxPerDay } = scale;
-  const lineEvery = {
-    quarterHour: pxPerDay / 96,
-    hour: pxPerDay / 24,
-    day: pxPerDay,
-    week: 7 * pxPerDay,
-    month: 0,
-  }[scale.tick];
-  const layers: string[] = [];
-  const sizes: string[] = [];
-  const positions: string[] = [];
-  if (lineEvery > 0) {
-    const lineOffset = scale.tick === "week" ? (weekStart - weekdayOf(originDay) + 7) % 7 : 0;
-    layers.push("linear-gradient(to right, var(--timeline-line) 0 1px, transparent 1px)");
-    sizes.push(`${lineEvery}px 100%`);
-    positions.push(`${lineOffset * pxPerDay}px 0`);
-  }
-  if (scale.shadeWeekends) {
-    layers.push(
-      `linear-gradient(to right, transparent ${5 * pxPerDay}px, var(--timeline-weekend) ${5 * pxPerDay}px)`,
-    );
-    sizes.push(`${7 * pxPerDay}px 100%`);
-    positions.push(`${((1 - weekdayOf(originDay) + 7) % 7) * pxPerDay}px 0`);
-  }
-  const todayX = (todayMarkerDay(scale, today, timeZone) - originDay) * pxPerDay;
-
-  return (
-    <div
-      className={classes.background}
-      style={{
-        width: trackWidth,
-        backgroundImage: layers.join(", ") || undefined,
-        backgroundSize: sizes.join(", ") || undefined,
-        backgroundPosition: positions.join(", ") || undefined,
-      }}
-    >
-      <div className={classes.todayLine} style={{ left: todayX }} />
-    </div>
-  );
-});

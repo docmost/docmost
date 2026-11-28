@@ -84,7 +84,7 @@ function format(locale: string, options: Intl.DateTimeFormatOptions, day: number
   return formatter.format(new Date(Math.round(day * SECONDS_PER_DAY) * 1000));
 }
 
-const weekdayOf = (day: number) => (((Math.floor(day) + 4) % 7) + 7) % 7;
+export const weekdayOf = (day: number) => (((Math.floor(day) + 4) % 7) + 7) % 7;
 
 const monthStart = (year: number, month: number) => Date.UTC(year, month, 1) / MS_PER_DAY;
 

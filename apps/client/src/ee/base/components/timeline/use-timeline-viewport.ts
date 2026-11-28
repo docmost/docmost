@@ -186,6 +186,7 @@ export function useTimelineViewport({
     if (!scroller) return;
     let frameId = 0;
     let framePending = false;
+    let thumbDragging = false;
     let saveTimer: ReturnType<typeof setTimeout> | null = null;
     let unsavedCenter: number | null = null;
 
@@ -196,16 +197,18 @@ export function useTimelineViewport({
       unsavedCenter = null;
     };
 
+    const recentre = () => {
+      const metrics = metricsRef.current;
+      if (metrics.viewportWidth <= 0 || isClearOfEdges(scroller.scrollLeft, metrics)) return;
+      const center = Math.floor(centerDay());
+      setFrame((prev) => (prev.center === center ? prev : { ...prev, center, anchor: null }));
+    };
+
     const onFrame = () => {
       framePending = false;
       publish();
-      const metrics = metricsRef.current;
-      const middle = centerDay();
-      if (metrics.viewportWidth > 0 && !isClearOfEdges(scroller.scrollLeft, metrics)) {
-        const center = Math.floor(middle);
-        setFrame((prev) => (prev.center === center ? prev : { ...prev, center, anchor: null }));
-      }
-      unsavedCenter = middle;
+      if (!thumbDragging) recentre();
+      unsavedCenter = centerDay();
       if (saveTimer !== null) clearTimeout(saveTimer);
       saveTimer = setTimeout(save, SAVE_DELAY_MS);
     };
@@ -216,9 +219,30 @@ export function useTimelineViewport({
       frameId = requestAnimationFrame(onFrame);
     };
 
+    const endThumbDrag = () => {
+      if (!thumbDragging) return;
+      thumbDragging = false;
+      window.removeEventListener("pointerup", endThumbDrag, true);
+      window.removeEventListener("pointercancel", endThumbDrag, true);
+      recentre();
+    };
+
+    const onPointerDown = (event: PointerEvent) => {
+      if (event.target !== scroller || thumbDragging) return;
+      thumbDragging = true;
+      window.addEventListener("pointerup", endThumbDrag, true);
+      window.addEventListener("pointercancel", endThumbDrag, true);
+    };
+
     scroller.addEventListener("scroll", onScroll, { passive: true });
+    scroller.addEventListener("pointerdown", onPointerDown);
+    scroller.addEventListener("lostpointercapture", endThumbDrag);
     return () => {
       scroller.removeEventListener("scroll", onScroll);
+      scroller.removeEventListener("pointerdown", onPointerDown);
+      scroller.removeEventListener("lostpointercapture", endThumbDrag);
+      window.removeEventListener("pointerup", endThumbDrag, true);
+      window.removeEventListener("pointercancel", endThumbDrag, true);
       cancelAnimationFrame(frameId);
       if (saveTimer !== null) clearTimeout(saveTimer);
       save();
