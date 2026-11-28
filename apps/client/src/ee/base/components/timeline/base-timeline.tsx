@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { useAtom } from "jotai";
 import { useQueryClient } from "@tanstack/react-query";
 import { useVirtualizer } from "@tanstack/react-virtual";
+import * as liveRegion from "@atlaskit/pragmatic-drag-and-drop-live-region";
 import { dateKindOfProperty } from "@docmost/base-formula/client";
 import {
   IBase,
@@ -16,14 +17,20 @@ import {
   type TimelineLocalSettings,
 } from "@/ee/base/atoms/base-atoms";
 import { useUpdateTimelineConfig } from "@/ee/base/queries/base-view-query";
-import { useCreateRowMutation } from "@/ee/base/queries/base-row-query";
+import {
+  useCreateRowMutation,
+  useUpdateRowMutation,
+} from "@/ee/base/queries/base-row-query";
 import {
   DEFAULT_TIMELINE_ZOOM,
   TIMELINE_SCALES,
   ymdToDay,
 } from "@/ee/base/services/timeline-scale";
 import {
+  isTimelineSourceEditable,
+  rangeToCells,
   resolveTimelineSource,
+  timelineRowTitle,
   type TimelineDateSource,
   type TimelineRange,
 } from "@/ee/base/services/timeline-adapter";
@@ -46,6 +53,11 @@ import {
   useTimelineViewport,
 } from "@/ee/base/components/timeline/use-timeline-viewport";
 import {
+  NEW_ROW_ID,
+  useTimelineDrag,
+  type TimelineDragMode,
+} from "@/ee/base/components/timeline/use-timeline-drag";
+import {
   TIMELINE_AXIS_HEIGHT,
   TIMELINE_BAR_HEIGHT,
   TIMELINE_DEFAULT_TABLE_WIDTH,
@@ -64,9 +76,9 @@ const FETCH_AHEAD_ROWS = 20;
 const STEP_FRACTION = 0.8;
 const REVEAL_LEAD_PX = 32;
 const TABLE_SHARE_LIMIT = 0.6;
-const NEW_ROW_KEY = "new";
 const MS_PER_DAY = 86_400_000;
 const NO_LOCAL_SETTINGS: TimelineLocalSettings = {};
+const UNDATED_ROW = { cells: {} } as IBaseRow;
 
 const estimateRowSize = () => TIMELINE_ROW_HEIGHT;
 
@@ -115,11 +127,13 @@ function TimelineView({
   embedded,
   source,
 }: TimelineViewProps) {
-  const { i18n } = useTranslation();
+  const { t, i18n } = useTranslation();
   const locale = i18n.language;
   const { today, timeZone, weekStart } = useViewerDateContext();
   const queryClient = useQueryClient();
   const createRow = useCreateRowMutation().mutate;
+  const updateRow = useUpdateRowMutation().mutate;
+  const canEdit = editable && isTimelineSourceEditable(source);
   const updateTimelineConfig = useUpdateTimelineConfig(pageId, view.id);
   const config = view.config?.timeline;
   const [viewerSettings, setViewerSettings] = useAtom(timelineLocalSettingsAtomFamily(view.id));
@@ -178,6 +192,7 @@ function TimelineView({
     originDay,
     trackWidth,
     dayToX,
+    xToDay,
     subscribeVisible,
     getVisibleDays,
     scrollToDay,
@@ -231,22 +246,45 @@ function TimelineView({
   const handleOpen = useCallback((rowId: string) => openRowRef.current(rowId), []);
 
   const creatingRef = useRef(false);
-  const handleCreate = useCallback(() => {
-    if (creatingRef.current) return;
-    creatingRef.current = true;
-    createRow(
-      { pageId },
-      {
-        onSuccess: (row) => {
-          queryClient.setQueryData(["base-row", pageId, row.id], row);
-          openRowRef.current(row.id);
+  const handleCreate = useCallback(
+    (range: TimelineRange | null) => {
+      const cells = range ? rangeToCells(range, UNDATED_ROW, source, timeZone) : undefined;
+      if (creatingRef.current || cells === null) return;
+      creatingRef.current = true;
+      createRow(
+        { pageId, ...(cells && { cells }) },
+        {
+          onSuccess: (row) => {
+            queryClient.setQueryData(["base-row", pageId, row.id], row);
+            if (range) liveRegion.announce(t("Created record for {{date}}", { date: formatRange(range) }));
+            openRowRef.current(row.id);
+          },
+          onSettled: () => {
+            creatingRef.current = false;
+          },
         },
-        onSettled: () => {
-          creatingRef.current = false;
-        },
-      },
-    );
-  }, [createRow, pageId, queryClient]);
+      );
+    },
+    [createRow, pageId, queryClient, source, timeZone, t, formatRange],
+  );
+
+  const handleCommit = useCallback(
+    (row: IBaseRow, range: TimelineRange, mode: TimelineDragMode) => {
+      const cells = rangeToCells(range, row, source, timeZone);
+      if (!cells) return false;
+      const title = timelineRowTitle(row, titleProperty) ?? t("Untitled");
+      const date = formatRange(range);
+      const message =
+        mode === "move"
+          ? t("Moved {{title}} to {{date}}", { title, date })
+          : mode === "create"
+            ? t("Scheduled {{title}} for {{date}}", { title, date })
+            : t("Resized {{title}} to {{date}}", { title, date });
+      updateRow({ pageId, rowId: row.id, cells }, { onSuccess: () => liveRegion.announce(message) });
+      return true;
+    },
+    [source, timeZone, titleProperty, t, formatRange, updateRow, pageId],
+  );
 
   const handleZoomChange = useCallback(
     (zoom: TimelineZoom) => {
@@ -283,7 +321,20 @@ function TimelineView({
     [scrollToDay, pxPerDay],
   );
 
-  const getItemKey = useCallback((index: number) => rows[index]?.id ?? NEW_ROW_KEY, [rows]);
+  const { preview, hoverRange, bindBar, bindTrack } = useTimelineDrag({
+    scale,
+    source,
+    xToDay,
+    scrollerRef,
+    tableWidth,
+    editable: canEdit,
+    rows,
+    onCommit: handleCommit,
+    onCreate: handleCreate,
+    onOpen: handleOpen,
+  });
+
+  const getItemKey = useCallback((index: number) => rows[index]?.id ?? NEW_ROW_ID, [rows]);
   const virtualizer = useVirtualizer({
     count: rows.length + (editable ? 1 : 0),
     getScrollElement: () => scrollerRef.current,
@@ -364,6 +415,8 @@ function TimelineView({
                 weekStart={weekStart}
                 todayDay={ymdToDay(today)}
                 hour12={timeFormat === "12h"}
+                range={preview?.range ?? hoverRange?.range ?? null}
+                withTime={kind === "datetime"}
               />
             </div>
             <div className={classes.rows} style={{ height: bodyHeight }}>
@@ -379,12 +432,20 @@ function TimelineView({
               {virtualItems.map((item) => {
                 const top = item.start - TIMELINE_AXIS_HEIGHT;
                 const row = rows[item.index];
+                const rowId = row?.id ?? NEW_ROW_ID;
+                const previewRange = preview?.rowId === rowId ? preview.range : null;
+                const placeholderRange =
+                  hoverRange?.placeholder && hoverRange.rowId === rowId ? hoverRange.range : null;
                 if (!row) {
                   return (
                     <TimelineNewRow
-                      key={NEW_ROW_KEY}
+                      key={NEW_ROW_ID}
                       top={top}
                       showTable={showTable}
+                      editable={canEdit}
+                      placeholderRange={previewRange ?? placeholderRange}
+                      dayToX={dayToX}
+                      bindTrack={bindTrack}
                       onCreate={handleCreate}
                     />
                   );
@@ -403,9 +464,14 @@ function TimelineView({
                     tableProperties={tableProperties}
                     showTable={showTable}
                     pageId={pageId}
+                    editable={canEdit}
+                    previewRange={previewRange}
+                    placeholderRange={placeholderRange}
                     subscribeVisible={subscribeVisible}
                     getVisibleDays={getVisibleDays}
                     formatRange={formatRange}
+                    bindBar={bindBar}
+                    bindTrack={bindTrack}
                     onOpen={handleOpen}
                     onReveal={handleReveal}
                   />

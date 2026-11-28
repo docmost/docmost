@@ -5,8 +5,14 @@ import {
   buildTicks,
   type TimelineScale,
 } from "@/ee/base/services/timeline-scale";
+import type { TimelineRange } from "@/ee/base/services/timeline-adapter";
 import type { TimelineVisibleDays } from "@/ee/base/components/timeline/use-timeline-viewport";
 import classes from "@/ee/base/styles/timeline.module.css";
+
+const SECONDS_PER_DAY = 86_400;
+const EPSILON = 1e-9;
+
+const dateOf = (day: number) => new Date(Math.round(day * SECONDS_PER_DAY) * 1000);
 
 type TimelineAxisProps = {
   scale: TimelineScale;
@@ -19,6 +25,8 @@ type TimelineAxisProps = {
   weekStart: number;
   todayDay: number;
   hour12: boolean;
+  range: TimelineRange | null;
+  withTime: boolean;
 };
 
 export const TimelineAxis = memo(function TimelineAxis({
@@ -32,6 +40,8 @@ export const TimelineAxis = memo(function TimelineAxis({
   weekStart,
   todayDay,
   hour12,
+  range,
+  withTime,
 }: TimelineAxisProps) {
   const span = viewportDays > 0 ? viewportDays : 1;
   const chunk = useSyncExternalStore(subscribeVisible, () =>
@@ -78,6 +88,53 @@ export const TimelineAxis = memo(function TimelineAxis({
           </span>
         ))}
       </div>
+      {range && (
+        <TimelineAxisRange
+          range={range}
+          originDay={originDay}
+          scale={scale}
+          locale={locale}
+          hour12={hour12}
+          withTime={withTime}
+        />
+      )}
     </div>
   );
 });
+
+type TimelineAxisRangeProps = {
+  range: TimelineRange;
+  originDay: number;
+  scale: TimelineScale;
+  locale: string;
+  hour12: boolean;
+  withTime: boolean;
+};
+
+function TimelineAxisRange({ range, originDay, scale, locale, hour12, withTime }: TimelineAxisRangeProps) {
+  const showTime = withTime && (scale.tick === "quarterHour" || scale.tick === "hour");
+  const format = useMemo(
+    () =>
+      new Intl.DateTimeFormat(locale, {
+        ...(showTime ? { hour: "numeric", minute: "2-digit", hour12 } : { month: "short", day: "numeric" }),
+        timeZone: "UTC",
+      }),
+    [locale, showTime, hour12],
+  );
+  const start = format.format(dateOf(range.startDay));
+  const end = format.format(dateOf(showTime ? range.endDay : Math.ceil(range.endDay - EPSILON) - 1));
+
+  return (
+    <div
+      className={classes.axisRange}
+      data-timeline-axis-range
+      style={{
+        left: (range.startDay - originDay) * scale.pxPerDay,
+        width: (range.endDay - range.startDay) * scale.pxPerDay,
+      }}
+    >
+      <span className={classes.axisRangeLabel}>{start}</span>
+      {end !== start && <span className={classes.axisRangeLabel}>{end}</span>}
+    </div>
+  );
+}

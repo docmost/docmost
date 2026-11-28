@@ -1,4 +1,5 @@
 import { memo, useMemo, useSyncExternalStore } from "react";
+import clsx from "clsx";
 import { ActionIcon } from "@mantine/core";
 import { IconArrowLeft, IconArrowRight, IconPlus } from "@tabler/icons-react";
 import { useTranslation } from "react-i18next";
@@ -6,11 +7,16 @@ import { IBaseProperty, IBaseRow } from "@/ee/base/types/base.types";
 import {
   offscreenSide,
   readTimelineRange,
+  timelineRowTitle,
   type TimelineDateSource,
   type TimelineRange,
 } from "@/ee/base/services/timeline-adapter";
 import type { TimelineVisibleDays } from "@/ee/base/components/timeline/use-timeline-viewport";
-import { TimelineBar } from "@/ee/base/components/timeline/timeline-bar";
+import {
+  NEW_ROW_ID,
+  type TimelineDrag,
+} from "@/ee/base/components/timeline/use-timeline-drag";
+import { TimelineBar, TimelinePlaceholder } from "@/ee/base/components/timeline/timeline-bar";
 import { TimelineTableCell } from "@/ee/base/components/timeline/timeline-table-panel";
 import classes from "@/ee/base/styles/timeline.module.css";
 
@@ -26,9 +32,14 @@ type TimelineRowProps = {
   tableProperties: IBaseProperty[];
   showTable: boolean;
   pageId: string;
+  editable: boolean;
+  previewRange: TimelineRange | null;
+  placeholderRange: TimelineRange | null;
   subscribeVisible: (listener: () => void) => () => void;
   getVisibleDays: () => TimelineVisibleDays;
   formatRange: (range: TimelineRange) => string;
+  bindBar: TimelineDrag["bindBar"];
+  bindTrack: TimelineDrag["bindTrack"];
   onOpen: (rowId: string) => void;
   onReveal: (range: TimelineRange) => void;
 };
@@ -45,20 +56,27 @@ export const TimelineRow = memo(function TimelineRow({
   tableProperties,
   showTable,
   pageId,
+  editable,
+  previewRange,
+  placeholderRange,
   subscribeVisible,
   getVisibleDays,
   formatRange,
+  bindBar,
+  bindTrack,
   onOpen,
   onReveal,
 }: TimelineRowProps) {
   const { t } = useTranslation();
   const range = useMemo(() => readTimelineRange(row, source, timeZone), [row, source, timeZone]);
+  const shown = range && (previewRange ?? range);
   const side = useSyncExternalStore(subscribeVisible, () => {
     const visible = getVisibleDays();
-    return offscreenSide(range, visible.startDay, visible.endDay);
+    return offscreenSide(shown, visible.startDay, visible.endDay);
   });
-  const value = titleProperty ? row.cells[titleProperty.id] : undefined;
-  const title = typeof value === "string" && value ? value : t("Untitled");
+  const title = timelineRowTitle(row, titleProperty) ?? t("Untitled");
+  const placeholder = !range && (previewRange ?? placeholderRange);
+  const creatable = editable && !range;
 
   const reveal = side && (
     <span className={side === "left" ? classes.trackStart : classes.trackEnd}>
@@ -66,7 +84,7 @@ export const TimelineRow = memo(function TimelineRow({
         variant="default"
         size="sm"
         aria-label={t("Scroll to {{name}}", { name: title })}
-        onClick={() => onReveal(range)}
+        onClick={() => onReveal(shown)}
       >
         {side === "left" ? <IconArrowLeft size={14} /> : <IconArrowRight size={14} />}
       </ActionIcon>
@@ -89,21 +107,27 @@ export const TimelineRow = memo(function TimelineRow({
           onOpen={onOpen}
         />
       )}
-      <div className={classes.track}>
+      <div
+        className={clsx(classes.track, creatable && classes.trackCreatable)}
+        {...(creatable ? bindTrack(row) : {})}
+      >
         {side === "left" && reveal}
-        {range && (
+        {shown && (
           <TimelineBar
             row={row}
-            range={range}
+            range={shown}
             title={title}
             properties={barProperties}
             pageId={pageId}
             dayToX={dayToX}
             trackWidth={trackWidth}
             formatRange={formatRange}
+            resizable={editable}
+            pointerProps={bindBar(row, range)}
             onOpen={onOpen}
           />
         )}
+        {placeholder && <TimelinePlaceholder range={placeholder} dayToX={dayToX} />}
         {side === "right" && reveal}
       </div>
     </div>
@@ -113,26 +137,38 @@ export const TimelineRow = memo(function TimelineRow({
 type TimelineNewRowProps = {
   top: number;
   showTable: boolean;
-  onCreate: () => void;
+  editable: boolean;
+  placeholderRange: TimelineRange | null;
+  dayToX: (day: number) => number;
+  bindTrack: TimelineDrag["bindTrack"];
+  onCreate: (range: TimelineRange | null) => void;
 };
 
 export const TimelineNewRow = memo(function TimelineNewRow({
   top,
   showTable,
+  editable,
+  placeholderRange,
+  dayToX,
+  bindTrack,
   onCreate,
 }: TimelineNewRowProps) {
   const { t } = useTranslation();
   const button = (
-    <button type="button" className={classes.newRowButton} onClick={onCreate}>
+    <button type="button" className={classes.newRowButton} onClick={() => onCreate(null)}>
       <IconPlus size={14} aria-hidden />
       <span>{t("New")}</span>
     </button>
   );
   return (
-    <div className={classes.row} data-timeline-row="new" style={{ top }}>
+    <div className={classes.row} data-timeline-row={NEW_ROW_ID} style={{ top }}>
       {showTable && <div className={classes.tableCell}>{button}</div>}
-      <div className={classes.track}>
+      <div
+        className={clsx(classes.track, editable && classes.trackCreatable)}
+        {...bindTrack(NEW_ROW_ID)}
+      >
         {!showTable && <span className={classes.trackStart}>{button}</span>}
+        {placeholderRange && <TimelinePlaceholder range={placeholderRange} dayToX={dayToX} />}
       </div>
     </div>
   );

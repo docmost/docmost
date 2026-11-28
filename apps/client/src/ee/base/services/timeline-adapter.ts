@@ -94,6 +94,11 @@ export function readTimelineRange(
   }
 }
 
+export function timelineRowTitle(row: IBaseRow, titleProperty: IBaseProperty | undefined): string | null {
+  const value = titleProperty ? row.cells[titleProperty.id] : undefined;
+  return typeof value === "string" && value ? value : null;
+}
+
 export function isTimelineSourceEditable(source: TimelineDateSource): boolean {
   return [source.start, source.end].every(
     (p) => !p || (p.type === "date" && !isPropertyConverting(p)),
@@ -139,21 +144,23 @@ export function rangeToCells(
   if (!isTimelineSourceEditable(source)) return null;
   try {
     const startRead = readCell(row, source.start);
-    if (!startRead?.cell) return null;
+    if (!startRead) return null;
     const { cell: current, kind } = startRead;
     const isDefaultLength = Math.abs(range.endDay - range.startDay - defaultLength(kind)) < EPSILON;
     const start = dayToPart(range.startDay, kind, timeZone, false);
     const cells: Record<string, unknown> = {};
 
     if (!source.end) {
-      const keepsEnd = kind === "date" || current.end !== undefined || !isDefaultLength;
+      const keepsEnd = kind === "date" || current?.end !== undefined || !isDefaultLength;
       const end = dayToPart(range.endDay, kind, timeZone, true);
       const next = toNextCell(keepsEnd ? { start, end } : { start }, current, kind);
       return next ? { [source.start.id]: next } : null;
     }
 
-    const startShift = partToDay(start, kind, timeZone) - partToDay(current.start, kind, timeZone);
-    const ownEnd = current.end ? shiftPart(current.end, kind, startShift, timeZone) : undefined;
+    const startShift = current
+      ? partToDay(start, kind, timeZone) - partToDay(current.start, kind, timeZone)
+      : 0;
+    const ownEnd = current?.end ? shiftPart(current.end, kind, startShift, timeZone) : undefined;
     const nextStart = toNextCell(ownEnd ? { start, end: ownEnd } : { start }, current, kind);
     if (nextStart) cells[source.start.id] = nextStart;
 

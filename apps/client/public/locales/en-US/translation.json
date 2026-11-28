@@ -1792,6 +1792,7 @@
   "Moved {{title}} to {{date}}": "Moved {{title}} to {{date}}",
   "Resized {{title}} to {{date}}": "Resized {{title}} to {{date}}",
   "Created record for {{date}}": "Created record for {{date}}",
+  "Scheduled {{title}} for {{date}}": "Scheduled {{title}} for {{date}}",
   "Press Enter to create a record": "Press Enter to create a record",
   "Manage workspace integrations.": "Manage workspace integrations.",
   "Setup guide": "Setup guide",

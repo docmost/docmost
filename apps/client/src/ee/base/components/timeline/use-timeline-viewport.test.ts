@@ -138,6 +138,30 @@ describe("useTimelineViewport", () => {
     expect(result.current.originDay).toBe(after);
   });
 
+  it.each([
+    ["a pointer move with no button down", () => new MouseEvent("pointermove", { buttons: 0 })],
+    ["the next pointer press anywhere", () => new MouseEvent("pointerdown", { buttons: 1 })],
+  ])("forgets a scrollbar drag whose release never arrived after %s", (_name, nextEvent) => {
+    const { result, scroller } = renderViewport();
+    const before = result.current.originDay;
+    const middle = before + (2_000 + VIEWPORT / 2) / month.pxPerDay;
+
+    act(() => {
+      scroller.dispatchEvent(new Event("pointerdown", { bubbles: true }));
+    });
+    act(() => {
+      window.dispatchEvent(new MouseEvent("pointermove", { buttons: 1 }));
+    });
+    scrollTo(scroller, 2_000);
+    expect(result.current.originDay).toBe(before);
+
+    act(() => {
+      window.dispatchEvent(nextEvent());
+    });
+    expect(result.current.originDay).toBe(Math.floor(middle) - month.halfRangeDays);
+    expect(result.current.centerDay()).toBeCloseTo(middle);
+  });
+
   it("re-centres during a drag that starts on the content", () => {
     const { result, scroller } = renderViewport();
     const content = document.createElement("div");

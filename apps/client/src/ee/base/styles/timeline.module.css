@@ -106,6 +106,40 @@
   background-color: var(--mantine-primary-color-filled);
 }
 
+.axisRange {
+  position: absolute;
+  bottom: 3px;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: max-content;
+  height: 22px;
+  padding: 0 6px;
+  border-radius: var(--mantine-radius-sm);
+  font-size: var(--mantine-font-size-xs);
+  font-weight: 500;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  color: var(--mantine-primary-color-light-color);
+  background-color: var(--mantine-color-body);
+  background-image: linear-gradient(
+    var(--mantine-primary-color-light),
+    var(--mantine-primary-color-light)
+  );
+}
+
+.axisRangeLabel {
+  position: sticky;
+  left: calc(var(--timeline-table-width) + 8px);
+}
+
+.axisRangeLabel + .axisRangeLabel {
+  left: auto;
+  right: 8px;
+}
+
 .tableHeader {
   position: sticky;
   left: 0;
@@ -285,6 +319,10 @@
   margin-left: auto;
 }
 
+.trackCreatable {
+  cursor: pointer;
+}
+
 .bar {
   position: absolute;
   top: calc((var(--timeline-row-height) - var(--timeline-bar-height)) / 2);
@@ -316,6 +354,50 @@
   border-right: 0;
   border-top-right-radius: 0;
   border-bottom-right-radius: 0;
+}
+
+.barHandle {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: 1;
+  width: 6px;
+  cursor: ew-resize;
+}
+
+.barHandle[data-timeline-handle="start"] {
+  left: 0;
+}
+
+.barHandle[data-timeline-handle="end"] {
+  right: 0;
+}
+
+.barHandle::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 2px;
+  width: 2px;
+  height: 12px;
+  border-radius: 1px;
+  background-color: light-dark(var(--mantine-color-gray-4), var(--mantine-color-dark-3));
+  opacity: 0;
+  transform: translateY(-50%);
+}
+
+.bar:focus-visible .barHandle::after {
+  opacity: 1;
+}
+
+@media (hover: hover) {
+  .bar:hover .barHandle::after {
+    opacity: 1;
+  }
+}
+
+:global(body[data-timeline-dragging]) * {
+  cursor: inherit;
 }
 
 .barLabelLayer {
@@ -365,6 +447,16 @@
 
 .barField:empty {
   display: none;
+}
+
+.placeholder {
+  position: absolute;
+  top: calc((var(--timeline-row-height) - var(--timeline-bar-height)) / 2);
+  height: var(--timeline-bar-height);
+  min-width: 8px;
+  border: 1px dashed light-dark(var(--mantine-color-gray-4), var(--mantine-color-dark-3));
+  border-radius: 8px;
+  pointer-events: none;
 }
 
 .newRowButton {

@@ -1,9 +1,11 @@
+import { useMemo } from "react";
 import { MantineProvider } from "@mantine/core";
-import { QueryClientProvider } from "@tanstack/react-query";
+import { InfiniteData, QueryClientProvider, useQuery } from "@tanstack/react-query";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { IBase, IBaseRow, IBaseView } from "@/ee/base/types/base.types";
+import type { IBaseRowsPage } from "@/ee/base/services/base-service";
 
 vi.hoisted(() => {
   const warn = console.warn;
@@ -18,6 +20,7 @@ const viewer = vi.hoisted(() => ({
 const openRow = vi.hoisted(() => vi.fn());
 const updateTimelineConfig = vi.hoisted(() => vi.fn());
 const cardFieldRenders = vi.hoisted(() => ({ count: 0 }));
+const announce = vi.hoisted(() => vi.fn());
 
 vi.mock("@/main.tsx", async () => ({
   queryClient: new (await import("@tanstack/react-query")).QueryClient(),
@@ -52,6 +55,7 @@ vi.mock("@/ee/base/components/kanban/card-field/card-field", async (importOrigin
   };
 });
 vi.mock("@mantine/notifications", () => ({ notifications: { show: vi.fn() } }));
+vi.mock("@atlaskit/pragmatic-drag-and-drop-live-region", () => ({ announce }));
 vi.mock("@/ee/base/services/base-service", () => ({
   listRows: vi.fn(),
   createRow: vi.fn(),
@@ -71,10 +75,21 @@ vi.mock("@/ee/base/services/base-service", () => ({
 
 import { getDefaultStore } from "jotai";
 import { queryClient } from "@/main.tsx";
-import { createRow } from "@/ee/base/services/base-service";
+import { createRow, updateRow } from "@/ee/base/services/base-service";
+import { flattenRows } from "@/ee/base/queries/base-row-query";
 import { timelineLocalSettingsAtomFamily } from "@/ee/base/atoms/base-atoms";
 import { ymdToDay } from "@/ee/base/services/timeline-scale";
 import { BaseTimeline, type BaseTimelineProps } from "./base-timeline";
+
+class TestPointerEvent extends MouseEvent {
+  readonly pointerId: number;
+  readonly pointerType: string;
+  constructor(type: string, init: PointerEventInit = {}) {
+    super(type, init);
+    this.pointerId = init.pointerId ?? 1;
+    this.pointerType = init.pointerType ?? "mouse";
+  }
+}
 
 const TODAY = ymdToDay("2026-11-28");
 const SCROLLER_WIDTH = 1000;
@@ -98,6 +113,8 @@ const base = {
       isPrimary: false,
     },
     { id: "owner", pageId: "base-1", name: "Owner", type: "text", position: "a3", typeOptions: {}, isPrimary: false },
+    { id: "finish", pageId: "base-1", name: "Finish", type: "date", position: "a4", typeOptions: {}, isPrimary: false },
+    { id: "created", pageId: "base-1", name: "Created", type: "createdAt", position: "a5", typeOptions: {}, isPrimary: false },
   ],
   views: [],
 } as unknown as IBase;
@@ -170,34 +187,107 @@ function flushFrames() {
   });
 }
 
+const withProviders = (children: React.ReactNode) => (
+  <QueryClientProvider client={queryClient}>
+    <MantineProvider env="test">
+      <MemoryRouter>{children}</MemoryRouter>
+    </MantineProvider>
+  </QueryClientProvider>
+);
+
 function renderTimeline(props: Partial<BaseTimelineProps> = {}) {
   const onFetchNextPage = vi.fn();
-  render(
-    <QueryClientProvider client={queryClient}>
-      <MantineProvider env="test">
-        <MemoryRouter>
-          <BaseTimeline
-            base={base}
-            view={timelineView()}
-            pageId="base-1"
-            rows={[launch, someday]}
-            hasNextPage={false}
-            isFetchingNextPage={false}
-            onFetchNextPage={onFetchNextPage}
-            editable
-            {...props}
-          />
-        </MemoryRouter>
-      </MantineProvider>
-    </QueryClientProvider>,
-  );
-  return { onFetchNextPage };
+  const timeline = (next: Partial<BaseTimelineProps>) =>
+    withProviders(
+      <BaseTimeline
+        base={base}
+        view={timelineView()}
+        pageId="base-1"
+        rows={[launch, someday]}
+        hasNextPage={false}
+        isFetchingNextPage={false}
+        onFetchNextPage={onFetchNextPage}
+        editable
+        {...props}
+        {...next}
+      />,
+    );
+  const view = render(timeline({}));
+  return { onFetchNextPage, rerender: (next: Partial<BaseTimelineProps>) => view.rerender(timeline(next)) };
 }
+
+const ROWS_KEY = ["base-rows", "base-1", "timeline-test"];
+
+function setCachedRows(rows: IBaseRow[]) {
+  queryClient.setQueryData<InfiniteData<IBaseRowsPage>>(ROWS_KEY, {
+    pages: [{ items: rows } as unknown as IBaseRowsPage],
+    pageParams: [null],
+  });
+}
+
+function CachedTimeline() {
+  const { data } = useQuery<InfiniteData<IBaseRowsPage>>({
+    queryKey: ROWS_KEY,
+    queryFn: () => new Promise(() => {}),
+    staleTime: Infinity,
+  });
+  const rows = useMemo(() => flattenRows(data), [data]);
+  return (
+    <BaseTimeline
+      base={base}
+      view={timelineView()}
+      pageId="base-1"
+      rows={rows}
+      hasNextPage={false}
+      isFetchingNextPage={false}
+      onFetchNextPage={vi.fn()}
+      editable
+    />
+  );
+}
+
+function renderCachedTimeline() {
+  setCachedRows([launch, someday]);
+  render(withProviders(<CachedTimeline />));
+}
+
+const pointer = (clientX: number, init: PointerEventInit = {}) => ({
+  pointerId: 1,
+  pointerType: "mouse",
+  clientX,
+  clientY: 100,
+  ...init,
+});
+const press = (target: Element, clientX: number, init: PointerEventInit = {}) =>
+  fireEvent.pointerDown(target, pointer(clientX, { button: 0, buttons: 1, ...init }));
+const movePointer = (target: Element, clientX: number, init: PointerEventInit = {}) =>
+  fireEvent.pointerMove(target, pointer(clientX, { buttons: 1, ...init }));
+const releasePointer = (target: Element, clientX: number, init: PointerEventInit = {}) =>
+  fireEvent.pointerUp(target, pointer(clientX, { button: 0, buttons: 0, ...init }));
+function dragPointer(target: Element, from: number, to: number, init: PointerEventInit = {}) {
+  press(target, from, init);
+  movePointer(target, to, init);
+  releasePointer(target, to, init);
+}
+
+const LAUNCH_LEFT = (ymdToDay("2026-11-20") - MONTH_ORIGIN) * 40;
+const TODAY_LEFT = (TODAY - MONTH_ORIGIN) * 40;
+const updateCalls = () => vi.mocked(updateRow).mock.calls.map(([data]) => data);
 
 const scroller = () => document.querySelector<HTMLElement>("[data-timeline-scroller]")!;
 const canvasVar = (name: string) =>
   document.querySelector<HTMLElement>("[data-timeline-axis]")!.parentElement!.style.getPropertyValue(name);
 const bar = (rowId: string) => document.querySelector<HTMLElement>(`[data-timeline-bar="${rowId}"]`);
+const leftOf = (rowId: string) => bar(rowId)!.style.left;
+const trackOf = (rowId: string) =>
+  document.querySelector<HTMLElement>(`[data-timeline-row="${rowId}"] > :last-child`)!;
+const placeholderIn = (rowId: string) =>
+  trackOf(rowId).querySelector<HTMLElement>("[data-timeline-placeholder]");
+const handlesOf = (rowId: string) =>
+  Array.from(bar(rowId)!.querySelectorAll("[data-timeline-handle]")).map((el) =>
+    el.getAttribute("data-timeline-handle"),
+  );
+const axisRange = () => document.querySelector<HTMLElement>("[data-timeline-axis-range]");
 const lines = () =>
   Array.from(document.querySelectorAll("[data-timeline-row]")).map((el) =>
     el.getAttribute("data-timeline-row"),
@@ -216,7 +306,14 @@ beforeEach(() => {
   localStorage.clear();
   openRow.mockReset();
   updateTimelineConfig.mockReset();
+  announce.mockReset();
   vi.mocked(createRow).mockReset();
+  vi.mocked(updateRow).mockReset();
+  vi.mocked(updateRow).mockImplementation(async (data) => ({
+    ...launch,
+    id: data.rowId,
+    cells: data.cells,
+  }));
   scrollTo.mockClear();
   cardFieldRenders.count = 0;
   getDefaultStore().set(timelineLocalSettingsAtomFamily("v1"), {});
@@ -227,6 +324,12 @@ beforeEach(() => {
   Object.defineProperty(HTMLElement.prototype, "scrollTo", { configurable: true, value: scrollTo });
   vi.stubGlobal("requestAnimationFrame", (frame: FrameRequestCallback) => frames.push(frame));
   vi.stubGlobal("cancelAnimationFrame", vi.fn());
+  vi.stubGlobal("PointerEvent", TestPointerEvent);
+  Object.assign(HTMLElement.prototype, {
+    setPointerCapture: vi.fn(),
+    releasePointerCapture: vi.fn(),
+    hasPointerCapture: vi.fn(() => false),
+  });
   vi.stubGlobal(
     "ResizeObserver",
     class {
@@ -250,7 +353,9 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   restoreScrollerLayout();
-  delete (HTMLElement.prototype as unknown as Record<string, unknown>).scrollTo;
+  for (const name of ["scrollTo", "setPointerCapture", "releasePointerCapture", "hasPointerCapture"]) {
+    delete (HTMLElement.prototype as unknown as Record<string, unknown>)[name];
+  }
   vi.unstubAllGlobals();
 });
 
@@ -288,6 +393,7 @@ describe("BaseTimeline", () => {
     expect(decadeBar.style.width).toBe(`${2 * 14 * 6912}px`);
     expect(decadeBar.hasAttribute("data-clipped-start")).toBe(true);
     expect(decadeBar.hasAttribute("data-clipped-end")).toBe(true);
+    expect(decadeBar.querySelector("[data-timeline-handle]")).toBeNull();
     expect(decadeBar.getAttribute("aria-label")).toContain("2020");
     expect(bar("r5")).toBeNull();
     expect(screen.getByRole("button", { name: "Scroll to Long ago" })).toBeTruthy();
@@ -485,5 +591,226 @@ describe("BaseTimeline", () => {
     expect(vi.mocked(createRow).mock.calls[0][0]).toMatchObject({ pageId: "base-1" });
     expect(vi.mocked(createRow).mock.calls[0][0]).not.toHaveProperty("cells");
     expect(queryClient.getQueryData(["base-row", "base-1", "r9"])).toBe(created);
+  });
+});
+
+describe("BaseTimeline interactions", () => {
+  it("drags a bar three days later and saves both dates", async () => {
+    renderTimeline();
+    press(bar("r1")!, 500);
+    movePointer(bar("r1")!, 620);
+    expect(leftOf("r1")).toBe(`${LAUNCH_LEFT + 120}px`);
+    releasePointer(bar("r1")!, 620);
+    fireEvent.click(bar("r1")!);
+    expect(openRow).not.toHaveBeenCalled();
+
+    await waitFor(() => expect(announce).toHaveBeenCalledTimes(1));
+    expect(updateCalls()).toEqual([
+      expect.objectContaining({
+        pageId: "base-1",
+        rowId: "r1",
+        cells: { due: { start: "2026-11-23", end: "2026-11-27" } },
+      }),
+    ]);
+    expect(announce).toHaveBeenCalledWith(expect.stringMatching(/^Moved Launch to /));
+  });
+
+  it("drags the end of a bar and saves only a later end", async () => {
+    const twoDates = row("r1", {
+      title: "Launch",
+      due: { start: "2026-11-20" },
+      finish: { start: "2026-11-24" },
+    });
+    renderTimeline({ view: timelineView({ endPropertyId: "finish" }), rows: [twoDates, someday] });
+    expect(handlesOf("r1")).toEqual(["start", "end"]);
+    const end = bar("r1")!.querySelector('[data-timeline-handle="end"]')!;
+    press(end, 500);
+    movePointer(end, 580);
+    expect(bar("r1")!.style.width).toBe(`${7 * 40}px`);
+    releasePointer(end, 580);
+
+    await waitFor(() => expect(announce).toHaveBeenCalledTimes(1));
+    expect(updateCalls()).toEqual([
+      expect.objectContaining({ rowId: "r1", cells: { finish: { start: "2026-11-26" } } }),
+    ]);
+    expect(announce).toHaveBeenCalledWith(expect.stringMatching(/^Resized Launch to /));
+  });
+
+  it("opens the row when the pointer moves less than 3 px", () => {
+    renderTimeline();
+    press(bar("r1")!, 500);
+    movePointer(bar("r1")!, 502);
+    releasePointer(bar("r1")!, 502);
+    fireEvent.click(bar("r1")!);
+
+    expect(openRow).toHaveBeenCalledWith("r1");
+    expect(leftOf("r1")).toBe(`${LAUNCH_LEFT}px`);
+    expect(updateRow).not.toHaveBeenCalled();
+  });
+
+  it("cancels a drag on Escape and puts the bar back", () => {
+    renderTimeline();
+    press(bar("r1")!, 500);
+    movePointer(bar("r1")!, 620);
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(leftOf("r1")).toBe(`${LAUNCH_LEFT}px`);
+
+    releasePointer(bar("r1")!, 620);
+    fireEvent.click(bar("r1")!);
+    expect(updateRow).not.toHaveBeenCalled();
+    expect(openRow).not.toHaveBeenCalled();
+  });
+
+  it("ignores touch pointers for dragging", () => {
+    renderTimeline();
+    press(bar("r1")!, 500, { pointerType: "touch" });
+    movePointer(bar("r1")!, 620, { pointerType: "touch" });
+    expect(leftOf("r1")).toBe(`${LAUNCH_LEFT}px`);
+    releasePointer(bar("r1")!, 620, { pointerType: "touch" });
+    fireEvent.click(bar("r1")!);
+
+    expect(openRow).toHaveBeenCalledWith("r1");
+    expect(updateRow).not.toHaveBeenCalled();
+  });
+
+  it("reverts the bar when the update fails", async () => {
+    vi.mocked(updateRow).mockRejectedValue(
+      Object.assign(new Error("Request failed with status code 403"), {
+        isAxiosError: true,
+        response: { status: 403, data: { message: "Forbidden" } },
+      }),
+    );
+    renderCachedTimeline();
+    dragPointer(bar("r1")!, 500, 620);
+    expect(leftOf("r1")).toBe(`${LAUNCH_LEFT + 120}px`);
+
+    await waitFor(() => expect(updateRow).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(leftOf("r1")).toBe(`${LAUNCH_LEFT}px`));
+    expect(announce).not.toHaveBeenCalled();
+  });
+
+  it("keeps the drag preview when the row changes mid-drag", async () => {
+    const { rerender } = renderTimeline();
+    press(bar("r1")!, 500);
+    movePointer(bar("r1")!, 620);
+    const moved = { ...launch, cells: { ...launch.cells, due: { start: "2026-12-01", end: "2026-12-05" } } };
+    rerender({ rows: [moved, someday] });
+    expect(leftOf("r1")).toBe(`${LAUNCH_LEFT + 120}px`);
+
+    movePointer(bar("r1")!, 660);
+    expect(leftOf("r1")).toBe(`${LAUNCH_LEFT + 160}px`);
+    releasePointer(bar("r1")!, 660);
+
+    await waitFor(() => expect(announce).toHaveBeenCalledTimes(1));
+    expect(updateCalls()).toEqual([
+      expect.objectContaining({ rowId: "r1", cells: { due: { start: "2026-11-24", end: "2026-11-28" } } }),
+    ]);
+    expect(leftOf("r1")).toBe(`${LAUNCH_LEFT + 160}px`);
+  });
+
+  it("shows a dashed placeholder at the hovered day of an undated row and saves that day on click", async () => {
+    renderTimeline();
+    fireEvent.pointerMove(trackOf("r2"), pointer(700));
+    expect(placeholderIn("r2")!.style.left).toBe(`${TODAY_LEFT}px`);
+    expect(placeholderIn("r2")!.style.width).toBe("40px");
+    expect(placeholderIn("r1")).toBeNull();
+
+    press(trackOf("r2"), 700);
+    releasePointer(trackOf("r2"), 700);
+
+    await waitFor(() => expect(announce).toHaveBeenCalledTimes(1));
+    expect(updateCalls()).toEqual([
+      expect.objectContaining({ rowId: "r2", cells: { due: { start: "2026-11-28" } } }),
+    ]);
+    expect(announce).toHaveBeenCalledWith(expect.stringMatching(/^Scheduled Someday for /));
+  });
+
+  it("saves the dragged range on an undated row", async () => {
+    renderTimeline();
+    press(trackOf("r2"), 700);
+    movePointer(trackOf("r2"), 780);
+    expect(placeholderIn("r2")!.style.width).toBe(`${3 * 40}px`);
+    releasePointer(trackOf("r2"), 780);
+
+    await waitFor(() => expect(announce).toHaveBeenCalledTimes(1));
+    expect(updateCalls()).toEqual([
+      expect.objectContaining({
+        rowId: "r2",
+        cells: { due: { start: "2026-11-28", end: "2026-11-30" } },
+      }),
+    ]);
+  });
+
+  it("creates a row with the clicked date from the new-row line and opens it", async () => {
+    const created = row("r9", { due: { start: "2026-11-28" } });
+    vi.mocked(createRow).mockResolvedValue(created);
+    renderTimeline();
+    fireEvent.pointerMove(trackOf("new"), pointer(700));
+    expect(placeholderIn("new")!.style.left).toBe(`${TODAY_LEFT}px`);
+
+    press(trackOf("new"), 700);
+    releasePointer(trackOf("new"), 700);
+
+    await waitFor(() => expect(openRow).toHaveBeenCalledWith("r9"));
+    expect(vi.mocked(createRow).mock.calls[0][0]).toMatchObject({
+      pageId: "base-1",
+      cells: { due: { start: "2026-11-28" } },
+    });
+    expect(queryClient.getQueryData(["base-row", "base-1", "r9"])).toBe(created);
+    expect(announce).toHaveBeenCalledWith(expect.stringMatching(/^Created record for /));
+  });
+
+  it("lets viewers open bars but not drag, resize or place dates", () => {
+    renderTimeline({ editable: false });
+    expect(handlesOf("r1")).toEqual([]);
+    dragPointer(bar("r1")!, 500, 620);
+    expect(leftOf("r1")).toBe(`${LAUNCH_LEFT}px`);
+    fireEvent.pointerMove(trackOf("r2"), pointer(700));
+    dragPointer(trackOf("r2"), 700, 780);
+    expect(placeholderIn("r2")).toBeNull();
+    expect(updateRow).not.toHaveBeenCalled();
+
+    fireEvent.click(bar("r1")!);
+    expect(openRow).toHaveBeenCalledWith("r1");
+  });
+
+  it("keeps bars from a read-only date source click-to-open for editors", () => {
+    const created = { ...row("r1", { title: "Launch" }), createdAt: "2026-11-20T10:00:00.000Z" };
+    renderTimeline({ view: timelineView({ datePropertyId: "created" }), rows: [created] });
+    expect(handlesOf("r1")).toEqual([]);
+    const before = leftOf("r1");
+    dragPointer(bar("r1")!, 500, 620);
+    expect(leftOf("r1")).toBe(before);
+    fireEvent.pointerMove(trackOf("new"), pointer(700));
+    dragPointer(trackOf("new"), 700, 700);
+    expect(placeholderIn("new")).toBeNull();
+    expect(updateRow).not.toHaveBeenCalled();
+    expect(createRow).not.toHaveBeenCalled();
+
+    fireEvent.click(bar("r1")!);
+    expect(openRow).toHaveBeenCalledWith("r1");
+  });
+
+  it("shows the hovered bar's dates on the axis and follows a drag", () => {
+    renderTimeline();
+    expect(axisRange()).toBeNull();
+    fireEvent.pointerEnter(bar("r1")!, pointer(500));
+    expect(axisRange()!.style.left).toBe(`${LAUNCH_LEFT}px`);
+    expect(within(axisRange()!).getByText("Nov 20")).toBeTruthy();
+    expect(within(axisRange()!).getByText("Nov 24")).toBeTruthy();
+    fireEvent.pointerLeave(bar("r1")!, pointer(500));
+    expect(axisRange()).toBeNull();
+
+    press(bar("r1")!, 500);
+    movePointer(bar("r1")!, 620);
+    expect(within(axisRange()!).getByText("Nov 23")).toBeTruthy();
+    expect(within(axisRange()!).getByText("Nov 27")).toBeTruthy();
+  });
+
+  it("leaves resize handles off bars too narrow to grab", () => {
+    const short = row("r3", { title: "Review", due: { start: "2026-11-26" } });
+    renderTimeline({ view: timelineView({ zoom: "quarter" }), rows: [launch, short] });
+    expect(handlesOf("r1")).toEqual(["start", "end"]);
+    expect(handlesOf("r3")).toEqual([]);
   });
 });

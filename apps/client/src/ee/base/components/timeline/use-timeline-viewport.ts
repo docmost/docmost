@@ -224,7 +224,13 @@ export function useTimelineViewport({
       thumbDragging = false;
       window.removeEventListener("pointerup", endThumbDrag, true);
       window.removeEventListener("pointercancel", endThumbDrag, true);
+      window.removeEventListener("pointerdown", endThumbDrag, true);
+      window.removeEventListener("pointermove", onThumbMove, true);
       recentre();
+    };
+
+    const onThumbMove = (event: PointerEvent) => {
+      if (event.buttons === 0) endThumbDrag();
     };
 
     const onPointerDown = (event: PointerEvent) => {
@@ -232,6 +238,8 @@ export function useTimelineViewport({
       thumbDragging = true;
       window.addEventListener("pointerup", endThumbDrag, true);
       window.addEventListener("pointercancel", endThumbDrag, true);
+      window.addEventListener("pointerdown", endThumbDrag, true);
+      window.addEventListener("pointermove", onThumbMove, true);
     };
 
     scroller.addEventListener("scroll", onScroll, { passive: true });
@@ -243,6 +251,8 @@ export function useTimelineViewport({
       scroller.removeEventListener("lostpointercapture", endThumbDrag);
       window.removeEventListener("pointerup", endThumbDrag, true);
       window.removeEventListener("pointercancel", endThumbDrag, true);
+      window.removeEventListener("pointerdown", endThumbDrag, true);
+      window.removeEventListener("pointermove", onThumbMove, true);
       cancelAnimationFrame(frameId);
       if (saveTimer !== null) clearTimeout(saveTimer);
       save();

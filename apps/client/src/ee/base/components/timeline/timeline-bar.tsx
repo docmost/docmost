@@ -2,9 +2,12 @@ import { KeyboardEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { IBaseProperty, IBaseRow } from "@/ee/base/types/base.types";
 import type { TimelineRange } from "@/ee/base/services/timeline-adapter";
+import type { TimelinePointerProps } from "@/ee/base/components/timeline/use-timeline-drag";
 import { systemAccessorFor } from "@/ee/base/property-types/property-type.registry";
 import { CardField } from "@/ee/base/components/kanban/card-field/card-field";
 import classes from "@/ee/base/styles/timeline.module.css";
+
+const MIN_RESIZABLE_WIDTH = 24;
 
 type TimelineBarProps = {
   row: IBaseRow;
@@ -15,6 +18,8 @@ type TimelineBarProps = {
   dayToX: (day: number) => number;
   trackWidth: number;
   formatRange: (range: TimelineRange) => string;
+  resizable: boolean;
+  pointerProps: TimelinePointerProps;
   onOpen: (rowId: string) => void;
 };
 
@@ -27,6 +32,8 @@ export function TimelineBar({
   dayToX,
   trackWidth,
   formatRange,
+  resizable,
+  pointerProps,
   onOpen,
 }: TimelineBarProps) {
   const { t } = useTranslation();
@@ -35,6 +42,9 @@ export function TimelineBar({
   if (end <= 0 || start >= trackWidth) return null;
   const left = Math.max(start, 0);
   const right = Math.min(end, trackWidth);
+  const clippedStart = start < left;
+  const clippedEnd = end > right;
+  const withHandles = resizable && right - left >= MIN_RESIZABLE_WIDTH;
 
   const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.key !== "Enter" && event.key !== " ") return;
@@ -46,15 +56,18 @@ export function TimelineBar({
     <div
       className={classes.bar}
       data-timeline-bar={row.id}
-      data-clipped-start={start < left || undefined}
-      data-clipped-end={end > right || undefined}
+      data-clipped-start={clippedStart || undefined}
+      data-clipped-end={clippedEnd || undefined}
       role="button"
       tabIndex={0}
       aria-label={t("Open {{title}}, {{dates}}", { title, dates: formatRange(range) })}
       style={{ left, width: right - left }}
-      onClick={() => onOpen(row.id)}
       onKeyDown={handleKeyDown}
+      {...pointerProps}
     >
+      {withHandles && !clippedStart && (
+        <span className={classes.barHandle} data-timeline-handle="start" aria-hidden />
+      )}
       <div className={classes.barLabelLayer}>
         <div className={classes.barLabel}>
           <span className={classes.barTitle}>{title}</span>
@@ -70,6 +83,25 @@ export function TimelineBar({
           ))}
         </div>
       </div>
+      {withHandles && !clippedEnd && (
+        <span className={classes.barHandle} data-timeline-handle="end" aria-hidden />
+      )}
     </div>
+  );
+}
+
+type TimelinePlaceholderProps = {
+  range: TimelineRange;
+  dayToX: (day: number) => number;
+};
+
+export function TimelinePlaceholder({ range, dayToX }: TimelinePlaceholderProps) {
+  const left = dayToX(range.startDay);
+  return (
+    <div
+      className={classes.placeholder}
+      data-timeline-placeholder
+      style={{ left, width: dayToX(range.endDay) - left }}
+    />
   );
 }

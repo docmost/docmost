@@ -160,6 +160,40 @@ describe("rangeToCells", () => {
     expect(rangeToCells({ startDay: day, endDay: day + 1 }, row({}), source, "UTC")).toBeNull();
   });
 
+  it("writes fresh cells for an undated row", () => {
+    expect(rangeToCells({ startDay: day, endDay: day + 1 }, row({}), single, "UTC")).toEqual({
+      d: { start: "2026-11-03" },
+    });
+    expect(rangeToCells({ startDay: day, endDay: day + 3 }, row({ d: null }), single, "UTC")).toEqual({
+      d: { start: "2026-11-03", end: "2026-11-05" },
+    });
+  });
+
+  it("writes fresh datetime cells for an undated row", () => {
+    const dt: TimelineDateSource = { start: dateProp("d", "datetime") };
+    const nine = wallToDay("2026-11-28 09:00");
+    expect(rangeToCells({ startDay: nine, endDay: nine + 1 / 24 }, row({}), dt, BERLIN)).toEqual({
+      d: { start: "2026-11-28T08:00:00.000Z" },
+    });
+    expect(rangeToCells({ startDay: nine, endDay: nine + 1 / 96 }, row({}), dt, BERLIN)).toEqual({
+      d: { start: "2026-11-28T08:00:00.000Z", end: "2026-11-28T08:15:00.000Z" },
+    });
+  });
+
+  it("writes fresh cells to both properties of an undated row", () => {
+    const two: TimelineDateSource = { start: dateProp("s"), end: dateProp("e") };
+    expect(rangeToCells({ startDay: day, endDay: day + 3 }, row({}), two, "UTC")).toEqual({
+      s: { start: "2026-11-03" },
+      e: { start: "2026-11-05" },
+    });
+    expect(rangeToCells({ startDay: day, endDay: day + 1 }, row({}), two, "UTC")).toEqual({
+      s: { start: "2026-11-03" },
+    });
+    expect(
+      rangeToCells({ startDay: day, endDay: day + 3 }, row({ e: { start: "2026-12-01" } }), two, "UTC"),
+    ).toEqual({ s: { start: "2026-11-03" }, e: { start: "2026-11-05" } });
+  });
+
   const two: TimelineDateSource = { start: dateProp("s"), end: dateProp("e") };
   const moveTwo = (cells: Record<string, unknown>, deltaDays: number) => {
     const r = row(cells);
