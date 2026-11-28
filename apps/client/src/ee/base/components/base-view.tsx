@@ -49,7 +49,7 @@ import { usePageQuery } from "@/features/page/queries/page-query";
 import type { IPage } from "@/features/page/types/page.types";
 import { DeletedPageBanner } from "@/features/page/trash/components/deleted-page-banner";
 import { buildPageUrl } from "@/features/page/page.utils";
-import { getAppUrl, isBetaBaseForms, isCloud } from "@/lib/config.ts";
+import { getAppUrl, isBetaBaseForms } from "@/lib/config.ts";
 import { Feature } from "@/ee/features";
 import { useHasFeature } from "@/ee/hooks/use-feature";
 import { UpgradeAlert } from "@/ee/components/upgrade-alert";
@@ -509,11 +509,7 @@ function BaseViewContent({
       {embedded ? <BaseEmbedTitle pageId={pageId} /> : null}
       {timelineLocked && (
         <UpgradeAlert
-          message={
-            isCloud()
-              ? t("Timeline is available on the Business plan.")
-              : t("Timeline is available in the Docmost Enterprise edition.")
-          }
+          message={t("Timeline is available in the Docmost Enterprise edition.")}
           mb="xs"
         />
       )}

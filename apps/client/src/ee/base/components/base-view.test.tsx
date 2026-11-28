@@ -14,7 +14,6 @@ vi.hoisted(() => {
   };
 });
 const features = vi.hoisted(() => ({ current: [] as string[] }));
-const cloud = vi.hoisted(() => ({ current: false }));
 const fixture = vi.hoisted(() => ({
   base: undefined as unknown,
   baseLoading: false,
@@ -34,10 +33,6 @@ vi.mock("react-i18next", () => ({
 }));
 vi.mock("@/ee/hooks/use-feature", () => ({
   useHasFeature: (feature: string) => features.current.includes(feature),
-}));
-vi.mock("@/lib/config", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/lib/config")>()),
-  isCloud: () => cloud.current,
 }));
 vi.mock("@/ee/base/hooks/use-base-socket", () => ({ useBaseSocket: () => {} }));
 vi.mock("@/ee/base/queries/base-query", () => ({
@@ -166,7 +161,6 @@ async function renderTimelineView() {
 
 beforeEach(() => {
   features.current = ["bases", "bases:timeline"];
-  cloud.current = false;
   fixture.base = baseWith([timelineView(), tableView]);
   fixture.baseLoading = false;
   queryClient.clear();
@@ -249,13 +243,6 @@ describe("BaseView timeline licensing", () => {
       ),
     ).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Create date property" })).toBeNull();
-  });
-
-  it("names the Business plan on cloud", async () => {
-    features.current = ["bases"];
-    cloud.current = true;
-    await renderTimelineView();
-    expect(screen.getByText(/^Timeline is available on the Business plan\./)).toBeTruthy();
   });
 
   it("keeps the timeline editable with the feature", async () => {
