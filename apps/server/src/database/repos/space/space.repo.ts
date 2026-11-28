@@ -108,6 +108,20 @@ export class SpaceRepo {
       .executeTakeFirst();
   }
 
+  async findTrashedPersonalSpace(
+    userId: string,
+    workspaceId: string,
+  ): Promise<Space | undefined> {
+    return this.db
+      .selectFrom('spaces')
+      .selectAll('spaces')
+      .where('workspaceId', '=', workspaceId)
+      .where('creatorId', '=', userId)
+      .where('isPersonal', '=', true)
+      .where('deletedAt', 'is not', null)
+      .executeTakeFirst();
+  }
+
   async isArchived(spaceId: string): Promise<boolean> {
     const row = await this.db
       .selectFrom('spaces')
