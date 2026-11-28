@@ -39,19 +39,19 @@ function makeScroller() {
   return scroller;
 }
 
-function renderViewport(scale: TimelineScale = month) {
+function renderViewport(scale: TimelineScale = month, width = VIEWPORT) {
   const scroller = makeScroller();
   const hook = renderHook(
-    (props: { scale: TimelineScale }) => {
+    (props: { scale: TimelineScale; width: number }) => {
       const viewport = useTimelineViewport({
         viewId: "v1",
         scale: props.scale,
-        trackViewportWidth: VIEWPORT,
+        trackViewportWidth: props.width,
       });
       viewport.scrollerRef.current = scroller;
       return viewport;
     },
-    { initialProps: { scale } },
+    { initialProps: { scale, width } },
   );
   return { ...hook, scroller };
 }
@@ -232,13 +232,42 @@ describe("useTimelineViewport", () => {
     expect(localStorage.getItem(STORAGE_KEY)).toBe(dayToWall(middle));
   });
 
+  it("stores nothing for a scroll while the viewport has no width", () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    const stored = dayToWall(ymdToDay("2026-03-15") + 0.5);
+    localStorage.setItem(STORAGE_KEY, stored);
+    const { scroller } = renderViewport(month, 0);
+
+    scrollTo(scroller, 0);
+    act(() => vi.advanceTimersByTime(1_000));
+
+    expect(localStorage.getItem(STORAGE_KEY)).toBe(stored);
+  });
+
+  it("keeps its place when the viewport loses its width and gets it back", () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    const quarter = TIMELINE_SCALES.quarter;
+    const { result, scroller, rerender } = renderViewport(quarter);
+    const before = result.current.centerDay();
+
+    rerender({ scale: quarter, width: 0 });
+    scrollTo(scroller, 0);
+    act(() => vi.advanceTimersByTime(1_000));
+    expect(localStorage.getItem(STORAGE_KEY)).toBeNull();
+
+    rerender({ scale: quarter, width: VIEWPORT });
+    expect(Math.abs(result.current.centerDay() - before)).toBeLessThan(1);
+    const { startDay, endDay } = result.current.getVisibleDays();
+    expect(Math.abs((startDay + endDay) / 2 - before)).toBeLessThan(1);
+  });
+
   it("keeps the middle day when the zoom changes", () => {
     const { result, scroller, rerender } = renderViewport();
     scrollTo(scroller, 20_000);
     const middle = result.current.centerDay();
     const week = TIMELINE_SCALES.week;
 
-    rerender({ scale: week });
+    rerender({ scale: week, width: VIEWPORT });
 
     expect(result.current.originDay).toBe(Math.floor(middle) - week.halfRangeDays);
     expect(result.current.trackWidth).toBe(2 * week.halfRangeDays * week.pxPerDay);

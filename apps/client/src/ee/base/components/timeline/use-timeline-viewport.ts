@@ -168,15 +168,25 @@ export function useTimelineViewport({
   }, []);
 
   const appliedRef = useRef<{ frame: TimelineWindow; originDay: number } | null>(null);
+  const unmeasuredRef = useRef(false);
   useLayoutEffect(() => {
     const scroller = scrollerRef.current;
-    if (!scroller || trackViewportWidth <= 0) return;
+    if (!scroller) return;
+    if (trackViewportWidth <= 0) {
+      unmeasuredRef.current = true;
+      return;
+    }
     const applied = appliedRef.current;
     if (current.anchor && applied?.frame !== current) {
       scroller.scrollLeft = anchorLeft(current.anchor, originDay, pxPerDay, trackViewportWidth);
+    } else if (unmeasuredRef.current) {
+      const { startDay, endDay } = visibleRef.current;
+      const anchor: TimelineAnchor = { day: (startDay + endDay) / 2, align: "center" };
+      scroller.scrollLeft = anchorLeft(anchor, originDay, pxPerDay, trackViewportWidth);
     } else if (applied && applied.originDay !== originDay) {
       scroller.scrollLeft += (applied.originDay - originDay) * pxPerDay;
     }
+    unmeasuredRef.current = false;
     appliedRef.current = { frame: current, originDay };
     publish();
   }, [current, originDay, pxPerDay, trackViewportWidth, publish]);
@@ -206,6 +216,7 @@ export function useTimelineViewport({
 
     const onFrame = () => {
       framePending = false;
+      if (metricsRef.current.viewportWidth <= 0) return;
       publish();
       if (!thumbDragging) recentre();
       unsavedCenter = centerDay();
