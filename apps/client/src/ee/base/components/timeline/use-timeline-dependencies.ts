@@ -15,9 +15,9 @@ import {
 import {
   collectDependencyEdges,
   findLoopEdges,
+  indexDependencyEdges,
   layoutDependencies,
   rowsWithMoreLinks,
-  stubShape,
   type TimelineDependencyLayout,
 } from "@/ee/base/services/timeline-dependencies";
 
@@ -25,14 +25,6 @@ const FULL_LIST_LIMIT = 100;
 const NO_ROWS: IBaseRow[] = [];
 
 type TimelineFullList = { rowId: string; rows: RelationPreviewRow[] };
-
-type TimelineDependencyStub = TimelineDependencyLayout["stubs"][number] & ReturnType<typeof stubShape>;
-
-export type TimelineDependencyShapes = {
-  arrows: TimelineDependencyLayout["arrows"];
-  trunks: TimelineDependencyLayout["trunks"];
-  stubs: TimelineDependencyStub[];
-};
 
 type UseTimelineDependenciesArgs = {
   rows: IBaseRow[];
@@ -59,7 +51,7 @@ export function useTimelineDependencies({
   property,
   pageId,
   preview,
-}: UseTimelineDependenciesArgs): TimelineDependencyShapes | null {
+}: UseTimelineDependenciesArgs): TimelineDependencyLayout | null {
   const propertyId = property?.id ?? "";
   const inversePropertyId =
     (property?.typeOptions as Partial<RelationTypeOptions> | undefined)?.inversePropertyId ?? null;
@@ -102,33 +94,32 @@ export function useTimelineDependencies({
     return byId;
   }, [linkedRows, propertyId, inversePropertyId, fullLists]);
   const indexById = useMemo(
-    () => new Map(linkedRows.map((row, index) => [row.id, index])),
+    () => new Map(linkedRows.map((row, position) => [row.id, position])),
     [linkedRows],
   );
   const savedRanges = useMemo(
     () => new Map(linkedRows.map((row) => [row.id, readTimelineRange(row, source, timeZone)])),
     [linkedRows, source, timeZone],
   );
-  const ranges = useMemo(
-    () =>
-      preview && savedRanges.has(preview.rowId)
-        ? new Map(savedRanges).set(preview.rowId, preview.range)
-        : savedRanges,
-    [savedRanges, preview],
+  const linkIndex = useMemo(
+    () => indexDependencyEdges(edges, indexById, savedRanges),
+    [edges, indexById, savedRanges],
   );
 
   return useMemo(() => {
     if (!property) return null;
-    const layout = layoutDependencies({ edges, indexById, ranges, titles, firstIndex, lastIndex, dayToX, loopEdges });
-    return {
-      // late arrows come last so a clash paints, and takes the pointer, over a shared line
-      arrows: [...layout.arrows.filter((arrow) => !arrow.late), ...layout.arrows.filter((arrow) => arrow.late)],
-      trunks: layout.trunks,
-      stubs: layout.stubs.map((stub) => {
-        const range = ranges.get(stub.rowId)!;
-        const x = dayToX(stub.side === "start" ? range.startDay : range.endDay);
-        return { ...stub, ...stubShape(indexById.get(stub.rowId)!, x, stub.side, stub.direction) };
-      }),
-    };
-  }, [property, edges, indexById, ranges, titles, firstIndex, lastIndex, dayToX, loopEdges]);
+    const layout = layoutDependencies({
+      index: linkIndex,
+      ranges: savedRanges,
+      preview,
+      titles,
+      firstIndex,
+      lastIndex,
+      dayToX,
+      loopEdges,
+    });
+    // late arrows come last so a clash paints, and takes the pointer, over a shared line
+    const arrows = [...layout.arrows.filter((arrow) => !arrow.late), ...layout.arrows.filter((arrow) => arrow.late)];
+    return { ...layout, arrows };
+  }, [property, linkIndex, savedRanges, preview, titles, firstIndex, lastIndex, dayToX, loopEdges]);
 }

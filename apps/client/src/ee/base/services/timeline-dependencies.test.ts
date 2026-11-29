@@ -6,6 +6,7 @@ import {
   arrowPath,
   collectDependencyEdges,
   findLoopEdges,
+  indexDependencyEdges,
   layoutDependencies,
   rowsWithMoreLinks,
   stubShape,
@@ -30,17 +31,56 @@ const range = (startDay: number, endDay: number): TimelineRange => ({ startDay, 
 
 type Placed = Record<string, [index: number, range: TimelineRange | null]>;
 
+// counts single reads and whole-map reads (iterating, as a copy does)
+class WatchedMap<K, V> extends Map<K, V> {
+  gets = 0;
+  scans = 0;
+  get(key: K) {
+    this.gets += 1;
+    return super.get(key);
+  }
+  forEach(...args: Parameters<Map<K, V>["forEach"]>) {
+    this.scans += 1;
+    super.forEach(...args);
+  }
+  entries() {
+    this.scans += 1;
+    return super.entries();
+  }
+  keys() {
+    this.scans += 1;
+    return super.keys();
+  }
+  values() {
+    this.scans += 1;
+    return super.values();
+  }
+  [Symbol.iterator]() {
+    this.scans += 1;
+    return super[Symbol.iterator]();
+  }
+}
+
+function placedMaps(placed: Placed) {
+  const entries = Object.entries(placed);
+  return {
+    indexById: new WatchedMap(entries.map(([id, [index]]) => [id, index])),
+    ranges: new WatchedMap(entries.map(([id, [, dates]]) => [id, dates])),
+  };
+}
+
 function layout(
   edges: TimelineDependencyEdge[],
   placed: Placed,
   window: [number, number] = [0, 20],
   loopEdges: ReadonlySet<string> = new Set(),
+  preview: { rowId: string; range: TimelineRange } | null = null,
 ) {
-  const entries = Object.entries(placed);
+  const { indexById, ranges } = placedMaps(placed);
   return layoutDependencies({
-    edges,
-    indexById: new Map(entries.map(([id, [index]]) => [id, index])),
-    ranges: new Map(entries.map(([id, [, dates]]) => [id, dates])),
+    index: indexDependencyEdges(edges, indexById, ranges),
+    ranges,
+    preview,
     titles: new Map(["A", "B", "C", "W", "X", "Y"].map((id) => [id, `Task ${id}`])),
     firstIndex: window[0],
     lastIndex: window[1],
@@ -187,11 +227,12 @@ describe("layoutDependencies", () => {
       Y: [1, null],
     });
     expect(result.arrows).toEqual([]);
-    expect(result.stubs).toEqual([
-      { key: "X:W", rowId: "W", side: "start", direction: "down", title: "Task X" },
+    expect(result.stubs.map(({ key, rowId, side, direction, title }) => ({ key, rowId, side, direction, title }))).toEqual([
       { key: "B:Y", rowId: "B", side: "end", direction: "up", title: "Task Y" },
       { key: "B:C", rowId: "B", side: "end", direction: "down", title: "Task C" },
+      { key: "X:W", rowId: "W", side: "start", direction: "down", title: "Task X" },
     ]);
+    expect(result.stubs[2]).toMatchObject(stubShape(3, 30, "start", "down"));
   });
 
   it("marks an arrow late when the waiting task starts before its blocker ends", () => {
@@ -210,8 +251,68 @@ describe("layoutDependencies", () => {
     const edges = [edge("A", "B"), edge("B", "A")];
     const result = layout(edges, { A: [0, range(0, 5)], B: [1, range(7, 9)] }, [0, 20], findLoopEdges(edges));
     expect(result.arrows.map(({ key, late }) => ({ key, late }))).toEqual([
-      { key: "A:B", late: true },
       { key: "B:A", late: true },
+      { key: "A:B", late: true },
     ]);
+  });
+
+  it("lists the bars of the window's dated rows, at least 8 px wide", () => {
+    const result = layout([], { A: [0, range(0, 5)], B: [1, range(7, 7.25)], C: [2, null], D: [30, range(1, 2)] });
+    expect(result.bars).toEqual([
+      { x: 0, y: 4.5, width: 50, height: 28 },
+      { x: 70, y: ROW + 4.5, width: 8, height: 28 },
+    ]);
+  });
+
+  it("applies the dragged row's preview without copying or changing the saved ranges", () => {
+    const placed: Placed = { A: [0, range(0, 5)], B: [2, range(9, 11)] };
+    const { indexById, ranges } = placedMaps(placed);
+    const index = indexDependencyEdges([edge("A", "B")], indexById, ranges);
+    ranges.scans = 0;
+
+    const result = layoutDependencies({
+      index,
+      ranges,
+      preview: { rowId: "A", range: range(2, 7) },
+      titles: new Map(),
+      firstIndex: 0,
+      lastIndex: 20,
+      dayToX: (day) => day * 10,
+      loopEdges: new Set(),
+    });
+    expect(result.arrows[0].d).toBe(arrowPath({ x: 70, y: centre(0) }, { x: 90, y: centre(2) }));
+    expect(result.bars[0]).toMatchObject({ x: 20, width: 50 });
+    expect(ranges.scans).toBe(0);
+    expect(ranges.get("A")).toEqual(range(0, 5));
+  });
+
+  it("only visits the links of rows in or crossing the window", () => {
+    const placed: Placed = {};
+    const edges: TimelineDependencyEdge[] = [];
+    for (let i = 0; i < 20_000; i += 1) {
+      placed[`R${i}`] = [i, range(i, i + 1)];
+      if (i > 0) edges.push(edge(`R${i - 1}`, `R${i}`));
+    }
+    edges.push(edge("R0", "R19999"));
+    const { indexById, ranges } = placedMaps(placed);
+    const index = indexDependencyEdges(edges, indexById, ranges);
+    for (const map of [indexById, ranges]) {
+      map.gets = 0;
+      map.scans = 0;
+    }
+
+    const result = layoutDependencies({
+      index,
+      ranges,
+      titles: new Map(),
+      firstIndex: 10_000,
+      lastIndex: 10_020,
+      dayToX: (day) => day * 10,
+      loopEdges: new Set(),
+    });
+    expect(result.arrows).toHaveLength(21);
+    expect(result.trunks.map((trunk) => trunk.key).sort()).toEqual(["R0", "R10020"]);
+    expect(indexById.gets + ranges.gets).toBeLessThan(150);
+    expect(indexById.scans + ranges.scans).toBe(0);
   });
 });

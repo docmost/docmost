@@ -1,10 +1,10 @@
-import { memo } from "react";
+import { memo, useId } from "react";
 import { useTranslation } from "react-i18next";
-import type { TimelineDependencyShapes } from "@/ee/base/components/timeline/use-timeline-dependencies";
+import type { TimelineDependencyLayout } from "@/ee/base/services/timeline-dependencies";
 import classes from "@/ee/base/styles/timeline.module.css";
 
 type TimelineDependencyLayerProps = {
-  dependencies: TimelineDependencyShapes;
+  dependencies: TimelineDependencyLayout;
   trackWidth: number;
   height: number;
 };
@@ -61,6 +61,11 @@ export const TimelineDependencyHitLayer = memo(function TimelineDependencyHitLay
   editable,
 }: TimelineDependencyHitLayerProps) {
   const { t } = useTranslation();
+  const clipId = `timeline-dependency-hits-${useId().replace(/[^\w-]/g, "")}`;
+  // even-odd: the whole layer minus every bar in the window, so a stroke under a bar leaves the bar clickable
+  const offBars =
+    `M0 0H${trackWidth}V${height}H0Z` +
+    dependencies.bars.map((bar) => `M${bar.x} ${bar.y}h${bar.width}v${bar.height}h${-bar.width}Z`).join("");
   return (
     <svg
       className={classes.dependencyLayer}
@@ -69,15 +74,25 @@ export const TimelineDependencyHitLayer = memo(function TimelineDependencyHitLay
       aria-hidden
       data-timeline-dependency-hits
     >
-      {editable &&
-        dependencies.arrows.map((arrow) => (
-          <path
-            key={arrow.key}
-            className={classes.dependencyHit}
-            d={arrow.d}
-            data-dependency-arrow={arrow.key}
-          />
-        ))}
+      {editable && (
+        <>
+          <defs>
+            <clipPath id={clipId}>
+              <path d={offBars} clipRule="evenodd" data-dependency-clip />
+            </clipPath>
+          </defs>
+          <g clipPath={`url(#${clipId})`}>
+            {dependencies.arrows.map((arrow) => (
+              <path
+                key={arrow.key}
+                className={classes.dependencyHit}
+                d={arrow.d}
+                data-dependency-arrow={arrow.key}
+              />
+            ))}
+          </g>
+        </>
+      )}
       {dependencies.stubs.map((stub) => {
         const title = stub.title || t("Untitled");
         return (

@@ -186,6 +186,30 @@ describe("TimelineDependencyHitLayer", () => {
     expect(hits().querySelectorAll("[data-timeline-arrow], [data-timeline-stub]")).toHaveLength(0);
   });
 
+  it("clips arrow hit paths away from the bars they cross and keeps the parts between bars", () => {
+    const offsite = row("r4", "2026-10-30", "2026-11-10");
+    const launch = row("r5", "2026-11-08", "2026-11-09", { blockedBy: waitingOn([["r1", "Design"]]) });
+    renderLayers([design, offsite, launch]);
+
+    const hit = hits().querySelector('[data-dependency-arrow="r1:r5"]')!;
+    expect(hit.getAttribute("d")).toBe(arrowLine("r1:r5")!.getAttribute("d"));
+    const clipId = hit.parentElement!.getAttribute("clip-path")!.match(/^url\(#(.+)\)$/)![1];
+    const clip = document.getElementById(clipId)!.querySelector("[data-dependency-clip]")!;
+    expect(clip.getAttribute("clip-rule")).toBe("evenodd");
+
+    const bars = Array.from(
+      clip.getAttribute("d")!.matchAll(/M(-?[\d.]+) (-?[\d.]+)h(-?[\d.]+)v(-?[\d.]+)h/g),
+      ([, x, y, width, height]) => ({ x: +x, y: +y, width: +width, height: +height }),
+    );
+    expect(bars).toContainEqual({ x: -80, y: 37 + 4.5, width: 480, height: 28 });
+    const onBar = ({ x, y }: { x: number; y: number }) =>
+      bars.some((bar) => x >= bar.x && x <= bar.x + bar.width && y >= bar.y && y <= bar.y + bar.height);
+    expect(onBar({ x: 168, y: centre(1) })).toBe(true);
+    expect(onBar({ x: 164, y: centre(0) })).toBe(false);
+    expect(onBar({ x: 168, y: 37 })).toBe(false);
+    expect(onBar({ x: 230, y: centre(2) })).toBe(false);
+  });
+
   it("gives viewers the stub tooltips but no arrow hit paths", () => {
     renderLayers([design, build], { editable: false });
 

@@ -1,35 +1,61 @@
 import type { IBaseRow } from "@/ee/base/types/base.types";
 import type { TimelineRange } from "@/ee/base/services/timeline-adapter";
-import { TIMELINE_ROW_HEIGHT } from "@/ee/base/components/timeline/timeline.constants";
+import {
+  TIMELINE_BAR_HEIGHT,
+  TIMELINE_ROW_HEIGHT,
+} from "@/ee/base/components/timeline/timeline.constants";
 
 const OUT_PX = 8;
 const MIN_RUN_PX = 16;
 const CORNER_RADIUS = 4;
 const ARROWHEAD_PX = 4;
 const STUB_PAD_PX = 4;
+// matches the min-width of .bar
+const BAR_MIN_WIDTH_PX = 8;
 
 export type TimelineDependencyEdge = { blockerId: string; waitingId: string };
 
 type Point = { x: number; y: number };
+type Rect = { x: number; y: number; width: number; height: number };
 type StubSide = "start" | "end";
 type StubDirection = "up" | "down";
+type DependencySpan = { blockerId: string; index: number; top: number; bottom: number };
+
+export type TimelineDependencyIndex = {
+  indexById: ReadonlyMap<string, number>;
+  rowIds: readonly string[];
+  waitingLinks: readonly (readonly TimelineDependencyEdge[] | undefined)[];
+  blockingLinks: readonly (readonly TimelineDependencyEdge[] | undefined)[];
+  spanBuckets: readonly (readonly DependencySpan[] | undefined)[];
+};
 
 export type TimelineDependencyLayout = {
   arrows: { key: string; d: string; late: boolean; blockerId: string; waitingId: string }[];
   trunks: { key: string; d: string }[];
-  stubs: { key: string; rowId: string; side: StubSide; direction: StubDirection; title: string }[];
+  stubs: {
+    key: string;
+    rowId: string;
+    side: StubSide;
+    direction: StubDirection;
+    title: string;
+    d: string;
+    area: Rect;
+  }[];
+  bars: Rect[];
 };
 
 type LayoutDependenciesArgs = {
-  edges: readonly TimelineDependencyEdge[];
-  indexById: ReadonlyMap<string, number>;
+  index: TimelineDependencyIndex;
   ranges: ReadonlyMap<string, TimelineRange | null>;
+  preview?: { rowId: string; range: TimelineRange } | null;
   titles: ReadonlyMap<string, string>;
   firstIndex: number;
   lastIndex: number;
   dayToX: (day: number) => number;
   loopEdges: ReadonlySet<string>;
 };
+
+const NO_LINKS: readonly TimelineDependencyEdge[] = [];
 
 const edgeKey = (blockerId: string, waitingId: string) => `${blockerId}:${waitingId}`;
 
@@ -172,7 +198,7 @@ export function stubShape(
   x: number,
   side: StubSide,
   direction: StubDirection,
-): { d: string; area: { x: number; y: number; width: number; height: number } } {
+): { d: string; area: Rect } {
   const y = rowCentre(index);
   const towardsY = y + (direction === "up" ? -1 : 1) * (TIMELINE_ROW_HEIGHT / 2);
   const area = {
@@ -191,84 +217,148 @@ export function stubShape(
   };
 }
 
+export function indexDependencyEdges(
+  edges: readonly TimelineDependencyEdge[],
+  indexById: ReadonlyMap<string, number>,
+  ranges: ReadonlyMap<string, TimelineRange | null>,
+): TimelineDependencyIndex {
+  const rowIds: string[] = [];
+  indexById.forEach((index, id) => {
+    rowIds[index] = id;
+  });
+  const waitingLinks: TimelineDependencyEdge[][] = [];
+  const blockingLinks: TimelineDependencyEdge[][] = [];
+  const spanOf = new Map<string, DependencySpan>();
+  for (const edge of edges) {
+    const blockerIndex = indexById.get(edge.blockerId);
+    const waitingIndex = indexById.get(edge.waitingId);
+    if (waitingIndex !== undefined) (waitingLinks[waitingIndex] ??= []).push(edge);
+    if (blockerIndex !== undefined) (blockingLinks[blockerIndex] ??= []).push(edge);
+    if (blockerIndex === undefined || waitingIndex === undefined) continue;
+    if (!ranges.get(edge.blockerId) || !ranges.get(edge.waitingId)) continue;
+    const span = spanOf.get(edge.blockerId);
+    if (span) {
+      span.top = Math.min(span.top, waitingIndex);
+      span.bottom = Math.max(span.bottom, waitingIndex);
+    } else {
+      spanOf.set(edge.blockerId, {
+        blockerId: edge.blockerId,
+        index: blockerIndex,
+        top: Math.min(blockerIndex, waitingIndex),
+        bottom: Math.max(blockerIndex, waitingIndex),
+      });
+    }
+  }
+  // blockers grouped by how many rows their links reach (log2), so a window only checks far-reaching ones
+  const spanBuckets: DependencySpan[][] = [];
+  for (const span of spanOf.values()) {
+    const length = span.bottom - span.top;
+    if (length > 1) (spanBuckets[31 - Math.clz32(length)] ??= []).push(span);
+  }
+  return { indexById, rowIds, waitingLinks, blockingLinks, spanBuckets };
+}
+
 export function layoutDependencies({
-  edges,
-  indexById,
+  index,
   ranges,
+  preview = null,
   titles,
   firstIndex,
   lastIndex,
   dayToX,
   loopEdges,
 }: LayoutDependenciesArgs): TimelineDependencyLayout {
-  const layout: TimelineDependencyLayout = { arrows: [], trunks: [], stubs: [] };
+  const { indexById, rowIds, waitingLinks, blockingLinks, spanBuckets } = index;
+  const layout: TimelineDependencyLayout = { arrows: [], trunks: [], stubs: [], bars: [] };
   const trunkReach = new Map<string, { up: boolean; down: boolean }>();
   const reach = (blockerId: string, up: boolean, down: boolean) => {
     const current = trunkReach.get(blockerId) ?? { up: false, down: false };
     trunkReach.set(blockerId, { up: current.up || up, down: current.down || down });
   };
-  const rendered = (index: number | undefined) =>
-    index !== undefined && index >= firstIndex && index <= lastIndex;
+  const rendered = (rowIndex: number | undefined) =>
+    rowIndex !== undefined && rowIndex >= firstIndex && rowIndex <= lastIndex;
   const directionTo = (from: number, other: number | undefined): StubDirection =>
     other !== undefined && other < from ? "up" : "down";
+  // a row that isn't loaded has no range; the dragged row reads its preview instead of a copied map
+  const rangeOf = (id: string, rowIndex: number | undefined) =>
+    rowIndex === undefined ? null : id === preview?.rowId ? preview.range : (ranges.get(id) ?? null);
+  const addStub = (
+    stub: Omit<TimelineDependencyLayout["stubs"][number], "d" | "area">,
+    rowIndex: number,
+    x: number,
+  ) => layout.stubs.push({ ...stub, ...stubShape(rowIndex, x, stub.side, stub.direction) });
 
-  for (const { blockerId, waitingId } of edges) {
-    const key = edgeKey(blockerId, waitingId);
-    const blockerIndex = indexById.get(blockerId);
-    const waitingIndex = indexById.get(waitingId);
-    const blockerRange = blockerIndex === undefined ? null : (ranges.get(blockerId) ?? null);
-    const waitingRange = waitingIndex === undefined ? null : (ranges.get(waitingId) ?? null);
-    const blockerShown = rendered(blockerIndex);
-    const waitingShown = rendered(waitingIndex);
+  const windowEnd = Math.min(lastIndex, rowIds.length - 1);
+  for (let rowIndex = Math.max(firstIndex, 0); rowIndex <= windowEnd; rowIndex += 1) {
+    const rowId = rowIds[rowIndex];
+    const range = rowId === undefined ? null : rangeOf(rowId, rowIndex);
+    if (!range) continue;
+    const startX = dayToX(range.startDay);
+    const endX = dayToX(range.endDay);
+    layout.bars.push({
+      x: startX,
+      y: rowIndex * TIMELINE_ROW_HEIGHT + (TIMELINE_ROW_HEIGHT - TIMELINE_BAR_HEIGHT) / 2,
+      width: Math.max(endX - startX, BAR_MIN_WIDTH_PX),
+      height: TIMELINE_BAR_HEIGHT,
+    });
 
     // a link into a waiting row in the window is its own arrow, wherever its blocker sits
-    if (waitingShown && waitingRange && blockerRange) {
+    for (const { blockerId } of waitingLinks[rowIndex] ?? NO_LINKS) {
+      const blockerIndex = indexById.get(blockerId);
+      const blockerRange = rangeOf(blockerId, blockerIndex);
+      const key = edgeKey(blockerId, rowId);
+      if (!blockerRange) {
+        const direction = directionTo(rowIndex, blockerIndex);
+        addStub({ key, rowId, side: "start", direction, title: titles.get(blockerId) ?? "" }, rowIndex, startX);
+        continue;
+      }
       layout.arrows.push({
         key,
         blockerId,
-        waitingId,
-        late: waitingRange.startDay < blockerRange.endDay || loopEdges.has(key),
+        waitingId: rowId,
+        late: range.startDay < blockerRange.endDay || loopEdges.has(key),
         d: arrowPath(
           { x: dayToX(blockerRange.endDay), y: rowCentre(blockerIndex!) },
-          { x: dayToX(waitingRange.startDay), y: rowCentre(waitingIndex!) },
+          { x: startX, y: rowCentre(rowIndex) },
         ),
       });
-    } else if (blockerShown && blockerRange && waitingRange) {
-      // links leaving the window share their blocker's trunk, so one task blocking thousands stays one path
-      reach(blockerId, waitingIndex! < firstIndex, waitingIndex! > lastIndex);
-    } else if (blockerRange && waitingRange) {
-      // both ends lie outside the window; a link from one side to the other passes through it
-      const passesThrough = (blockerIndex! < firstIndex) !== (waitingIndex! < firstIndex);
-      if (passesThrough) reach(blockerId, true, true);
-    } else if (waitingShown && waitingRange) {
-      layout.stubs.push({
-        key,
-        rowId: waitingId,
-        side: "start",
-        direction: directionTo(waitingIndex!, blockerIndex),
-        title: titles.get(blockerId) ?? "",
-      });
-    } else if (blockerShown && blockerRange) {
-      layout.stubs.push({
-        key,
-        rowId: blockerId,
-        side: "end",
-        direction: directionTo(blockerIndex!, waitingIndex),
-        title: titles.get(waitingId) ?? "",
-      });
+    }
+
+    for (const { waitingId } of blockingLinks[rowIndex] ?? NO_LINKS) {
+      const waitingIndex = indexById.get(waitingId);
+      const waitingRange = rangeOf(waitingId, waitingIndex);
+      if (!waitingRange) {
+        const direction = directionTo(rowIndex, waitingIndex);
+        const key = edgeKey(rowId, waitingId);
+        addStub({ key, rowId, side: "end", direction, title: titles.get(waitingId) ?? "" }, rowIndex, endX);
+      } else if (!rendered(waitingIndex)) {
+        // links leaving the window share their blocker's trunk, so one task blocking thousands stays one path
+        reach(rowId, waitingIndex! < firstIndex, waitingIndex! > lastIndex);
+      }
+    }
+  }
+
+  // a blocker outside the window whose links reach across it passes a trunk through; only far-reaching
+  // blockers can, so buckets of links shorter than the window are skipped
+  const windowLength = lastIndex - firstIndex + 1;
+  for (let bucket = spanBuckets.length - 1; bucket >= 0 && 2 ** (bucket + 1) > windowLength + 1; bucket -= 1) {
+    for (const span of spanBuckets[bucket] ?? []) {
+      if (span.top < firstIndex && span.bottom > lastIndex && !rendered(span.index)) {
+        reach(span.blockerId, true, true);
+      }
     }
   }
 
   const top = firstIndex * TIMELINE_ROW_HEIGHT;
   const bottom = (lastIndex + 1) * TIMELINE_ROW_HEIGHT;
   for (const [blockerId, { up, down }] of trunkReach) {
-    const index = indexById.get(blockerId)!;
-    const endX = dayToX(ranges.get(blockerId)!.endDay);
+    const blockerIndex = indexById.get(blockerId)!;
+    const endX = dayToX(rangeOf(blockerId, blockerIndex)!.endDay);
     const outX = endX + OUT_PX;
-    const y = rowCentre(index);
+    const y = rowCentre(blockerIndex);
     const through = `M${outX} ${top}L${outX} ${bottom}`;
     let d: string;
-    if (!rendered(index)) d = through;
+    if (!rendered(blockerIndex)) d = through;
     else if (up && down) d = `M${endX} ${y}L${outX} ${y}${through}`;
     else d = roundedPath([{ x: endX, y }, { x: outX, y }, { x: outX, y: up ? top : bottom }]);
     layout.trunks.push({ key: blockerId, d });
