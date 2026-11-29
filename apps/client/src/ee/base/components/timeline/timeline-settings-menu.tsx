@@ -121,7 +121,8 @@ export function TimelineSettingsMenu({ base, view, pageId }: TimelineSettingsMen
       onChange={setOpened}
       position="bottom-end"
       shadow="md"
-      width={260}
+      // wide enough for the longest "When a task moves" choice
+      width={300}
       withinPortal
       trapFocus
       closeOnEscape
