@@ -1372,26 +1372,42 @@ describe("BaseTimeline rescheduling", () => {
     expect(notifications.hide).toHaveBeenCalledWith("timeline-undo-v1");
   });
 
-  it("closes the notice on a link edit", async () => {
+  const editableLinks = (r: IBaseRow, blockers: { id: string; title: string }[] = []) =>
+    ({
+      ...r,
+      relations: { blockedBy: { count: blockers.length, rows: blockers, permissions: { canEdit: true } } },
+    }) as unknown as IBaseRow;
+  const seedNotice = async () => {
     vi.mocked(rescheduleRow).mockResolvedValue(reply({ moved: 1 }));
-    renderWith({ dependencyPropertyId: "blockedBy" });
-    dragPointer(bar("r1")!, 500, 620);
-    await waitFor(() => expect(notifications.show).toHaveBeenCalledTimes(1));
-    notifications.hide.mockClear();
-    const kickoff = {
-      ...row("r3", { title: "Kickoff", due: { start: "2026-11-26" } }),
-      relations: { blockedBy: { count: 0, rows: [], permissions: { canEdit: true } } },
-    } as unknown as IBaseRow;
-    cleanup();
     renderTimeline({
       base: withDependencies,
       view: timelineView({ dependencyPropertyId: "blockedBy" }),
-      rows: [{ ...launch, relations: { blockedBy: { count: 0, rows: [], permissions: { canEdit: true } } } } as unknown as IBaseRow, kickoff],
+      rows: [
+        editableLinks(launch),
+        editableLinks(row("r3", { title: "Review", due: { start: "2026-11-26" } }), [
+          { id: "r1", title: "Launch" },
+        ]),
+        editableLinks(row("r4", { title: "Kickoff", due: { start: "2026-11-27" } })),
+      ],
     });
-    const endDot = bar("r1")!.querySelector('[data-timeline-link="end"]')!;
-    press(endDot, 700);
-    movePointer(bar("r3")!, 800);
-    releasePointer(bar("r3")!, 800);
+    dragPointer(bar("r1")!, 500, 620);
+    await waitFor(() => expect(notifications.show).toHaveBeenCalledTimes(1));
+    notifications.hide.mockClear();
+  };
+
+  it("closes the notice on a link edit", async () => {
+    await seedNotice();
+    press(bar("r1")!.querySelector('[data-timeline-link="end"]')!, 700);
+    movePointer(bar("r4")!, 800);
+    releasePointer(bar("r4")!, 800);
+    await waitFor(() => expect(updateRelationLinks).toHaveBeenCalledTimes(1));
+    expect(notifications.hide).toHaveBeenCalledWith("timeline-undo-v1");
+  });
+
+  it("closes the notice when a dependency is removed", async () => {
+    await seedNotice();
+    fireEvent.click(document.querySelector('[data-dependency-arrow="r1:r3"]')!);
+    fireEvent.click(screen.getByRole("menuitem", { name: "Remove dependency" }));
     await waitFor(() => expect(updateRelationLinks).toHaveBeenCalledTimes(1));
     expect(notifications.hide).toHaveBeenCalledWith("timeline-undo-v1");
   });
