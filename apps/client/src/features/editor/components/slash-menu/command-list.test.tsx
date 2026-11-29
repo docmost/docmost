@@ -67,10 +67,10 @@ const renderTimeline = (features: string[]) => {
 };
 
 describe("slash menu timeline item", () => {
-  it("is disabled with the Enterprise badge without the timeline feature", () => {
+  it("is disabled with the upgrade badge without the timeline feature", () => {
     const { option, command } = renderTimeline(["bases"]);
     expect(option.getAttribute("aria-disabled")).toBe("true");
-    expect(within(option).queryByText("Enterprise")).not.toBeNull();
+    expect(within(option).queryByText("Upgrade")).not.toBeNull();
     fireEvent.click(option);
     expect(command).not.toHaveBeenCalled();
   });
