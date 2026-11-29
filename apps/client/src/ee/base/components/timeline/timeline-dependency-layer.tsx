@@ -1,4 +1,5 @@
 import { memo, useEffect, useId, useState } from "react";
+import { flushSync } from "react-dom";
 import { useClickOutside } from "@mantine/hooks";
 import { IconX } from "@tabler/icons-react";
 import { useTranslation } from "react-i18next";
@@ -149,8 +150,9 @@ export const TimelineDependencyHitLayer = memo(function TimelineDependencyHitLay
                   d={arrow.d}
                   data-dependency-arrow={arrow.key}
                   onPointerEnter={(event) => {
-                    if (event.buttons === 0 && event.pointerType !== "touch") {
-                      setHoveredKey(arrow.key);
+                    if (event.buttons === 0 && event.pointerType !== "touch" && hoveredKey !== arrow.key) {
+                      // WebKit cancels the click if the hit path moves in the DOM during the press.
+                      flushSync(() => setHoveredKey(arrow.key));
                     }
                   }}
                   onPointerLeave={() => setHoveredKey((current) => (current === arrow.key ? null : current))}

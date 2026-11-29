@@ -1,6 +1,6 @@
 import { MantineProvider } from "@mantine/core";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { IBaseProperty, IBaseRow, RelationPreview } from "@/ee/base/types/base.types";
 import type { TimelineDateSource, TimelineRange } from "@/ee/base/services/timeline-adapter";
@@ -309,6 +309,19 @@ describe("TimelineDependencyHitLayer", () => {
     const remove = screen.getByRole("button", { name: "Remove dependency" });
     fireEvent.click(remove);
     expect(onRemove.mock.calls).toEqual([[{ blockerId: "r1", waitingId: "r4" }]]);
+  });
+
+  it("finishes raising a hovered line before a mouse press can start", () => {
+    renderLayers([design, build, ship]);
+    const first = arrowHit("r1:r2");
+    expect(first.parentElement!.lastElementChild).not.toBe(first);
+
+    act(() => {
+      first.dispatchEvent(new PointerEvent("pointerover", { bubbles: true, pointerType: "mouse" }));
+      // A WebKit press loses its click if React moves the target between down and up.
+      expect(first.parentElement!.lastElementChild).toBe(first);
+    });
+    expect(screen.queryByRole("button", { name: "Remove dependency" })).toBeNull();
   });
 
   it("dismisses the removal button on Escape, focus loss, or a press elsewhere", () => {
