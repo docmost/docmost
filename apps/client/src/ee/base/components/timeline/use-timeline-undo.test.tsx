@@ -50,12 +50,19 @@ vi.mock("@/ee/base/queries/rows-refresh", () => ({
   scheduleRowsRefresh: vi.fn(),
   cancelRowsRefresh: vi.fn(),
 }));
-vi.mock("react-i18next", () => ({
-  useTranslation: () => ({
-    t: (key: string, values?: Record<string, unknown>) =>
-      key.replace(/{{(\w+)}}/g, (_match, name) => String(values?.[name] ?? "")),
-  }),
-}));
+// the app's own en-US copy, so singular and plural forms resolve as they do in the app
+vi.mock("react-i18next", async () => {
+  const { createInstance } = await import("i18next");
+  const { default: translation } = await import("../../../../../public/locales/en-US/translation.json");
+  const i18n = createInstance();
+  await i18n.init({
+    lng: "en-US",
+    resources: { "en-US": { translation } },
+    interpolation: { escapeValue: false },
+  });
+  const t = i18n.t.bind(i18n);
+  return { useTranslation: () => ({ t }) };
+});
 vi.mock("@mantine/notifications", () => ({ notifications: notice }));
 
 import { queryClient } from "@/main.tsx";
@@ -162,18 +169,17 @@ describe("useTimelineUndo", () => {
     );
   });
 
-  it("names the rows that kept their dates when some changed since", async () => {
-    vi.mocked(undoReschedule).mockResolvedValue(restored(2, 1));
+  it.each([
+    [1, "Restored 1 task. 1 changed since and kept their dates."],
+    [2, "Restored 2 tasks. 1 changed since and kept their dates."],
+  ])("names the rows that kept their dates when some changed since (%i restored)", async (count, message) => {
+    vi.mocked(undoReschedule).mockResolvedValue(restored(count, 1));
     const { result: hook } = setup();
     act(() => hook.current.showUndo(result(2), "Launch"));
     renderUndoNotice();
     fireEvent.click(screen.getByRole("button", { name: "Undo" }));
     await waitFor(() =>
-      expect(notice.update).toHaveBeenCalledWith(
-        expect.objectContaining({
-          message: "Restored 2 tasks. 1 changed since and kept their dates.",
-        }),
-      ),
+      expect(notice.update).toHaveBeenCalledWith(expect.objectContaining({ message })),
     );
   });
 
@@ -242,7 +248,7 @@ describe("useTimelineUndo", () => {
 
     await waitFor(() => expect(openMessages()).toContain("Restored 2 tasks"));
     renderUndoNotice();
-    expect(screen.getByText("Moved Review and 1 waiting tasks")).toBeTruthy();
+    expect(screen.getByText("Moved Review and 1 waiting task")).toBeTruthy();
   });
 
   it("hides the notice on dismiss, on a view change and on unmount", () => {

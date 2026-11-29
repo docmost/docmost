@@ -38,6 +38,7 @@ export function useTimelineUndo({ pageId, viewId }: UseTimelineUndoArgs) {
             const message =
               skipped > 0
                 ? t("Restored {{restored}} tasks. {{skipped}} changed since and kept their dates.", {
+                    count: restored,
                     restored,
                     skipped,
                   })
