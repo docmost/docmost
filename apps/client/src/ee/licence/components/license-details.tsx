@@ -26,7 +26,15 @@ export default function LicenseDetails() {
         withTableBorder
       >
         <Table.Caption>
-          Contact sales@docmost.com for support and enquiries.
+          Renew or manage your license at{" "}
+          <a
+            href="https://customers.docmost.com/"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            customers.docmost.com
+          </a>
+          , or contact <a href="mailto:sales@docmost.com">sales@docmost.com</a>.
         </Table.Caption>
         <Table.Tbody>
           <Table.Tr>
