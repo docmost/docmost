@@ -630,11 +630,21 @@ export function useUndoRescheduleMutation() {
     mutationFn: (data) =>
       undoReschedule({ ...data, requestId: newRequestId() }),
     onSuccess: (result, variables) => {
-      patchRowsCells(
-        variables.pageId,
-        result.rows.map(({ rowId, cells }) => ({ id: rowId, cells })),
-        { updatedAt: result.updatedAt, lastUpdatedById: currentUserId() },
-      );
+      const settled: { id: string; cells: Record<string, unknown> }[] = [];
+      for (const { rowId, cells } of result.rows) {
+        const chain = getRowUpdateChain(rowId);
+        if (!chain) {
+          settled.push({ id: rowId, cells });
+          continue;
+        }
+        // a pending edit owns this row's cells; reconcile once its chain settles
+        noteRowUpdateChanges(rowId, Object.keys(cells), undefined);
+        chain.reconcile = true;
+      }
+      patchRowsCells(variables.pageId, settled, {
+        updatedAt: result.updatedAt,
+        lastUpdatedById: currentUserId(),
+      });
       const base = queryClient.getQueryData<IBase>(["bases", variables.pageId]);
       const changed = result.rows.flatMap((row) => Object.keys(row.cells));
       const refreshCalendar = invalidateAffectedCalendarWindows(

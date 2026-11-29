@@ -31,7 +31,7 @@ vi.mock("react-i18next", () => ({
 
 import { queryClient } from "@/main.tsx";
 import { notifications } from "@mantine/notifications";
-import { rescheduleRow, undoReschedule } from "@/ee/base/services/base-service";
+import { getRowInfo, rescheduleRow, undoReschedule } from "@/ee/base/services/base-service";
 import {
   useRescheduleRowMutation,
   useUndoRescheduleMutation,
@@ -134,5 +134,50 @@ describe("useUndoRescheduleMutation", () => {
 
     expect(cached("r2").cells.due).toBe("2026-11-02");
     expect(cached("r2").updatedAt).toBe("2026-11-12T12:00:00.000Z");
+  });
+
+  it("leaves a row with a pending update alone and reconciles it when its chain settles", async () => {
+    let reply!: (value: unknown) => void;
+    vi.mocked(rescheduleRow).mockReturnValue(new Promise((resolve) => (reply = resolve)) as never);
+    vi.mocked(getRowInfo).mockResolvedValue(row("r2", { due: "2026-11-30" }) as never);
+    vi.mocked(undoReschedule).mockResolvedValue({
+      rows: [
+        { rowId: "r1", cells: { due: "2026-11-02" } },
+        { rowId: "r2", cells: { due: "2026-11-03" } },
+      ],
+      restored: 2,
+      skipped: 0,
+      updatedAt: "2026-11-12T12:00:00.000Z",
+    });
+    const reschedule = renderHook(() => useRescheduleRowMutation(), { wrapper });
+    const undo = renderHook(() => useUndoRescheduleMutation(), { wrapper });
+
+    let pending!: Promise<unknown>;
+    act(() => {
+      pending = reschedule.result.current.mutateAsync({ ...input, rowId: "r2", cells: { due: "2026-11-30" } });
+    });
+    await waitFor(() => expect(cached("r2").cells.due).toBe("2026-11-30"));
+
+    await act(() =>
+      undo.result.current.mutateAsync({
+        pageId: "p1",
+        viewId: "v1",
+        rows: [
+          { rowId: "r1", before: { due: "2026-11-02" }, after: {} },
+          { rowId: "r2", before: { due: "2026-11-03" }, after: {} },
+        ],
+      }),
+    );
+    expect(cached("r1").cells.due).toBe("2026-11-02");
+    expect(cached("r2").cells.due).toBe("2026-11-30");
+
+    reply({
+      rows: [{ rowId: "r2", cells: { due: "2026-11-30" }, before: {}, after: {} }],
+      moved: 0,
+      loop: false,
+      updatedAt: "2026-11-12T13:00:00.000Z",
+    });
+    await act(() => pending);
+    await waitFor(() => expect(getRowInfo).toHaveBeenCalledWith("r2", "p1"));
   });
 });
