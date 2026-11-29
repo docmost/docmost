@@ -7,6 +7,8 @@ const WRITER = [{ userId: 'any', role: 'writer' }];
 const READER = [{ userId: 'any', role: 'reader' }];
 const NO_ACCESS = JSON.stringify({ type: 'page.permissions', access: 'none' });
 const READ_ACCESS = JSON.stringify({ type: 'page.permissions', access: 'read' });
+// other values findById resolves to page_1, like a slug id or an uppercase uuid
+const PAGE_1_ALIASES: Record<string, string> = { slug_1: 'page_1', PAGE_1: 'page_1' };
 
 function makeConnection(userId: string) {
   return {
@@ -46,7 +48,7 @@ async function makeExtension(
     } as any,
     {
       findById: jest.fn(async (id: string) => ({
-        id,
+        id: PAGE_1_ALIASES[id] ?? id,
         spaceId: 'space_1',
         workspaceId: id === 'page_other_ws' ? 'ws_2' : 'ws_1',
         deletedAt: null,
@@ -235,4 +237,22 @@ describe('AuthenticationExtension onAuthenticate', () => {
     ).rejects.toThrow(NotFoundException);
     expect(spaceMemberRepo.getUserSpaceRoles).not.toHaveBeenCalled();
   });
+
+  it.each(['page.slug_1', 'page.PAGE_1'])(
+    'rejects a page opened as %s instead of its id',
+    async (documentName) => {
+      const { extension, spaceMemberRepo } = await makeExtension({
+        user_writer: WRITER,
+      });
+
+      await expect(
+        extension.onAuthenticate({
+          documentName,
+          token: 'user_writer',
+          connectionConfig: { readOnly: false },
+        } as any),
+      ).rejects.toThrow(NotFoundException);
+      expect(spaceMemberRepo.getUserSpaceRoles).not.toHaveBeenCalled();
+    },
+  );
 });

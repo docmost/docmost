@@ -94,7 +94,12 @@ export class AuthenticationExtension implements Extension {
       throw new UnauthorizedException();
     }
 
-    if (!page || page.workspaceId !== workspaceId) {
+    // one document per page, so other names for it would load a second copy
+    if (
+      !page ||
+      page.workspaceId !== workspaceId ||
+      documentName !== `page.${page.id}`
+    ) {
       this.logger.debug(`Page not found: ${pageId}`);
       throw new NotFoundException('Page not found');
     }
