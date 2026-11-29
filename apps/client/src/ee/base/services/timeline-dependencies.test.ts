@@ -30,6 +30,7 @@ const points = (d: string) => {
 };
 const range = (startDay: number, endDay: number): TimelineRange => ({ startDay, endDay });
 
+type Rect = { x: number; y: number; width: number; height: number };
 type Placed = Record<string, [index: number, range: TimelineRange | null]>;
 
 // counts single reads and whole-map reads (iterating, as a copy does)
@@ -304,6 +305,24 @@ describe("layoutDependencies", () => {
       { rowId: "A", x: 0, y: 4.5, width: 50, height: 28 },
       { rowId: "B", x: 70, y: ROW + 4.5, width: 8, height: 28 },
     ]);
+  });
+
+  it("starts links at the drawn end of a bar shown at its 8 px minimum and puts no stub over a bar", () => {
+    const result = layout([edge("A", "B"), edge("A", "Y"), edge("A", "W"), edge("X", "C")], {
+      A: [0, range(5, 5.3)],
+      Y: [1, null],
+      B: [2, range(9, 11)],
+      C: [3, range(20, 20.2)],
+      W: [100, range(12, 13)],
+    });
+    const overlaps = (a: Rect, b: Rect) =>
+      a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
+    expect(result.bars[0]).toMatchObject({ rowId: "A", x: 50, width: 8 });
+    expect(result.stubs.map((stub) => stub.key)).toEqual(["A:Y", "X:C"]);
+    expect(result.stubs.filter((stub) => result.bars.some((bar) => overlaps(stub.area, bar)))).toEqual([]);
+    expect(result.stubs[0]).toMatchObject(stubShape(0, 58, "end", "down"));
+    expect(result.arrows[0].d).toBe(arrowPath({ x: 58, y: centre(0) }, { x: 90, y: centre(2) }));
+    expect(points(result.trunks[0].d)[0]).toEqual({ x: 58, y: centre(0) });
   });
 
   it("applies the dragged row's preview without copying or changing the saved ranges", () => {

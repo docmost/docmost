@@ -489,6 +489,9 @@ export function layoutDependencies({
   // a row that isn't loaded has no range; the dragged row reads its preview instead of a copied map
   const rangeOf = (id: string, rowIndex: number | undefined) =>
     rowIndex === undefined ? null : id === preview?.rowId ? preview.range : (ranges.get(id) ?? null);
+  // a short bar draws at its minimum width, so links leave from where it ends on screen
+  const barEndX = (range: TimelineRange) =>
+    Math.max(dayToX(range.endDay), dayToX(range.startDay) + BAR_MIN_WIDTH_PX);
   const addStub = (
     stub: Omit<TimelineDependencyLayout["stubs"][number], "d" | "area">,
     rowIndex: number,
@@ -501,12 +504,12 @@ export function layoutDependencies({
     const range = rowId === undefined ? null : rangeOf(rowId, rowIndex);
     if (!range) continue;
     const startX = dayToX(range.startDay);
-    const endX = dayToX(range.endDay);
+    const endX = barEndX(range);
     layout.bars.push({
       rowId,
       x: startX,
       y: rowIndex * TIMELINE_ROW_HEIGHT + (TIMELINE_ROW_HEIGHT - TIMELINE_BAR_HEIGHT) / 2,
-      width: Math.max(endX - startX, BAR_MIN_WIDTH_PX),
+      width: endX - startX,
       height: TIMELINE_BAR_HEIGHT,
     });
 
@@ -526,7 +529,7 @@ export function layoutDependencies({
         waitingId: rowId,
         late: range.startDay < blockerRange.endDay || loopEdges.has(key),
         d: arrowPath(
-          { x: dayToX(blockerRange.endDay), y: rowCentre(blockerIndex!) },
+          { x: barEndX(blockerRange), y: rowCentre(blockerIndex!) },
           { x: startX, y: rowCentre(rowIndex) },
         ),
       });
@@ -561,7 +564,7 @@ export function layoutDependencies({
   const bottom = (lastIndex + 1) * TIMELINE_ROW_HEIGHT;
   for (const [blockerId, { up, down }] of trunkReach) {
     const blockerIndex = indexById.get(blockerId)!;
-    const endX = dayToX(rangeOf(blockerId, blockerIndex)!.endDay);
+    const endX = barEndX(rangeOf(blockerId, blockerIndex)!);
     const outX = endX + OUT_PX;
     const y = rowCentre(blockerIndex);
     const through = `M${outX} ${top}L${outX} ${bottom}`;
