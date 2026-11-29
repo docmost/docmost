@@ -15,6 +15,7 @@ import {
   NEW_ROW_ID,
   type TimelineDrag,
 } from "@/ee/base/components/timeline/use-timeline-drag";
+import type { TimelineLinkDrag } from "@/ee/base/components/timeline/use-timeline-link-drag";
 import { TimelineBar, TimelinePlaceholder } from "@/ee/base/components/timeline/timeline-bar";
 import { TimelineTableCell } from "@/ee/base/components/timeline/timeline-table-panel";
 import classes from "@/ee/base/styles/timeline.module.css";
@@ -40,6 +41,8 @@ type TimelineRowProps = {
   bindBar: TimelineDrag["bindBar"];
   bindTrack: TimelineDrag["bindTrack"];
   clearHover: TimelineDrag["clearHover"];
+  linkable: boolean;
+  bindLinkDot: TimelineLinkDrag["bindLinkDot"];
   onOpen: (rowId: string) => void;
   onReveal: (range: TimelineRange) => void;
 };
@@ -65,6 +68,8 @@ export const TimelineRow = memo(function TimelineRow({
   bindBar,
   bindTrack,
   clearHover,
+  linkable,
+  bindLinkDot,
   onOpen,
   onReveal,
 }: TimelineRowProps) {
@@ -127,6 +132,8 @@ export const TimelineRow = memo(function TimelineRow({
             formatRange={formatRange}
             resizable={editable}
             pointerProps={bindBar(row, range)}
+            linkable={linkable}
+            bindLinkDot={bindLinkDot}
             onOpen={onOpen}
           />
         )}

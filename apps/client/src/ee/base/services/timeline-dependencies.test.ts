@@ -259,8 +259,8 @@ describe("layoutDependencies", () => {
   it("lists the bars of the window's dated rows, at least 8 px wide", () => {
     const result = layout([], { A: [0, range(0, 5)], B: [1, range(7, 7.25)], C: [2, null], D: [30, range(1, 2)] });
     expect(result.bars).toEqual([
-      { x: 0, y: 4.5, width: 50, height: 28 },
-      { x: 70, y: ROW + 4.5, width: 8, height: 28 },
+      { rowId: "A", x: 0, y: 4.5, width: 50, height: 28 },
+      { rowId: "B", x: 70, y: ROW + 4.5, width: 8, height: 28 },
     ]);
   });
 

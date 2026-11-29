@@ -57,6 +57,7 @@ function Harness({ editable = true, rows = ROWS }: { editable?: boolean; rows?: 
       <div data-testid="bar" {...latest.bindBar(row, RANGE)}>
         <span data-testid="start" data-timeline-handle="start" />
         <span data-testid="end" data-timeline-handle="end" />
+        <span data-testid="link" data-timeline-link="end" />
       </div>
       <div data-testid="track" {...latest.bindTrack(NEW_ROW_ID)}>
         <button type="button">New</button>
@@ -346,6 +347,17 @@ describe("useTimelineDrag", () => {
     expect(latest.hoverRange?.range).toEqual({ startDay: ORIGIN + 3, endDay: ORIGIN + 4 });
     fireEvent.pointerLeave(track(), pointer(140));
     expect(latest.hoverRange).toBeNull();
+  });
+
+  it("leaves a press on a link dot to the link drag", () => {
+    render(<Harness />);
+    press(screen.getByTestId("link"), 100);
+    movePointer(bar(), 180);
+    releasePointer(bar(), 180);
+
+    expect(latest.preview).toBeNull();
+    expect(HTMLElement.prototype.setPointerCapture).not.toHaveBeenCalled();
+    expect(onCommit).not.toHaveBeenCalled();
   });
 
   it("gives viewers clicks and the hovered range only", () => {

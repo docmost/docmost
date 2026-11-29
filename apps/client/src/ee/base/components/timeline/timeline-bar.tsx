@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { IBaseProperty, IBaseRow } from "@/ee/base/types/base.types";
 import type { TimelineRange } from "@/ee/base/services/timeline-adapter";
 import type { TimelinePointerProps } from "@/ee/base/components/timeline/use-timeline-drag";
+import type { TimelineLinkDrag } from "@/ee/base/components/timeline/use-timeline-link-drag";
 import { systemAccessorFor } from "@/ee/base/property-types/property-type.registry";
 import { CardField } from "@/ee/base/components/kanban/card-field/card-field";
 import classes from "@/ee/base/styles/timeline.module.css";
@@ -21,6 +22,8 @@ type TimelineBarProps = {
   formatRange: (range: TimelineRange) => string;
   resizable: boolean;
   pointerProps: TimelinePointerProps;
+  linkable: boolean;
+  bindLinkDot: TimelineLinkDrag["bindLinkDot"];
   onOpen: (rowId: string) => void;
 };
 
@@ -35,6 +38,8 @@ export function TimelineBar({
   formatRange,
   resizable,
   pointerProps,
+  linkable,
+  bindLinkDot,
   onOpen,
 }: TimelineBarProps) {
   const { t } = useTranslation();
@@ -68,6 +73,14 @@ export function TimelineBar({
       onKeyDown={handleKeyDown}
       {...pointerProps}
     >
+      {linkable && !clippedStart && (
+        <span
+          className={classes.linkDot}
+          data-timeline-link="start"
+          aria-hidden
+          {...bindLinkDot(row.id, "start")}
+        />
+      )}
       {withHandles && !clippedStart && (
         <span
           className={classes.barHandle}
@@ -97,6 +110,14 @@ export function TimelineBar({
           data-timeline-handle="end"
           data-grip={withGrips || undefined}
           aria-hidden
+        />
+      )}
+      {linkable && !clippedEnd && (
+        <span
+          className={classes.linkDot}
+          data-timeline-link="end"
+          aria-hidden
+          {...bindLinkDot(row.id, "end")}
         />
       )}
     </div>

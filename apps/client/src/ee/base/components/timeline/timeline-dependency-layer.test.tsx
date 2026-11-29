@@ -1,5 +1,6 @@
+import { MantineProvider } from "@mantine/core";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, render, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { IBaseProperty, IBaseRow, RelationPreview } from "@/ee/base/types/base.types";
 import type { TimelineDateSource, TimelineRange } from "@/ee/base/services/timeline-adapter";
@@ -21,6 +22,9 @@ import { ymdToDay } from "@/ee/base/services/timeline-scale";
 import { arrowPath } from "@/ee/base/services/timeline-dependencies";
 import { useTimelineDependencies } from "./use-timeline-dependencies";
 import { TimelineDependencyHitLayer, TimelineDependencyLayer } from "./timeline-dependency-layer";
+import { isTimelinePress } from "./timeline-press";
+import type { TimelineLinkPreview } from "./use-timeline-link-drag";
+import { restorePointerCapture, stubPointerEvents } from "./pointer-test-utils";
 
 const ORIGIN = ymdToDay("2026-11-01");
 const dayToX = (day: number) => (day - ORIGIN) * 40;
@@ -67,14 +71,17 @@ const build = row("r2", "2026-11-06", "2026-11-09", {
   ]),
 });
 const review = row("r3", "2026-10-26", "2026-10-28");
+const ship = row("r4", "2026-11-12", "2026-11-14", { blockedBy: waitingOn([["r1", "Design"]]) });
+const onRemove = vi.fn();
 
 type LayersProps = {
   rows: IBaseRow[];
   preview: { rowId: string; range: TimelineRange } | null;
   editable: boolean;
+  linkPreview: TimelineLinkPreview | null;
 };
 
-function Layers({ rows, preview, editable }: LayersProps) {
+function Layers({ rows, preview, editable, linkPreview }: LayersProps) {
   const dependencies = useTimelineDependencies({
     rows,
     firstIndex: 0,
@@ -94,6 +101,8 @@ function Layers({ rows, preview, editable }: LayersProps) {
         trackWidth={4000}
         height={600}
         editable={editable}
+        linkPreview={linkPreview}
+        onRemove={onRemove}
       />
     </>
   );
@@ -101,10 +110,15 @@ function Layers({ rows, preview, editable }: LayersProps) {
 
 let client: QueryClient;
 
-function renderLayers(rows: IBaseRow[], { preview = null, editable = true }: Partial<LayersProps> = {}) {
+function renderLayers(
+  rows: IBaseRow[],
+  { preview = null, editable = true, linkPreview = null }: Partial<LayersProps> = {},
+) {
   render(
     <QueryClientProvider client={client}>
-      <Layers rows={rows} preview={preview} editable={editable} />
+      <MantineProvider env="test">
+        <Layers rows={rows} preview={preview} editable={editable} linkPreview={linkPreview} />
+      </MantineProvider>
     </QueryClientProvider>,
   );
 }
@@ -112,13 +126,35 @@ function renderLayers(rows: IBaseRow[], { preview = null, editable = true }: Par
 const lines = () => document.querySelector<SVGSVGElement>("[data-timeline-dependencies]")!;
 const hits = () => document.querySelector<SVGSVGElement>("[data-timeline-dependency-hits]")!;
 const arrowLine = (key: string) => lines().querySelector(`[data-timeline-arrow="${key}"]`);
+const arrowHit = (key: string) => hits().querySelector(`[data-dependency-arrow="${key}"]`)!;
+const highlighted = () =>
+  Array.from(hits().querySelectorAll("[data-dependency-highlight]"), (path) =>
+    path.getAttribute("data-dependency-highlight"),
+  );
+const outlinedBars = () =>
+  Array.from(hits().querySelectorAll("[data-dependency-bar]"), (rect) => rect.getAttribute("data-dependency-bar"));
 
 beforeEach(() => {
   client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   vi.mocked(listRelationRows).mockReset();
+  onRemove.mockReset();
+  stubPointerEvents();
+  vi.stubGlobal(
+    "matchMedia",
+    vi.fn().mockImplementation((query: string) => ({
+      matches: false,
+      media: query,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+    })),
+  );
 });
 afterEach(() => {
   cleanup();
+  vi.unstubAllGlobals();
+  restorePointerCapture();
 });
 
 describe("TimelineDependencyLayer", () => {
@@ -217,5 +253,63 @@ describe("TimelineDependencyHitLayer", () => {
     expect(hits().querySelector('[data-dependency-stub="gone:r2"] > title')!.textContent).toBe(
       "Waiting on Research",
     );
+  });
+
+  it("opens a menu on a clicked arrow that removes that dependency only", async () => {
+    renderLayers([design, build, ship]);
+    const mouseDown = new MouseEvent("mousedown", { bubbles: true, cancelable: true });
+    Object.defineProperty(mouseDown, "target", { value: arrowHit("r1:r4") });
+    expect(isTimelinePress(mouseDown)).toBe(true);
+
+    fireEvent.click(arrowHit("r1:r4"), { clientX: 300, clientY: 120 });
+    expect(screen.getAllByRole("menuitem")).toHaveLength(1);
+    expect(highlighted()).toEqual(["r1:r4"]);
+    fireEvent.click(screen.getByRole("menuitem", { name: "Remove dependency" }));
+
+    expect(onRemove).toHaveBeenCalledTimes(1);
+    expect(onRemove).toHaveBeenCalledWith({ blockerId: "r1", waitingId: "r4" });
+    await waitFor(() => expect(screen.queryByRole("menuitem")).toBeNull());
+  });
+
+  it("highlights the hovered arrow and its two bars, not the arrows sharing its line", () => {
+    renderLayers([design, build, ship]);
+    fireEvent.pointerEnter(arrowHit("r1:r4"));
+    expect(highlighted()).toEqual(["r1:r4"]);
+    expect(hits().querySelector("[data-dependency-highlight]")!.getAttribute("d")).toBe(
+      arrowLine("r1:r4")!.getAttribute("d"),
+    );
+    expect(outlinedBars()).toEqual(["r1", "r4"]);
+
+    fireEvent.pointerLeave(arrowHit("r1:r4"));
+    expect(highlighted()).toEqual([]);
+    expect(outlinedBars()).toEqual([]);
+
+    fireEvent.pointerEnter(arrowHit("r1:r2"), { buttons: 1 });
+    expect(highlighted()).toEqual([]);
+  });
+
+  it("draws a dashed line from the dragged dot to the pointer and outlines the bar under it", () => {
+    renderLayers([design, build], {
+      linkPreview: { fromRowId: "r1", side: "end", x: 300, y: 60, targetRowId: "r2" },
+    });
+    const link = hits().querySelector("[data-dependency-link]")!;
+    expect(link.querySelector("path")!.getAttribute("d")).toBe(`M${4 * 40 + 8} ${centre(0)}L300 60`);
+    expect(link.querySelector("circle")!.getAttribute("cx")).toBe(`${4 * 40 + 8}`);
+    expect(outlinedBars()).toEqual(["r2"]);
+    const outline = hits().querySelector('[data-dependency-bar="r2"]')!;
+    expect([outline.getAttribute("x"), outline.getAttribute("y"), outline.getAttribute("width")]).toEqual([
+      "200",
+      `${37 + 4.5}`,
+      "160",
+    ]);
+    cleanup();
+
+    renderLayers([design, build], {
+      linkPreview: { fromRowId: "r2", side: "start", x: 20, y: 10, targetRowId: null },
+    });
+    expect(hits().querySelector("[data-dependency-link] path")!.getAttribute("d")).toBe(
+      `M${5 * 40 - 8} ${centre(1)}L20 10`,
+    );
+    expect(outlinedBars()).toEqual([]);
   });
 });

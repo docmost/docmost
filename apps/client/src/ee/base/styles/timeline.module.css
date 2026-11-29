@@ -297,11 +297,51 @@
   stroke-linecap: butt;
   stroke-linejoin: round;
   pointer-events: stroke;
+  cursor: pointer;
 }
 
 .dependencyStubHit {
   fill: transparent;
   pointer-events: all;
+}
+
+.dependencyHighlight {
+  fill: none;
+  stroke: var(--mantine-primary-color-filled);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.dependencyHighlight[data-late] {
+  stroke: light-dark(var(--mantine-color-red-6), var(--mantine-color-red-5));
+}
+
+.dependencyBarHighlight {
+  fill: none;
+  stroke: var(--mantine-primary-color-filled);
+  stroke-width: 1.5;
+}
+
+.dependencyLinkLine {
+  fill: none;
+  stroke: var(--mantine-primary-color-filled);
+  stroke-width: 1.5;
+  stroke-dasharray: 4 3;
+  stroke-linecap: round;
+}
+
+.dependencyLinkDot {
+  fill: var(--mantine-color-body);
+  stroke: var(--mantine-primary-color-filled);
+  stroke-width: 1.5;
+}
+
+.dependencyMenuAnchor {
+  position: absolute;
+  width: 0;
+  height: 0;
+  pointer-events: none;
 }
 
 .rows {
@@ -471,6 +511,52 @@
   .bar:hover .barHandle::after {
     opacity: 1;
   }
+}
+
+.linkDot {
+  position: absolute;
+  top: 50%;
+  z-index: 1;
+  width: 16px;
+  height: 16px;
+  margin-top: -8px;
+  cursor: crosshair;
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* the box touches the bar's outer edge, past its 1px border, so the pointer can move onto it */
+.linkDot[data-timeline-link="start"] {
+  right: calc(100% + 1px);
+}
+
+.linkDot[data-timeline-link="end"] {
+  left: calc(100% + 1px);
+}
+
+.linkDot::after {
+  content: "";
+  position: absolute;
+  inset: 3px;
+  background-color: var(--mantine-color-body);
+  border: 1.5px solid light-dark(var(--mantine-color-gray-5), var(--mantine-color-dark-3));
+  border-radius: 50%;
+}
+
+@media (hover: hover) {
+  .bar:hover .linkDot {
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  .linkDot:hover::after {
+    border-color: var(--mantine-primary-color-filled);
+  }
+}
+
+:global(body[data-timeline-dragging]) .bar .linkDot {
+  opacity: 0;
+  pointer-events: none;
 }
 
 :global(body[data-timeline-dragging]) * {

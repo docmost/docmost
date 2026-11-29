@@ -21,6 +21,7 @@ import {
   useCreateRowMutation,
   useUpdateRowMutation,
 } from "@/ee/base/queries/base-row-query";
+import { useUpdateRelationLinksMutation } from "@/ee/base/queries/base-relation-query";
 import {
   DEFAULT_TIMELINE_ZOOM,
   TIMELINE_SCALES,
@@ -34,6 +35,7 @@ import {
   type TimelineDateSource,
   type TimelineRange,
 } from "@/ee/base/services/timeline-adapter";
+import type { TimelineDependencyEdge } from "@/ee/base/services/timeline-dependencies";
 import {
   dateTypeOptionsOf,
   resolveTimeFormat,
@@ -68,6 +70,7 @@ import {
   useTimelineDrag,
   type TimelineDragMode,
 } from "@/ee/base/components/timeline/use-timeline-drag";
+import { useTimelineLinkDrag } from "@/ee/base/components/timeline/use-timeline-link-drag";
 import {
   TIMELINE_AXIS_HEIGHT,
   TIMELINE_BAR_HEIGHT,
@@ -148,6 +151,7 @@ function TimelineView({
   const queryClient = useQueryClient();
   const createRow = useCreateRowMutation().mutate;
   const updateRow = useUpdateRowMutation().mutate;
+  const updateLinks = useUpdateRelationLinksMutation(pageId).mutate;
   const canEdit = editable && isTimelineSourceEditable(source);
   const updateTimelineConfig = useUpdateTimelineConfig(pageId, view.id);
   const config = view.config?.timeline;
@@ -177,6 +181,7 @@ function TimelineView({
     () => base.properties.find((p) => p.id === dependencyPropertyId && p.type === "relation"),
     [base.properties, dependencyPropertyId],
   );
+  const linkPropertyId = editable ? dependencyProperty?.id : undefined;
 
   const scale =
     TIMELINE_SCALES[localSettings.zoom ?? config?.zoom ?? DEFAULT_TIMELINE_ZOOM] ??
@@ -346,6 +351,25 @@ function TimelineView({
     onCommit: handleCommit,
     onCreate: handleCreate,
     onOpen: handleOpen,
+  });
+
+  const handleLink = useCallback(
+    ({ blockerId, waitingId }: TimelineDependencyEdge) => {
+      if (linkPropertyId) updateLinks({ rowId: waitingId, propertyId: linkPropertyId, add: [blockerId] });
+    },
+    [linkPropertyId, updateLinks],
+  );
+  const handleUnlink = useCallback(
+    ({ blockerId, waitingId }: TimelineDependencyEdge) => {
+      if (linkPropertyId) updateLinks({ rowId: waitingId, propertyId: linkPropertyId, remove: [blockerId] });
+    },
+    [linkPropertyId, updateLinks],
+  );
+  const { linkPreview, bindLinkDot } = useTimelineLinkDrag({
+    scrollerRef,
+    tableWidth,
+    enabled: !!linkPropertyId,
+    onLink: handleLink,
   });
 
   const getItemKey = useCallback((index: number) => rows[index]?.id ?? NEW_ROW_ID, [rows]);
@@ -520,6 +544,10 @@ function TimelineView({
                     bindBar={bindBar}
                     bindTrack={bindTrack}
                     clearHover={clearHover}
+                    linkable={
+                      !!linkPropertyId && row.relations?.[linkPropertyId]?.permissions?.canEdit === true
+                    }
+                    bindLinkDot={bindLinkDot}
                     onOpen={handleOpen}
                     onReveal={handleReveal}
                   />
@@ -531,6 +559,8 @@ function TimelineView({
                   trackWidth={trackWidth}
                   height={bodyHeight}
                   editable={editable}
+                  linkPreview={linkPreview}
+                  onRemove={handleUnlink}
                 />
               )}
             </div>

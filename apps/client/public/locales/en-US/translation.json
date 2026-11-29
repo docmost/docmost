@@ -2459,6 +2459,7 @@
   "Blocking": "Blocking",
   "Waiting on {{title}}": "Waiting on {{title}}",
   "{{title}} is waiting on this": "{{title}} is waiting on this",
+  "Remove dependency": "Remove dependency",
   "Needs another date property": "Needs another date property",
   "Bar properties": "Bar properties",
   "Table properties": "Table properties",

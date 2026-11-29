@@ -41,7 +41,7 @@ export type TimelineDependencyLayout = {
     d: string;
     area: Rect;
   }[];
-  bars: Rect[];
+  bars: (Rect & { rowId: string })[];
 };
 
 type LayoutDependenciesArgs = {
@@ -296,6 +296,7 @@ export function layoutDependencies({
     const startX = dayToX(range.startDay);
     const endX = dayToX(range.endDay);
     layout.bars.push({
+      rowId,
       x: startX,
       y: rowIndex * TIMELINE_ROW_HEIGHT + (TIMELINE_ROW_HEIGHT - TIMELINE_BAR_HEIGHT) / 2,
       width: Math.max(endX - startX, BAR_MIN_WIDTH_PX),

@@ -67,6 +67,10 @@ vi.mock("@/ee/base/services/timeline-dependencies", async (importOriginal) => {
 });
 vi.mock("@mantine/notifications", () => ({ notifications: { show: vi.fn() } }));
 vi.mock("@atlaskit/pragmatic-drag-and-drop-live-region", () => ({ announce }));
+vi.mock("@/ee/base/services/base-relation-service", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/ee/base/services/base-relation-service")>()),
+  updateRelationLinks: vi.fn(),
+}));
 vi.mock("@/ee/base/services/base-service", () => ({
   listRows: vi.fn(),
   createRow: vi.fn(),
@@ -87,6 +91,7 @@ vi.mock("@/ee/base/services/base-service", () => ({
 import { getDefaultStore } from "jotai";
 import { queryClient } from "@/main.tsx";
 import { createRow, updateRow } from "@/ee/base/services/base-service";
+import { updateRelationLinks } from "@/ee/base/services/base-relation-service";
 import { flattenRows } from "@/ee/base/queries/base-row-query";
 import { timelineLocalSettingsAtomFamily } from "@/ee/base/atoms/base-atoms";
 import { ymdToDay } from "@/ee/base/services/timeline-scale";
@@ -271,6 +276,8 @@ beforeEach(() => {
   announce.mockReset();
   vi.mocked(createRow).mockReset();
   vi.mocked(updateRow).mockReset();
+  vi.mocked(updateRelationLinks).mockReset();
+  vi.mocked(updateRelationLinks).mockResolvedValue({ preview: { count: 0, rows: [] } });
   vi.mocked(updateRow).mockImplementation(async (data) => ({
     ...launch,
     id: data.rowId,
@@ -1153,5 +1160,80 @@ describe("BaseTimeline dependencies", () => {
 
     scrollHorizontally(100);
     expect(dependencyLayouts.count).toBeGreaterThan(0);
+  });
+
+  const canEditLinks = (target: IBaseRow, canEdit: boolean) =>
+    ({
+      ...target,
+      relations: { blockedBy: { count: 0, rows: [], ...target.relations?.blockedBy, permissions: { canEdit } } },
+    }) as IBaseRow;
+  const linkDots = (rowId: string) =>
+    Array.from(bar(rowId)!.querySelectorAll("[data-timeline-link]"), (dot) =>
+      dot.getAttribute("data-timeline-link"),
+    );
+  const renderLinkable = (props: Partial<BaseTimelineProps> = {}, canEdit = true) =>
+    renderTimeline({
+      base: withDependencies,
+      view: timelineView({ dependencyPropertyId: "blockedBy" }),
+      rows: [canEditLinks(launch, canEdit), canEditLinks(review, canEdit)],
+      ...props,
+    });
+
+  it("puts link dots on both ends of each bar only for editors who can edit the dependency", () => {
+    renderLinkable();
+    expect(linkDots("r1")).toEqual(["start", "end"]);
+    expect(linkDots("r3")).toEqual(["start", "end"]);
+    expect(bar("r1")!.querySelector("[data-timeline-link]")!.getAttribute("aria-hidden")).toBe("true");
+    cleanup();
+
+    renderLinkable({ editable: false });
+    expect(document.querySelector("[data-timeline-link]")).toBeNull();
+    cleanup();
+
+    renderLinkable({}, false);
+    expect(document.querySelector("[data-timeline-link]")).toBeNull();
+    cleanup();
+
+    renderLinkable({ view: timelineView() });
+    expect(document.querySelector("[data-timeline-link]")).toBeNull();
+  });
+
+  it("makes the bar a dot is dragged onto wait on the dot's bar, moving no task", async () => {
+    const kickoff = canEditLinks(row("r3", { title: "Kickoff", due: { start: "2026-11-26" } }), true);
+    renderLinkable({ rows: [canEditLinks(launch, true), kickoff] });
+    const endDot = bar("r1")!.querySelector('[data-timeline-link="end"]')!;
+    press(endDot, 700);
+    movePointer(bar("r3")!, 800);
+    expect(leftOf("r1")).toBe(`${LAUNCH_LEFT}px`);
+    expect(document.querySelector("[data-dependency-link]")).not.toBeNull();
+    releasePointer(bar("r3")!, 800);
+
+    await waitFor(() => expect(updateRelationLinks).toHaveBeenCalledTimes(1));
+    expect(updateRelationLinks).toHaveBeenCalledWith({
+      pageId: "base-1",
+      rowId: "r3",
+      propertyId: "blockedBy",
+      add: ["r1"],
+      requestId: expect.any(String),
+    });
+    expect(document.querySelector("[data-dependency-link]")).toBeNull();
+    expect(updateRow).not.toHaveBeenCalled();
+    expect(openRow).not.toHaveBeenCalled();
+  });
+
+  it("removes a dependency from its arrow's menu", async () => {
+    renderLinkable();
+    fireEvent.click(document.querySelector('[data-dependency-arrow="r1:r3"]')!);
+    fireEvent.click(screen.getByRole("menuitem", { name: "Remove dependency" }));
+
+    await waitFor(() => expect(updateRelationLinks).toHaveBeenCalledTimes(1));
+    expect(updateRelationLinks).toHaveBeenCalledWith({
+      pageId: "base-1",
+      rowId: "r3",
+      propertyId: "blockedBy",
+      remove: ["r1"],
+      requestId: expect.any(String),
+    });
+    expect(updateRow).not.toHaveBeenCalled();
   });
 });

@@ -20,8 +20,8 @@ import {
   type TimelineEdit,
   type TimelineRange,
 } from "@/ee/base/services/timeline-adapter";
+import { TIMELINE_DRAG_THRESHOLD_PX } from "@/ee/base/components/timeline/timeline.constants";
 
-const DRAG_THRESHOLD_PX = 3;
 const AUTO_SCROLL_EDGE_PX = 48;
 const AUTO_SCROLL_MAX_STEP_PX = 24;
 const MINUTES_PER_DAY = 1440;
@@ -191,7 +191,7 @@ export function useTimelineDrag(args: UseTimelineDragArgs): TimelineDrag {
         if (cancelled) return;
         clientX = e.clientX;
         if (!moved) {
-          if (Math.hypot(e.clientX - startX, e.clientY - startY) < DRAG_THRESHOLD_PX) return;
+          if (Math.hypot(e.clientX - startX, e.clientY - startY) < TIMELINE_DRAG_THRESHOLD_PX) return;
           moved = true;
           bodyCursor = document.body.style.cursor;
           document.body.style.cursor = mode === "move" ? "grabbing" : "ew-resize";
@@ -274,10 +274,10 @@ export function useTimelineDrag(args: UseTimelineDragArgs): TimelineDrag {
       onPointerDown: editable
         ? (event) => {
             if (event.button !== 0 || event.pointerType === "touch") return;
-            const handle =
-              event.target instanceof Element
-                ? event.target.closest<HTMLElement>("[data-timeline-handle]")
-                : null;
+            const target = event.target instanceof Element ? event.target : null;
+            // the link dots inside a bar start a link drag instead
+            if (target?.closest("[data-timeline-link]")) return;
+            const handle = target?.closest<HTMLElement>("[data-timeline-handle]");
             const edge = handle?.dataset.timelineHandle;
             startGesture(event, row.id, edge === "start" || edge === "end" ? edge : "move", range);
           }
