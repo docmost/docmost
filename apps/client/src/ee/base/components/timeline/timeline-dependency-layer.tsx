@@ -218,6 +218,7 @@ export const TimelineDependencyHitLayer = memo(function TimelineDependencyHitLay
           aria-label={t("Remove dependency")}
           title={t("Remove dependency")}
           data-timeline-remove-dependency
+          onMouseDown={(event) => event.preventDefault()}
           onKeyDown={(event) => {
             if (event.key === "Escape") {
               event.stopPropagation();

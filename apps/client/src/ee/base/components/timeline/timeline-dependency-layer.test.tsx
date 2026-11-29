@@ -272,7 +272,10 @@ describe("TimelineDependencyHitLayer", () => {
     fireEvent.pointerOut(arrow, { relatedTarget: button });
     expect(screen.getByRole("button", { name: "Remove dependency" })).toBe(button);
     expect(highlighted()).toEqual(["r1:r4"]);
+    // WebKit blurs the button on mouse-down, including the mouse-down synthesized by a tap.
+    if (fireEvent.mouseDown(button)) fireEvent.blur(button);
     expect(onRemove).not.toHaveBeenCalled();
+    fireEvent.mouseUp(button);
     fireEvent.click(button);
 
     expect(onRemove).toHaveBeenCalledTimes(1);
@@ -308,13 +311,17 @@ describe("TimelineDependencyHitLayer", () => {
     expect(onRemove.mock.calls).toEqual([[{ blockerId: "r1", waitingId: "r4" }]]);
   });
 
-  it("dismisses the removal button with Escape or a press elsewhere", () => {
+  it("dismisses the removal button on Escape, focus loss, or a press elsewhere", () => {
     renderLayers([design, build]);
     const removeButton = () => screen.queryByRole("button", { name: "Remove dependency" });
 
     fireEvent.click(arrowHit("r1:r2"));
     expect(document.activeElement).toBe(removeButton());
     fireEvent.keyDown(document.activeElement!, { key: "Escape" });
+    expect(removeButton()).toBeNull();
+
+    fireEvent.click(arrowHit("r1:r2"));
+    fireEvent.blur(removeButton()!, { relatedTarget: document.createElement("input") });
     expect(removeButton()).toBeNull();
 
     fireEvent.click(arrowHit("r1:r2"));
