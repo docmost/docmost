@@ -57,33 +57,33 @@ describe('SpaceController.deleteSpace', () => {
     },
   );
 
-  it('permanently deletes for a workspace owner who is not a member', async () => {
-    const { controller, spaceService } = buildController(undefined);
-    await controller.deleteSpace(
-      { spaceId: 'space-1', permanentlyDelete: true },
-      owner,
-      workspace,
-    );
-    expect(spaceService.permanentlyDeleteSpace).toHaveBeenCalledWith(
-      'space-1',
-      'ws-1',
-    );
-  });
-
-  it.each([admin, member])(
-    'refuses permanent delete to %o even as space admin',
+  it.each([owner, admin])(
+    'permanently deletes for workspace %o who is not a member',
     async (user) => {
-      const { controller, spaceService } = buildController([SpaceRole.ADMIN]);
-      await expect(
-        controller.deleteSpace(
-          { spaceId: 'space-1', permanentlyDelete: true },
-          user,
-          workspace,
-        ),
-      ).rejects.toBeInstanceOf(ForbiddenException);
-      expect(spaceService.permanentlyDeleteSpace).not.toHaveBeenCalled();
+      const { controller, spaceService } = buildController(undefined);
+      await controller.deleteSpace(
+        { spaceId: 'space-1', permanentlyDelete: true },
+        user,
+        workspace,
+      );
+      expect(spaceService.permanentlyDeleteSpace).toHaveBeenCalledWith(
+        'space-1',
+        'ws-1',
+      );
     },
   );
+
+  it('refuses permanent delete to a workspace member even as space admin', async () => {
+    const { controller, spaceService } = buildController([SpaceRole.ADMIN]);
+    await expect(
+      controller.deleteSpace(
+        { spaceId: 'space-1', permanentlyDelete: true },
+        member,
+        workspace,
+      ),
+    ).rejects.toBeInstanceOf(ForbiddenException);
+    expect(spaceService.permanentlyDeleteSpace).not.toHaveBeenCalled();
+  });
 });
 
 describe('SpaceController.restoreSpace', () => {
@@ -102,20 +102,19 @@ describe('SpaceController.restoreSpace', () => {
 });
 
 describe('SpaceController.getTrashedSpaces', () => {
-  it('marks permanent delete as owner-only in the list', async () => {
-    const { controller, spaceRepo } = buildController(undefined);
-    spaceRepo.getTrashedSpaces = jest
-      .fn()
-      .mockResolvedValue({ items: [{ id: 'space-1' }], meta: {} });
-    expect(
-      (await controller.getTrashedSpaces({} as any, admin, workspace)).items[0]
-        .permissions,
-    ).toEqual({ canRestore: true, canPermanentlyDelete: false });
-    expect(
-      (await controller.getTrashedSpaces({} as any, owner, workspace)).items[0]
-        .permissions,
-    ).toEqual({ canRestore: true, canPermanentlyDelete: true });
-  });
+  it.each([owner, admin])(
+    'lets workspace %o restore and permanently delete from the list',
+    async (user) => {
+      const { controller, spaceRepo } = buildController(undefined);
+      spaceRepo.getTrashedSpaces = jest
+        .fn()
+        .mockResolvedValue({ items: [{ id: 'space-1' }], meta: {} });
+      expect(
+        (await controller.getTrashedSpaces({} as any, user, workspace)).items[0]
+          .permissions,
+      ).toEqual({ canRestore: true, canPermanentlyDelete: true });
+    },
+  );
 
   it('refuses the trash list to a workspace member with 403', async () => {
     const { controller } = buildController([SpaceRole.ADMIN]);

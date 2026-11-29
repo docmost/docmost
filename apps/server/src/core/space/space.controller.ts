@@ -16,7 +16,6 @@ import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { OAuthScope } from '../../common/decorators/oauth-scope.decorator';
 import { SpaceIdDto } from './dto/space-id.dto';
 import { DeleteSpaceDto } from './dto/delete-space.dto';
-import { canPermanentlyDeleteSpace } from './space.utils';
 import { PaginationOptions } from '@docmost/db/pagination/pagination-options';
 import { SpaceMemberService } from './services/space-member.service';
 import { User, Workspace } from '@docmost/db/types/entity.types';
@@ -195,9 +194,12 @@ export class SpaceController {
     @AuthWorkspace() workspace: Workspace,
   ) {
     if (dto.permanentlyDelete) {
-      if (!canPermanentlyDeleteSpace(user)) {
+      const ability = this.workspaceAbility.createForUser(user, workspace);
+      if (
+        ability.cannot(WorkspaceCaslAction.Manage, WorkspaceCaslSubject.Space)
+      ) {
         throw new ForbiddenException(
-          'Only workspace owners can permanently delete spaces',
+          'Only workspace admins can permanently delete spaces',
         );
       }
       return this.spaceService.permanentlyDeleteSpace(
@@ -249,10 +251,7 @@ export class SpaceController {
       workspace.id,
       pagination,
     );
-    const permissions = {
-      canRestore: true,
-      canPermanentlyDelete: canPermanentlyDeleteSpace(user),
-    };
+    const permissions = { canRestore: true, canPermanentlyDelete: true };
     return {
       ...result,
       items: result.items.map((space) => ({ ...space, permissions })),
