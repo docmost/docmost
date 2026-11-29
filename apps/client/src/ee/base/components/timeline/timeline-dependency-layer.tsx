@@ -1,5 +1,4 @@
-import { memo, useEffect, useId, useRef, useState, type MouseEvent as ReactMouseEvent } from "react";
-import { ActionIcon } from "@mantine/core";
+import { memo, useEffect, useId, useState } from "react";
 import { useClickOutside } from "@mantine/hooks";
 import { IconX } from "@tabler/icons-react";
 import { useTranslation } from "react-i18next";
@@ -67,11 +66,9 @@ export const TimelineDependencyLayer = memo(function TimelineDependencyLayer({
 type TimelineDependencyHitLayerProps = TimelineDependencyLayerProps & {
   editable: boolean;
   linkPreview: TimelineLinkPreview | null;
+  onSelect?: (waitingId: string) => void;
   onRemove: (edge: TimelineDependencyEdge) => void;
 };
-
-type DependencyArrow = TimelineDependencyLayout["arrows"][number];
-type ArrowSelection = { key: string; path: string; x: number; y: number };
 
 // sits above the rows so its narrow hit areas get the pointer; everything else falls through
 export const TimelineDependencyHitLayer = memo(function TimelineDependencyHitLayer({
@@ -80,21 +77,30 @@ export const TimelineDependencyHitLayer = memo(function TimelineDependencyHitLay
   height,
   editable,
   linkPreview,
+  onSelect,
   onRemove,
 }: TimelineDependencyHitLayerProps) {
   const { t } = useTranslation();
-  const svgRef = useRef<SVGSVGElement>(null);
   const [hoveredKey, setHoveredKey] = useState<string | null>(null);
-  const [selection, setSelection] = useState<ArrowSelection | null>(null);
-  const removeRef = useClickOutside<HTMLButtonElement>(() => setSelection(null), undefined, undefined, !!selection);
+  const [selectedKey, setSelectedKey] = useState<string | null>(null);
+  const removeRef = useClickOutside<HTMLButtonElement>(
+    () => setSelectedKey(null), undefined, undefined, !!selectedKey,
+  );
   const clipId = `timeline-dependency-hits-${useId().replace(/[^\w-]/g, "")}`;
   // even-odd: the whole layer minus every bar in the window, so a stroke under a bar leaves the bar clickable
   const offBars =
     `M0 0H${trackWidth}V${height}H0Z` +
     dependencies.bars.map((bar) => `M${bar.x} ${bar.y}h${bar.width}v${bar.height}h${-bar.width}Z`).join("");
 
-  const highlightKey = editable ? (selection?.key ?? hoveredKey) : null;
+  const highlightKey = editable && !linkPreview ? (selectedKey ?? hoveredKey) : null;
   const highlight = highlightKey ? dependencies.arrows.find((arrow) => arrow.key === highlightKey) : undefined;
+  const waitingBar = selectedKey && highlight
+    ? dependencies.bars.find((bar) => bar.rowId === highlight.waitingId)
+    : undefined;
+  // Keep the same link under the pointer as it follows a segment shared by several arrows.
+  const hitArrows = highlight
+    ? [...dependencies.arrows.filter((arrow) => arrow !== highlight), highlight]
+    : dependencies.arrows;
   const outlined = new Set([highlight?.blockerId, highlight?.waitingId, linkPreview?.targetRowId]);
   const linkFrom = linkPreview && dependencies.bars.find((bar) => bar.rowId === linkPreview.fromRowId);
   const linkStart = linkFrom && {
@@ -102,26 +108,18 @@ export const TimelineDependencyHitLayer = memo(function TimelineDependencyHitLay
     y: linkFrom.y + linkFrom.height / 2,
   };
 
-  const selectedPath = highlight?.d;
   useEffect(() => {
-    if (!selection) return;
-    if (selection.path !== selectedPath) {
-      setSelection(null);
+    if (!selectedKey) return;
+    if (!waitingBar) {
+      setSelectedKey(null);
       return;
     }
     removeRef.current?.focus({ preventScroll: true });
-  }, [selection, selectedPath, removeRef]);
-
-  const selectArrow = (event: ReactMouseEvent, { key, d }: DependencyArrow) => {
-    const origin = svgRef.current?.getBoundingClientRect();
-    if (!origin) return;
-    setSelection({ key, path: d, x: event.clientX - origin.left, y: event.clientY - origin.top });
-  };
+  }, [selectedKey, waitingBar, removeRef]);
 
   return (
     <>
       <svg
-        ref={svgRef}
         className={classes.dependencyLayer}
         width={trackWidth}
         height={height}
@@ -144,18 +142,22 @@ export const TimelineDependencyHitLayer = memo(function TimelineDependencyHitLay
                   data-dependency-highlight={highlight.key}
                 />
               )}
-              {dependencies.arrows.map((arrow) => (
+              {hitArrows.map((arrow) => (
                 <path
                   key={arrow.key}
                   className={classes.dependencyHit}
                   d={arrow.d}
                   data-dependency-arrow={arrow.key}
                   onPointerEnter={(event) => {
-                    // a link drag passing over an arrow leaves it alone
-                    if (event.buttons === 0) setHoveredKey(arrow.key);
+                    if (event.buttons === 0 && event.pointerType !== "touch") {
+                      setHoveredKey(arrow.key);
+                    }
                   }}
                   onPointerLeave={() => setHoveredKey((current) => (current === arrow.key ? null : current))}
-                  onClick={(event) => selectArrow(event, arrow)}
+                  onClick={() => {
+                    setSelectedKey(arrow.key);
+                    onSelect?.(arrow.waitingId);
+                  }}
                 />
               ))}
             </g>
@@ -190,6 +192,7 @@ export const TimelineDependencyHitLayer = memo(function TimelineDependencyHitLay
                 height={bar.height}
                 rx={BAR_RADIUS}
                 data-dependency-bar={bar.rowId}
+                data-link-target={linkPreview?.targetRowId === bar.rowId || undefined}
               />
             ),
         )}
@@ -203,32 +206,32 @@ export const TimelineDependencyHitLayer = memo(function TimelineDependencyHitLay
           </g>
         )}
       </svg>
-      {selection && highlight && selection.path === highlight.d && (
-        <ActionIcon
+      {highlight && waitingBar && waitingBar.x > 0 && waitingBar.x < trackWidth && (
+        <button
+          type="button"
           ref={removeRef}
           className={classes.removeDependency}
-          pos="absolute"
-          style={{ left: `calc(var(--timeline-table-width) + ${selection.x}px)`, top: selection.y }}
-          color="red.4"
-          radius="xl"
-          size={24}
+          style={{
+            left: `calc(var(--timeline-table-width) + ${waitingBar.x}px)`,
+            top: waitingBar.y + waitingBar.height / 2,
+          }}
           aria-label={t("Remove dependency")}
           title={t("Remove dependency")}
           data-timeline-remove-dependency
           onKeyDown={(event) => {
             if (event.key === "Escape") {
               event.stopPropagation();
-              setSelection(null);
+              setSelectedKey(null);
             }
           }}
-          onBlur={() => setSelection(null)}
+          onBlur={() => setSelectedKey(null)}
           onClick={() => {
-            setSelection(null);
+            setSelectedKey(null);
             onRemove({ blockerId: highlight.blockerId, waitingId: highlight.waitingId });
           }}
         >
-          <IconX size={16} stroke={3} aria-hidden />
-        </ActionIcon>
+          <IconX size={10} stroke={3.5} aria-hidden />
+        </button>
       )}
     </>
   );

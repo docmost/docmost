@@ -307,7 +307,7 @@
 
 .dependencyHighlight {
   fill: none;
-  stroke: var(--mantine-primary-color-filled);
+  stroke: light-dark(var(--mantine-color-gray-7), var(--mantine-color-dark-1));
   stroke-width: 2;
   stroke-linecap: round;
   stroke-linejoin: round;
@@ -318,6 +318,12 @@
 }
 
 .dependencyBarHighlight {
+  fill: light-dark(rgb(0 0 0 / 3%), rgb(255 255 255 / 4%));
+  stroke: light-dark(var(--mantine-color-gray-3), var(--mantine-color-dark-3));
+  stroke-width: 1;
+}
+
+.dependencyBarHighlight[data-link-target] {
   fill: none;
   stroke: var(--mantine-primary-color-filled);
   stroke-width: 1.5;
@@ -338,9 +344,46 @@
 }
 
 .removeDependency {
+  position: absolute;
   z-index: 1;
-  translate: -50% -50%;
-  box-shadow: 0 0 0 3px var(--mantine-color-body);
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  width: 24px;
+  height: 24px;
+  padding: 0 2px 0 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  transform: translate(-100%, -50%);
+}
+
+.removeDependency::before {
+  content: "";
+  position: absolute;
+  right: 0;
+  width: 14px;
+  height: 14px;
+  border-radius: 4px;
+  background: var(--mantine-color-body);
+}
+
+.removeDependency svg {
+  position: relative;
+  padding: 1px;
+  border-radius: 50%;
+  color: white;
+  background: light-dark(#e56458, var(--mantine-color-red-5));
+  pointer-events: none;
+}
+
+.removeDependency:focus-visible {
+  outline: none;
+}
+
+.removeDependency:focus-visible svg {
+  outline: 2px solid var(--mantine-primary-color-filled);
+  outline-offset: 1px;
 }
 
 .rows {
@@ -489,8 +532,7 @@
   right: 0;
 }
 
-.barHandle[data-grip]::after {
-  content: "";
+.barHandle::after {
   position: absolute;
   top: 50%;
   left: 2px;
@@ -502,6 +544,10 @@
   transform: translateY(-50%);
 }
 
+.barHandle[data-grip]::after {
+  content: "";
+}
+
 .bar:focus-visible .barHandle::after {
   opacity: 1;
 }
@@ -509,6 +555,50 @@
 @media (hover: hover) {
   .bar:hover .barHandle::after {
     opacity: 1;
+  }
+
+  .bar:has(.barHandle[data-date]:hover) {
+    border-color: var(--mantine-primary-color-filled);
+  }
+
+  .bar:has(.barHandle[data-date]:hover) .linkDot {
+    opacity: 0;
+  }
+
+  .barHandle[data-date]:hover::before {
+    content: attr(data-date);
+    position: absolute;
+    top: 50%;
+    transform: translateY(-50%);
+    white-space: nowrap;
+    font-size: var(--mantine-font-size-xs);
+    line-height: 1.2;
+    color: var(--mantine-color-text);
+    background: var(--mantine-color-body);
+    pointer-events: none;
+  }
+
+  .barHandle[data-timeline-handle="start"]::before {
+    right: calc(100% + 10px);
+  }
+
+  .barHandle[data-timeline-handle="end"]::before {
+    left: calc(100% + 10px);
+  }
+
+  .barHandle[data-date]:hover::after {
+    content: "";
+    height: 16px;
+    background: var(--mantine-color-text);
+  }
+
+  .barHandle[data-timeline-handle="start"][data-date]:hover::after {
+    left: -1px;
+  }
+
+  .barHandle[data-timeline-handle="end"][data-date]:hover::after {
+    left: auto;
+    right: -1px;
   }
 }
 

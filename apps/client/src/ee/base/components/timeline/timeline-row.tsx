@@ -16,7 +16,7 @@ import {
   type TimelineDrag,
 } from "@/ee/base/components/timeline/use-timeline-drag";
 import type { TimelineLinkDrag } from "@/ee/base/components/timeline/use-timeline-link-drag";
-import { TimelineBar, TimelinePlaceholder } from "@/ee/base/components/timeline/timeline-bar";
+import { TimelineBar, TimelinePlaceholder, type FormatTimelineRange } from "@/ee/base/components/timeline/timeline-bar";
 import { TimelineTableCell } from "@/ee/base/components/timeline/timeline-table-panel";
 import classes from "@/ee/base/styles/timeline.module.css";
 
@@ -37,7 +37,8 @@ type TimelineRowProps = {
   placeholderRange: TimelineRange | null;
   subscribeVisible: (listener: () => void) => () => void;
   getVisibleDays: () => TimelineVisibleDays;
-  formatRange: (range: TimelineRange) => string;
+  formatRange: FormatTimelineRange;
+  showEdgeDates: boolean;
   bindBar: TimelineDrag["bindBar"];
   bindTrack: TimelineDrag["bindTrack"];
   clearHover: TimelineDrag["clearHover"];
@@ -65,6 +66,7 @@ export const TimelineRow = memo(function TimelineRow({
   subscribeVisible,
   getVisibleDays,
   formatRange,
+  showEdgeDates,
   bindBar,
   bindTrack,
   clearHover,
@@ -130,6 +132,7 @@ export const TimelineRow = memo(function TimelineRow({
             dayToX={dayToX}
             trackWidth={trackWidth}
             formatRange={formatRange}
+            showEdgeDates={showEdgeDates}
             resizable={editable}
             pointerProps={bindBar(row, range)}
             linkable={linkable}

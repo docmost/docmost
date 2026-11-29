@@ -181,14 +181,14 @@ describe("findLoopEdges", () => {
 });
 
 describe("arrowPath", () => {
-  it("runs out from the blocker's end, along to the waiting row and into its start", () => {
+  it("runs from the blocker's end to just outside the waiting bar", () => {
     const from = { x: 100, y: centre(0) };
     const to = { x: 200, y: centre(2) };
     const path = points(arrowPath(from, to));
     expect(path[0]).toEqual(from);
-    expect(path[path.length - 1]).toEqual(to);
+    expect(path[path.length - 1]).toEqual({ x: to.x - 2, y: to.y });
     expect(Math.min(...path.map((p) => p.x))).toBe(from.x);
-    expect(Math.max(...path.map((p) => p.x))).toBe(to.x);
+    expect(Math.max(...path.map((p) => p.x))).toBe(to.x - 2);
   });
 
   it("goes around when the waiting task starts too close to or before its blocker's end", () => {
@@ -196,7 +196,7 @@ describe("arrowPath", () => {
     const to = { x: 150, y: centre(2) };
     const path = points(arrowPath(from, to));
     expect(path[0]).toEqual(from);
-    expect(path[path.length - 1]).toEqual(to);
+    expect(path[path.length - 1]).toEqual({ x: to.x - 2, y: to.y });
     expect(Math.max(...path.map((p) => p.x))).toBe(from.x + 8);
     expect(Math.min(...path.map((p) => p.x))).toBe(to.x - 8);
     expect(path.map((p) => p.y)).toContain(to.y - ROW / 2);

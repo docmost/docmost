@@ -11,6 +11,8 @@ import classes from "@/ee/base/styles/timeline.module.css";
 const MIN_RESIZABLE_WIDTH = 24;
 const MIN_GRIP_WIDTH = 48;
 
+export type FormatTimelineRange = (range: TimelineRange, edge?: "start" | "end") => string;
+
 type TimelineBarProps = {
   row: IBaseRow;
   range: TimelineRange;
@@ -19,7 +21,8 @@ type TimelineBarProps = {
   pageId: string;
   dayToX: (day: number) => number;
   trackWidth: number;
-  formatRange: (range: TimelineRange) => string;
+  formatRange: FormatTimelineRange;
+  showEdgeDates: boolean;
   resizable: boolean;
   pointerProps: TimelinePointerProps;
   linkable: boolean;
@@ -36,6 +39,7 @@ export function TimelineBar({
   dayToX,
   trackWidth,
   formatRange,
+  showEdgeDates,
   resizable,
   pointerProps,
   linkable,
@@ -85,6 +89,7 @@ export function TimelineBar({
         <span
           className={classes.barHandle}
           data-timeline-handle="start"
+          data-date={showEdgeDates ? formatRange(range, "start") : undefined}
           data-grip={withGrips || undefined}
           aria-hidden
         />
@@ -108,6 +113,7 @@ export function TimelineBar({
         <span
           className={classes.barHandle}
           data-timeline-handle="end"
+          data-date={showEdgeDates ? formatRange(range, "end") : undefined}
           data-grip={withGrips || undefined}
           aria-hidden
         />

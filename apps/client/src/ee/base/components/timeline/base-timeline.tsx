@@ -62,6 +62,7 @@ import {
   TimelineTableResizer,
 } from "@/ee/base/components/timeline/timeline-table-panel";
 import { TimelineNewRow, TimelineRow } from "@/ee/base/components/timeline/timeline-row";
+import type { FormatTimelineRange } from "@/ee/base/components/timeline/timeline-bar";
 import {
   todayMarkerDay,
   useTimelineViewport,
@@ -94,11 +95,11 @@ const UNDATED_ROW: Pick<IBaseRow, "cells"> = { cells: {} };
 
 const estimateRowSize = () => TIMELINE_ROW_HEIGHT;
 
-const rangeDateFormat = (locale: string, kind: DateKind | null, timeFormat: TimeFormat) =>
+const rangeDateFormat = (locale: string, kind: DateKind | null, timeFormat: TimeFormat, withYear = true) =>
   new Intl.DateTimeFormat(locale, {
     month: "short",
     day: "numeric",
-    year: "numeric",
+    year: withYear ? "numeric" : undefined,
     ...(kind === "datetime" ? { hour: "numeric", minute: "2-digit", hour12: timeFormat === "12h" } : {}),
     timeZone: "UTC",
   });
@@ -247,14 +248,18 @@ function TimelineView({
   const endProperty = source.end ?? source.start;
   const endKind = dateKindOfProperty(endProperty.type, endProperty.typeOptions);
   const endTimeFormat = resolveTimeFormat(dateTypeOptionsOf(endProperty.typeOptions).timeFormat, locale);
-  const formatRange = useMemo(() => {
+  const formatRange = useMemo<FormatTimelineRange>(() => {
     const startFormat = rangeDateFormat(locale, kind, timeFormat);
     const endFormat = rangeDateFormat(locale, endKind, endTimeFormat);
     const sameFormat = kind === endKind && (kind !== "datetime" || timeFormat === endTimeFormat);
-    return (range: TimelineRange) => {
+    const shortStart = rangeDateFormat(locale, kind, timeFormat, false);
+    const shortEnd = sameFormat ? shortStart : rangeDateFormat(locale, endKind, endTimeFormat, false);
+    return (range, edge) => {
       const start = new Date(range.startDay * MS_PER_DAY);
+      if (edge === "start") return shortStart.format(start);
       const lastDay = endKind === "datetime" ? range.endDay : Math.ceil(range.endDay) - 1;
       const end = new Date(lastDay * MS_PER_DAY);
+      if (edge === "end") return shortEnd.format(end);
       return sameFormat
         ? startFormat.formatRange(start, end)
         : `${startFormat.format(start)} → ${endFormat.format(end)}`;
@@ -434,6 +439,21 @@ function TimelineView({
     preview,
   });
 
+  const revealArrowhead = useCallback((waitingId: string) => {
+    const bar = dependencies?.bars.find((bar) => bar.rowId === waitingId);
+    const scroller = scrollerRef.current;
+    if (!bar || !scroller) return;
+    const left = scroller.scrollLeft;
+    if (bar.x < left + REVEAL_LEAD_PX || bar.x > left + trackViewportWidth) {
+      scrollToDay(xToDay(bar.x - REVEAL_LEAD_PX), "start");
+    }
+    const visibleHeight = scroller.clientHeight - TIMELINE_AXIS_HEIGHT;
+    if (bar.y < scroller.scrollTop) scroller.scrollTop = bar.y;
+    else if (bar.y + bar.height > scroller.scrollTop + visibleHeight) {
+      scroller.scrollTop = bar.y + bar.height - visibleHeight;
+    }
+  }, [dependencies, scrollerRef, trackViewportWidth, scrollToDay, xToDay]);
+
   const fetchedAtRef = useRef(0);
   useEffect(() => {
     if (rows.length < fetchedAtRef.current) fetchedAtRef.current = 0;
@@ -579,6 +599,7 @@ function TimelineView({
                     subscribeVisible={subscribeVisible}
                     getVisibleDays={getVisibleDays}
                     formatRange={formatRange}
+                    showEdgeDates={!!dependencyProperty && (hoverRange?.rowId === rowId || !!previewRange)}
                     bindBar={bindBar}
                     bindTrack={bindTrack}
                     clearHover={clearHover}
@@ -598,6 +619,7 @@ function TimelineView({
                   height={bodyHeight}
                   editable={editable}
                   linkPreview={linkPreview}
+                  onSelect={revealArrowhead}
                   onRemove={handleUnlink}
                 />
               )}

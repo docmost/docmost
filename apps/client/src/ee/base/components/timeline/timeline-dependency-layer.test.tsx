@@ -255,16 +255,22 @@ describe("TimelineDependencyHitLayer", () => {
     );
   });
 
-  it("shows a button at the clicked point and removes only the selected dependency", () => {
+  it("shows removal at the waiting bar only after the line is clicked", () => {
     renderLayers([design, build, ship]);
+    const arrow = arrowHit("r1:r4");
     const mouseDown = new MouseEvent("mousedown", { bubbles: true, cancelable: true });
-    Object.defineProperty(mouseDown, "target", { value: arrowHit("r1:r4") });
+    Object.defineProperty(mouseDown, "target", { value: arrow });
     expect(isTimelinePress(mouseDown)).toBe(true);
 
-    fireEvent.click(arrowHit("r1:r4"), { clientX: 300, clientY: 120 });
+    fireEvent.pointerEnter(arrow, { clientX: 300, clientY: 120 });
+    expect(screen.queryByRole("button", { name: "Remove dependency" })).toBeNull();
+    fireEvent.click(arrow, { clientX: 300, clientY: 120 });
     const button = screen.getByRole("button", { name: "Remove dependency" });
-    expect(button.style.left).toBe("calc(var(--timeline-table-width) + 300px)");
-    expect(button.style.top).toBe("120px");
+    expect(button.style.left).toBe("calc(var(--timeline-table-width) + 440px)");
+    expect(button.style.top).toBe(`${centre(2)}px`);
+    expect(document.activeElement).toBe(button);
+    fireEvent.pointerOut(arrow, { relatedTarget: button });
+    expect(screen.getByRole("button", { name: "Remove dependency" })).toBe(button);
     expect(highlighted()).toEqual(["r1:r4"]);
     expect(onRemove).not.toHaveBeenCalled();
     fireEvent.click(button);
@@ -272,6 +278,34 @@ describe("TimelineDependencyHitLayer", () => {
     expect(onRemove).toHaveBeenCalledTimes(1);
     expect(onRemove).toHaveBeenCalledWith({ blockerId: "r1", waitingId: "r4" });
     expect(screen.queryByRole("button", { name: "Remove dependency" })).toBeNull();
+  });
+
+  it("waits for a tap on touchscreens", () => {
+    renderLayers([design, build]);
+    const arrow = arrowHit("r1:r2");
+    const remove = () => screen.queryByRole("button", { name: "Remove dependency" });
+    fireEvent.pointerEnter(arrow, { pointerType: "touch" });
+    expect(remove()).toBeNull();
+    fireEvent.click(arrow);
+    expect(remove()).toBeTruthy();
+    expect(onRemove).not.toHaveBeenCalled();
+  });
+
+  it("keeps the chosen blocker when two arrows converge on the same waiting bar", () => {
+    const shared = row("r4", "2026-11-12", "2026-11-14", {
+      blockedBy: waitingOn([["r1", "Design"], ["r2", "Build"]]),
+    });
+    renderLayers([design, build, shared]);
+    const first = arrowHit("r1:r4");
+    fireEvent.pointerEnter(first);
+    expect(first.parentElement!.lastElementChild).toBe(first);
+    fireEvent.click(first);
+    fireEvent.pointerLeave(first);
+    fireEvent.pointerEnter(arrowHit("r2:r4"));
+    expect(highlighted()).toEqual(["r1:r4"]);
+    const remove = screen.getByRole("button", { name: "Remove dependency" });
+    fireEvent.click(remove);
+    expect(onRemove.mock.calls).toEqual([[{ blockerId: "r1", waitingId: "r4" }]]);
   });
 
   it("dismisses the removal button with Escape or a press elsewhere", () => {

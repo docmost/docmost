@@ -1247,6 +1247,38 @@ describe("BaseTimeline dependencies", () => {
     });
     expect(updateRow).not.toHaveBeenCalled();
   });
+
+  it("reveals an offscreen arrowhead on click and keeps the timeline still on hover", () => {
+    renderLinkable();
+    const arrow = document.querySelector('[data-dependency-arrow="r1:r3"]')!;
+    const start = parseFloat(bar("r3")!.style.left);
+    scrollHorizontally(start + 200);
+    fireEvent.pointerEnter(arrow, pointer(500));
+    expect(scroller().scrollLeft).toBe(start + 200);
+    expect(screen.queryByRole("button", { name: "Remove dependency" })).toBeNull();
+    fireEvent.click(arrow);
+    expect(scroller().scrollLeft).toBeLessThanOrEqual(start - 24);
+    expect(scroller().scrollLeft + TRACK_VIEWPORT).toBeGreaterThan(start);
+    expect(screen.getByRole("button", { name: "Remove dependency" })).toBeTruthy();
+  });
+
+  it("shows edge dates on the resize handles and keeps removal behind a click", () => {
+    renderLinkable();
+    const arrow = document.querySelector('[data-dependency-arrow="r1:r3"]')!;
+    const start = bar("r1")!.querySelector('[data-timeline-handle="start"]')!;
+    const end = bar("r1")!.querySelector('[data-timeline-handle="end"]')!;
+    fireEvent.pointerEnter(arrow, pointer(480));
+    expect(screen.queryByRole("button", { name: "Remove dependency" })).toBeNull();
+    expect(start.hasAttribute("data-date")).toBe(false);
+    fireEvent.pointerEnter(start, pointer(500));
+    expect(screen.queryByRole("button", { name: "Remove dependency" })).toBeNull();
+    expect(start.getAttribute("data-date")).toBe("Nov 20");
+    expect(end.getAttribute("data-date")).toBe("Nov 24");
+    fireEvent.click(arrow);
+    fireEvent.mouseDown(start);
+    expect(screen.queryByRole("button", { name: "Remove dependency" })).toBeNull();
+    expect(updateRelationLinks).not.toHaveBeenCalled();
+  });
 });
 
 describe("BaseTimeline rescheduling", () => {

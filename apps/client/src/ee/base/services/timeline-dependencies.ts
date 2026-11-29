@@ -382,8 +382,9 @@ export function findLoopEdges(edges: readonly TimelineDependencyEdge[]): Set<str
 
 export function arrowPath(from: Point, to: Point): string {
   const outX = from.x + OUT_PX;
+  const tip = { x: to.x - 2, y: to.y };
   if (to.x >= from.x + MIN_RUN_PX) {
-    return roundedPath([from, { x: outX, y: from.y }, { x: outX, y: to.y }, to]) + arrowhead(to);
+    return roundedPath([from, { x: outX, y: from.y }, { x: outX, y: to.y }, tip]) + arrowhead(tip);
   }
   const boundaryY = to.y + (to.y < from.y ? 1 : -1) * (TIMELINE_ROW_HEIGHT / 2);
   const backX = to.x - OUT_PX;
@@ -394,8 +395,8 @@ export function arrowPath(from: Point, to: Point): string {
       { x: outX, y: boundaryY },
       { x: backX, y: boundaryY },
       { x: backX, y: to.y },
-      to,
-    ]) + arrowhead(to)
+      tip,
+    ]) + arrowhead(tip)
   );
 }
 
