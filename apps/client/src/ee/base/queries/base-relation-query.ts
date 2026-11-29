@@ -183,6 +183,8 @@ export function useResolveRelationRows(args: {
     queryKey: ["base-relations", "resolve", pageId, propertyId, sortedIds],
     queryFn: () => resolveRelationRows({ pageId, propertyId, rowIds: sortedIds }),
     enabled: sortedIds.length > 0,
+    // reopening the filter shows titles renamed while it was closed
+    refetchOnMount: true,
     // known titles stay on screen while a changed selection resolves
     placeholderData: keepPreviousData,
   });
