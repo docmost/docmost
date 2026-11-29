@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { useTranslation } from "react-i18next";
 import { useAtom } from "jotai";
 import { useQueryClient } from "@tanstack/react-query";
+import { notifications } from "@mantine/notifications";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import * as liveRegion from "@atlaskit/pragmatic-drag-and-drop-live-region";
 import { dateKindOfProperty, type DateKind } from "@docmost/base-formula/client";
@@ -19,6 +20,7 @@ import {
 import { useUpdateTimelineConfig } from "@/ee/base/queries/base-view-query";
 import {
   useCreateRowMutation,
+  useRescheduleRowMutation,
   useUpdateRowMutation,
 } from "@/ee/base/queries/base-row-query";
 import { useUpdateRelationLinksMutation } from "@/ee/base/queries/base-relation-query";
@@ -70,6 +72,7 @@ import {
   useTimelineDrag,
   type TimelineDragMode,
 } from "@/ee/base/components/timeline/use-timeline-drag";
+import { useTimelineUndo } from "@/ee/base/components/timeline/use-timeline-undo";
 import { useTimelineLinkDrag } from "@/ee/base/components/timeline/use-timeline-link-drag";
 import {
   TIMELINE_AXIS_HEIGHT,
@@ -151,6 +154,8 @@ function TimelineView({
   const queryClient = useQueryClient();
   const createRow = useCreateRowMutation().mutate;
   const updateRow = useUpdateRowMutation().mutate;
+  const rescheduleRow = useRescheduleRowMutation().mutate;
+  const { showUndo, dismissUndo } = useTimelineUndo({ pageId, viewId: view.id });
   const updateLinks = useUpdateRelationLinksMutation(pageId).mutate;
   const canEdit = editable && isTimelineSourceEditable(source);
   const updateTimelineConfig = useUpdateTimelineConfig(pageId, view.id);
@@ -298,10 +303,31 @@ function TimelineView({
           : mode === "create"
             ? t("Scheduled {{title}} for {{date}}", { title, date })
             : t("Resized {{title}} to {{date}}", { title, date });
+      dismissUndo();
+      if (config?.dependencyPropertyId && config.dependencyShift !== "none") {
+        rescheduleRow(
+          { pageId, viewId: view.id, rowId: row.id, cells, timeZone },
+          {
+            onSuccess: (result) => {
+              liveRegion.announce(message);
+              showUndo(result, title);
+              if (result.loop) {
+                notifications.show({
+                  message: t("These tasks wait on each other in a loop, so only {{title}} moved.", { title }),
+                });
+              }
+            },
+          },
+        );
+        return true;
+      }
       updateRow({ pageId, rowId: row.id, cells }, { onSuccess: () => liveRegion.announce(message) });
       return true;
     },
-    [source, timeZone, titleProperty, t, formatRange, updateRow, pageId],
+    [
+      source, timeZone, titleProperty, t, formatRange, updateRow, rescheduleRow, pageId, view.id,
+      config?.dependencyPropertyId, config?.dependencyShift, dismissUndo, showUndo,
+    ],
   );
 
   const handleZoomChange = useCallback(
@@ -355,15 +381,19 @@ function TimelineView({
 
   const handleLink = useCallback(
     ({ blockerId, waitingId }: TimelineDependencyEdge) => {
-      if (linkPropertyId) updateLinks({ rowId: waitingId, propertyId: linkPropertyId, add: [blockerId] });
+      if (!linkPropertyId) return;
+      dismissUndo();
+      updateLinks({ rowId: waitingId, propertyId: linkPropertyId, add: [blockerId] });
     },
-    [linkPropertyId, updateLinks],
+    [linkPropertyId, updateLinks, dismissUndo],
   );
   const handleUnlink = useCallback(
     ({ blockerId, waitingId }: TimelineDependencyEdge) => {
-      if (linkPropertyId) updateLinks({ rowId: waitingId, propertyId: linkPropertyId, remove: [blockerId] });
+      if (!linkPropertyId) return;
+      dismissUndo();
+      updateLinks({ rowId: waitingId, propertyId: linkPropertyId, remove: [blockerId] });
     },
-    [linkPropertyId, updateLinks],
+    [linkPropertyId, updateLinks, dismissUndo],
   );
   const { linkPreview, bindLinkDot } = useTimelineLinkDrag({
     scrollerRef,

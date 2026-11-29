@@ -22,6 +22,7 @@ const updateTimelineConfig = vi.hoisted(() => vi.fn());
 const cardFieldRenders = vi.hoisted(() => ({ count: 0 }));
 const dependencyLayouts = vi.hoisted(() => ({ count: 0 }));
 const announce = vi.hoisted(() => vi.fn());
+const notifications = vi.hoisted(() => ({ show: vi.fn(), update: vi.fn(), hide: vi.fn() }));
 
 vi.mock("@/main.tsx", async () => ({
   queryClient: new (await import("@tanstack/react-query")).QueryClient(),
@@ -65,7 +66,7 @@ vi.mock("@/ee/base/services/timeline-dependencies", async (importOriginal) => {
     },
   };
 });
-vi.mock("@mantine/notifications", () => ({ notifications: { show: vi.fn() } }));
+vi.mock("@mantine/notifications", () => ({ notifications }));
 vi.mock("@atlaskit/pragmatic-drag-and-drop-live-region", () => ({ announce }));
 vi.mock("@/ee/base/services/base-relation-service", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/ee/base/services/base-relation-service")>()),
@@ -75,6 +76,8 @@ vi.mock("@/ee/base/services/base-service", () => ({
   listRows: vi.fn(),
   createRow: vi.fn(),
   updateRow: vi.fn(),
+  rescheduleRow: vi.fn(),
+  undoReschedule: vi.fn(),
   deleteRow: vi.fn(),
   deleteRows: vi.fn(),
   getRowInfo: vi.fn(),
@@ -90,7 +93,7 @@ vi.mock("@/ee/base/services/base-service", () => ({
 
 import { getDefaultStore } from "jotai";
 import { queryClient } from "@/main.tsx";
-import { createRow, updateRow } from "@/ee/base/services/base-service";
+import { createRow, rescheduleRow, undoReschedule, updateRow } from "@/ee/base/services/base-service";
 import { updateRelationLinks } from "@/ee/base/services/base-relation-service";
 import { flattenRows } from "@/ee/base/queries/base-row-query";
 import { timelineLocalSettingsAtomFamily } from "@/ee/base/atoms/base-atoms";
@@ -211,7 +214,7 @@ function setCachedRows(rows: IBaseRow[]) {
   });
 }
 
-function CachedTimeline() {
+function CachedTimeline(props: Partial<BaseTimelineProps>) {
   const { data } = useQuery<InfiniteData<IBaseRowsPage>>({
     queryKey: ROWS_KEY,
     queryFn: () => new Promise(() => {}),
@@ -228,13 +231,14 @@ function CachedTimeline() {
       isFetchingNextPage={false}
       onFetchNextPage={vi.fn()}
       editable
+      {...props}
     />
   );
 }
 
-function renderCachedTimeline() {
+function renderCachedTimeline(props: Partial<BaseTimelineProps> = {}) {
   setCachedRows([launch, someday]);
-  render(withProviders(<CachedTimeline />));
+  render(withProviders(<CachedTimeline {...props} />));
 }
 
 const LAUNCH_LEFT = (ymdToDay("2026-11-20") - MONTH_ORIGIN) * 40;
@@ -276,6 +280,9 @@ beforeEach(() => {
   announce.mockReset();
   vi.mocked(createRow).mockReset();
   vi.mocked(updateRow).mockReset();
+  vi.mocked(rescheduleRow).mockReset();
+  vi.mocked(undoReschedule).mockReset();
+  Object.values(notifications).forEach((fn) => fn.mockReset());
   vi.mocked(updateRelationLinks).mockReset();
   vi.mocked(updateRelationLinks).mockResolvedValue({ preview: { count: 0, rows: [] } });
   vi.mocked(updateRow).mockImplementation(async (data) => ({
@@ -1235,5 +1242,183 @@ describe("BaseTimeline dependencies", () => {
       requestId: expect.any(String),
     });
     expect(updateRow).not.toHaveBeenCalled();
+  });
+});
+
+describe("BaseTimeline rescheduling", () => {
+  const blockedBy = {
+    id: "blockedBy",
+    pageId: "base-1",
+    name: "Blocked by",
+    type: "relation",
+    position: "a6",
+    typeOptions: {
+      relationId: "rel-1",
+      targetBaseId: "base-1",
+      direction: "source",
+      inversePropertyId: null,
+      allowMultiple: true,
+    },
+    isPrimary: false,
+  };
+  const withDependencies = { ...base, properties: [...base.properties, blockedBy] } as unknown as IBase;
+  const reply = (over: Record<string, unknown> = {}) => ({
+    rows: [
+      {
+        rowId: "r1",
+        cells: { due: { start: "2026-11-23", end: "2026-11-27" } },
+        before: { due: { start: "2026-11-20", end: "2026-11-24" } },
+        after: { due: { start: "2026-11-23", end: "2026-11-27" } },
+      },
+      {
+        rowId: "r3",
+        cells: { due: { start: "2026-11-28", end: "2026-11-29" } },
+        before: { due: { start: "2026-11-26", end: "2026-11-27" } },
+        after: { due: { start: "2026-11-28", end: "2026-11-29" } },
+      },
+    ],
+    moved: 1,
+    loop: false,
+    updatedAt: "2026-11-29T00:00:00Z",
+    ...over,
+  });
+  const renderWith = (timeline: Record<string, unknown>) =>
+    renderTimeline({ base: withDependencies, view: timelineView(timeline) });
+  const lastNotice = () => notifications.show.mock.calls.at(-1)?.[0];
+
+  it("reschedules when the view waits on a relation and updates no row", async () => {
+    vi.mocked(rescheduleRow).mockResolvedValue(reply({ moved: 0 }));
+    renderWith({ dependencyPropertyId: "blockedBy", dependencyShift: "keepGap" });
+    dragPointer(bar("r1")!, 500, 620);
+
+    await waitFor(() => expect(rescheduleRow).toHaveBeenCalledTimes(1));
+    expect(vi.mocked(rescheduleRow).mock.calls[0][0]).toEqual(
+      expect.objectContaining({
+        pageId: "base-1",
+        viewId: "v1",
+        rowId: "r1",
+        timeZone: "UTC",
+        cells: { due: { start: "2026-11-23", end: "2026-11-27" } },
+      }),
+    );
+    expect(updateRow).not.toHaveBeenCalled();
+    await waitFor(() => expect(announce).toHaveBeenCalledWith(expect.stringMatching(/^Moved Launch to /)));
+  });
+
+  it("treats a missing shift as overlap and reschedules", async () => {
+    vi.mocked(rescheduleRow).mockResolvedValue(reply({ moved: 0 }));
+    renderWith({ dependencyPropertyId: "blockedBy" });
+    dragPointer(bar("r1")!, 500, 620);
+    await waitFor(() => expect(rescheduleRow).toHaveBeenCalledTimes(1));
+  });
+
+  it.each([
+    ["shift none", { dependencyPropertyId: "blockedBy", dependencyShift: "none" }],
+    ["no dependency property", {}],
+  ])("updates only the dragged row with %s", async (_name, timeline) => {
+    renderWith(timeline);
+    dragPointer(bar("r1")!, 500, 620);
+    await waitFor(() => expect(updateRow).toHaveBeenCalledTimes(1));
+    expect(rescheduleRow).not.toHaveBeenCalled();
+  });
+
+  it("offers Undo with the count when other tasks moved", async () => {
+    vi.mocked(rescheduleRow).mockResolvedValue(reply({ moved: 2 }));
+    renderWith({ dependencyPropertyId: "blockedBy" });
+    dragPointer(bar("r1")!, 500, 620);
+    await waitFor(() => expect(notifications.show).toHaveBeenCalledTimes(1));
+    expect(lastNotice()).toEqual(expect.objectContaining({ id: "timeline-undo-v1", autoClose: 10000 }));
+  });
+
+  it("shows no notice when nothing else moved", async () => {
+    vi.mocked(rescheduleRow).mockResolvedValue(reply({ moved: 0 }));
+    renderWith({ dependencyPropertyId: "blockedBy" });
+    dragPointer(bar("r1")!, 500, 620);
+    await waitFor(() => expect(announce).toHaveBeenCalled());
+    expect(notifications.show).not.toHaveBeenCalled();
+  });
+
+  it("sends the reply's rows when Undo is clicked", async () => {
+    vi.mocked(rescheduleRow).mockResolvedValue(reply({ moved: 1 }));
+    vi.mocked(undoReschedule).mockResolvedValue({ rows: [], restored: 2, skipped: 0, updatedAt: "" });
+    renderWith({ dependencyPropertyId: "blockedBy" });
+    dragPointer(bar("r1")!, 500, 620);
+    await waitFor(() => expect(notifications.show).toHaveBeenCalledTimes(1));
+    render(<MantineProvider env="test">{lastNotice().message}</MantineProvider>);
+    fireEvent.click(screen.getByRole("button", { name: "Undo" }));
+
+    await waitFor(() => expect(undoReschedule).toHaveBeenCalledTimes(1));
+    expect(vi.mocked(undoReschedule).mock.calls[0][0]).toEqual(
+      expect.objectContaining({
+        pageId: "base-1",
+        viewId: "v1",
+        rows: reply().rows.map(({ rowId, before, after }) => ({ rowId, before, after })),
+      }),
+    );
+    await waitFor(() =>
+      expect(notifications.update).toHaveBeenCalledWith(
+        expect.objectContaining({ id: "timeline-undo-v1", message: "Restored 2 tasks" }),
+      ),
+    );
+  });
+
+  it("closes the earlier notice when the next bar is dragged", async () => {
+    vi.mocked(rescheduleRow).mockResolvedValue(reply({ moved: 1 }));
+    renderWith({ dependencyPropertyId: "blockedBy" });
+    dragPointer(bar("r1")!, 500, 620);
+    await waitFor(() => expect(notifications.show).toHaveBeenCalledTimes(1));
+    notifications.hide.mockClear();
+    dragPointer(bar("r1")!, 500, 620);
+    expect(notifications.hide).toHaveBeenCalledWith("timeline-undo-v1");
+  });
+
+  it("closes the notice on a link edit", async () => {
+    vi.mocked(rescheduleRow).mockResolvedValue(reply({ moved: 1 }));
+    renderWith({ dependencyPropertyId: "blockedBy" });
+    dragPointer(bar("r1")!, 500, 620);
+    await waitFor(() => expect(notifications.show).toHaveBeenCalledTimes(1));
+    notifications.hide.mockClear();
+    const kickoff = {
+      ...row("r3", { title: "Kickoff", due: { start: "2026-11-26" } }),
+      relations: { blockedBy: { count: 0, rows: [], permissions: { canEdit: true } } },
+    } as unknown as IBaseRow;
+    cleanup();
+    renderTimeline({
+      base: withDependencies,
+      view: timelineView({ dependencyPropertyId: "blockedBy" }),
+      rows: [{ ...launch, relations: { blockedBy: { count: 0, rows: [], permissions: { canEdit: true } } } } as unknown as IBaseRow, kickoff],
+    });
+    const endDot = bar("r1")!.querySelector('[data-timeline-link="end"]')!;
+    press(endDot, 700);
+    movePointer(bar("r3")!, 800);
+    releasePointer(bar("r3")!, 800);
+    await waitFor(() => expect(updateRelationLinks).toHaveBeenCalledTimes(1));
+    expect(notifications.hide).toHaveBeenCalledWith("timeline-undo-v1");
+  });
+
+  it("explains a loop and keeps the dragged row's announcement", async () => {
+    vi.mocked(rescheduleRow).mockResolvedValue(reply({ moved: 0, loop: true }));
+    renderWith({ dependencyPropertyId: "blockedBy" });
+    dragPointer(bar("r1")!, 500, 620);
+    await waitFor(() => expect(notifications.show).toHaveBeenCalledTimes(1));
+    expect(lastNotice().message).toBe("These tasks wait on each other in a loop, so only Launch moved.");
+    expect(announce).toHaveBeenCalled();
+  });
+
+  it("puts the bar back when the reschedule fails", async () => {
+    vi.mocked(rescheduleRow).mockRejectedValue(
+      Object.assign(new Error("Request failed with status code 403"), {
+        isAxiosError: true,
+        response: { status: 403, data: { message: "Forbidden" } },
+      }),
+    );
+    renderCachedTimeline({ base: withDependencies, view: timelineView({ dependencyPropertyId: "blockedBy" }) });
+    dragPointer(bar("r1")!, 500, 620);
+    expect(leftOf("r1")).toBe(`${LAUNCH_LEFT + 120}px`);
+
+    await waitFor(() => expect(leftOf("r1")).toBe(`${LAUNCH_LEFT}px`));
+    expect(announce).not.toHaveBeenCalled();
+    expect(notifications.show).toHaveBeenCalledTimes(1);
+    expect(lastNotice().color).toBe("red");
   });
 });
