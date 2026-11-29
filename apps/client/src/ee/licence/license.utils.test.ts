@@ -43,6 +43,12 @@ describe("getLicenseReminder", () => {
     });
   });
 
+  it("switches a trial to the grace period once it has ended", () => {
+    expect(getLicenseReminder(trial, addHours(expiresAt, 1))).toEqual({
+      state: "grace", step: null, closable: false, daysLeft: null,
+    });
+  });
+
   it.each([["paid", paid], ["trial", trial]])("is lapsed after the %s grace period", (_name, license) => {
     expect(getLicenseReminder(license, addHours(license.graceEndsAt, 1))).toEqual({
       state: "lapsed", step: null, closable: false, daysLeft: null,

@@ -1,6 +1,14 @@
 import { z } from "zod/v4";
 import React, { useRef } from "react";
-import { Button, Divider, Group, Modal, Stack, Textarea } from "@mantine/core";
+import {
+  Button,
+  Divider,
+  Group,
+  Modal,
+  Skeleton,
+  Stack,
+  Textarea,
+} from "@mantine/core";
 import { useForm } from "@mantine/form";
 import { zod4Resolver } from "mantine-form-zod-resolver";
 import { useTranslation } from "react-i18next";
@@ -14,7 +22,16 @@ import RemoveLicense from "@/ee/licence/components/remove-license.tsx";
 export default function ActivateLicense() {
   const { t } = useTranslation();
   const [opened, { open, close }] = useDisclosure(false);
-  const hasLicense = Boolean(useLicenseInfo().data);
+  const { data, isFetched } = useLicenseInfo();
+  const hasLicense = Boolean(data);
+
+  if (!isFetched) {
+    return (
+      <Group justify="flex-end" wrap="nowrap" mb="sm" aria-hidden>
+        <Skeleton height={36} width={120} />
+      </Group>
+    );
+  }
 
   return (
     <Group justify="flex-end" wrap="nowrap" mb="sm">

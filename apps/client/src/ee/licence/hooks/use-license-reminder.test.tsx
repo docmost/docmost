@@ -41,7 +41,10 @@ describe("useLicenseReminder", () => {
     vi.mocked(useLicenseInfo).mockReturnValue({ data: license(40) } as any);
     const { result } = renderHook(() => useLicenseReminder());
     expect(result.current).toBeNull();
-    expect(useLicenseInfo).toHaveBeenCalledWith({ enabled: false });
+    expect(useLicenseInfo).toHaveBeenCalledWith({
+      enabled: false,
+      retryOnMount: false,
+    });
   });
 
   it("returns the reminder for an admin and hides it once closed", () => {

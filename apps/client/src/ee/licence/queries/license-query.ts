@@ -14,12 +14,14 @@ import { notifications } from "@mantine/notifications";
 
 export function useLicenseInfo(options?: {
   enabled?: boolean;
+  retryOnMount?: boolean;
 }): UseQueryResult<ILicenseInfo, Error> {
   return useQuery({
     queryKey: ["license"],
     queryFn: () => getLicenseInfo(),
     staleTime: 5 * 60 * 1000,
     enabled: options?.enabled ?? true,
+    retryOnMount: options?.retryOnMount ?? true,
     retry: (failureCount, error) => {
       const status = (error as { response?: { status?: number } }).response
         ?.status;
@@ -56,7 +58,7 @@ export function useRemoveLicenseMutation() {
   return useMutation({
     mutationFn: () => removeLicense(),
     onSuccess: () => {
-      queryClient.removeQueries({ queryKey: ["license"] });
+      queryClient.resetQueries({ queryKey: ["license"] });
       queryClient.refetchQueries({ queryKey: ["currentUser"] });
       queryClient.refetchQueries({ queryKey: ["entitlements"] });
     },

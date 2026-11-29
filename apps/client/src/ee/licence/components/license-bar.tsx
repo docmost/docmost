@@ -1,10 +1,11 @@
-import { ActionIcon } from "@mantine/core";
+import { ActionIcon, VisuallyHidden } from "@mantine/core";
 import { IconX } from "@tabler/icons-react";
 import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { MAIN_CONTENT_ID } from "@/components/ui/skip-to-main.tsx";
 import {
   ANNOUNCEMENT_COLOR_STYLES,
+  ANNOUNCEMENT_TYPE_LABELS,
   ANNOUNCEMENT_TYPE_ICONS,
 } from "@/ee/announcement/announcement.constants";
 import classes from "@/ee/announcement/components/announcement-banners.module.css";
@@ -31,6 +32,10 @@ export function LicenseBar({ license, reminder, onDismiss }: LicenseBarProps) {
   const TypeIcon = reminder.closable
     ? ANNOUNCEMENT_TYPE_ICONS.warning
     : ANNOUNCEMENT_TYPE_ICONS.critical;
+
+  const typeLabel = reminder.closable
+    ? ANNOUNCEMENT_TYPE_LABELS.warning
+    : ANNOUNCEMENT_TYPE_LABELS.critical;
 
   const formatDate = (date: Date) =>
     formatLocalized(date, "dd MMMM, yyyy", "PPP", locale);
@@ -71,11 +76,10 @@ export function LicenseBar({ license, reminder, onDismiss }: LicenseBarProps) {
     >
       {TypeIcon && <TypeIcon size={18} className={classes.icon} aria-hidden />}
       <div>
+        {/* The colon stays out of the key: i18next reads a spaceless "x:" key as a namespace */}
+        <VisuallyHidden>{`${t(typeLabel)}: `}</VisuallyHidden>
         {message}{" "}
-        <Link
-          to={APP_ROUTE.SETTINGS.WORKSPACE.LICENSE}
-          style={{ color: "inherit", textDecoration: "underline" }}
-        >
+        <Link to={APP_ROUTE.SETTINGS.WORKSPACE.LICENSE}>
           {t("Manage license")}
         </Link>
       </div>

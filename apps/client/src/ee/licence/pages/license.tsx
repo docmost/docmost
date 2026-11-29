@@ -1,5 +1,6 @@
 import SettingsTitle from "@/components/settings/settings-title.tsx";
 import React from "react";
+import { Skeleton, Stack } from "@mantine/core";
 import useUserRole from "@/hooks/use-user-role.tsx";
 import LicenseDetails from "@/ee/licence/components/license-details.tsx";
 import ActivateLicenseForm from "@/ee/licence/components/activate-license-modal.tsx";
@@ -9,8 +10,8 @@ import { useLicenseInfo } from "@/ee/licence/queries/license-query.ts";
 import { DocumentTitle } from "@/components/ui/document-title.tsx";
 
 export default function License() {
-  const hasLicense = Boolean(useLicenseInfo().data);
   const { isAdmin } = useUserRole();
+  const { data, isFetched } = useLicenseInfo({ enabled: isAdmin });
 
   if (!isAdmin) {
     return null;
@@ -25,7 +26,16 @@ export default function License() {
 
       <InstallationDetails />
 
-      {hasLicense ? <LicenseDetails /> : <OssDetails />}
+      {!isFetched ? (
+        <Stack gap="md" aria-hidden>
+          <Skeleton height={20} width="40%" />
+          <Skeleton height={120} />
+        </Stack>
+      ) : data ? (
+        <LicenseDetails />
+      ) : (
+        <OssDetails />
+      )}
     </>
   );
 }

@@ -21,7 +21,10 @@ type LicenseReminderState = {
 export function useLicenseReminder(): LicenseReminderState | null {
   const { isAdmin } = useUserRole();
   const enabled = isAdmin && !isCloud();
-  const { data: license } = useLicenseInfo({ enabled });
+  const { data: license } = useLicenseInfo({
+    enabled,
+    retryOnMount: false,
+  });
   const [, rerender] = useReducer((count: number) => count + 1, 0);
 
   if (!enabled || !license) return null;

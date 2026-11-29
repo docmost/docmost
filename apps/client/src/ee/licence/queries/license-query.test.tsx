@@ -35,13 +35,16 @@ describe("license queries", () => {
     expect(getLicenseInfo).toHaveBeenCalledTimes(1);
   });
 
-  it("clears cached license info after removal", async () => {
+  it("clears cached license info for every mounted reader after removal", async () => {
     vi.mocked(removeLicense).mockResolvedValue(undefined);
+    vi.mocked(getLicenseInfo).mockRejectedValue({ response: { status: 400 } });
     queryClient.setQueryData(["license"], { id: "lic_1" });
-    const { result } = renderHook(() => useRemoveLicenseMutation(), {
+    const reader = renderHook(() => useLicenseInfo({ enabled: false }), {
       wrapper,
     });
-    await act(() => result.current.mutateAsync());
-    expect(queryClient.getQueryData(["license"])).toBeUndefined();
+    expect(reader.result.current.data).toEqual({ id: "lic_1" });
+    const remover = renderHook(() => useRemoveLicenseMutation(), { wrapper });
+    await act(() => remover.result.current.mutateAsync());
+    await waitFor(() => expect(reader.result.current.data).toBeUndefined());
   });
 });

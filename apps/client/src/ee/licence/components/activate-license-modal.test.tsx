@@ -57,7 +57,10 @@ describe("ActivateLicense", () => {
   });
 
   it("keeps Update and Remove for a stored expired key", () => {
-    vi.mocked(useLicenseInfo).mockReturnValue({ data: expiredLicense } as any);
+    vi.mocked(useLicenseInfo).mockReturnValue({
+      data: expiredLicense,
+      isFetched: true,
+    } as any);
     renderForm();
     expect(
       screen.getByRole("button", { name: "Update license" }),
@@ -68,7 +71,10 @@ describe("ActivateLicense", () => {
   });
 
   it("offers Add license when no key is stored", () => {
-    vi.mocked(useLicenseInfo).mockReturnValue({ data: undefined } as any);
+    vi.mocked(useLicenseInfo).mockReturnValue({
+      data: undefined,
+      isFetched: true,
+    } as any);
     renderForm();
     expect(
       screen.getByRole("button", { name: "Add license" }),
@@ -76,5 +82,15 @@ describe("ActivateLicense", () => {
     expect(
       screen.queryByRole("button", { name: "Remove license" }),
     ).toBeNull();
+  });
+
+  it("shows neither Add nor Update license before license info has loaded", () => {
+    vi.mocked(useLicenseInfo).mockReturnValue({
+      data: undefined,
+      isFetched: false,
+    } as any);
+    renderForm();
+    expect(screen.queryByRole("button", { name: "Add license" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Update license" })).toBeNull();
   });
 });

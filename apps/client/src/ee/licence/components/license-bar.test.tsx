@@ -114,4 +114,34 @@ describe("LicenseBar", () => {
     );
     expect(onDismiss).toHaveBeenCalledTimes(1);
   });
+
+  it.each([
+    [
+      "closable paid step",
+      enterpriseLicense,
+      { state: "expiring", step: 45, closable: true, daysLeft: 40 },
+      "Your license expires on 12 January, 2027. Renew it to keep Enterprise features.",
+    ],
+    [
+      "closable trial step",
+      businessTrial,
+      { state: "expiring", step: 14, closable: true, daysLeft: 10 },
+      "Your trial ends on 12 January, 2027. Buy a license to keep Business features.",
+    ],
+    [
+      "last step count",
+      enterpriseLicense,
+      { state: "expiring", step: 7, closable: false, daysLeft: 5 },
+      "Your license expires in 5 days",
+    ],
+    [
+      "today",
+      enterpriseLicense,
+      { state: "expiring", step: 7, closable: false, daysLeft: 0 },
+      "Your license expires today.",
+    ],
+  ])("shows the copy for the %s", (_name, license, reminder, copy) => {
+    renderBar(license, reminder as LicenseReminder);
+    expect(screen.getByText(copy, { exact: false })).toBeTruthy();
+  });
 });
