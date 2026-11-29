@@ -47,7 +47,11 @@ import { CalendarEmptyState } from "@/ee/base/components/calendar/calendar-empty
 import { TimelineHeader } from "@/ee/base/components/timeline/timeline-header";
 import { TimelineAxis } from "@/ee/base/components/timeline/timeline-axis";
 import { TimelineBackground } from "@/ee/base/components/timeline/timeline-background";
-import { TimelineDependencyLayer } from "@/ee/base/components/timeline/timeline-dependency-layer";
+import {
+  TimelineDependencyHitLayer,
+  TimelineDependencyLayer,
+} from "@/ee/base/components/timeline/timeline-dependency-layer";
+import { useTimelineDependencies } from "@/ee/base/components/timeline/use-timeline-dependencies";
 import {
   TimelineShowTableButton,
   TimelineTableHeader,
@@ -356,6 +360,17 @@ function TimelineView({
   const virtualItems = virtualizer.getVirtualItems();
   const firstIndex = virtualItems.length > 0 ? virtualItems[0].index : 0;
   const lastIndex = virtualItems.length > 0 ? virtualItems[virtualItems.length - 1].index : -1;
+  const dependencies = useTimelineDependencies({
+    rows,
+    firstIndex,
+    lastIndex,
+    source,
+    timeZone,
+    dayToX,
+    property: dependencyProperty,
+    pageId,
+    preview,
+  });
 
   const fetchedAtRef = useRef(0);
   useEffect(() => {
@@ -452,20 +467,11 @@ function TimelineView({
                 today={today}
                 timeZone={timeZone}
               />
-              {dependencyProperty && (
+              {dependencies && (
                 <TimelineDependencyLayer
-                  rows={rows}
-                  firstIndex={firstIndex}
-                  lastIndex={lastIndex}
-                  source={source}
-                  timeZone={timeZone}
-                  dayToX={dayToX}
+                  dependencies={dependencies}
                   trackWidth={trackWidth}
                   height={bodyHeight}
-                  property={dependencyProperty}
-                  pageId={pageId}
-                  preview={preview}
-                  editable={editable}
                 />
               )}
               {showTable && <div className={classes.tablePanel} data-timeline-panel />}
@@ -519,6 +525,14 @@ function TimelineView({
                   />
                 );
               })}
+              {dependencies && (
+                <TimelineDependencyHitLayer
+                  dependencies={dependencies}
+                  trackWidth={trackWidth}
+                  height={bodyHeight}
+                  editable={editable}
+                />
+              )}
             </div>
           </div>
         )}

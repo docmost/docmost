@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, render, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { IBaseProperty, IBaseRow, RelationPreview } from "@/ee/base/types/base.types";
-import type { TimelineRange } from "@/ee/base/services/timeline-adapter";
+import type { TimelineDateSource, TimelineRange } from "@/ee/base/services/timeline-adapter";
 
 vi.mock("@/main.tsx", async () => ({
   queryClient: new (await import("@tanstack/react-query")).QueryClient(),
@@ -19,7 +19,8 @@ vi.mock("@/ee/base/services/base-relation-service", () => ({ listRelationRows: v
 import { listRelationRows } from "@/ee/base/services/base-relation-service";
 import { ymdToDay } from "@/ee/base/services/timeline-scale";
 import { arrowPath } from "@/ee/base/services/timeline-dependencies";
-import { TimelineDependencyLayer } from "./timeline-dependency-layer";
+import { useTimelineDependencies } from "./use-timeline-dependencies";
+import { TimelineDependencyHitLayer, TimelineDependencyLayer } from "./timeline-dependency-layer";
 
 const ORIGIN = ymdToDay("2026-11-01");
 const dayToX = (day: number) => (day - ORIGIN) * 40;
@@ -34,6 +35,7 @@ const due = {
   typeOptions: {},
   isPrimary: false,
 } as unknown as IBaseProperty;
+const source: TimelineDateSource = { start: due };
 const blockedBy = {
   id: "blockedBy",
   pageId: "base-1",
@@ -66,36 +68,50 @@ const build = row("r2", "2026-11-06", "2026-11-09", {
 });
 const review = row("r3", "2026-10-26", "2026-10-28");
 
-let client: QueryClient;
+type LayersProps = {
+  rows: IBaseRow[];
+  preview: { rowId: string; range: TimelineRange } | null;
+  editable: boolean;
+};
 
-function renderLayer(
-  rows: IBaseRow[],
-  preview: { rowId: string; range: TimelineRange } | null = null,
-) {
-  render(
-    <QueryClientProvider client={client}>
-      <TimelineDependencyLayer
-        rows={rows}
-        firstIndex={0}
-        lastIndex={rows.length - 1}
-        source={{ start: due }}
-        timeZone="UTC"
-        dayToX={dayToX}
+function Layers({ rows, preview, editable }: LayersProps) {
+  const dependencies = useTimelineDependencies({
+    rows,
+    firstIndex: 0,
+    lastIndex: rows.length - 1,
+    source,
+    timeZone: "UTC",
+    dayToX,
+    property: blockedBy,
+    pageId: "base-1",
+    preview,
+  });
+  return (
+    <>
+      <TimelineDependencyLayer dependencies={dependencies!} trackWidth={4000} height={600} />
+      <TimelineDependencyHitLayer
+        dependencies={dependencies!}
         trackWidth={4000}
         height={600}
-        property={blockedBy}
-        pageId="base-1"
-        preview={preview}
-        editable
+        editable={editable}
       />
+    </>
+  );
+}
+
+let client: QueryClient;
+
+function renderLayers(rows: IBaseRow[], { preview = null, editable = true }: Partial<LayersProps> = {}) {
+  render(
+    <QueryClientProvider client={client}>
+      <Layers rows={rows} preview={preview} editable={editable} />
     </QueryClientProvider>,
   );
 }
 
-const arrowLine = (key: string) =>
-  document.querySelector<SVGPathElement>(`[data-timeline-arrow="${key}"] > path:last-child`);
-const stubTitle = (key: string) =>
-  document.querySelector(`[data-timeline-stub="${key}"] > title`)?.textContent;
+const lines = () => document.querySelector<SVGSVGElement>("[data-timeline-dependencies]")!;
+const hits = () => document.querySelector<SVGSVGElement>("[data-timeline-dependency-hits]")!;
+const arrowLine = (key: string) => lines().querySelector(`[data-timeline-arrow="${key}"]`);
 
 beforeEach(() => {
   client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -106,22 +122,21 @@ afterEach(() => {
 });
 
 describe("TimelineDependencyLayer", () => {
-  it("draws an arrow between two bars and a stub for a task that isn't loaded", () => {
-    renderLayer([design, build]);
+  it("draws an arrow between two bars and a stub for a task that isn't loaded, with no hit areas", () => {
+    renderLayers([design, build]);
 
-    const layer = document.querySelector("[data-timeline-dependencies]")!;
-    expect(layer.tagName.toLowerCase()).toBe("svg");
-    expect(layer.getAttribute("aria-hidden")).toBe("true");
+    expect(lines().tagName.toLowerCase()).toBe("svg");
+    expect(lines().getAttribute("aria-hidden")).toBe("true");
     expect(arrowLine("r1:r2")!.getAttribute("d")).toBe(
       arrowPath({ x: 4 * 40, y: centre(0) }, { x: 5 * 40, y: centre(1) }),
     );
-    expect(stubTitle("gone:r2")).toBe("Waiting on Research");
+    expect(lines().querySelector('[data-timeline-stub="gone:r2"]')).not.toBeNull();
+    expect(lines().querySelectorAll("[data-dependency-arrow], [data-dependency-stub], title")).toHaveLength(0);
   });
 
   it("follows the dragged bar's preview", () => {
-    renderLayer([design, build], {
-      rowId: "r1",
-      range: { startDay: ymdToDay("2026-10-31"), endDay: ymdToDay("2026-11-03") },
+    renderLayers([design, build], {
+      preview: { rowId: "r1", range: { startDay: ymdToDay("2026-10-31"), endDay: ymdToDay("2026-11-03") } },
     });
 
     expect(arrowLine("r1:r2")!.getAttribute("d")).toBe(
@@ -140,7 +155,7 @@ describe("TimelineDependencyLayer", () => {
       ],
       meta: {} as never,
     });
-    renderLayer([design, crowded, review]);
+    renderLayers([design, crowded, review]);
 
     await waitFor(() => expect(arrowLine("r3:r2")).not.toBeNull());
     expect(arrowLine("r1:r2")).not.toBeNull();
@@ -154,5 +169,29 @@ describe("TimelineDependencyLayer", () => {
     expect(
       client.getQueryData(["base-relations", "list", "base-1", "r2", "blockedBy", "", "timeline"]),
     ).toBeDefined();
+  });
+});
+
+describe("TimelineDependencyHitLayer", () => {
+  it("lays a hit path over each arrow and puts the stub tooltip on a hit area", () => {
+    renderLayers([design, build]);
+
+    expect(hits().getAttribute("aria-hidden")).toBe("true");
+    expect(hits().querySelector('[data-dependency-arrow="r1:r2"]')!.getAttribute("d")).toBe(
+      arrowLine("r1:r2")!.getAttribute("d"),
+    );
+    const stub = hits().querySelector('[data-dependency-stub="gone:r2"]')!;
+    expect(stub.tagName.toLowerCase()).toBe("rect");
+    expect(stub.querySelector("title")!.textContent).toBe("Waiting on Research");
+    expect(hits().querySelectorAll("[data-timeline-arrow], [data-timeline-stub]")).toHaveLength(0);
+  });
+
+  it("gives viewers the stub tooltips but no arrow hit paths", () => {
+    renderLayers([design, build], { editable: false });
+
+    expect(hits().querySelector("[data-dependency-arrow]")).toBeNull();
+    expect(hits().querySelector('[data-dependency-stub="gone:r2"] > title')!.textContent).toBe(
+      "Waiting on Research",
+    );
   });
 });

@@ -8,6 +8,7 @@ import {
   findLoopEdges,
   layoutDependencies,
   rowsWithMoreLinks,
+  stubShape,
   type TimelineDependencyEdge,
 } from "./timeline-dependencies";
 
@@ -120,6 +121,18 @@ describe("arrowPath", () => {
     const heights = (x: number) => points(arrowPath(from, { x, y: centre(2) })).map((p) => p.y);
     expect(heights(from.x + 15)).toContain(to.y - ROW / 2);
     expect(heights(from.x + 16)).not.toContain(to.y - ROW / 2);
+  });
+});
+
+describe("stubShape", () => {
+  it("keeps a stub's hit area beside its bar, reaching towards the other task", () => {
+    const end = stubShape(2, 100, "end", "down").area;
+    expect(end.x).toBe(100);
+    expect(end.y + end.height).toBe(3 * ROW);
+
+    const start = stubShape(2, 100, "start", "up").area;
+    expect(start.x + start.width).toBe(100);
+    expect(start.y).toBe(2 * ROW);
   });
 });
 

@@ -286,15 +286,22 @@
   stroke-linejoin: round;
 }
 
-.dependencyArrow[data-late] .dependencyLine {
+.dependencyLine[data-late] {
   stroke: light-dark(var(--mantine-color-red-6), var(--mantine-color-red-5));
 }
 
 .dependencyHit {
   fill: none;
   stroke: transparent;
-  stroke-width: 12;
+  stroke-width: 8;
+  stroke-linecap: butt;
+  stroke-linejoin: round;
   pointer-events: stroke;
+}
+
+.dependencyStubHit {
+  fill: transparent;
+  pointer-events: all;
 }
 
 .rows {

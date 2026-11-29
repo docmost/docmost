@@ -6,6 +6,7 @@ const OUT_PX = 8;
 const MIN_RUN_PX = 16;
 const CORNER_RADIUS = 4;
 const ARROWHEAD_PX = 4;
+const STUB_PAD_PX = 4;
 
 export type TimelineDependencyEdge = { blockerId: string; waitingId: string };
 
@@ -165,14 +166,29 @@ export function arrowPath(from: Point, to: Point): string {
   );
 }
 
-export function stubPath(index: number, x: number, side: StubSide, direction: StubDirection): string {
+// the hit area sits beside the bar, never over it, so the bar's resize handle stays reachable
+export function stubShape(
+  index: number,
+  x: number,
+  side: StubSide,
+  direction: StubDirection,
+): { d: string; area: { x: number; y: number; width: number; height: number } } {
   const y = rowCentre(index);
   const towardsY = y + (direction === "up" ? -1 : 1) * (TIMELINE_ROW_HEIGHT / 2);
+  const area = {
+    x: side === "end" ? x : x - OUT_PX - STUB_PAD_PX,
+    y: direction === "up" ? towardsY : y - STUB_PAD_PX,
+    width: OUT_PX + STUB_PAD_PX,
+    height: TIMELINE_ROW_HEIGHT / 2 + STUB_PAD_PX,
+  };
   if (side === "end") {
-    return roundedPath([{ x, y }, { x: x + OUT_PX, y }, { x: x + OUT_PX, y: towardsY }]);
+    return { d: roundedPath([{ x, y }, { x: x + OUT_PX, y }, { x: x + OUT_PX, y: towardsY }]), area };
   }
   const tip = { x, y };
-  return roundedPath([{ x: x - OUT_PX, y: towardsY }, { x: x - OUT_PX, y }, tip]) + arrowhead(tip);
+  return {
+    d: roundedPath([{ x: x - OUT_PX, y: towardsY }, { x: x - OUT_PX, y }, tip]) + arrowhead(tip),
+    area,
+  };
 }
 
 export function layoutDependencies({

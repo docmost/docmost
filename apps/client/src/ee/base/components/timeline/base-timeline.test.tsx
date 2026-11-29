@@ -1105,6 +1105,9 @@ describe("BaseTimeline dependencies", () => {
     relations: { blockedBy: { count: 1, rows: [{ id: "r1", title: "Launch" }] } },
   } as IBaseRow;
   const dependencyLayer = () => document.querySelector("[data-timeline-dependencies]");
+  const hitLayer = () => document.querySelector("[data-timeline-dependency-hits]");
+  const follows = (earlier: Node, later: Node) =>
+    (earlier.compareDocumentPosition(later) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
   const renderWith = (dependencyPropertyId?: string) =>
     renderTimeline({
       base: withDependencies,
@@ -1115,15 +1118,27 @@ describe("BaseTimeline dependencies", () => {
   it("draws dependency arrows only when the view waits on a relation", () => {
     renderWith();
     expect(dependencyLayer()).toBeNull();
+    expect(hitLayer()).toBeNull();
     cleanup();
 
     renderWith("status");
     expect(dependencyLayer()).toBeNull();
+    expect(hitLayer()).toBeNull();
     cleanup();
 
     renderWith("blockedBy");
     expect(dependencyLayer()).not.toBeNull();
     expect(document.querySelector('[data-timeline-arrow="r1:r3"]')).not.toBeNull();
+  });
+
+  it("draws arrows under the rows and lays their hit areas over the rows", () => {
+    renderWith("blockedBy");
+    const rowLines = document.querySelectorAll("[data-timeline-row]");
+
+    expect(follows(dependencyLayer()!, rowLines[0])).toBe(true);
+    expect(follows(rowLines[rowLines.length - 1], hitLayer()!)).toBe(true);
+    expect(hitLayer()!.querySelector('[data-dependency-arrow="r1:r3"]')).not.toBeNull();
+    expect(dependencyLayer()!.querySelector("[data-dependency-arrow]")).toBeNull();
   });
 
   it("keeps the arrows still while scrolling horizontally", () => {
