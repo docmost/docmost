@@ -50,7 +50,7 @@ export function beginRowUpdate(rowId: string): {
   supersedes: boolean;
 } {
   const seq = ++rowUpdateSeq;
-  rowReconciles.delete(rowId);
+  invalidateRowReconcile(rowId);
   const pending = rowUpdateChains.get(rowId);
   rowUpdateChains.set(rowId, {
     reconcile: false,
@@ -66,6 +66,10 @@ export function getRowUpdateChain(rowId: string): RowUpdateChain | undefined {
 
 export function endRowUpdateChain(rowId: string): void {
   rowUpdateChains.delete(rowId);
+}
+
+export function invalidateRowReconcile(rowId: string): void {
+  rowReconciles.delete(rowId);
 }
 
 export function mapCachedRow(

@@ -59,6 +59,7 @@ import {
   endRowUpdateChain,
   enqueueRowUpdate,
   getRowUpdateChain,
+  invalidateRowReconcile,
   mapCachedRow,
   reconcileRow,
   revertRowUpdate,
@@ -519,27 +520,78 @@ function settleRowUpdate(
 }
 
 export function patchRowsCells(
+  client: QueryClient,
   pageId: string,
   rows: { id: string; cells: Record<string, unknown> }[],
-  stamp: { updatedAt: string; lastUpdatedById: string | null },
+  stamp: Partial<Pick<IBaseRow, "updatedAt" | "lastUpdatedById">>,
+  { mutationSeq, patchLists = true }: { mutationSeq?: number; patchLists?: boolean } = {},
 ): void {
-  const cellsById = new Map(rows.map((row) => [row.id, row.cells]));
+  const cellsById = new Map<string, Record<string, unknown>>();
+  for (const { id, cells } of rows) {
+    invalidateRowReconcile(id);
+    const chain = getRowUpdateChain(id);
+    if (chain && chain.seq !== mutationSeq) {
+      // Keep the optimistic cells until this row's own request settles.
+      chain.reconcile = true;
+      noteRowUpdateChanges(id, Object.keys(cells), undefined);
+    } else {
+      cellsById.set(id, cells);
+    }
+  }
+  if (!cellsById.size) return;
+
+  const refreshDetails = new Set<string>();
+  let refreshLists = false;
   const patch = (row: IBaseRow): IBaseRow => {
     const cells = cellsById.get(row.id);
-    return cells ? { ...row, ...stamp, cells: { ...row.cells, ...cells } } : row;
+    if (!cells) return row;
+    // Two writes can share the same millisecond.
+    if (stamp.updatedAt && row.updatedAt >= stamp.updatedAt) {
+      refreshDetails.add(row.id);
+      refreshLists = true;
+      return row;
+    }
+    return { ...row, ...stamp, cells: { ...row.cells, ...cells } };
   };
-  queryClient.setQueriesData<InfiniteData<IBaseRowsPage>>(
-    { queryKey: ["base-rows", pageId] },
-    (old) =>
-      old && {
-        ...old,
-        pages: old.pages.map((page) => ({ ...page, items: page.items.map(patch) })),
-      },
-  );
-  for (const id of cellsById.keys()) {
-    queryClient.setQueryData<IBaseRow>(["base-row", pageId, id], (old) =>
-      old && patch(old),
+  if (patchLists) {
+    const queryKey = ["base-rows", pageId];
+    for (const query of client.getQueryCache().findAll({ queryKey, fetchStatus: "fetching" })) {
+      const data = query.state.data as InfiniteData<IBaseRowsPage> | undefined;
+      if (
+        query.state.fetchMeta?.fetchMore ||
+        !data?.pages.some((page) => page.items.some((row) => cellsById.has(row.id)))
+      ) {
+        continue;
+      }
+      // A full refresh started before this patch can return the old cells.
+      void query.cancel({ revert: true });
+      scheduleRowsRefresh(pageId, query.queryKey[2] === "calendar" ? "calendar" : "all");
+    }
+    client.setQueriesData<InfiniteData<IBaseRowsPage>>(
+      { queryKey },
+      (old) =>
+        old && {
+          ...old,
+          pages: old.pages.map((page) => ({ ...page, items: page.items.map(patch) })),
+        },
     );
+  }
+  for (const id of cellsById.keys()) {
+    const key = ["base-row", pageId, id];
+    const detail = client.getQueryState<IBaseRow>(key);
+    if (!detail?.data) continue;
+    if (detail.fetchStatus === "fetching") refreshDetails.add(id);
+    client.setQueryData(key, patch(detail.data));
+  }
+  if (refreshLists) {
+    // A newer delta may cover different cells. Read the missing changes together.
+    scheduleRowsRefresh(pageId, "all");
+  }
+  if (refreshDetails.size) {
+    void client.invalidateQueries({
+      queryKey: ["base-row", pageId],
+      predicate: (query) => refreshDetails.has(query.queryKey[2] as string),
+    });
   }
 }
 
@@ -605,17 +657,17 @@ export function useRescheduleRowMutation() {
     onError: (error, variables, context) =>
       rollbackRowUpdate(error, variables, context, t("Failed to update row")),
     onSuccess: (result, variables, context) => {
-      const isLatest = noteRowUpdateChanges(
+      noteRowUpdateChanges(
         variables.rowId,
         result.rows.flatMap((row) => Object.keys(row.cells)),
         context,
       );
       patchRowsCells(
+        queryClient,
         variables.pageId,
-        result.rows
-          .filter((row) => isLatest || row.rowId !== variables.rowId)
-          .map(({ rowId, cells }) => ({ id: rowId, cells })),
+        result.rows.map(({ rowId, cells }) => ({ id: rowId, cells })),
         { updatedAt: result.updatedAt, lastUpdatedById: currentUserId() },
+        { mutationSeq: context?.seq },
       );
     },
     onSettled: (_data, _error, variables, context) =>
@@ -630,21 +682,12 @@ export function useUndoRescheduleMutation() {
     mutationFn: (data) =>
       undoReschedule({ ...data, requestId: newRequestId() }),
     onSuccess: (result, variables) => {
-      const settled: { id: string; cells: Record<string, unknown> }[] = [];
-      for (const { rowId, cells } of result.rows) {
-        const chain = getRowUpdateChain(rowId);
-        if (!chain) {
-          settled.push({ id: rowId, cells });
-          continue;
-        }
-        // a pending edit owns this row's cells; reconcile once its chain settles
-        noteRowUpdateChanges(rowId, Object.keys(cells), undefined);
-        chain.reconcile = true;
-      }
-      patchRowsCells(variables.pageId, settled, {
-        updatedAt: result.updatedAt,
-        lastUpdatedById: currentUserId(),
-      });
+      patchRowsCells(
+        queryClient,
+        variables.pageId,
+        result.rows.map(({ rowId, cells }) => ({ id: rowId, cells })),
+        { updatedAt: result.updatedAt, lastUpdatedById: currentUserId() },
+      );
       const base = queryClient.getQueryData<IBase>(["bases", variables.pageId]);
       const changed = result.rows.flatMap((row) => Object.keys(row.cells));
       const refreshCalendar = invalidateAffectedCalendarWindows(

@@ -395,30 +395,11 @@ function createBaseEventHandler(
         ) {
           editStamp.lastUpdatedById = e.lastUpdatedById;
         }
-        if (!hasKanbanForUpdate) {
-          queryClient.setQueriesData<InfiniteData<IPagination<IBaseRow>>>(
-            { queryKey: ["base-rows", pageId] },
-            (old) =>
-              !old
-                ? old
-                : {
-                    ...old,
-                    pages: old.pages.map((page) => ({
-                      ...page,
-                      items: page.items.map((row) =>
-                        row.id === e.rowId
-                          ? {
-                              ...row,
-                              ...editStamp,
-                              cells: { ...row.cells, ...e.updatedCells },
-                            }
-                          : row,
-                      ),
-                    })),
-                  },
-          );
-        }
-        const changedPropertyIds = Object.keys(e.updatedCells ?? {});
+        const cells = e.updatedCells ?? {};
+        patchRowsCells(queryClient, pageId, [{ id: e.rowId, cells }], editStamp, {
+          patchLists: !hasKanbanForUpdate,
+        });
+        const changedPropertyIds = Object.keys(cells);
         const refreshCalendar = invalidateAffectedCalendarWindows(
           queryClient, pageId, changedPropertyIds, baseForUpdate,
         );
@@ -440,7 +421,7 @@ function createBaseEventHandler(
       case "base:rows:rescheduled": {
         const e = event as BaseRowsRescheduled;
         const baseForReschedule = queryClient.getQueryData<IBase>(["bases", pageId]);
-        patchRowsCells(pageId, e.rows, {
+        patchRowsCells(queryClient, pageId, e.rows, {
           updatedAt: e.updatedAt,
           lastUpdatedById: e.lastUpdatedById,
         });

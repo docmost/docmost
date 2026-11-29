@@ -1141,10 +1141,23 @@ describe("retainBaseSubscription", () => {
       expect(allRowsRefreshes()).toBe(0);
     });
 
-    it("refreshes all rows once when the base has a board", async () => {
-      const { receive, allRowsRefreshes, appClient } = await observeList(undefined, sortOnDue);
-      appClient.setQueryData(["bases", pageId], { ...base, views: [{ id: "view-2", type: "kanban" }] });
-      receive({ operation: "base:row:updated", pageId, rowId: "row-1", updatedCells: { prpdue0000001: { start: "2026-11-12" } } });
+    it("refreshes grouped lists together and updates the open row when its board column changes", async () => {
+      const filter = { op: "and", children: [{ propertyId: "status", op: "eq", value: "todo" }] };
+      const { receive, allRowsRefreshes, appClient } = await observeList(filter, undefined);
+      appClient.setQueryData(["bases", pageId], {
+        ...base, views: [{ id: "view-2", type: "kanban", config: { groupByPropertyId: "status" } }],
+      });
+      const row = { ...stored, cells: { status: "todo" } };
+      const listKey = ["base-rows", pageId, filter, undefined, undefined];
+      const column = appClient.setQueryData(listKey, { pages: [{ items: [row], meta: {} }], pageParams: [null] });
+      const detailKey = ["base-row", pageId, row.id];
+      appClient.setQueryData(detailKey, row);
+
+      const stamp = { updatedAt: "2026-11-12T12:00:00.000Z", lastUpdatedById: "u2" };
+      receive({ operation: "base:row:updated", pageId, rowId: row.id, updatedCells: { status: "done" }, ...stamp });
+
+      expect(appClient.getQueryData(listKey)).toBe(column);
+      expect(appClient.getQueryData(detailKey)).toEqual({ ...row, cells: { status: "done" }, ...stamp });
       expect(allRowsRefreshes()).toBe(1);
     });
   });
