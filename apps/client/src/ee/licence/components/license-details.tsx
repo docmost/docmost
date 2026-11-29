@@ -1,6 +1,6 @@
 import { Badge, Table } from "@mantine/core";
 import { useLicenseInfo } from "@/ee/licence/queries/license-query.ts";
-import { isLicenseExpired } from "@/ee/licence/license.utils.ts";
+import { getEditionName, isLicenseExpired } from "@/ee/licence/license.utils.ts";
 import { useAtom } from "jotai";
 import { workspaceAtom } from "@/features/user/atoms/current-user-atom.ts";
 import { formatLocalized, useDateFnsLocale } from "@/lib/date-locale.ts";
@@ -32,7 +32,7 @@ export default function LicenseDetails() {
           <Table.Tr>
             <Table.Th w={160}>Edition</Table.Th>
             <Table.Td>
-              {license.licenseType === "business" ? "Business" : "Enterprise"}{" "}
+              {getEditionName(license.licenseType)}{" "}
               {license.trial && <Badge color="green">Trial</Badge>}
             </Table.Td>
           </Table.Tr>
