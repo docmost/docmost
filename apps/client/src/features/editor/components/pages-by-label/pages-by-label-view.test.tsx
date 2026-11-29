@@ -520,6 +520,18 @@ it("switches match mode and reveals exclusions without losing the included label
   expect(editor.state.doc.firstChild.attrs.match).toBe("all");
 });
 
+it.each([[["guide"]], [[]]])(
+  "deletes the block from its header with labels %j",
+  (labels) => {
+    vi.mocked(api.post).mockResolvedValue({ data: { items: [] } });
+    const { editor } = show({ labels });
+    fireEvent.click(
+      screen.getByRole("button", { name: "Delete pages by label block" }),
+    );
+    expect(editor.state.doc.firstChild.type.name).toBe("paragraph");
+  },
+);
+
 it("closes settings immediately on switching to read mode and restores controls on edit", async () => {
   vi.mocked(api.post).mockResolvedValue({ data: { items: [] } });
   const { editor, store } = show({ labels: ["guide"] });
@@ -536,6 +548,9 @@ it("closes settings immediately on switching to read mode and restores controls 
   expect(screen.queryByRole("dialog")).toBeNull();
   expect(
     screen.queryByRole("button", { name: "Pages by label settings" }),
+  ).toBeNull();
+  expect(
+    screen.queryByRole("button", { name: "Delete pages by label block" }),
   ).toBeNull();
   act(() => updateBinding(true));
   expect(

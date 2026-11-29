@@ -1194,6 +1194,8 @@
   "Editing original": "Editing original",
   "Copy synced block": "Copy synced block",
   "Unsync": "Unsync",
+  "Delete pages by label block": "Delete pages by label block",
+  "Delete recently updated block": "Delete recently updated block",
   "Delete subpages block": "Delete subpages block",
   "Delete synced block": "Delete synced block",
   "Synced to {{count}} other page_one": "Synced to {{count}} other page",

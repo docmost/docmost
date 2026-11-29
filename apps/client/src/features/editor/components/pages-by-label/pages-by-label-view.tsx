@@ -1,5 +1,5 @@
-import { ActionIcon, Group, Paper } from "@mantine/core";
-import { IconSettings, IconTags } from "@tabler/icons-react";
+import { Group, Paper } from "@mantine/core";
+import { IconSettings, IconTags, IconTrash } from "@tabler/icons-react";
 import {
   normalizeItemsByLabelAttributes,
   itemsByLabelSettingsKey,
@@ -18,7 +18,11 @@ import { PagesByLabelContext } from "./pages-by-label-context";
 import { pageEditorBindingAtom } from "@/features/editor/atoms/editor-atoms";
 import { PagesByLabelResults } from "./pages-by-label-results";
 import { PagesByLabelSettings } from "./pages-by-label-settings";
-import { PageListHeading, PageListLayout } from "../common/page-list-layout";
+import {
+  PageListActionButton,
+  PageListHeading,
+  PageListLayout,
+} from "../common/page-list-layout";
 import classes from "../common/page-list.module.css";
 import styles from "./pages-by-label.module.css";
 
@@ -27,6 +31,7 @@ export function PagesByLabelView({
   editor,
   getPos,
   updateAttributes,
+  deleteNode,
 }: NodeViewProps) {
   const { t } = useTranslation();
   const host = useContext(PagesByLabelContext);
@@ -64,17 +69,24 @@ export function PagesByLabelView({
   );
   if (!host) return <NodeViewWrapper>{heading}</NodeViewWrapper>;
 
-  const settingsButton = editable && options.labels.length > 0 && (
-    <ActionIcon
-      variant="subtle"
-      color="gray"
-      size="md"
-      aria-label={t("Pages by label settings")}
-      title={t("Pages by label settings")}
-      onClick={() => setEditing(options)}
-    >
-      <IconSettings size={16} />
-    </ActionIcon>
+  const editActions = editable && (
+    <>
+      {options.labels.length > 0 && (
+        <PageListActionButton
+          label={t("Pages by label settings")}
+          icon={<IconSettings size={16} />}
+          onClick={() => setEditing(options)}
+        />
+      )}
+      <PageListActionButton
+        label={t("Delete pages by label block")}
+        icon={<IconTrash size={16} />}
+        hoverColor="red"
+        onClick={() => {
+          if (editor.isEditable) deleteNode();
+        }}
+      />
+    </>
   );
   return (
     <NodeViewWrapper
@@ -87,10 +99,10 @@ export function PagesByLabelView({
         <PagesByLabelResults
           heading={heading}
           options={options}
-          settings={settingsButton}
+          editActions={editActions}
         />
       ) : (
-        <PageListLayout heading={heading}>
+        <PageListLayout heading={heading} actions={editActions}>
           {editable ? (
             <Paper
               component="button"
