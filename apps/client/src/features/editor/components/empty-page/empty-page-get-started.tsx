@@ -175,7 +175,7 @@ export function EmptyPageGetStarted({
                         leftSection={
                           <item.icon size={18} color={`var(--mantine-color-${item.color}-6)`} />
                         }
-                        rightSection={item.locked && <UpgradeBadge label={t("Enterprise")} />}
+                        rightSection={item.locked && <UpgradeBadge />}
                         aria-disabled={item.locked}
                         closeMenuOnClick={!item.locked}
                         style={{ opacity: item.locked ? 0.7 : undefined }}

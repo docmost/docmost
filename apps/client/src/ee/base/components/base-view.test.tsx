@@ -199,7 +199,7 @@ describe("BaseView timeline licensing", () => {
     features.current = ["bases"];
     await renderTimelineView();
 
-    expect(screen.getByText(/^Timeline is available in the Docmost Enterprise edition\./)).toBeTruthy();
+    expect(screen.getByText(/^Timeline is available in the Docmost paid editions\./)).toBeTruthy();
     expect(bar()!.querySelector("[data-timeline-handle]")).toBeNull();
     expect(document.querySelector('[data-timeline-row="new"]')).toBeNull();
     expect(document.querySelector("[data-timeline-creatable]")).toBeNull();

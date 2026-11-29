@@ -14,6 +14,7 @@ const paidFeatures: { name: string; enterpriseOnly?: boolean }[] = [
   { name: "Full-text Search in Attachments (PDF, DOCX)" },
   { name: "Confluence, PDF & DOCX Import" },
   { name: "Bases, Kanban & Calendar" },
+  { name: "Timeline View" },
   ...(isBetaBaseForms() ? [{ name: "Forms" }] : []),
   { name: "Templates" },
   { name: "Personal Spaces" },
@@ -27,7 +28,6 @@ const paidFeatures: { name: string; enterpriseOnly?: boolean }[] = [
   { name: "SharePoint & Azure DevOps Integrations", enterpriseOnly: true },
   { name: "Read Confirmation*", enterpriseOnly: true },
   { name: "Advanced Confluence Migration", enterpriseOnly: true },
-  { name: "Timeline View", enterpriseOnly: true },
 ];
 
 export default function OssDetails() {

@@ -202,7 +202,7 @@ export function ViewCreateMenu({ base, pageId }: ViewCreateMenuProps) {
             <Tooltip label={upgradeLabel} disabled={hasTimeline} position="right">
               <Menu.Item
                 leftSection={<VIEW_TYPE_ICONS.timeline size={14} />}
-                rightSection={!hasTimeline && <UpgradeBadge label={t("Enterprise")} />}
+                rightSection={!hasTimeline && <UpgradeBadge />}
                 aria-disabled={!hasTimeline}
                 style={{ opacity: hasTimeline ? undefined : 0.7 }}
                 onClick={hasTimeline ? handleTimelineClick : undefined}

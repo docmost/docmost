@@ -510,7 +510,7 @@ function BaseViewContent({
       {timelineLocked && (
         <UpgradeAlert
           compact
-          message={t("Timeline is available in the Docmost Enterprise edition.")}
+          message={t("Timeline is available in the Docmost paid editions.")}
           mb="xs"
         />
       )}
