@@ -414,6 +414,7 @@ export class ShareService {
       ])
       .where('workspaces.id', '=', workspaceId)
       .where('spaces.id', '=', spaceId)
+      .where('spaces.deletedAt', 'is', null)
       .executeTakeFirst();
 
     if (!result) return false;

@@ -18,7 +18,12 @@ import { v4 as uuid4, v7 as uuid7 } from 'uuid';
 import { AttachmentRepo } from '@docmost/db/repos/attachment/attachment.repo';
 import { AttachmentType, validImageExtensions } from '../attachment.constants';
 import { KyselyDB, KyselyTransaction } from '@docmost/db/types/kysely.types';
-import { Attachment, User, Workspace } from '@docmost/db/types/entity.types';
+import {
+  Attachment,
+  Space,
+  User,
+  Workspace,
+} from '@docmost/db/types/entity.types';
 import { InjectKysely } from 'nestjs-kysely';
 import { executeTx } from '@docmost/db/utils';
 import { UserRepo } from '@docmost/db/repos/user/user.repo';
@@ -433,7 +438,17 @@ export class AttachmentService {
     );
   }
 
-  async handleDeleteSpaceAttachments(spaceId: string) {
+  async handleDeleteSpaceAttachments(
+    space: Pick<Space, 'id' | 'workspaceId' | 'logo'>,
+  ) {
+    const spaceId = space.id;
+    // icon rows carry no spaceId, so the lookup below misses them
+    if (space.logo && !space.logo.toLowerCase().startsWith('http')) {
+      await this.deleteRedundantFile(
+        `${getAttachmentFolderPath(AttachmentType.SpaceIcon, space.workspaceId)}/${space.logo}`,
+      );
+    }
+
     try {
       const attachments = await this.attachmentRepo.findBySpaceId(spaceId);
       if (!attachments || attachments.length === 0) {

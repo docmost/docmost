@@ -43,6 +43,8 @@ export const AuditEvent = {
   // Space
   SPACE_CREATED: 'space.created',
   SPACE_UPDATED: 'space.updated',
+  SPACE_TRASHED: 'space.trashed',
+  SPACE_RESTORED: 'space.restored',
   SPACE_DELETED: 'space.deleted',
   SPACE_ARCHIVED: 'space.archived',
   SPACE_UNARCHIVED: 'space.unarchived',

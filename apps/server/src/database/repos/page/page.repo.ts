@@ -650,6 +650,20 @@ export class PageRepo {
       .as('hasChildren');
   }
 
+  async getPageIdsInSpaces(
+    pageIds: string[],
+    spaceIds: string[],
+  ): Promise<string[]> {
+    if (pageIds.length === 0 || spaceIds.length === 0) return [];
+    const rows = await this.db
+      .selectFrom('pages')
+      .select('id')
+      .where('id', 'in', pageIds)
+      .where('spaceId', 'in', spaceIds)
+      .execute();
+    return rows.map((row) => row.id);
+  }
+
   async getPageAndDescendants(
     parentPageId: string,
     opts: { includeContent: boolean; trx?: KyselyTransaction },

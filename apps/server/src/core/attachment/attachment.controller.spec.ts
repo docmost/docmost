@@ -232,6 +232,7 @@ describe.each([
       templateRepo as any,
       spaceMemberRepo as any,
       moduleRef as any,
+      {} as any,
     );
     controllerRef = controller;
 
@@ -825,5 +826,52 @@ describe.each([
       expect(await storage.read(EXISTING_KEY)).toEqual(existing);
       expect(attachmentRepo.updateAttachment).not.toHaveBeenCalled();
     });
+  });
+});
+
+describe('AttachmentController public files', () => {
+  const fileId = '0195f9d2-7d3e-7b1a-9c3f-1a2b3c4d5e6f';
+  const workspace = { id: 'workspace-id' };
+
+  function buildController(spaceRepo: { findById: jest.Mock }) {
+    const stubs = Array(15).fill({});
+    stubs[5] = {
+      findById: async () => ({
+        id: fileId,
+        workspaceId: workspace.id,
+        pageId: 'page-id',
+        spaceId: 'space-1',
+      }),
+    };
+    stubs[7] = {
+      verifyJwt: async () => ({
+        attachmentId: fileId,
+        workspaceId: workspace.id,
+        pageId: 'page-id',
+      }),
+    };
+    stubs[14] = spaceRepo;
+    return new (AttachmentController as any)(...stubs) as AttachmentController;
+  }
+
+  it('refuses a public file whose space is trashed', async () => {
+    const spaceRepo = { findById: jest.fn().mockResolvedValue(undefined) };
+    const controller = buildController(spaceRepo);
+    const sendFileResponse = jest
+      .spyOn(controller as any, 'sendFileResponse')
+      .mockResolvedValue(undefined);
+
+    await expect(
+      controller.getPublicFile(
+        {} as any,
+        {} as any,
+        workspace as any,
+        fileId,
+        'a.png',
+        'token',
+      ),
+    ).rejects.toBeInstanceOf(NotFoundException);
+    expect(spaceRepo.findById).toHaveBeenCalledWith('space-1', workspace.id);
+    expect(sendFileResponse).not.toHaveBeenCalled();
   });
 });

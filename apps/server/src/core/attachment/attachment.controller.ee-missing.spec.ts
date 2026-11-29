@@ -15,6 +15,7 @@ describe('AttachmentController without the EE template module', () => {
     const controller = new (AttachmentController as any)(
       ...Array(13).fill({}),
       moduleRef,
+      {},
     );
 
     await expect(

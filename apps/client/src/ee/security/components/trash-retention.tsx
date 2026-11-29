@@ -104,7 +104,7 @@ export default function TrashRetention() {
     <div>
       <Text size="md">{t("Trash retention")}</Text>
       <Text size="sm" c="dimmed" mb="sm">
-        {t("Pages in trash will be permanently deleted after this period.")}
+        {t("Pages and spaces in trash will be permanently deleted after this period.")}
       </Text>
 
       <Tooltip label={upgradeLabel} disabled={hasRetention}>

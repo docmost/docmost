@@ -457,6 +457,7 @@ export interface Spaces {
   creatorId: string | null;
   defaultRole: Generated<string>;
   deletedAt: Timestamp | null;
+  deletedById: string | null;
   description: string | null;
   homePageId: string | null;
   id: Generated<string>;

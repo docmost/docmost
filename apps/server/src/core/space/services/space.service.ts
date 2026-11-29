@@ -33,6 +33,7 @@ import {
   IAuditService,
 } from '../../../integrations/audit/audit.service';
 import { WsService } from '../../../ws/ws.service';
+import { CollabAccessService } from '../../../collaboration/services/collab-access.service';
 
 @Injectable()
 export class SpaceService {
@@ -48,6 +49,7 @@ export class SpaceService {
     private readonly wsService: WsService,
     private pageRepo: PageRepo,
     private pagePermissionRepo: PagePermissionRepo,
+    private readonly collabAccessService: CollabAccessService,
   ) {}
 
   async createSpace(
@@ -362,28 +364,151 @@ export class SpaceService {
     return this.spaceRepo.getSpacesInWorkspace(workspaceId, pagination);
   }
 
-  async deleteSpace(spaceId: string, workspaceId: string): Promise<void> {
-    const space = await this.spaceRepo.findById(spaceId, workspaceId);
-    if (!space) {
-      throw new NotFoundException('Space not found');
-    }
-
-    await this.spaceRepo.deleteSpace(spaceId, workspaceId);
-    await this.attachmentQueue.add(QueueJob.DELETE_SPACE_ATTACHMENTS, space);
+  async trashSpace(space: Space, user: User): Promise<void> {
+    const trashed = await this.spaceRepo.updateSpace(
+      { deletedAt: new Date(), deletedById: user.id },
+      space.id,
+      space.workspaceId,
+    );
 
     this.auditService.log({
-      event: AuditEvent.SPACE_DELETED,
+      event: AuditEvent.SPACE_TRASHED,
       resourceType: AuditResource.SPACE,
-      resourceId: spaceId,
-      spaceId: spaceId,
+      resourceId: space.id,
+      spaceId: space.id,
       changes: {
         before: {
           name: space.name,
           slug: space.slug,
           description: space.description,
         },
+        after: { deletedAt: trashed.deletedAt },
       },
     });
+
+    await this.shutOutLiveClients(space.id);
+  }
+
+  async restoreSpace(
+    spaceId: string,
+    workspaceId: string,
+  ): Promise<Space | { id: string }> {
+    const space = await this.spaceRepo.findById(spaceId, workspaceId, {
+      includeDeleted: true,
+    });
+    if (!space) {
+      throw new NotFoundException('Space not found');
+    }
+
+    if (!space.deletedAt) {
+      return { id: space.id };
+    }
+
+    let restored: Space;
+    try {
+      restored = await this.spaceRepo.updateSpace(
+        { deletedAt: null, deletedById: null },
+        space.id,
+        workspaceId,
+      );
+    } catch (err: any) {
+      if (
+        err?.code === '23505' &&
+        err?.constraint === 'spaces_personal_creator_unique'
+      ) {
+        throw new BadRequestException('This person already has a personal space');
+      }
+      throw err;
+    }
+
+    this.auditService.log({
+      event: AuditEvent.SPACE_RESTORED,
+      resourceType: AuditResource.SPACE,
+      resourceId: space.id,
+      spaceId: space.id,
+      changes: {
+        before: { deletedAt: space.deletedAt, deletedById: space.deletedById },
+        after: { name: space.name, deletedAt: null },
+      },
+    });
+
+    return restored;
+  }
+
+  async permanentlyDeleteSpace(
+    spaceId: string,
+    workspaceId: string,
+    opts?: { bySystem?: boolean; trashedBefore?: Date },
+  ): Promise<void> {
+    const space = await this.spaceRepo.findById(spaceId, workspaceId, {
+      includeDeleted: true,
+    });
+    if (!space) {
+      throw new NotFoundException('Space not found');
+    }
+
+    if (opts?.bySystem) {
+      const expired =
+        space.deletedAt &&
+        (!opts.trashedBefore || space.deletedAt < opts.trashedBefore);
+      if (!expired) {
+        return;
+      }
+    }
+
+    if (!space.deletedAt) {
+      await this.spaceRepo.updateSpace(
+        { deletedAt: new Date() },
+        space.id,
+        space.workspaceId,
+      );
+      await this.shutOutLiveClients(space.id);
+    }
+
+    const deleted = await this.spaceRepo.deleteSpace(space.id, workspaceId);
+    if (deleted === 0) {
+      return;
+    }
+    await this.attachmentQueue.add(QueueJob.DELETE_SPACE_ATTACHMENTS, space);
+
+    const payload = {
+      event: AuditEvent.SPACE_DELETED,
+      resourceType: AuditResource.SPACE,
+      resourceId: space.id,
+      spaceId: space.id,
+      changes: {
+        before: {
+          name: space.name,
+          slug: space.slug,
+          description: space.description,
+          visibility: space.visibility,
+          isPersonal: space.isPersonal,
+          settings: space.settings,
+          archivedAt: space.archivedAt,
+          deletedAt: space.deletedAt,
+          deletedById: space.deletedById,
+          creatorId: space.creatorId,
+          createdAt: space.createdAt,
+        },
+      },
+    };
+    if (opts?.bySystem) {
+      this.auditService.logWithContext(
+        { ...payload, metadata: { reason: 'trash_retention' } },
+        { workspaceId, actorType: 'system' },
+      );
+    } else {
+      this.auditService.log(payload);
+    }
+  }
+
+  private async shutOutLiveClients(spaceId: string): Promise<void> {
+    this.wsService.emitToSpace(spaceId, {
+      operation: 'spaceDeleted',
+      spaceId,
+    });
+    await this.collabAccessService.recheckAccess({ spaceIds: [spaceId] });
+    await this.wsService.removeSpaceBaseSubscribersWithoutAccess(spaceId);
   }
 
   async archiveSpace(
