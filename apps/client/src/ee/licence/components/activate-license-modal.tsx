@@ -4,17 +4,17 @@ import { Button, Divider, Group, Modal, Stack, Textarea } from "@mantine/core";
 import { useForm } from "@mantine/form";
 import { zod4Resolver } from "mantine-form-zod-resolver";
 import { useTranslation } from "react-i18next";
-import { useActivateMutation } from "@/ee/licence/queries/license-query.ts";
+import {
+  useActivateMutation,
+  useLicenseInfo,
+} from "@/ee/licence/queries/license-query.ts";
 import { useDisclosure } from "@mantine/hooks";
-import { useAtom } from "jotai";
-import { entitlementAtom } from "@/ee/entitlement/entitlement-atom";
 import RemoveLicense from "@/ee/licence/components/remove-license.tsx";
 
 export default function ActivateLicense() {
   const { t } = useTranslation();
   const [opened, { open, close }] = useDisclosure(false);
-  const [entitlements] = useAtom(entitlementAtom);
-  const hasLicense = entitlements != null && entitlements.tier !== "free";
+  const hasLicense = Boolean(useLicenseInfo().data);
 
   return (
     <Group justify="flex-end" wrap="nowrap" mb="sm">

@@ -12,11 +12,21 @@ import {
 import { ILicenseInfo } from "@/ee/licence/types/license.types.ts";
 import { notifications } from "@mantine/notifications";
 
-export function useLicenseInfo(): UseQueryResult<ILicenseInfo, Error> {
+export function useLicenseInfo(options?: {
+  enabled?: boolean;
+}): UseQueryResult<ILicenseInfo, Error> {
   return useQuery({
     queryKey: ["license"],
     queryFn: () => getLicenseInfo(),
     staleTime: 5 * 60 * 1000,
+    enabled: options?.enabled ?? true,
+    retry: (failureCount, error) => {
+      const status = (error as { response?: { status?: number } }).response
+        ?.status;
+      const isClientError =
+        typeof status === "number" && status >= 400 && status < 500;
+      return failureCount < 1 && !isClientError;
+    },
   });
 }
 
@@ -46,7 +56,7 @@ export function useRemoveLicenseMutation() {
   return useMutation({
     mutationFn: () => removeLicense(),
     onSuccess: () => {
-      queryClient.refetchQueries({ queryKey: ["license"] });
+      queryClient.removeQueries({ queryKey: ["license"] });
       queryClient.refetchQueries({ queryKey: ["currentUser"] });
       queryClient.refetchQueries({ queryKey: ["entitlements"] });
     },
