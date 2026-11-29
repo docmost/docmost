@@ -41,6 +41,10 @@ export function dayToYmd(day: number): string {
   return new Date(Math.floor(day) * MS_PER_DAY).toISOString().slice(0, 10);
 }
 
+export function ceilDay(day: number): number {
+  return Math.ceil(day - EPSILON);
+}
+
 export function wallToDay(wall: string): number {
   const match = WALL.exec(wall);
   if (!match) throw new RangeError("Invalid wall-clock time: " + wall);
@@ -152,7 +156,7 @@ export function applyTimelineEdit(
 }
 
 function dayToPart(day: number, kind: DateKind, timeZone: string, isEnd: boolean): string {
-  if (kind === "date") return dayToYmd(isEnd ? Math.ceil(day - EPSILON) - 1 : day);
+  if (kind === "date") return dayToYmd(isEnd ? ceilDay(day) - 1 : day);
   return fromWallString(dayToWall(day), timeZone);
 }
 

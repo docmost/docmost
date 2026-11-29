@@ -52,6 +52,14 @@ describe("planDependencyShift", () => {
       expect(plan(mode, { B: null, C: r(5, 6) }).shifts.size).toBe(0);
     }
   });
+  it("an undated branch cannot veto a dated branch with a loop beyond it", () => {
+    const links = [link("A", "B"), link("B", "C"), link("A", "N"), link("N", "X"), link("X", "Y"), link("Y", "X")];
+    const ranges = { B: r(6, 8), C: r(9, 10), N: null, X: r(9, 10), Y: r(10, 11) };
+    const { loop, shifts } = plan("keepGap", ranges, links);
+    expect(loop).toBe(false);
+    expect([...shifts.entries()]).toEqual([["B", r(10, 12)], ["C", r(13, 14)]]);
+    expect(plan("keepGap", ranges, [...links, link("B", "X")]).loop).toBe(true);
+  });
   it("reports a loop and shifts nothing", () => {
     expect(plan("overlap", { B: r(7, 12), C: r(13, 16) }, [link("A", "B"), link("B", "C"), link("C", "B")])).toEqual({ loop: true, shifts: new Map() });
     expect(plan("overlap", { B: r(7, 12) }, [link("A", "B"), link("B", "A")]).loop).toBe(true);

@@ -1,19 +1,26 @@
-import type { TimelineRange } from "./range";
+import { ceilDay, type TimelineRange } from "./range";
 
 export type DependencyShiftMode = "overlap" | "keepGap";
 
 export type DependencyLink = { blockerId: string; waitingId: string };
 
+export type DependencyTaskRange = TimelineRange & { wholeDayShift?: boolean };
+
 export type DependencyShiftInput = {
   movedId: string;
   before: TimelineRange | null;
   after: TimelineRange;
-  ranges: ReadonlyMap<string, TimelineRange | null>;
+  ranges: ReadonlyMap<string, DependencyTaskRange | null>;
   links: readonly DependencyLink[];
   mode: DependencyShiftMode;
 };
 
 export type DependencyShiftResult = { loop: boolean; shifts: Map<string, TimelineRange> };
+
+function shiftRange(range: DependencyTaskRange, delta: number): TimelineRange {
+  const days = range.wholeDayShift ? ceilDay(delta) : delta;
+  return { startDay: range.startDay + days, endDay: range.endDay + days };
+}
 
 // False when no waiting task can move, so callers can skip reading them.
 export function canMoveWaitingTasks(
@@ -32,6 +39,7 @@ export function planDependencyShift(input: DependencyShiftInput): DependencyShif
 
   const waitingByBlocker = new Map<string, string[]>();
   for (const { blockerId, waitingId } of links) {
+    if (waitingId !== movedId && !ranges.get(waitingId)) continue;
     const list = waitingByBlocker.get(blockerId);
     if (list) list.push(waitingId);
     else waitingByBlocker.set(blockerId, [waitingId]);
@@ -69,17 +77,12 @@ export function planDependencyShift(input: DependencyShiftInput): DependencyShif
   if (order.length < reachable.size) return { loop: true, shifts };
 
   if (mode === "keepGap") {
-    const delta = before ? after.endDay - before.endDay : 0;
-    const seen = new Set<string>([movedId]);
-    const walk = [movedId];
-    while (walk.length > 0) {
-      for (const next of waitingByBlocker.get(walk.pop()!) ?? []) {
-        const range = ranges.get(next);
-        if (!range || seen.has(next)) continue;
-        seen.add(next);
-        shifts.set(next, { startDay: range.startDay + delta, endDay: range.endDay + delta });
-        walk.push(next);
-      }
+    const delta = after.endDay - before!.endDay;
+    for (const id of order) {
+      if (id === movedId) continue;
+      const range = ranges.get(id)!;
+      const shifted = shiftRange(range, delta);
+      if (shifted.startDay !== range.startDay) shifts.set(id, shifted);
     }
     return { loop: false, shifts };
   }
@@ -91,9 +94,9 @@ export function planDependencyShift(input: DependencyShiftInput): DependencyShif
       const startDay = pushedTo.get(id);
       if (startDay === undefined) continue;
       const range = ranges.get(id)!;
-      const endDay = startDay + (range.endDay - range.startDay);
-      shifts.set(id, { startDay, endDay });
-      movedEnd.set(id, endDay);
+      const shifted = shiftRange(range, startDay - range.startDay);
+      shifts.set(id, shifted);
+      movedEnd.set(id, shifted.endDay);
     }
     const blockerEnd = movedEnd.get(id)!;
     for (const next of waitingByBlocker.get(id) ?? []) {
