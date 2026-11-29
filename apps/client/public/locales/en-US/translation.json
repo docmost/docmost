@@ -2457,6 +2457,8 @@
   "Don't move waiting tasks": "Don't move waiting tasks",
   "Blocked by": "Blocked by",
   "Blocking": "Blocking",
+  "Waiting on {{title}}": "Waiting on {{title}}",
+  "{{title}} is waiting on this": "{{title}} is waiting on this",
   "Needs another date property": "Needs another date property",
   "Bar properties": "Bar properties",
   "Table properties": "Table properties",

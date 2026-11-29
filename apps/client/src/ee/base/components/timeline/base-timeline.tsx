@@ -47,6 +47,7 @@ import { CalendarEmptyState } from "@/ee/base/components/calendar/calendar-empty
 import { TimelineHeader } from "@/ee/base/components/timeline/timeline-header";
 import { TimelineAxis } from "@/ee/base/components/timeline/timeline-axis";
 import { TimelineBackground } from "@/ee/base/components/timeline/timeline-background";
+import { TimelineDependencyLayer } from "@/ee/base/components/timeline/timeline-dependency-layer";
 import {
   TimelineShowTableButton,
   TimelineTableHeader,
@@ -166,6 +167,11 @@ function TimelineView({
         .map((id) => base.properties.find((p) => p.id === id))
         .filter((p): p is IBaseProperty => !!p && !p.isPrimary),
     [base.properties, tablePropertyIds],
+  );
+  const dependencyPropertyId = config?.dependencyPropertyId;
+  const dependencyProperty = useMemo(
+    () => base.properties.find((p) => p.id === dependencyPropertyId && p.type === "relation"),
+    [base.properties, dependencyPropertyId],
   );
 
   const scale =
@@ -348,6 +354,7 @@ function TimelineView({
     getItemKey,
   });
   const virtualItems = virtualizer.getVirtualItems();
+  const firstIndex = virtualItems.length > 0 ? virtualItems[0].index : 0;
   const lastIndex = virtualItems.length > 0 ? virtualItems[virtualItems.length - 1].index : -1;
 
   const fetchedAtRef = useRef(0);
@@ -445,6 +452,22 @@ function TimelineView({
                 today={today}
                 timeZone={timeZone}
               />
+              {dependencyProperty && (
+                <TimelineDependencyLayer
+                  rows={rows}
+                  firstIndex={firstIndex}
+                  lastIndex={lastIndex}
+                  source={source}
+                  timeZone={timeZone}
+                  dayToX={dayToX}
+                  trackWidth={trackWidth}
+                  height={bodyHeight}
+                  property={dependencyProperty}
+                  pageId={pageId}
+                  preview={preview}
+                  editable={editable}
+                />
+              )}
               {showTable && <div className={classes.tablePanel} data-timeline-panel />}
               {virtualItems.map((item) => {
                 const top = item.start - TIMELINE_AXIS_HEIGHT;

@@ -20,6 +20,7 @@ const viewer = vi.hoisted(() => ({
 const openRow = vi.hoisted(() => vi.fn());
 const updateTimelineConfig = vi.hoisted(() => vi.fn());
 const cardFieldRenders = vi.hoisted(() => ({ count: 0 }));
+const dependencyLayouts = vi.hoisted(() => ({ count: 0 }));
 const announce = vi.hoisted(() => vi.fn());
 
 vi.mock("@/main.tsx", async () => ({
@@ -51,6 +52,16 @@ vi.mock("@/ee/base/components/kanban/card-field/card-field", async (importOrigin
     CardField: (props: Parameters<typeof actual.CardField>[0]) => {
       cardFieldRenders.count += 1;
       return createElement(actual.CardField, props);
+    },
+  };
+});
+vi.mock("@/ee/base/services/timeline-dependencies", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/ee/base/services/timeline-dependencies")>();
+  return {
+    ...actual,
+    layoutDependencies: (...args: Parameters<typeof actual.layoutDependencies>) => {
+      dependencyLayouts.count += 1;
+      return actual.layoutDependencies(...args);
     },
   };
 });
@@ -267,6 +278,7 @@ beforeEach(() => {
   }));
   scrollTo.mockClear();
   cardFieldRenders.count = 0;
+  dependencyLayouts.count = 0;
   getDefaultStore().set(timelineLocalSettingsAtomFamily("v1"), {});
   frames = [];
   viewer.current = { timeZone: "UTC", weekStart: 1, today: "2026-11-28" };
@@ -1068,5 +1080,63 @@ describe("BaseTimeline table panel", () => {
   it("keeps the column chooser from viewers", () => {
     renderTimeline({ editable: false });
     expect(screen.queryByRole("button", { name: "Table properties" })).toBeNull();
+  });
+});
+
+describe("BaseTimeline dependencies", () => {
+  const blockedBy = {
+    id: "blockedBy",
+    pageId: "base-1",
+    name: "Blocked by",
+    type: "relation",
+    position: "a6",
+    typeOptions: {
+      relationId: "rel-1",
+      targetBaseId: "base-1",
+      direction: "source",
+      inversePropertyId: null,
+      allowMultiple: true,
+    },
+    isPrimary: false,
+  };
+  const withDependencies = { ...base, properties: [...base.properties, blockedBy] } as unknown as IBase;
+  const review = {
+    ...row("r3", { title: "Review", due: { start: "2026-11-26" } }),
+    relations: { blockedBy: { count: 1, rows: [{ id: "r1", title: "Launch" }] } },
+  } as IBaseRow;
+  const dependencyLayer = () => document.querySelector("[data-timeline-dependencies]");
+  const renderWith = (dependencyPropertyId?: string) =>
+    renderTimeline({
+      base: withDependencies,
+      view: timelineView(dependencyPropertyId ? { dependencyPropertyId } : {}),
+      rows: [launch, review],
+    });
+
+  it("draws dependency arrows only when the view waits on a relation", () => {
+    renderWith();
+    expect(dependencyLayer()).toBeNull();
+    cleanup();
+
+    renderWith("status");
+    expect(dependencyLayer()).toBeNull();
+    cleanup();
+
+    renderWith("blockedBy");
+    expect(dependencyLayer()).not.toBeNull();
+    expect(document.querySelector('[data-timeline-arrow="r1:r3"]')).not.toBeNull();
+  });
+
+  it("keeps the arrows still while scrolling horizontally", () => {
+    renderWith("blockedBy");
+    const start = scroller().scrollLeft;
+    expect(dependencyLayouts.count).toBeGreaterThan(0);
+    dependencyLayouts.count = 0;
+
+    scrollHorizontally(start + 40);
+    scrollHorizontally(start - 40);
+    expect(dependencyLayouts.count).toBe(0);
+
+    scrollHorizontally(100);
+    expect(dependencyLayouts.count).toBeGreaterThan(0);
   });
 });

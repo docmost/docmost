@@ -271,6 +271,32 @@
   background-color: var(--mantine-primary-color-filled);
 }
 
+.dependencyLayer {
+  position: absolute;
+  top: 0;
+  left: var(--timeline-table-width);
+  pointer-events: none;
+}
+
+.dependencyLine {
+  fill: none;
+  stroke: light-dark(var(--mantine-color-gray-5), var(--mantine-color-dark-3));
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.dependencyArrow[data-late] .dependencyLine {
+  stroke: light-dark(var(--mantine-color-red-6), var(--mantine-color-red-5));
+}
+
+.dependencyHit {
+  fill: none;
+  stroke: transparent;
+  stroke-width: 12;
+  pointer-events: stroke;
+}
+
 .rows {
   position: relative;
 }
