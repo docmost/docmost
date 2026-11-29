@@ -1232,10 +1232,10 @@ describe("BaseTimeline dependencies", () => {
     expect(openRow).not.toHaveBeenCalled();
   });
 
-  it("removes a dependency from its arrow's menu", async () => {
+  it("removes a dependency from its selected arrow", async () => {
     renderLinkable();
     fireEvent.click(document.querySelector('[data-dependency-arrow="r1:r3"]')!);
-    fireEvent.click(screen.getByRole("menuitem", { name: "Remove dependency" }));
+    fireEvent.click(screen.getByRole("button", { name: "Remove dependency" }));
 
     await waitFor(() => expect(updateRelationLinks).toHaveBeenCalledTimes(1));
     expect(updateRelationLinks).toHaveBeenCalledWith({
@@ -1411,7 +1411,7 @@ describe("BaseTimeline rescheduling", () => {
   it("closes the notice when a dependency is removed", async () => {
     await seedNotice();
     fireEvent.click(document.querySelector('[data-dependency-arrow="r1:r3"]')!);
-    fireEvent.click(screen.getByRole("menuitem", { name: "Remove dependency" }));
+    fireEvent.click(screen.getByRole("button", { name: "Remove dependency" }));
     await waitFor(() => expect(updateRelationLinks).toHaveBeenCalledTimes(1));
     expect(notifications.hide).toHaveBeenCalledWith("timeline-undo-v1");
   });

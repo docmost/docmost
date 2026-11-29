@@ -1,6 +1,7 @@
-import { memo, useId, useRef, useState, type MouseEvent as ReactMouseEvent } from "react";
-import { Menu } from "@mantine/core";
-import { IconLinkOff } from "@tabler/icons-react";
+import { memo, useEffect, useId, useRef, useState, type MouseEvent as ReactMouseEvent } from "react";
+import { ActionIcon } from "@mantine/core";
+import { useClickOutside } from "@mantine/hooks";
+import { IconX } from "@tabler/icons-react";
 import { useTranslation } from "react-i18next";
 import type {
   TimelineDependencyEdge,
@@ -70,7 +71,7 @@ type TimelineDependencyHitLayerProps = TimelineDependencyLayerProps & {
 };
 
 type DependencyArrow = TimelineDependencyLayout["arrows"][number];
-type ArrowMenu = { key: string; edge: TimelineDependencyEdge; x: number; y: number };
+type ArrowSelection = { key: string; path: string; x: number; y: number };
 
 // sits above the rows so its narrow hit areas get the pointer; everything else falls through
 export const TimelineDependencyHitLayer = memo(function TimelineDependencyHitLayer({
@@ -84,14 +85,15 @@ export const TimelineDependencyHitLayer = memo(function TimelineDependencyHitLay
   const { t } = useTranslation();
   const svgRef = useRef<SVGSVGElement>(null);
   const [hoveredKey, setHoveredKey] = useState<string | null>(null);
-  const [menu, setMenu] = useState<ArrowMenu | null>(null);
+  const [selection, setSelection] = useState<ArrowSelection | null>(null);
+  const removeRef = useClickOutside<HTMLButtonElement>(() => setSelection(null), undefined, undefined, !!selection);
   const clipId = `timeline-dependency-hits-${useId().replace(/[^\w-]/g, "")}`;
   // even-odd: the whole layer minus every bar in the window, so a stroke under a bar leaves the bar clickable
   const offBars =
     `M0 0H${trackWidth}V${height}H0Z` +
     dependencies.bars.map((bar) => `M${bar.x} ${bar.y}h${bar.width}v${bar.height}h${-bar.width}Z`).join("");
 
-  const highlightKey = editable ? (menu?.key ?? hoveredKey) : null;
+  const highlightKey = editable ? (selection?.key ?? hoveredKey) : null;
   const highlight = highlightKey ? dependencies.arrows.find((arrow) => arrow.key === highlightKey) : undefined;
   const outlined = new Set([highlight?.blockerId, highlight?.waitingId, linkPreview?.targetRowId]);
   const linkFrom = linkPreview && dependencies.bars.find((bar) => bar.rowId === linkPreview.fromRowId);
@@ -100,10 +102,20 @@ export const TimelineDependencyHitLayer = memo(function TimelineDependencyHitLay
     y: linkFrom.y + linkFrom.height / 2,
   };
 
-  const openMenu = (event: ReactMouseEvent, { key, blockerId, waitingId }: DependencyArrow) => {
+  const selectedPath = highlight?.d;
+  useEffect(() => {
+    if (!selection) return;
+    if (selection.path !== selectedPath) {
+      setSelection(null);
+      return;
+    }
+    removeRef.current?.focus({ preventScroll: true });
+  }, [selection, selectedPath, removeRef]);
+
+  const selectArrow = (event: ReactMouseEvent, { key, d }: DependencyArrow) => {
     const origin = svgRef.current?.getBoundingClientRect();
     if (!origin) return;
-    setMenu({ key, edge: { blockerId, waitingId }, x: event.clientX - origin.left, y: event.clientY - origin.top });
+    setSelection({ key, path: d, x: event.clientX - origin.left, y: event.clientY - origin.top });
   };
 
   return (
@@ -143,7 +155,7 @@ export const TimelineDependencyHitLayer = memo(function TimelineDependencyHitLay
                     if (event.buttons === 0) setHoveredKey(arrow.key);
                   }}
                   onPointerLeave={() => setHoveredKey((current) => (current === arrow.key ? null : current))}
-                  onClick={(event) => openMenu(event, arrow)}
+                  onClick={(event) => selectArrow(event, arrow)}
                 />
               ))}
             </g>
@@ -191,21 +203,32 @@ export const TimelineDependencyHitLayer = memo(function TimelineDependencyHitLay
           </g>
         )}
       </svg>
-      {editable && menu && (
-        <Menu opened onClose={() => setMenu(null)} position="bottom-start" withinPortal>
-          <Menu.Target>
-            <div
-              className={classes.dependencyMenuAnchor}
-              style={{ left: `calc(var(--timeline-table-width) + ${menu.x}px)`, top: menu.y }}
-              aria-hidden
-            />
-          </Menu.Target>
-          <Menu.Dropdown>
-            <Menu.Item leftSection={<IconLinkOff size={14} />} onClick={() => onRemove(menu.edge)}>
-              {t("Remove dependency")}
-            </Menu.Item>
-          </Menu.Dropdown>
-        </Menu>
+      {selection && highlight && selection.path === highlight.d && (
+        <ActionIcon
+          ref={removeRef}
+          className={classes.removeDependency}
+          pos="absolute"
+          style={{ left: `calc(var(--timeline-table-width) + ${selection.x}px)`, top: selection.y }}
+          color="red.4"
+          radius="xl"
+          size={24}
+          aria-label={t("Remove dependency")}
+          title={t("Remove dependency")}
+          data-timeline-remove-dependency
+          onKeyDown={(event) => {
+            if (event.key === "Escape") {
+              event.stopPropagation();
+              setSelection(null);
+            }
+          }}
+          onBlur={() => setSelection(null)}
+          onClick={() => {
+            setSelection(null);
+            onRemove({ blockerId: highlight.blockerId, waitingId: highlight.waitingId });
+          }}
+        >
+          <IconX size={16} stroke={3} aria-hidden />
+        </ActionIcon>
       )}
     </>
   );

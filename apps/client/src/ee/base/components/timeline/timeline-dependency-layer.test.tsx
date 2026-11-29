@@ -255,20 +255,39 @@ describe("TimelineDependencyHitLayer", () => {
     );
   });
 
-  it("opens a menu on a clicked arrow that removes that dependency only", async () => {
+  it("shows a button at the clicked point and removes only the selected dependency", () => {
     renderLayers([design, build, ship]);
     const mouseDown = new MouseEvent("mousedown", { bubbles: true, cancelable: true });
     Object.defineProperty(mouseDown, "target", { value: arrowHit("r1:r4") });
     expect(isTimelinePress(mouseDown)).toBe(true);
 
     fireEvent.click(arrowHit("r1:r4"), { clientX: 300, clientY: 120 });
-    expect(screen.getAllByRole("menuitem")).toHaveLength(1);
+    const button = screen.getByRole("button", { name: "Remove dependency" });
+    expect(button.style.left).toBe("calc(var(--timeline-table-width) + 300px)");
+    expect(button.style.top).toBe("120px");
     expect(highlighted()).toEqual(["r1:r4"]);
-    fireEvent.click(screen.getByRole("menuitem", { name: "Remove dependency" }));
+    expect(onRemove).not.toHaveBeenCalled();
+    fireEvent.click(button);
 
     expect(onRemove).toHaveBeenCalledTimes(1);
     expect(onRemove).toHaveBeenCalledWith({ blockerId: "r1", waitingId: "r4" });
-    await waitFor(() => expect(screen.queryByRole("menuitem")).toBeNull());
+    expect(screen.queryByRole("button", { name: "Remove dependency" })).toBeNull();
+  });
+
+  it("dismisses the removal button with Escape or a press elsewhere", () => {
+    renderLayers([design, build]);
+    const removeButton = () => screen.queryByRole("button", { name: "Remove dependency" });
+
+    fireEvent.click(arrowHit("r1:r2"));
+    expect(document.activeElement).toBe(removeButton());
+    fireEvent.keyDown(document.activeElement!, { key: "Escape" });
+    expect(removeButton()).toBeNull();
+
+    fireEvent.click(arrowHit("r1:r2"));
+    expect(removeButton()).toBeTruthy();
+    fireEvent.mouseDown(document.body);
+    expect(removeButton()).toBeNull();
+    expect(onRemove).not.toHaveBeenCalled();
   });
 
   it("highlights the hovered arrow and its two bars, not the arrows sharing its line", () => {

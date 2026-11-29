@@ -337,11 +337,10 @@
   stroke-width: 1.5;
 }
 
-.dependencyMenuAnchor {
-  position: absolute;
-  width: 0;
-  height: 0;
-  pointer-events: none;
+.removeDependency {
+  z-index: 1;
+  translate: -50% -50%;
+  box-shadow: 0 0 0 3px var(--mantine-color-body);
 }
 
 .rows {
