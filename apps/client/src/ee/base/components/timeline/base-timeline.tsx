@@ -292,7 +292,7 @@ function TimelineView({
   );
 
   const handleCommit = useCallback(
-    (row: IBaseRow, range: TimelineRange, mode: TimelineDragMode) => {
+    (row: IBaseRow, range: TimelineRange, mode: TimelineDragMode, onFail: () => void) => {
       const cells = rangeToCells(range, row, source, timeZone);
       if (!cells) return false;
       const title = timelineRowTitle(row, titleProperty) ?? t("Untitled");
@@ -321,11 +321,15 @@ function TimelineView({
                 });
               }
             },
+            onError: onFail,
           },
         );
         return true;
       }
-      updateRow({ pageId, rowId: row.id, cells }, { onSuccess: () => liveRegion.announce(message) });
+      updateRow(
+        { pageId, rowId: row.id, cells },
+        { onSuccess: () => liveRegion.announce(message), onError: onFail },
+      );
       return true;
     },
     [

@@ -55,7 +55,12 @@ type UseTimelineDragArgs = {
   tableWidth: number;
   editable: boolean;
   rows: IBaseRow[];
-  onCommit: (row: IBaseRow, range: TimelineRange, mode: TimelineDragMode) => boolean;
+  onCommit: (
+    row: IBaseRow,
+    range: TimelineRange,
+    mode: TimelineDragMode,
+    onFail: () => void,
+  ) => boolean;
   onCreate: (range: TimelineRange) => void;
   onOpen: (rowId: string) => void;
 };
@@ -226,7 +231,14 @@ export function useTimelineDrag(args: UseTimelineDragArgs): TimelineDrag {
         }
         const row = rows.find((r) => r.id === rowId);
         const changed = mode === "create" || !sameRange(final, origin);
-        const sent = !!row && changed && onCommit(row, final, mode);
+        // the bar snaps back, so the axis goes back to its dates if the pointer is still on it
+        const handleFail = () =>
+          setHoverRange((current) =>
+            current?.rowId === rowId && !current.placeholder && sameRange(current.range, final)
+              ? { ...current, range: origin }
+              : current,
+          );
+        const sent = !!row && changed && onCommit(row, final, mode, handleFail);
         setPreview(sent ? { rowId, range: final, committed: true } : null);
         setHoverRange(
           mode === "create" ? null : { rowId, range: sent ? final : origin, placeholder: false },

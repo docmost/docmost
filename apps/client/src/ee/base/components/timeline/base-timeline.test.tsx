@@ -710,7 +710,7 @@ describe("BaseTimeline interactions", () => {
     expect(updateRow).not.toHaveBeenCalled();
   });
 
-  it("reverts the bar when the update fails", async () => {
+  it("reverts the bar and the axis when the update fails", async () => {
     vi.mocked(updateRow).mockRejectedValue(
       Object.assign(new Error("Request failed with status code 403"), {
         isAxiosError: true,
@@ -720,9 +720,13 @@ describe("BaseTimeline interactions", () => {
     renderCachedTimeline();
     dragPointer(bar("r1")!, 500, 620);
     expect(leftOf("r1")).toBe(`${LAUNCH_LEFT + 120}px`);
+    expect(within(axisRange()!).getByText("Nov 23")).toBeTruthy();
 
     await waitFor(() => expect(updateRow).toHaveBeenCalledTimes(1));
     await waitFor(() => expect(leftOf("r1")).toBe(`${LAUNCH_LEFT}px`));
+    expect(axisRange()!.style.left).toBe(`${LAUNCH_LEFT}px`);
+    expect(within(axisRange()!).getByText("Nov 20")).toBeTruthy();
+    expect(within(axisRange()!).getByText("Nov 24")).toBeTruthy();
     expect(announce).not.toHaveBeenCalled();
   });
 
@@ -1440,7 +1444,7 @@ describe("BaseTimeline rescheduling", () => {
     );
   });
 
-  it("puts the bar back when the reschedule fails", async () => {
+  it("puts the bar and the axis back when the reschedule fails", async () => {
     vi.mocked(rescheduleRow).mockRejectedValue(
       Object.assign(new Error("Request failed with status code 403"), {
         isAxiosError: true,
@@ -1450,8 +1454,11 @@ describe("BaseTimeline rescheduling", () => {
     renderCachedTimeline({ base: withDependencies, view: timelineView({ dependencyPropertyId: "blockedBy" }) });
     dragPointer(bar("r1")!, 500, 620);
     expect(leftOf("r1")).toBe(`${LAUNCH_LEFT + 120}px`);
+    expect(within(axisRange()!).getByText("Nov 23")).toBeTruthy();
 
     await waitFor(() => expect(leftOf("r1")).toBe(`${LAUNCH_LEFT}px`));
+    expect(within(axisRange()!).getByText("Nov 20")).toBeTruthy();
+    expect(within(axisRange()!).getByText("Nov 24")).toBeTruthy();
     expect(announce).not.toHaveBeenCalled();
     expect(notifications.show).toHaveBeenCalledTimes(1);
     expect(lastNotice().color).toBe("red");

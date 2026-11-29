@@ -129,12 +129,25 @@ describe("useTimelineDrag", () => {
     dragPointer(bar(), 100, 180);
 
     expect(onCommit).toHaveBeenCalledTimes(1);
-    expect(onCommit).toHaveBeenCalledWith(row, shifted(2), "move");
+    expect(onCommit).toHaveBeenCalledWith(row, shifted(2), "move", expect.any(Function));
     expect(latest.preview).toEqual({ rowId: "r1", range: shifted(2), committed: true });
     expect(latest.hoverRange).toEqual({ rowId: "r1", range: shifted(2), placeholder: false });
 
     rerender(<Harness rows={[{ ...row }]} />);
     expect(latest.preview).toBeNull();
+  });
+
+  it("puts the hovered range back on the bar's dates when the commit fails, unless the pointer moved on", () => {
+    render(<Harness />);
+    const failCommit = (call: number) => act(() => (onCommit.mock.calls[call][3] as () => void)());
+    dragPointer(bar(), 100, 180);
+    failCommit(0);
+    expect(latest.hoverRange).toEqual({ rowId: "r1", range: RANGE, placeholder: false });
+
+    dragPointer(bar(), 100, 260);
+    fireEvent.pointerLeave(bar(), pointer(260));
+    failCommit(1);
+    expect(latest.hoverRange).toBeNull();
   });
 
   it("drops the preview at once when nothing was sent", () => {
