@@ -1,17 +1,3 @@
-.sortControl {
-  opacity: 0;
-
-  @media (hover: none) {
-    opacity: 1;
-  }
-}
-
-.block:hover .sortControl,
-.block:focus-within .sortControl,
-:global(.ProseMirror-selectednode) .sortControl {
-  opacity: 1;
-}
-
 .treeRow {
   display: flex;
   align-items: center;

@@ -239,6 +239,9 @@ it.each([
       expect(
         screen.queryByRole("button", { name: "Recently updated settings" }),
       ).toBeNull();
+      expect(
+        screen.queryByRole("button", { name: "Delete recently updated block" }),
+      ).toBeNull();
     }
   },
 );
@@ -263,6 +266,23 @@ it("closes settings on a silent switch to Read and restores the button on Edit",
   switchMode(true);
   expect(screen.getByRole("button", settings)).toBeTruthy();
   expect(screen.queryByRole("dialog")).toBeNull();
+});
+
+it("deletes the block from its header", async () => {
+  vi.mocked(api.post).mockResolvedValue({ data: [] });
+  const { editor } = show("/s/team", {}, spaceId);
+  act(() => {
+    editor.commands.insertContentAt(editor.state.doc.content.size, {
+      type: "recentlyUpdated",
+      attrs: { limit: 5 },
+    });
+  });
+  const [first] = screen.getAllByRole("button", {
+    name: "Delete recently updated block",
+  });
+  fireEvent.click(first);
+  expect(editor.state.doc.childCount).toBe(1);
+  expect(editor.state.doc.firstChild.attrs.limit).toBe(5);
 });
 
 it("offers named spaces including the host and saves a multi-space selection", async () => {

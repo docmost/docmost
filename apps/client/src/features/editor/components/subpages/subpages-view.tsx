@@ -1,11 +1,11 @@
 import { NodeViewProps, NodeViewWrapper, useEditorState } from "@tiptap/react";
-import { ActionIcon, SegmentedControl, Skeleton } from "@mantine/core";
-import { IconSettings } from "@tabler/icons-react";
+import { Skeleton } from "@mantine/core";
+import { IconSettings, IconTrash } from "@tabler/icons-react";
 import { useEffect, useId, useRef, useState } from "react";
 import { useLocation, useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { useAtomValue } from "jotai";
-import type { SubpagesAttributes, SubpagesSortBy } from "@docmost/editor-ext";
+import type { SubpagesAttributes } from "@docmost/editor-ext";
 import { pageEditorBindingAtom } from "@/features/editor/atoms/editor-atoms";
 import { publicSpaceTreeDataAtom } from "@/features/public-space/atoms/public-space-atoms.ts";
 import { extractPageSlugId } from "@/lib";
@@ -14,6 +14,7 @@ import { SubpagesSettings } from "./subpages-settings";
 import { useSubpages } from "./use-subpages";
 import {
   PageListHeading,
+  PageListActionButton,
   PageListLayout,
   PageListRefreshButton,
 } from "../common/page-list-layout";
@@ -21,7 +22,7 @@ import listStyles from "../common/page-list.module.css";
 import classes from "./subpages.module.css";
 
 export default function SubpagesView(props: NodeViewProps) {
-  const { editor, node, getPos, updateAttributes } = props;
+  const { editor, node, getPos, updateAttributes, deleteNode } = props;
   const { spaceSlug, shareId, pageSlug } = useParams();
   const { t } = useTranslation();
   const location = useLocation();
@@ -115,22 +116,6 @@ export default function SubpagesView(props: NodeViewProps) {
         actions={
           (refetch || editable) && (
             <>
-              {editable && subpages.length > 1 && (
-                <SegmentedControl<SubpagesSortBy>
-                  size="xs"
-                  className={classes.sortControl}
-                  value={sortBy}
-                  onChange={(value) => {
-                    if (editor.isEditable) updateAttributes({ sortBy: value });
-                  }}
-                  data={[
-                    { label: t("Manual"), value: "default" },
-                    { label: t("A–Z"), value: "title-asc" },
-                    { label: t("Recent"), value: "recent" },
-                  ]}
-                  aria-label={t("Sort subpages")}
-                />
-              )}
               {refetch && (
                 <PageListRefreshButton
                   label={t("Refresh subpages")}
@@ -139,17 +124,22 @@ export default function SubpagesView(props: NodeViewProps) {
                 />
               )}
               {editable && (
-                <ActionIcon
+                <PageListActionButton
                   ref={settingsButton}
-                  variant="subtle"
-                  color="gray"
-                  size="md"
-                  aria-label={t("Subpages settings")}
-                  title={t("Subpages settings")}
+                  label={t("Subpages settings")}
+                  icon={<IconSettings size={16} />}
                   onClick={() => setSettingsOpened(true)}
-                >
-                  <IconSettings size={16} />
-                </ActionIcon>
+                />
+              )}
+              {editable && (
+                <PageListActionButton
+                  label={t("Delete subpages block")}
+                  icon={<IconTrash size={16} />}
+                  hoverColor="red"
+                  onClick={() => {
+                    if (editor.isEditable) deleteNode();
+                  }}
+                />
               )}
             </>
           )
@@ -185,8 +175,7 @@ export default function SubpagesView(props: NodeViewProps) {
       </PageListLayout>
       {editable && settingsOpened && (
         <SubpagesSettings
-          heading={customHeading}
-          hideHeading={hideHeading}
+          initial={{ sortBy, heading: customHeading, hideHeading }}
           defaultHeading={defaultHeading}
           onClose={closeSettings}
           onSave={(changes) => {

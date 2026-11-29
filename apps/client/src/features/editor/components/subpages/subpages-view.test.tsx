@@ -54,6 +54,11 @@ function show(content: string, { editable = true, path = "/" } = {}) {
 }
 
 beforeAll(() => {
+  globalThis.ResizeObserver ??= class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  };
   window.matchMedia ??= (media) => ({
     media,
     matches: false,
@@ -133,10 +138,10 @@ it("preserves the block's name and heading visibility in read mode", async () =>
   const { editor, unmount } = show(legacyBlock);
   expect(screen.getByRole("heading", { name: "Subpages" })).toBeTruthy();
   fireEvent.click(settingsButton());
-  fireEvent.change(screen.getByRole("textbox", { name: "Heading text" }), {
+  fireEvent.change(screen.getByRole("textbox", { name: "Heading" }), {
     target: { value: "  Project guide  " },
   });
-  fireEvent.click(screen.getByLabelText("Show block heading"));
+  fireEvent.click(screen.getByLabelText("Show heading"));
   fireEvent.click(screen.getByRole("button", { name: "Save" }));
   await screen.findByRole("list", { name: "Project guide" });
   expect(screen.queryByRole("heading")).toBeNull();
@@ -149,9 +154,9 @@ it("preserves the block's name and heading visibility in read mode", async () =>
 
   fireEvent.click(settingsButton());
   expect(
-    (screen.getByLabelText("Heading text") as HTMLInputElement).value,
+    (screen.getByRole("textbox", { name: "Heading" }) as HTMLInputElement).value,
   ).toBe("Project guide");
-  fireEvent.click(screen.getByLabelText("Show block heading"));
+  fireEvent.click(screen.getByLabelText("Show heading"));
   fireEvent.click(screen.getByRole("button", { name: "Save" }));
   await screen.findByRole("heading", { name: "Project guide" });
   const visible = editor.getHTML();
@@ -173,18 +178,38 @@ it("preserves the block's name and heading visibility in read mode", async () =>
   await screen.findByRole("heading", { name: "Subpages" });
 });
 
+it("sorts from the settings and deletes the block from its header", () => {
+  const { editor } = show(legacyBlock);
+  fireEvent.click(settingsButton());
+  fireEvent.click(screen.getByRole("combobox", { name: "Sort by" }));
+  expect(
+    screen.getAllByRole("option").map((option) => option.textContent),
+  ).toEqual(["Manual", "Title", "Last updated"]);
+  fireEvent.click(screen.getByRole("option", { name: "Title" }));
+  fireEvent.click(screen.getByRole("button", { name: "Save" }));
+  expect(editor.state.doc.firstChild.attrs.sortBy).toBe("title-asc");
+
+  fireEvent.click(
+    screen.getByRole("button", { name: "Delete subpages block" }),
+  );
+  expect(editor.state.doc.firstChild.type.name).toBe("paragraph");
+  expect(
+    screen.queryByRole("button", { name: "Subpages settings" }),
+  ).toBeNull();
+});
+
 it("discards drafts on cancellation and on a switch to read mode", () => {
   const { editor, store } = show(legacyBlock);
   fireEvent.click(settingsButton());
-  fireEvent.change(screen.getByLabelText("Heading text"), {
+  fireEvent.change(screen.getByRole("textbox", { name: "Heading" }), {
     target: { value: "Draft" },
   });
   fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
   fireEvent.click(settingsButton());
   expect(
-    (screen.getByLabelText("Heading text") as HTMLInputElement).value,
+    (screen.getByRole("textbox", { name: "Heading" }) as HTMLInputElement).value,
   ).toBe("");
-  fireEvent.click(screen.getByLabelText("Show block heading"));
+  fireEvent.click(screen.getByLabelText("Show heading"));
   function setEditable(editable: boolean) {
     editor.setEditable(editable, false);
     store.set(pageEditorBindingAtom, { editor, pageId: "host", editable });
@@ -214,6 +239,9 @@ it.each(["/share/link/p/host", "/docs/team/host"])(
     expect(screen.queryByRole("heading")).toBeNull();
     expect(
       screen.queryByRole("button", { name: "Subpages settings" }),
+    ).toBeNull();
+    expect(
+      screen.queryByRole("button", { name: "Delete subpages block" }),
     ).toBeNull();
   },
 );

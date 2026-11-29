@@ -58,7 +58,6 @@ import ImageMenu from "@/features/editor/components/image/image-menu.tsx";
 import CalloutMenu from "@/features/editor/components/callout/callout-menu.tsx";
 import VideoMenu from "@/features/editor/components/video/video-menu.tsx";
 import PdfMenu from "@/features/editor/components/pdf/pdf-menu.tsx";
-import SubpagesMenu from "@/features/editor/components/subpages/subpages-menu.tsx";
 import LightboxView, {
   getLightboxClickRequest,
 } from "@/features/editor/components/common/lightbox-view";
@@ -606,7 +605,6 @@ function CollabPageEditor({
             <VideoMenu editor={editor} />
             <PdfMenu editor={editor} />
             <CalloutMenu editor={editor} />
-            <SubpagesMenu editor={editor} />
             <ExcalidrawMenu editor={editor} />
             <DrawioMenu editor={editor} />
             <ColumnsMenu editor={editor} />

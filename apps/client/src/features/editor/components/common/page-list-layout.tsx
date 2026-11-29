@@ -1,5 +1,6 @@
-import type { ReactNode } from "react";
-import { ActionIcon } from "@mantine/core";
+import type { ReactNode, Ref } from "react";
+import { ActionIcon, Tooltip, type MantineColor } from "@mantine/core";
+import { useHover, useMergedRef } from "@mantine/hooks";
 import { IconRefresh } from "@tabler/icons-react";
 import { useEditorState, type NodeViewProps } from "@tiptap/react";
 import type { Node as ProseMirrorNode } from "@tiptap/pm/model";
@@ -43,6 +44,40 @@ export function PageListHeading({
   );
 }
 
+export function PageListActionButton({
+  label,
+  icon,
+  loading,
+  hoverColor,
+  onClick,
+  ref,
+}: {
+  label: string;
+  icon: ReactNode;
+  loading?: boolean;
+  hoverColor?: MantineColor;
+  onClick: () => void;
+  ref?: Ref<HTMLButtonElement>;
+}) {
+  const { hovered, ref: hoverRef } = useHover<HTMLButtonElement>();
+  const mergedRef = useMergedRef(ref, hoverRef);
+  return (
+    <Tooltip label={label} withArrow>
+      <ActionIcon
+        ref={mergedRef}
+        variant="subtle"
+        color={hovered && hoverColor ? hoverColor : "gray"}
+        size="md"
+        aria-label={label}
+        loading={loading}
+        onClick={onClick}
+      >
+        {icon}
+      </ActionIcon>
+    </Tooltip>
+  );
+}
+
 export function PageListRefreshButton({
   label,
   loading,
@@ -53,17 +88,12 @@ export function PageListRefreshButton({
   onClick: () => void;
 }) {
   return (
-    <ActionIcon
-      variant="subtle"
-      color="gray"
-      size="md"
-      aria-label={label}
-      title={label}
+    <PageListActionButton
+      label={label}
+      icon={<IconRefresh size={16} />}
       loading={loading}
       onClick={onClick}
-    >
-      <IconRefresh size={16} />
-    </ActionIcon>
+    />
   );
 }
 

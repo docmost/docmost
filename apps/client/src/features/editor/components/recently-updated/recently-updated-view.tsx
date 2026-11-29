@@ -1,6 +1,6 @@
 import { useContext, useEffect, useState, type ReactNode } from "react";
-import { ActionIcon, Skeleton } from "@mantine/core";
-import { IconSettings } from "@tabler/icons-react";
+import { Skeleton } from "@mantine/core";
+import { IconSettings, IconTrash } from "@tabler/icons-react";
 import { useQuery } from "@tanstack/react-query";
 import {
   type NodeViewProps,
@@ -29,6 +29,7 @@ import RecentlyUpdatedSettings from "./recently-updated-settings";
 import { EditorSpaceContext } from "./editor-space-context";
 import {
   PageListHeading,
+  PageListActionButton,
   PageListLayout,
   PageListRefreshButton,
 } from "../common/page-list-layout";
@@ -97,11 +98,11 @@ function FeedRows({ rows }: { rows: RecentPage[] }) {
 function Feed({
   filters,
   heading,
-  settings,
+  editActions,
 }: {
   filters: Omit<RecentlyUpdatedAttributes, "hideHeading">;
   heading: ReactNode;
-  settings: ReactNode;
+  editActions: ReactNode;
 }) {
   const { t } = useTranslation();
   const viewer = useAtomValue(userAtom);
@@ -149,7 +150,7 @@ function Feed({
     <PageListLayout
       heading={heading}
       actions={
-        (enabled || settings) && (
+        (enabled || editActions) && (
           <>
             {enabled && (
               <PageListRefreshButton
@@ -158,7 +159,7 @@ function Feed({
                 onClick={() => void refetch()}
               />
             )}
-            {settings}
+            {editActions}
           </>
         )
       }
@@ -179,6 +180,7 @@ export default function RecentlyUpdatedView({
   editor,
   getPos,
   updateAttributes,
+  deleteNode,
 }: NodeViewProps) {
   const { t } = useTranslation();
   const { pathname } = useLocation();
@@ -203,17 +205,22 @@ export default function RecentlyUpdatedView({
     hideHeading: node.attrs.hideHeading === true,
     ...filters,
   };
-  const settingsButton = editable && (
-    <ActionIcon
-      variant="subtle"
-      color="gray"
-      size="md"
-      aria-label={t("Recently updated settings")}
-      title={t("Recently updated settings")}
-      onClick={() => setEditing(options)}
-    >
-      <IconSettings size={16} />
-    </ActionIcon>
+  const editActions = editable && (
+    <>
+      <PageListActionButton
+        label={t("Recently updated settings")}
+        icon={<IconSettings size={16} />}
+        onClick={() => setEditing(options)}
+      />
+      <PageListActionButton
+        label={t("Delete recently updated block")}
+        icon={<IconTrash size={16} />}
+        hoverColor="red"
+        onClick={() => {
+          if (editor.isEditable) deleteNode();
+        }}
+      />
+    </>
   );
   const heading = !options.hideHeading && (
     <PageListHeading editor={editor} getPos={getPos}>
@@ -238,14 +245,14 @@ export default function RecentlyUpdatedView({
       className={classes.block}
     >
       {filterMessage ? (
-        <PageListLayout heading={heading} actions={settingsButton}>
+        <PageListLayout heading={heading} actions={editActions}>
           <div className={classes.empty}>{filterMessage}</div>
         </PageListLayout>
       ) : (
         <Feed
           filters={{ ...filters, limit: options.limit }}
           heading={heading}
-          settings={settingsButton}
+          editActions={editActions}
         />
       )}
       {editable && editing && (
