@@ -312,7 +312,11 @@ function TimelineView({
               liveRegion.announce(message);
               showUndo(result, title);
               if (result.loop) {
+                const loopNoticeId = `timeline-loop-${view.id}`;
+                // a notice already showing would keep the earlier task's title
+                notifications.hide(loopNoticeId);
                 notifications.show({
+                  id: loopNoticeId,
                   message: t("These tasks wait on each other in a loop, so only {{title}} moved.", { title }),
                 });
               }

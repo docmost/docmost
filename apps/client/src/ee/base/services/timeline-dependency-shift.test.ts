@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { planDependencyShift, type TimelineRange } from "@docmost/base-formula/client";
+import { canMoveWaitingTasks, planDependencyShift, type TimelineRange } from "@docmost/base-formula/client";
 
 const r = (startDay: number, endDay: number): TimelineRange => ({ startDay, endDay });
 const link = (blockerId: string, waitingId: string) => ({ blockerId, waitingId });
@@ -59,5 +59,31 @@ describe("planDependencyShift", () => {
   });
   it("ignores rows and links not downstream of the moved row", () => {
     expect(plan("overlap", { B: r(7, 12), Q: r(0, 1), P: r(0, 1) }, [link("A", "B"), link("Q", "P"), link("P", "Q")]).loop).toBe(false);
+  });
+  it("overlap reports no loop downstream for an earlier or start-edge drag, since nothing could move", () => {
+    const loop = [link("A", "B"), link("B", "C"), link("C", "B")];
+    const nothing = { loop: false, shifts: new Map() };
+    expect(plan("overlap", { B: r(7, 12), C: r(13, 16) }, loop, r(0, 5), r(-3, 2))).toEqual(nothing);
+    expect(plan("overlap", { B: r(7, 12), C: r(13, 16) }, loop, r(0, 5), r(2, 5))).toEqual(nothing);
+  });
+  it("keepGap reports no loop downstream when the end did not change or there was no old range", () => {
+    const loop = [link("A", "B"), link("B", "C"), link("C", "B")];
+    const nothing = { loop: false, shifts: new Map() };
+    expect(plan("keepGap", { B: r(7, 12), C: r(13, 16) }, loop, r(0, 5), r(2, 5))).toEqual(nothing);
+    expect(plan("keepGap", { B: r(7, 12), C: r(13, 16) }, loop, null, r(0, 5))).toEqual(nothing);
+  });
+});
+
+describe("canMoveWaitingTasks", () => {
+  it("overlap can move waiting tasks only when the end moves later or the task gets its first dates", () => {
+    expect(canMoveWaitingTasks("overlap", r(0, 5), r(0, 6))).toBe(true);
+    expect(canMoveWaitingTasks("overlap", null, r(0, 1))).toBe(true);
+    expect(canMoveWaitingTasks("overlap", r(0, 5), r(-2, 5))).toBe(false);
+    expect(canMoveWaitingTasks("overlap", r(0, 5), r(-3, 2))).toBe(false);
+  });
+  it("keepGap can move waiting tasks only when an existing end changes", () => {
+    expect(canMoveWaitingTasks("keepGap", r(0, 5), r(0, 4))).toBe(true);
+    expect(canMoveWaitingTasks("keepGap", r(0, 5), r(3, 5))).toBe(false);
+    expect(canMoveWaitingTasks("keepGap", null, r(0, 1))).toBe(false);
   });
 });

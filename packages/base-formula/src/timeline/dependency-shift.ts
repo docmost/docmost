@@ -15,8 +15,20 @@ export type DependencyShiftInput = {
 
 export type DependencyShiftResult = { loop: boolean; shifts: Map<string, TimelineRange> };
 
+// False when no waiting task can move, so callers can skip reading them.
+export function canMoveWaitingTasks(
+  mode: DependencyShiftMode,
+  before: TimelineRange | null,
+  after: TimelineRange,
+): boolean {
+  if (mode === "keepGap") return before !== null && after.endDay !== before.endDay;
+  return before === null || after.endDay > before.endDay;
+}
+
 export function planDependencyShift(input: DependencyShiftInput): DependencyShiftResult {
   const { movedId, before, after, ranges, links, mode } = input;
+  const shifts = new Map<string, TimelineRange>();
+  if (!canMoveWaitingTasks(mode, before, after)) return { loop: false, shifts };
 
   const waitingByBlocker = new Map<string, string[]>();
   for (const { blockerId, waitingId } of links) {
@@ -54,13 +66,10 @@ export function planDependencyShift(input: DependencyShiftInput): DependencyShif
       if (left === 0) queue.push(next);
     }
   }
-  if (order.length < reachable.size) return { loop: true, shifts: new Map() };
-
-  const shifts = new Map<string, TimelineRange>();
+  if (order.length < reachable.size) return { loop: true, shifts };
 
   if (mode === "keepGap") {
     const delta = before ? after.endDay - before.endDay : 0;
-    if (delta === 0) return { loop: false, shifts };
     const seen = new Set<string>([movedId]);
     const walk = [movedId];
     while (walk.length > 0) {
@@ -74,8 +83,6 @@ export function planDependencyShift(input: DependencyShiftInput): DependencyShif
     }
     return { loop: false, shifts };
   }
-
-  if (before && after.endDay <= before.endDay) return { loop: false, shifts };
 
   const movedEnd = new Map<string, number>([[movedId, after.endDay]]);
   const pushedTo = new Map<string, number>();

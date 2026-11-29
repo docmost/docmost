@@ -1421,6 +1421,25 @@ describe("BaseTimeline rescheduling", () => {
     expect(announce).toHaveBeenCalled();
   });
 
+  it("keeps one loop notice per view and replaces it on the next loop", async () => {
+    vi.mocked(rescheduleRow).mockResolvedValue(reply({ moved: 0, loop: true }));
+    renderWith({ dependencyPropertyId: "blockedBy" });
+    dragPointer(bar("r1")!, 500, 620);
+    await waitFor(() => expect(notifications.show).toHaveBeenCalledTimes(1));
+    dragPointer(bar("r1")!, 500, 620);
+    await waitFor(() => expect(notifications.show).toHaveBeenCalledTimes(2));
+
+    expect(notifications.show.mock.calls.map(([notice]) => notice.id)).toEqual([
+      "timeline-loop-v1",
+      "timeline-loop-v1",
+    ]);
+    const hidden = notifications.hide.mock.calls.findIndex(([id]) => id === "timeline-loop-v1");
+    expect(hidden).toBeGreaterThan(-1);
+    expect(notifications.hide.mock.invocationCallOrder[hidden]).toBeLessThan(
+      notifications.show.mock.invocationCallOrder[1],
+    );
+  });
+
   it("puts the bar back when the reschedule fails", async () => {
     vi.mocked(rescheduleRow).mockRejectedValue(
       Object.assign(new Error("Request failed with status code 403"), {
