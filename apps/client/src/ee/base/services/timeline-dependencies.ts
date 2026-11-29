@@ -1,4 +1,4 @@
-import type { IBaseRow } from "@/ee/base/types/base.types";
+import type { IBaseRow, RelationPreview, RelationPreviewRow } from "@/ee/base/types/base.types";
 import type { TimelineRange } from "@/ee/base/services/timeline-adapter";
 import {
   TIMELINE_BAR_HEIGHT,
@@ -14,6 +14,22 @@ const STUB_PAD_PX = 4;
 const BAR_MIN_WIDTH_PX = 8;
 
 export type TimelineDependencyEdge = { blockerId: string; waitingId: string };
+
+export type TimelineRangeLookup = { get(id: string): TimelineRange | null | undefined };
+
+export type TimelineFullLists = ReadonlyMap<string, readonly RelationPreviewRow[]>;
+
+export type TimelineDependencyRows = {
+  rows: readonly IBaseRow[];
+  fullLists: TimelineFullLists;
+  indexById: ReadonlyMap<string, number>;
+  dated: readonly boolean[];
+  ranges: TimelineRangeLookup;
+  edges: readonly TimelineDependencyEdge[];
+  titles: ReadonlyMap<string, string>;
+};
+
+type RowLinks = { edges: readonly TimelineDependencyEdge[]; keys: readonly string[] };
 
 type Point = { x: number; y: number };
 type Rect = { x: number; y: number; width: number; height: number };
@@ -46,7 +62,7 @@ export type TimelineDependencyLayout = {
 
 type LayoutDependenciesArgs = {
   index: TimelineDependencyIndex;
-  ranges: ReadonlyMap<string, TimelineRange | null>;
+  ranges: TimelineRangeLookup;
   preview?: { rowId: string; range: TimelineRange } | null;
   titles: ReadonlyMap<string, string>;
   firstIndex: number;
@@ -56,6 +72,7 @@ type LayoutDependenciesArgs = {
 };
 
 const NO_LINKS: readonly TimelineDependencyEdge[] = [];
+const NO_TITLES: ReadonlyMap<string, string> = new Map();
 
 const edgeKey = (blockerId: string, waitingId: string) => `${blockerId}:${waitingId}`;
 
@@ -85,29 +102,193 @@ function roundedPath(points: Point[]): string {
 const arrowhead = (tip: Point) =>
   `L${tip.x - ARROWHEAD_PX} ${tip.y - ARROWHEAD_PX}M${tip.x - ARROWHEAD_PX} ${tip.y + ARROWHEAD_PX}L${tip.x} ${tip.y}`;
 
-export function collectDependencyEdges(
-  rows: IBaseRow[],
+function readRowLinks(
+  row: IBaseRow,
   propertyId: string,
   inversePropertyId: string | null,
-  fullLists?: ReadonlyMap<string, string[]>,
+  fullList: readonly RelationPreviewRow[] | undefined,
+): RowLinks {
+  const edges: TimelineDependencyEdge[] = [];
+  const keys: string[] = [];
+  const add = (blockerId: string, waitingId: string) => {
+    edges.push({ blockerId, waitingId });
+    keys.push(edgeKey(blockerId, waitingId));
+  };
+  (fullList ?? row.relations?.[propertyId]?.rows ?? []).forEach((blocker) => add(blocker.id, row.id));
+  if (inversePropertyId) {
+    row.relations?.[inversePropertyId]?.rows.forEach((waiting) => add(row.id, waiting.id));
+  }
+  return { edges, keys };
+}
+
+function cachedRowLinks(
+  row: IBaseRow,
+  propertyId: string,
+  inversePropertyId: string | null,
+  fullLists: TimelineFullLists | undefined,
+  cache: WeakMap<IBaseRow, RowLinks> | undefined,
+): RowLinks {
+  const fullList = fullLists?.get(row.id);
+  // a full list can change while its row stays the same object, so only preview links are cached
+  if (fullList) return readRowLinks(row, propertyId, inversePropertyId, fullList);
+  let links = cache?.get(row);
+  if (!links) {
+    links = readRowLinks(row, propertyId, inversePropertyId, undefined);
+    cache?.set(row, links);
+  }
+  return links;
+}
+
+export function collectDependencyEdges(
+  rows: readonly IBaseRow[],
+  propertyId: string,
+  inversePropertyId: string | null,
+  fullLists?: TimelineFullLists,
+  cache?: WeakMap<IBaseRow, RowLinks>,
 ): TimelineDependencyEdge[] {
   const edges: TimelineDependencyEdge[] = [];
   const seen = new Set<string>();
-  const add = (blockerId: string, waitingId: string) => {
-    const key = edgeKey(blockerId, waitingId);
-    if (seen.has(key)) return;
-    seen.add(key);
-    edges.push({ blockerId, waitingId });
-  };
   for (const row of rows) {
-    const fullList = fullLists?.get(row.id);
-    if (fullList) fullList.forEach((blockerId) => add(blockerId, row.id));
-    else row.relations?.[propertyId]?.rows.forEach((blocker) => add(blocker.id, row.id));
-    if (inversePropertyId) {
-      row.relations?.[inversePropertyId]?.rows.forEach((waiting) => add(row.id, waiting.id));
+    const links = cachedRowLinks(row, propertyId, inversePropertyId, fullLists, cache);
+    for (let i = 0; i < links.keys.length; i += 1) {
+      if (seen.has(links.keys[i])) continue;
+      seen.add(links.keys[i]);
+      edges.push(links.edges[i]);
     }
   }
   return edges;
+}
+
+function collectDependencyTitles(
+  rows: readonly IBaseRow[],
+  propertyId: string,
+  inversePropertyId: string | null,
+  fullLists: TimelineFullLists,
+): Map<string, string> {
+  const titles = new Map<string, string>();
+  const note = (linked: readonly RelationPreviewRow[] = []) =>
+    linked.forEach(({ id, title }) => titles.set(id, title));
+  for (const row of rows) {
+    note(row.relations?.[propertyId]?.rows);
+    if (inversePropertyId) note(row.relations?.[inversePropertyId]?.rows);
+  }
+  fullLists.forEach((list) => note(list));
+  return titles;
+}
+
+const samePreview = (a: RelationPreview | undefined, b: RelationPreview | undefined) =>
+  a === b ||
+  (!!a &&
+    !!b &&
+    a.rows.length === b.rows.length &&
+    a.rows.every((linked, i) => linked.id === b.rows[i].id && linked.title === b.rows[i].title));
+
+const sameEdges = (a: readonly TimelineDependencyEdge[], b: readonly TimelineDependencyEdge[]) =>
+  a.length === b.length &&
+  a.every((edge, i) => edge.blockerId === b[i].blockerId && edge.waitingId === b[i].waitingId);
+
+type DependencyRowsReaderOptions = {
+  propertyId: string;
+  inversePropertyId: string | null;
+  readRange: (row: IBaseRow) => TimelineRange | null;
+};
+
+// Keeps each part as the same object until a change touches it, so work keyed on that part is skipped.
+export function createDependencyRowsReader({
+  propertyId,
+  inversePropertyId,
+  readRange,
+}: DependencyRowsReaderOptions): (rows: readonly IBaseRow[], fullLists: TimelineFullLists) => TimelineDependencyRows {
+  const rangeCache = new WeakMap<IBaseRow, TimelineRange | null>();
+  const linkCache = new WeakMap<IBaseRow, RowLinks>();
+  let last: TimelineDependencyRows | null = null;
+
+  const rangeOf = (row: IBaseRow) => {
+    let range = rangeCache.get(row);
+    if (range === undefined) {
+      range = readRange(row);
+      rangeCache.set(row, range);
+    }
+    return range;
+  };
+  const hasDates = (row: IBaseRow) => rangeOf(row) !== null;
+  const sameLinks = (row: IBaseRow, before: IBaseRow) =>
+    samePreview(row.relations?.[propertyId], before.relations?.[propertyId]) &&
+    (!inversePropertyId ||
+      samePreview(row.relations?.[inversePropertyId], before.relations?.[inversePropertyId]));
+
+  return (rows, fullLists) => {
+    const prev = last;
+    if (prev && prev.rows === rows && prev.fullLists === fullLists) return prev;
+    const sameOrder =
+      !!prev && prev.rows.length === rows.length && rows.every((row, i) => row.id === prev.rows[i].id);
+    // a page load keeps every earlier row object and adds rows after them
+    const appended =
+      !sameOrder &&
+      !!prev &&
+      prev.fullLists === fullLists &&
+      rows.length > prev.rows.length &&
+      prev.rows.every((row, i) => rows[i] === row);
+
+    let linksChanged = !sameOrder || prev.fullLists !== fullLists;
+    let flipped: boolean[] | null = null;
+    if (sameOrder) {
+      for (let i = 0; i < rows.length; i += 1) {
+        const row = rows[i];
+        const before = prev.rows[i];
+        if (row === before) continue;
+        if (!linksChanged && !sameLinks(row, before)) linksChanged = true;
+        const dates = hasDates(row);
+        if (dates !== prev.dated[i]) (flipped ??= prev.dated.slice())[i] = dates;
+      }
+    }
+    const indexById = sameOrder ? prev.indexById : new Map(rows.map((row, index) => [row.id, index]));
+    const added = appended ? rows.slice(prev.rows.length) : [];
+    const dated = sameOrder
+      ? (flipped ?? prev.dated)
+      : appended
+        ? prev.dated.concat(added.map(hasDates))
+        : rows.map(hasDates);
+
+    let edges = prev?.edges ?? NO_LINKS;
+    let titles = prev?.titles ?? NO_TITLES;
+    if (appended) {
+      // an earlier row lists a link only as its waiting task or its blocker
+      const listedBefore = (edge: TimelineDependencyEdge, key: string) =>
+        [edge.blockerId, edge.waitingId].some((id) => {
+          const index = indexById.get(id);
+          return (
+            index !== undefined &&
+            index < prev.rows.length &&
+            cachedRowLinks(rows[index], propertyId, inversePropertyId, fullLists, linkCache).keys.includes(key)
+          );
+        });
+      const newEdges: TimelineDependencyEdge[] = [];
+      const seen = new Set<string>();
+      for (const row of added) {
+        const links = cachedRowLinks(row, propertyId, inversePropertyId, fullLists, linkCache);
+        links.keys.forEach((key, i) => {
+          if (seen.has(key) || listedBefore(links.edges[i], key)) return;
+          seen.add(key);
+          newEdges.push(links.edges[i]);
+        });
+      }
+      if (newEdges.length > 0) edges = prev.edges.concat(newEdges);
+      titles = collectDependencyTitles(rows, propertyId, inversePropertyId, fullLists);
+    } else if (linksChanged) {
+      const collected = collectDependencyEdges(rows, propertyId, inversePropertyId, fullLists, linkCache);
+      edges = prev && sameEdges(collected, prev.edges) ? prev.edges : collected;
+      titles = collectDependencyTitles(rows, propertyId, inversePropertyId, fullLists);
+    }
+    const ranges: TimelineRangeLookup = {
+      get: (id) => {
+        const index = indexById.get(id);
+        return index === undefined ? undefined : rangeOf(rows[index]);
+      },
+    };
+    last = { rows, fullLists, indexById, dated, ranges, edges, titles };
+    return last;
+  };
 }
 
 export function rowsWithMoreLinks(rows: IBaseRow[], propertyId: string): string[] {
@@ -118,58 +299,84 @@ export function rowsWithMoreLinks(rows: IBaseRow[], propertyId: string): string[
 }
 
 export function findLoopEdges(edges: readonly TimelineDependencyEdge[]): Set<string> {
-  const waitingOf = new Map<string, string[]>();
-  for (const { blockerId, waitingId } of edges) {
-    const list = waitingOf.get(blockerId);
-    if (list) list.push(waitingId);
-    else waitingOf.set(blockerId, [waitingId]);
-  }
+  // tasks get numbers so the search below runs on typed arrays instead of maps
+  const numbers = new Map<string, number>();
+  const numberOf = (id: string) => {
+    let n = numbers.get(id);
+    if (n === undefined) {
+      n = numbers.size;
+      numbers.set(id, n);
+    }
+    return n;
+  };
+  const from = new Int32Array(edges.length);
+  const to = new Int32Array(edges.length);
+  edges.forEach(({ blockerId, waitingId }, i) => {
+    from[i] = numberOf(blockerId);
+    to[i] = numberOf(waitingId);
+  });
+  const count = numbers.size;
+  // the tasks waiting on task n sit in waiting[first[n]] up to waiting[first[n + 1] - 1]
+  const first = new Int32Array(count + 1);
+  for (let i = 0; i < edges.length; i += 1) first[from[i] + 1] += 1;
+  for (let n = 0; n < count; n += 1) first[n + 1] += first[n];
+  const waiting = new Int32Array(edges.length);
+  const filled = first.slice(0, count);
+  for (let i = 0; i < edges.length; i += 1) waiting[filled[from[i]]++] = to[i];
 
   // Tarjan's strongly connected components, iterative so a long chain can't overflow the stack
-  const order = new Map<string, number>();
-  const low = new Map<string, number>();
-  const component = new Map<string, number>();
-  const unassigned: string[] = [];
+  const order = new Int32Array(count).fill(-1);
+  const low = new Int32Array(count);
+  const component = new Int32Array(count).fill(-1);
+  const next = new Int32Array(count);
+  const unassigned = new Int32Array(count);
+  const path = new Int32Array(count);
+  let unassignedSize = 0;
+  let visited = 0;
   let components = 0;
+  const visit = (n: number) => {
+    order[n] = visited;
+    low[n] = visited;
+    visited += 1;
+    next[n] = first[n];
+    unassigned[unassignedSize] = n;
+    unassignedSize += 1;
+  };
 
-  for (const root of waitingOf.keys()) {
-    if (order.has(root)) continue;
-    const path: { id: string; next: number }[] = [];
-    const visit = (id: string) => {
-      const position = order.size;
-      order.set(id, position);
-      low.set(id, position);
-      unassigned.push(id);
-      path.push({ id, next: 0 });
-    };
+  for (let root = 0; root < count; root += 1) {
+    if (order[root] !== -1) continue;
     visit(root);
-    while (path.length > 0) {
-      const frame = path[path.length - 1];
-      const targets = waitingOf.get(frame.id) ?? [];
-      if (frame.next < targets.length) {
-        const target = targets[frame.next];
-        frame.next += 1;
-        if (!order.has(target)) visit(target);
-        else if (!component.has(target)) low.set(frame.id, Math.min(low.get(frame.id)!, order.get(target)!));
+    path[0] = root;
+    let pathSize = 1;
+    while (pathSize > 0) {
+      const n = path[pathSize - 1];
+      if (next[n] < first[n + 1]) {
+        const target = waiting[next[n]];
+        next[n] += 1;
+        if (order[target] === -1) {
+          visit(target);
+          path[pathSize] = target;
+          pathSize += 1;
+        } else if (component[target] === -1) low[n] = Math.min(low[n], order[target]);
         continue;
       }
-      path.pop();
-      const parent = path[path.length - 1];
-      if (parent) low.set(parent.id, Math.min(low.get(parent.id)!, low.get(frame.id)!));
-      if (low.get(frame.id) !== order.get(frame.id)) continue;
-      let member: string;
+      pathSize -= 1;
+      if (pathSize > 0) low[path[pathSize - 1]] = Math.min(low[path[pathSize - 1]], low[n]);
+      if (low[n] !== order[n]) continue;
+      let member: number;
       do {
-        member = unassigned.pop()!;
-        component.set(member, components);
-      } while (member !== frame.id);
+        unassignedSize -= 1;
+        member = unassigned[unassignedSize];
+        component[member] = components;
+      } while (member !== n);
       components += 1;
     }
   }
 
   const loopEdges = new Set<string>();
-  for (const { blockerId, waitingId } of edges) {
-    if (component.get(blockerId) === component.get(waitingId)) loopEdges.add(edgeKey(blockerId, waitingId));
-  }
+  edges.forEach(({ blockerId, waitingId }, i) => {
+    if (component[from[i]] === component[to[i]]) loopEdges.add(edgeKey(blockerId, waitingId));
+  });
   return loopEdges;
 }
 
@@ -220,7 +427,7 @@ export function stubShape(
 export function indexDependencyEdges(
   edges: readonly TimelineDependencyEdge[],
   indexById: ReadonlyMap<string, number>,
-  ranges: ReadonlyMap<string, TimelineRange | null>,
+  dated: readonly boolean[],
 ): TimelineDependencyIndex {
   const rowIds: string[] = [];
   indexById.forEach((index, id) => {
@@ -228,33 +435,33 @@ export function indexDependencyEdges(
   });
   const waitingLinks: TimelineDependencyEdge[][] = [];
   const blockingLinks: TimelineDependencyEdge[][] = [];
-  const spanOf = new Map<string, DependencySpan>();
+  const spans: DependencySpan[] = [];
   for (const edge of edges) {
     const blockerIndex = indexById.get(edge.blockerId);
     const waitingIndex = indexById.get(edge.waitingId);
     if (waitingIndex !== undefined) (waitingLinks[waitingIndex] ??= []).push(edge);
     if (blockerIndex !== undefined) (blockingLinks[blockerIndex] ??= []).push(edge);
     if (blockerIndex === undefined || waitingIndex === undefined) continue;
-    if (!ranges.get(edge.blockerId) || !ranges.get(edge.waitingId)) continue;
-    const span = spanOf.get(edge.blockerId);
+    if (!dated[blockerIndex] || !dated[waitingIndex]) continue;
+    const span = spans[blockerIndex];
     if (span) {
       span.top = Math.min(span.top, waitingIndex);
       span.bottom = Math.max(span.bottom, waitingIndex);
     } else {
-      spanOf.set(edge.blockerId, {
+      spans[blockerIndex] = {
         blockerId: edge.blockerId,
         index: blockerIndex,
         top: Math.min(blockerIndex, waitingIndex),
         bottom: Math.max(blockerIndex, waitingIndex),
-      });
+      };
     }
   }
   // blockers grouped by how many rows their links reach (log2), so a window only checks far-reaching ones
   const spanBuckets: DependencySpan[][] = [];
-  for (const span of spanOf.values()) {
+  spans.forEach((span) => {
     const length = span.bottom - span.top;
     if (length > 1) (spanBuckets[31 - Math.clz32(length)] ??= []).push(span);
-  }
+  });
   return { indexById, rowIds, waitingLinks, blockingLinks, spanBuckets };
 }
 

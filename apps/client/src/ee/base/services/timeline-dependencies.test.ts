@@ -5,6 +5,7 @@ import { TIMELINE_ROW_HEIGHT } from "@/ee/base/components/timeline/timeline.cons
 import {
   arrowPath,
   collectDependencyEdges,
+  createDependencyRowsReader,
   findLoopEdges,
   indexDependencyEdges,
   layoutDependencies,
@@ -63,9 +64,14 @@ class WatchedMap<K, V> extends Map<K, V> {
 
 function placedMaps(placed: Placed) {
   const entries = Object.entries(placed);
+  const dated: boolean[] = [];
+  entries.forEach(([, [index, dates]]) => {
+    dated[index] = dates !== null;
+  });
   return {
     indexById: new WatchedMap(entries.map(([id, [index]]) => [id, index])),
     ranges: new WatchedMap(entries.map(([id, [, dates]]) => [id, dates])),
+    dated,
   };
 }
 
@@ -76,9 +82,9 @@ function layout(
   loopEdges: ReadonlySet<string> = new Set(),
   preview: { rowId: string; range: TimelineRange } | null = null,
 ) {
-  const { indexById, ranges } = placedMaps(placed);
+  const { indexById, ranges, dated } = placedMaps(placed);
   return layoutDependencies({
-    index: indexDependencyEdges(edges, indexById, ranges),
+    index: indexDependencyEdges(edges, indexById, dated),
     ranges,
     preview,
     titles: new Map(["A", "B", "C", "W", "X", "Y"].map((id) => [id, `Task ${id}`])),
@@ -101,7 +107,7 @@ describe("collectDependencyEdges", () => {
 
   it("uses a row's full list in place of its preview", () => {
     const rows = [row("A", { blockedBy: preview(["B"], 3) }), row("D", { blockedBy: preview(["A"]) })];
-    const fullLists = new Map([["A", ["B", "C", "E"]]]);
+    const fullLists = new Map([["A", preview(["B", "C", "E"]).rows]]);
     expect(collectDependencyEdges(rows, "blockedBy", null, fullLists)).toEqual([
       edge("B", "A"),
       edge("C", "A"),
@@ -134,6 +140,42 @@ describe("findLoopEdges", () => {
   it("marks only the loop when a chain leaves it", () => {
     const edges = [edge("A", "B"), edge("B", "A"), edge("B", "C"), edge("C", "D"), edge("D", "D")];
     expect(findLoopEdges(edges)).toEqual(new Set(["A:B", "B:A", "D:D"]));
+  });
+
+  it("marks exactly the links whose waiting task can reach their blocker", () => {
+    let seed = 5;
+    const random = () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 2 ** 32;
+    for (let graph = 0; graph < 40; graph += 1) {
+      const tasks = 3 + Math.floor(random() * 12);
+      const edges = Array.from({ length: Math.floor(random() * tasks * 2) }, () =>
+        edge(`T${Math.floor(random() * tasks)}`, `T${Math.floor(random() * tasks)}`),
+      );
+      const reaches = (from: string, target: string) => {
+        const seen = new Set([from]);
+        const stack = [from];
+        while (stack.length > 0) {
+          const id = stack.pop()!;
+          if (id === target) return true;
+          for (const next of edges) {
+            if (next.blockerId === id && !seen.has(next.waitingId)) {
+              seen.add(next.waitingId);
+              stack.push(next.waitingId);
+            }
+          }
+        }
+        return false;
+      };
+      const expected = new Set(
+        edges.filter(({ blockerId, waitingId }) => reaches(waitingId, blockerId)).map((e) => `${e.blockerId}:${e.waitingId}`),
+      );
+      expect(findLoopEdges(edges)).toEqual(expected);
+    }
+  });
+
+  it("handles a chain of 50,000 tasks without running out of stack", () => {
+    const edges = Array.from({ length: 50_000 }, (_, i) => edge(`T${i}`, `T${i + 1}`));
+    expect(findLoopEdges(edges).size).toBe(0);
+    expect(findLoopEdges([...edges, edge("T50000", "T0")]).size).toBe(50_001);
   });
 });
 
@@ -266,8 +308,8 @@ describe("layoutDependencies", () => {
 
   it("applies the dragged row's preview without copying or changing the saved ranges", () => {
     const placed: Placed = { A: [0, range(0, 5)], B: [2, range(9, 11)] };
-    const { indexById, ranges } = placedMaps(placed);
-    const index = indexDependencyEdges([edge("A", "B")], indexById, ranges);
+    const { indexById, ranges, dated } = placedMaps(placed);
+    const index = indexDependencyEdges([edge("A", "B")], indexById, dated);
     ranges.scans = 0;
 
     const result = layoutDependencies({
@@ -294,8 +336,8 @@ describe("layoutDependencies", () => {
       if (i > 0) edges.push(edge(`R${i - 1}`, `R${i}`));
     }
     edges.push(edge("R0", "R19999"));
-    const { indexById, ranges } = placedMaps(placed);
-    const index = indexDependencyEdges(edges, indexById, ranges);
+    const { indexById, ranges, dated } = placedMaps(placed);
+    const index = indexDependencyEdges(edges, indexById, dated);
     for (const map of [indexById, ranges]) {
       map.gets = 0;
       map.scans = 0;
@@ -314,5 +356,158 @@ describe("layoutDependencies", () => {
     expect(result.trunks.map((trunk) => trunk.key).sort()).toEqual(["R0", "R10020"]);
     expect(indexById.gets + ranges.gets).toBeLessThan(150);
     expect(indexById.scans + ranges.scans).toBe(0);
+  });
+});
+
+describe("createDependencyRowsReader", () => {
+  const options = {
+    propertyId: "blockedBy",
+    inversePropertyId: "blocking",
+    readRange: (r: IBaseRow) => {
+      const day = r.cells.day;
+      return typeof day === "number" ? range(day, day + 1) : null;
+    },
+  };
+  type TimelineFullListsForTest = Map<string, { id: string; title: string }[]>;
+  const NO_FULL_LISTS: TimelineFullListsForTest = new Map();
+  const task = (id: string, day: number | null, blockers: string[], waiting: string[]) =>
+    ({ id, cells: { day }, relations: { blockedBy: preview(blockers), blocking: preview(waiting) } }) as unknown as IBaseRow;
+  const withDay = (r: IBaseRow, day: number | null) => ({ ...r, cells: { ...r.cells, day } }) as IBaseRow;
+
+  it("returns the parts a date patch leaves alone as the same objects", () => {
+    const read = createDependencyRowsReader(options);
+    const rows = [task("A", 0, [], ["B"]), task("B", 2, ["A"], ["C"]), task("C", 4, ["B"], [])];
+    const first = read(rows, NO_FULL_LISTS);
+
+    const patched = [rows[0], withDay(rows[1], 3), rows[2]];
+    const second = read(patched, NO_FULL_LISTS);
+    expect(second.edges).toBe(first.edges);
+    expect(second.titles).toBe(first.titles);
+    expect(second.indexById).toBe(first.indexById);
+    expect(second.dated).toBe(first.dated);
+    expect(second.ranges.get("B")).toEqual(range(3, 4));
+
+    const undated = [rows[0], withDay(rows[1], null), rows[2]];
+    const third = read(undated, NO_FULL_LISTS);
+    expect(third.dated).toEqual([true, false, true]);
+    expect(third.edges).toBe(first.edges);
+
+    const renamed = [
+      ...undated.slice(0, 2),
+      { ...rows[2], relations: { ...rows[2].relations, blockedBy: { count: 1, rows: [{ id: "B", title: "Build" }] } } } as IBaseRow,
+    ];
+    const fourth = read(renamed, NO_FULL_LISTS);
+    expect(fourth.edges).toBe(first.edges);
+    expect(fourth.titles.get("B")).toBe("Build");
+
+    const loaded = [...renamed, task("D", 6, ["C"], [])];
+    const fifth = read(loaded, NO_FULL_LISTS);
+    expect(fifth.indexById).not.toBe(first.indexById);
+    expect(fifth.edges).toContainEqual(edge("C", "D"));
+  });
+
+  it("reads the same as a fresh reader across patches, page loads, link edits, reorders and full lists", () => {
+    let seed = 11;
+    const random = () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 2 ** 32;
+    const pick = (count: number) => Math.floor(random() * count);
+    const TASKS = 90;
+    const CAP = 3;
+    // one set of links, shown from both sides like the server's previews, each side capped
+    const links = new Set<string>();
+    for (let i = 0; i < 160; i += 1) links.add(`T${pick(TASKS)}:T${pick(TASKS)}`);
+    const linked = (id: string, side: 0 | 1) =>
+      [...links].map((key) => key.split(":")).filter((pair) => pair[1 - side] === id).map((pair) => pair[side]);
+    const toPreview = (ids: string[]): RelationPreview => ({
+      count: ids.length,
+      rows: ids.slice(0, CAP).map((other) => ({ id: other, title: `Task ${other}` })),
+    });
+    const days = new Map<string, number | null>();
+    const build = (id: string) =>
+      ({
+        id,
+        cells: { day: days.has(id) ? days.get(id) : pick(40) },
+        relations: { blockedBy: toPreview(linked(id, 0)), blocking: toPreview(linked(id, 1)) },
+      }) as unknown as IBaseRow;
+    const universe = Array.from({ length: TASKS }, (_, i) => `T${i}`);
+    let loaded = 30;
+    let rows = universe.slice(0, loaded).map(build);
+    let fullLists: TimelineFullListsForTest = NO_FULL_LISTS;
+    const read = createDependencyRowsReader(options);
+    const rebuildBoth = (key: string) => {
+      const [blockerId, waitingId] = key.split(":");
+      rows = rows.map((r) => (r.id === blockerId || r.id === waitingId ? build(r.id) : r));
+    };
+
+    for (let step = 0; step < 400; step += 1) {
+      const at = pick(rows.length);
+      switch (pick(9)) {
+        case 0: {
+          const next = rows.slice();
+          days.set(next[at].id, random() < 0.2 ? null : pick(40));
+          next[at] = withDay(next[at], days.get(next[at].id)!);
+          rows = next;
+          break;
+        }
+        case 1: {
+          const count = Math.min(1 + pick(6), TASKS - loaded);
+          rows = [...rows, ...universe.slice(loaded, loaded + count).map(build)];
+          loaded += count;
+          break;
+        }
+        case 2: {
+          const key = `T${pick(TASKS)}:T${pick(TASKS)}`;
+          links.add(key);
+          rebuildBoth(key);
+          break;
+        }
+        case 3: {
+          const key = [...links][pick(links.size)];
+          if (key) {
+            links.delete(key);
+            rebuildBoth(key);
+          }
+          break;
+        }
+        case 4: {
+          const next = rows.slice();
+          next.splice(at, 4, ...next.slice(at, at + 4).reverse());
+          rows = next;
+          break;
+        }
+        case 5: {
+          rows = rows.filter((_, i) => i < at || i > at + pick(3));
+          break;
+        }
+        case 6: {
+          // a refresh after someone adds a row in the middle grows the list without keeping its front
+          if (loaded < TASKS) {
+            const next = rows.slice();
+            next.splice(at, 0, build(universe[loaded]));
+            if (random() < 0.5) next[0] = withDay(next[0], pick(40));
+            rows = next;
+            loaded += 1;
+          }
+          break;
+        }
+        case 7: {
+          const crowded = rows.find((r) => (r.relations?.blockedBy?.count ?? 0) > CAP);
+          fullLists = new Map(
+            crowded && random() < 0.7
+              ? [[crowded.id, linked(crowded.id, 0).map((other) => ({ id: other, title: `Task ${other}` }))]]
+              : [],
+          );
+          break;
+        }
+        default:
+          rows = rows.slice();
+      }
+      const got = read(rows, fullLists);
+      const want = createDependencyRowsReader(options)(rows, fullLists);
+      expect(got.edges).toEqual(want.edges);
+      expect([...got.titles].sort()).toEqual([...want.titles].sort());
+      expect([...got.indexById]).toEqual([...want.indexById]);
+      expect(got.dated).toEqual(want.dated);
+      for (const id of universe) expect(got.ranges.get(id)).toEqual(want.ranges.get(id));
+    }
   });
 });

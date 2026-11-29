@@ -13,7 +13,7 @@ import {
   type TimelineRange,
 } from "@/ee/base/services/timeline-adapter";
 import {
-  collectDependencyEdges,
+  createDependencyRowsReader,
   findLoopEdges,
   indexDependencyEdges,
   layoutDependencies,
@@ -76,41 +76,36 @@ export function useTimelineDependencies({
     [overflowRowIds, pageId, propertyId],
   );
   const fullLists = useQueries({ queries: fullListQueries, combine: loadedFullLists });
+  const fullListsById = useMemo(
+    () => new Map(fullLists.map((list) => [list.rowId, list.rows])),
+    [fullLists],
+  );
 
-  const edges = useMemo(() => {
-    const blockerIds = new Map(fullLists.map((list) => [list.rowId, list.rows.map((linked) => linked.id)]));
-    return collectDependencyEdges(linkedRows, propertyId, inversePropertyId, blockerIds);
-  }, [linkedRows, propertyId, inversePropertyId, fullLists]);
+  // a fresh reader per property and date source, so every row is read again when either changes
+  const readDependencyRows = useMemo(
+    () =>
+      createDependencyRowsReader({
+        propertyId,
+        inversePropertyId,
+        readRange: (row) => readTimelineRange(row, source, timeZone),
+      }),
+    [propertyId, inversePropertyId, source, timeZone],
+  );
+  const { indexById, dated, ranges, edges, titles } = useMemo(
+    () => readDependencyRows(linkedRows, fullListsById),
+    [readDependencyRows, linkedRows, fullListsById],
+  );
   const loopEdges = useMemo(() => findLoopEdges(edges), [edges]);
-  const titles = useMemo(() => {
-    const byId = new Map<string, string>();
-    const note = (linked: RelationPreviewRow[] = []) =>
-      linked.forEach(({ id, title }) => byId.set(id, title));
-    for (const row of linkedRows) {
-      note(row.relations?.[propertyId]?.rows);
-      if (inversePropertyId) note(row.relations?.[inversePropertyId]?.rows);
-    }
-    fullLists.forEach((list) => note(list.rows));
-    return byId;
-  }, [linkedRows, propertyId, inversePropertyId, fullLists]);
-  const indexById = useMemo(
-    () => new Map(linkedRows.map((row, position) => [row.id, position])),
-    [linkedRows],
-  );
-  const savedRanges = useMemo(
-    () => new Map(linkedRows.map((row) => [row.id, readTimelineRange(row, source, timeZone)])),
-    [linkedRows, source, timeZone],
-  );
   const linkIndex = useMemo(
-    () => indexDependencyEdges(edges, indexById, savedRanges),
-    [edges, indexById, savedRanges],
+    () => indexDependencyEdges(edges, indexById, dated),
+    [edges, indexById, dated],
   );
 
   return useMemo(() => {
     if (!property) return null;
     const layout = layoutDependencies({
       index: linkIndex,
-      ranges: savedRanges,
+      ranges,
       preview,
       titles,
       firstIndex,
@@ -121,5 +116,5 @@ export function useTimelineDependencies({
     // late arrows come last so a clash paints, and takes the pointer, over a shared line
     const arrows = [...layout.arrows.filter((arrow) => !arrow.late), ...layout.arrows.filter((arrow) => arrow.late)];
     return { ...layout, arrows };
-  }, [property, linkIndex, savedRanges, preview, titles, firstIndex, lastIndex, dayToX, loopEdges]);
+  }, [property, linkIndex, ranges, preview, titles, firstIndex, lastIndex, dayToX, loopEdges]);
 }
