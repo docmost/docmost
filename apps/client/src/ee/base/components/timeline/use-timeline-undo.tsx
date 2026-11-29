@@ -63,7 +63,7 @@ export function useTimelineUndo({ pageId, viewId }: UseTimelineUndoArgs) {
             <Text size="sm">
               {t("Moved {{title}} and {{count}} waiting tasks", { title, count: result.moved })}
             </Text>
-            <Button size="compact-sm" variant="light" onClick={handleUndo}>
+            <Button size="compact-sm" variant="light" style={{ flexShrink: 0 }} onClick={handleUndo}>
               {t("Undo")}
             </Button>
           </Group>
