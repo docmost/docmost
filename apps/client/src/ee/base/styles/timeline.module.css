@@ -23,6 +23,8 @@
 }
 
 .axisRow {
+  --timeline-band-height: 24px;
+
   position: sticky;
   top: 0;
   z-index: 3;
@@ -41,7 +43,7 @@
 .bands {
   position: absolute;
   inset: 0 0 auto;
-  height: 24px;
+  height: var(--timeline-band-height);
 }
 
 .band {
@@ -67,6 +69,10 @@
 
 .bandLabel::first-letter {
   text-transform: uppercase;
+}
+
+.canvas[data-table-hidden] .bandLabel[data-clipped] {
+  visibility: hidden;
 }
 
 .ticks {
@@ -159,7 +165,7 @@
   align-items: center;
   justify-content: flex-end;
   gap: 2px;
-  height: 24px;
+  height: var(--timeline-band-height);
   padding: 2px 4px 0;
 }
 
@@ -207,8 +213,14 @@
 
 .showTableButton {
   position: absolute;
-  top: 2px;
-  left: 6px;
+  top: 0;
+  left: 0;
+  display: flex;
+  align-items: flex-start;
+  width: var(--timeline-label-inset);
+  height: var(--timeline-band-height);
+  padding: 2px 0 0 6px;
+  background-color: var(--mantine-color-body);
 }
 
 .tableResizer {

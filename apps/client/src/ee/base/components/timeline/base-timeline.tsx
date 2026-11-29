@@ -530,6 +530,7 @@ function TimelineView({
                 originDay={originDay}
                 trackWidth={trackWidth}
                 viewportDays={trackViewportWidth / pxPerDay}
+                tableHidden={!showTable}
                 subscribeVisible={subscribeVisible}
                 getVisibleDays={getVisibleDays}
                 locale={locale}

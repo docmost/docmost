@@ -1,4 +1,4 @@
-import { memo, useMemo, useSyncExternalStore } from "react";
+import { memo, useEffect, useMemo, useRef, useSyncExternalStore } from "react";
 import clsx from "clsx";
 import {
   buildBands,
@@ -19,6 +19,7 @@ type TimelineAxisProps = {
   originDay: number;
   trackWidth: number;
   viewportDays: number;
+  tableHidden: boolean;
   subscribeVisible: (listener: () => void) => () => void;
   getVisibleDays: () => TimelineVisibleDays;
   locale: string;
@@ -34,6 +35,7 @@ export const TimelineAxis = memo(function TimelineAxis({
   originDay,
   trackWidth,
   viewportDays,
+  tableHidden,
   subscribeVisible,
   getVisibleDays,
   locale,
@@ -59,11 +61,35 @@ export const TimelineAxis = memo(function TimelineAxis({
     () => buildTicks(scale, fromDay, toDay, { weekStart, todayDay, locale, hour12 }),
     [scale, fromDay, toDay, weekStart, todayDay, locale, hour12],
   );
-  const centred = scale.tick === "day";
+  const bandsRef = useRef<HTMLDivElement>(null);
 
+  useEffect(() => {
+    const strip = bandsRef.current;
+    if (!strip || !tableHidden || typeof IntersectionObserver === "undefined") return;
+    const labels = strip.querySelectorAll<HTMLElement>(`.${classes.bandLabel}`);
+    if (!labels.length) return;
+
+    // Drop the outgoing heading when it no longer fits beside the table button.
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const { target, boundingClientRect, rootBounds } of entries) {
+          target.toggleAttribute("data-clipped", !!rootBounds && boundingClientRect.left < rootBounds.left);
+        }
+      },
+      {
+        root: strip.closest("[data-timeline-scroller]"),
+        rootMargin: `0px 0px 0px -${getComputedStyle(labels[0]).left}`,
+        threshold: 1,
+      },
+    );
+    labels.forEach((label) => observer.observe(label));
+    return () => observer.disconnect();
+  }, [bands, tableHidden]);
+
+  const centred = scale.tick === "day";
   return (
     <div className={classes.axisTrack} style={{ width: trackWidth }} aria-hidden>
-      <div className={classes.bands}>
+      <div className={classes.bands} ref={bandsRef}>
         {bands.map((band) => {
           const start = Math.max(band.start, fromDay);
           return (
