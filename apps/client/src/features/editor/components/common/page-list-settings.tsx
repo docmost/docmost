@@ -42,8 +42,8 @@ export function PageListSettingsModal({
 }: {
   title: string;
   description: string;
-  primaryFilter: ReactNode;
-  filters: ReactNode;
+  primaryFilter?: ReactNode;
+  filters?: ReactNode;
   display: ReactNode;
   canSave: boolean;
   onSave: () => void;
@@ -72,35 +72,41 @@ export function PageListSettingsModal({
         <Text size="sm" c="dimmed" mb="lg">
           {description}
         </Text>
-        <Stack gap="md">{primaryFilter}</Stack>
-        <UnstyledButton
-          type="button"
-          className={classes.moreOptions}
-          aria-expanded={optionsOpen}
-          aria-controls={id}
-          onClick={() => setOptionsOpen((open) => !open)}
-        >
-          <IconChevronRight size={16} aria-hidden />
-          {t("More options")}
-        </UnstyledButton>
-        <div id={id} hidden={!optionsOpen}>
-          {optionsOpen && (
-            <Stack gap="md" mt="md">
-              {filters}
-              <Divider />
-              <Stack
-                component="section"
-                gap="md"
-                aria-labelledby={id + "-display"}
-              >
-                <h3 id={id + "-display"} className={classes.sectionTitle}>
-                  {t("Display")}
-                </h3>
-                {display}
-              </Stack>
-            </Stack>
-          )}
-        </div>
+        {primaryFilter && <Stack gap="md">{primaryFilter}</Stack>}
+        {filters ? (
+          <>
+            <UnstyledButton
+              type="button"
+              className={classes.moreOptions}
+              aria-expanded={optionsOpen}
+              aria-controls={id}
+              onClick={() => setOptionsOpen((open) => !open)}
+            >
+              <IconChevronRight size={16} aria-hidden />
+              {t("More options")}
+            </UnstyledButton>
+            <div id={id} hidden={!optionsOpen}>
+              {optionsOpen && (
+                <Stack gap="md" mt="md">
+                  {filters}
+                  <Divider />
+                  <Stack
+                    component="section"
+                    gap="md"
+                    aria-labelledby={id + "-display"}
+                  >
+                    <h3 id={id + "-display"} className={classes.sectionTitle}>
+                      {t("Display")}
+                    </h3>
+                    {display}
+                  </Stack>
+                </Stack>
+              )}
+            </div>
+          </>
+        ) : (
+          <Stack gap="md">{display}</Stack>
+        )}
         <Group justify="flex-end" gap="xs" className={classes.actions}>
           <Button type="button" variant="default" onClick={onClose}>
             {t("Cancel")}
