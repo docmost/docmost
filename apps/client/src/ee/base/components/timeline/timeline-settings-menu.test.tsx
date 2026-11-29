@@ -45,6 +45,15 @@ const finish = property("finish", "Finish", "date");
 const owner = property("owner", "Owner", "text");
 const review = property("review", "Review", "date");
 const everyProperty = [title, due, created, finish, owner, review];
+const selfRelation = (id: string, name: string) =>
+  ({
+    ...property(id, name, "relation"),
+    typeOptions: { targetBaseId: "base-1" },
+  }) as unknown as IBaseProperty;
+const otherRelation = {
+  ...property("elsewhere", "Elsewhere", "relation"),
+  typeOptions: { targetBaseId: "base-2" },
+} as unknown as IBaseProperty;
 
 function openSettings(timeline: Record<string, unknown> = {}, properties = everyProperty) {
   const base = { id: "base-1", properties, views: [] } as unknown as IBase;
@@ -191,5 +200,85 @@ describe("TimelineSettingsMenu", () => {
     await waitFor(() => expect(updateTimelineConfig).toHaveBeenCalledWith({ datePropertyId: "new" }));
     expect(updateTimelineConfig).toHaveBeenCalledTimes(1);
     expect(createProperty).toHaveBeenCalledWith({ pageId: "base-1", name: "Date", type: "date" });
+  });
+
+  describe("dependencies", () => {
+    it("creates a Blocked by relation when there is none and saves it", async () => {
+      vi.mocked(createProperty).mockResolvedValue(selfRelation("blocked", "Blocked by"));
+      openSettings({}, [...everyProperty, otherRelation]);
+      expect(toggle("Dependencies").checked).toBe(false);
+      expect(screen.queryByRole("combobox", { name: "Waiting on" })).toBeNull();
+
+      fireEvent.click(toggle("Dependencies"));
+      await waitFor(() =>
+        expect(updateTimelineConfig).toHaveBeenCalledWith({ dependencyPropertyId: "blocked" }),
+      );
+      expect(createProperty).toHaveBeenCalledWith({
+        pageId: "base-1",
+        name: "Blocked by",
+        type: "relation",
+        typeOptions: {
+          targetBaseId: "base-1",
+          twoWay: true,
+          inverseName: "Blocking",
+          allowMultiple: true,
+        },
+      });
+    });
+
+    it("uses an existing self-relation without creating one", () => {
+      openSettings({}, [...everyProperty, otherRelation, selfRelation("deps", "Deps")]);
+      fireEvent.click(toggle("Dependencies"));
+      expect(updateTimelineConfig).toHaveBeenCalledWith({ dependencyPropertyId: "deps" });
+      expect(createProperty).not.toHaveBeenCalled();
+    });
+
+    it("lists only self-relations in Waiting on and saves the choice", () => {
+      openSettings({ dependencyPropertyId: "deps" }, [
+        ...everyProperty,
+        otherRelation,
+        selfRelation("deps", "Deps"),
+        selfRelation("more", "More"),
+      ]);
+      expect(toggle("Dependencies").checked).toBe(true);
+      fireEvent.click(screen.getByRole("combobox", { name: "Waiting on" }));
+      expect(options()).toEqual(["Deps", "More"]);
+      fireEvent.click(screen.getByRole("option", { name: "More" }));
+      expect(updateTimelineConfig).toHaveBeenCalledWith({ dependencyPropertyId: "more" });
+    });
+
+    it("saves how waiting tasks move", () => {
+      openSettings({ dependencyPropertyId: "deps" }, [...everyProperty, selfRelation("deps", "Deps")]);
+      fireEvent.click(screen.getByRole("combobox", { name: "When a task moves" }));
+      expect(options()).toEqual([
+        "Move waiting tasks only if they'd overlap",
+        "Move waiting tasks by the same amount",
+        "Don't move waiting tasks",
+      ]);
+      fireEvent.click(screen.getByRole("option", { name: "Move waiting tasks by the same amount" }));
+      expect(updateTimelineConfig).toHaveBeenCalledWith({ dependencyShift: "keepGap" });
+    });
+
+    it("clears both keys when turned off", () => {
+      openSettings({ dependencyPropertyId: "deps", dependencyShift: "keepGap" }, [
+        ...everyProperty,
+        selfRelation("deps", "Deps"),
+      ]);
+      fireEvent.click(toggle("Dependencies"));
+      expect(updateTimelineConfig).toHaveBeenCalledWith({
+        dependencyPropertyId: null,
+        dependencyShift: null,
+      });
+    });
+
+    it("disables the move setting for a created-time timeline", () => {
+      openSettings({ datePropertyId: "created", dependencyPropertyId: "deps" }, [
+        ...everyProperty,
+        selfRelation("deps", "Deps"),
+      ]);
+      expect(
+        (screen.getByRole("combobox", { name: "When a task moves" }) as HTMLInputElement).disabled,
+      ).toBe(true);
+    });
   });
 });
