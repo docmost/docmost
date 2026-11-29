@@ -13,6 +13,8 @@ import {
 import {
   createRow,
   updateRow,
+  rescheduleRow,
+  undoReschedule,
   deleteRow,
   deleteRows,
   getRowInfo,
@@ -25,6 +27,10 @@ import {
   IBaseRow,
   CreateRowInput,
   UpdateRowInput,
+  RescheduleRowInput,
+  RescheduleRowResult,
+  UndoRescheduleInput,
+  UndoRescheduleResult,
   DeleteRowInput,
   DeleteRowsInput,
   ReorderRowInput,
@@ -46,6 +52,7 @@ import { rowsDateKey } from "@/ee/base/queries/rows-date-key";
 import { scheduleRowsRefresh } from "@/ee/base/queries/rows-refresh";
 import { notifyRowsZone } from "@/ee/base/queries/rows-zone-notice";
 import { editingCellAtomFamily } from "@/ee/base/atoms/base-atoms";
+import { currentUserAtom } from "@/features/user/atoms/current-user-atom";
 import {
   BASE_ROW_MUTATION_KEY,
   beginRowUpdate,
@@ -389,6 +396,153 @@ export function useBaseRowQuery(
   });
 }
 
+type RowEditTarget = Pick<UpdateRowInput, "pageId" | "rowId" | "cells" | "position">;
+
+// Applies a row edit to the caches before the reply and captures what rollback needs.
+async function applyOptimisticRowUpdate(
+  variables: RowEditTarget,
+): Promise<RowUpdateContext> {
+  const { seq, supersedes } = beginRowUpdate(variables.rowId);
+
+  await cancelLoadedBaseRows(variables.pageId);
+
+  const previousRows = queryClient
+    .getQueriesData<InfiniteData<IBaseRowsPage>>({
+      queryKey: ["base-rows", variables.pageId],
+    })
+    .flatMap(([key, data]): [QueryKey, IBaseRow][] => {
+      const row = findRowInInfinite(data, variables.rowId);
+      return row ? [[key, row]] : [];
+    });
+
+  queryClient.setQueriesData<InfiniteData<IBaseRowsPage>>(
+    { queryKey: ["base-rows", variables.pageId] },
+    (old) => {
+      if (!old) return old;
+      return {
+        ...old,
+        pages: old.pages.map((page) => ({
+          ...page,
+          items: page.items.map((row) =>
+            row.id === variables.rowId
+              ? {
+                  ...row,
+                  cells: { ...row.cells, ...variables.cells },
+                  ...(variables.position !== undefined && {
+                    position: variables.position,
+                  }),
+                }
+              : row,
+          ),
+        })),
+      };
+    },
+  );
+
+  queryClient.setQueryData<IBaseRow>(
+    ["base-row", variables.pageId, variables.rowId],
+    (old) =>
+      old ? { ...old, cells: { ...old.cells, ...variables.cells } } : old,
+  );
+
+  return { previousRows, seq, supersedes };
+}
+
+function rollbackRowUpdate(
+  error: Error,
+  variables: RowEditTarget,
+  context: RowUpdateContext | undefined,
+  fallbackMessage: string,
+) {
+  const chain = getRowUpdateChain(variables.rowId);
+  const isLatest = !chain || chain.seq === context?.seq;
+  if (isLatest) {
+    for (const [key, previous] of context?.previousRows ?? []) {
+      queryClient.setQueryData<InfiniteData<IBaseRowsPage>>(key, (old) =>
+        mapCachedRow(old, variables.rowId, (row) =>
+          revertRowUpdate(row, previous, variables as UpdateRowInput),
+        ),
+      );
+    }
+  }
+  if (chain && (!isLatest || context?.supersedes)) {
+    chain.reconcile = true;
+  }
+  if (!chain?.reconcile) {
+    queryClient.invalidateQueries({
+      queryKey: ["base-row", variables.pageId, variables.rowId],
+    });
+    invalidateCalendarRows(variables.pageId);
+  }
+  notifications.show({
+    message: getApiErrorMessage(error, fallbackMessage),
+    color: "red",
+  });
+}
+
+// Records the changed properties on the row's chain; false when a newer edit owns the chain.
+function noteRowUpdateChanges(
+  rowId: string,
+  propertyIds: Iterable<string>,
+  context: RowUpdateContext | undefined,
+): boolean {
+  const chain = getRowUpdateChain(rowId);
+  if (!chain) return true;
+  chain.changedPropertyIds ??= new Set();
+  for (const id of propertyIds) chain.changedPropertyIds.add(id);
+  return chain.seq === context?.seq;
+}
+
+function settleRowUpdate(
+  variables: Pick<RowEditTarget, "pageId" | "rowId">,
+  context: RowUpdateContext | undefined,
+) {
+  const chain = getRowUpdateChain(variables.rowId);
+  if (!chain || chain.seq !== context?.seq) return;
+  endRowUpdateChain(variables.rowId);
+  if (chain.reconcile) reconcileRow(variables.pageId, variables.rowId);
+  if (!chain.changedPropertyIds) return;
+  const { pageId } = variables;
+  const base = queryClient.getQueryData<IBase>(["bases", pageId]);
+  const changed = [...chain.changedPropertyIds];
+  const refreshCalendar = invalidateAffectedCalendarWindows(queryClient, pageId, changed, base);
+  const regrouped = base?.views?.some((view) =>
+    view.type === "kanban" && changed.includes(view.config?.groupByPropertyId),
+  );
+  if (regrouped) {
+    invalidateBaseRows(pageId);
+  } else if (rowsOrderDependsOn(pageId, changed, base)) {
+    scheduleRowsRefresh(pageId, "all");
+  } else if (refreshCalendar) {
+    scheduleRowsRefresh(pageId, "calendar");
+  }
+}
+
+export function patchRowsCells(
+  pageId: string,
+  rows: { id: string; cells: Record<string, unknown> }[],
+  stamp: { updatedAt: string; lastUpdatedById: string | null },
+): void {
+  const cellsById = new Map(rows.map((row) => [row.id, row.cells]));
+  const patch = (row: IBaseRow): IBaseRow => {
+    const cells = cellsById.get(row.id);
+    return cells ? { ...row, ...stamp, cells: { ...row.cells, ...cells } } : row;
+  };
+  queryClient.setQueriesData<InfiniteData<IBaseRowsPage>>(
+    { queryKey: ["base-rows", pageId] },
+    (old) =>
+      old && {
+        ...old,
+        pages: old.pages.map((page) => ({ ...page, items: page.items.map(patch) })),
+      },
+  );
+  for (const id of cellsById.keys()) {
+    queryClient.setQueryData<IBaseRow>(["base-row", pageId, id], (old) =>
+      old && patch(old),
+    );
+  }
+}
+
 export function useUpdateRowMutation() {
   const { t } = useTranslation();
   return useMutation<IBaseRow, Error, UpdateRowInput, RowUpdateContext>({
@@ -397,88 +551,12 @@ export function useUpdateRowMutation() {
       enqueueRowUpdate(data.rowId, () =>
         updateRow({ ...data, requestId: newRequestId() }),
       ),
-    onMutate: async (variables) => {
-      const { seq, supersedes } = beginRowUpdate(variables.rowId);
-
-      await cancelLoadedBaseRows(variables.pageId);
-
-      const previousRows = queryClient
-        .getQueriesData<InfiniteData<IBaseRowsPage>>({
-          queryKey: ["base-rows", variables.pageId],
-        })
-        .flatMap(([key, data]): [QueryKey, IBaseRow][] => {
-          const row = findRowInInfinite(data, variables.rowId);
-          return row ? [[key, row]] : [];
-        });
-
-      queryClient.setQueriesData<InfiniteData<IBaseRowsPage>>(
-        { queryKey: ["base-rows", variables.pageId] },
-        (old) => {
-          if (!old) return old;
-          return {
-            ...old,
-            pages: old.pages.map((page) => ({
-              ...page,
-              items: page.items.map((row) =>
-                row.id === variables.rowId
-                  ? {
-                      ...row,
-                      cells: { ...row.cells, ...variables.cells },
-                      ...(variables.position !== undefined && {
-                        position: variables.position,
-                      }),
-                    }
-                  : row,
-              ),
-            })),
-          };
-        },
-      );
-
-      queryClient.setQueryData<IBaseRow>(
-        ["base-row", variables.pageId, variables.rowId],
-        (old) =>
-          old
-            ? { ...old, cells: { ...old.cells, ...variables.cells } }
-            : old,
-      );
-
-      return { previousRows, seq, supersedes };
-    },
-    onError: (error, variables, context) => {
-      const chain = getRowUpdateChain(variables.rowId);
-      const isLatest = !chain || chain.seq === context?.seq;
-      if (isLatest) {
-        for (const [key, previous] of context?.previousRows ?? []) {
-          queryClient.setQueryData<InfiniteData<IBaseRowsPage>>(key, (old) =>
-            mapCachedRow(old, variables.rowId, (row) =>
-              revertRowUpdate(row, previous, variables),
-            ),
-          );
-        }
-      }
-      if (chain && (!isLatest || context?.supersedes)) {
-        chain.reconcile = true;
-      }
-      if (!chain?.reconcile) {
-        queryClient.invalidateQueries({
-          queryKey: ["base-row", variables.pageId, variables.rowId],
-        });
-        invalidateCalendarRows(variables.pageId);
-      }
-      notifications.show({
-        message: getApiErrorMessage(error, t("Failed to update row")),
-        color: "red",
-      });
-    },
+    onMutate: applyOptimisticRowUpdate,
+    onError: (error, variables, context) =>
+      rollbackRowUpdate(error, variables, context, t("Failed to update row")),
     onSuccess: (updatedRow, variables, context) => {
-      const chain = getRowUpdateChain(variables.rowId);
-      if (chain) {
-        chain.changedPropertyIds ??= new Set();
-        for (const id of Object.keys(variables.cells ?? {})) {
-          chain.changedPropertyIds.add(id);
-        }
-        if (chain.seq !== context?.seq) return;
+      if (!noteRowUpdateChanges(variables.rowId, Object.keys(variables.cells ?? {}), context)) {
+        return;
       }
 
       queryClient.setQueriesData<InfiniteData<IBaseRowsPage>>(
@@ -506,26 +584,73 @@ export function useUpdateRowMutation() {
             : old,
       );
     },
-    onSettled: (_data, _error, variables, context) => {
-      const chain = getRowUpdateChain(variables.rowId);
-      if (!chain || chain.seq !== context?.seq) return;
-      endRowUpdateChain(variables.rowId);
-      if (chain.reconcile) reconcileRow(variables.pageId, variables.rowId);
-      if (!chain.changedPropertyIds) return;
-      const { pageId } = variables;
-      const base = queryClient.getQueryData<IBase>(["bases", pageId]);
-      const changed = [...chain.changedPropertyIds];
-      const refreshCalendar = invalidateAffectedCalendarWindows(queryClient, pageId, changed, base);
-      const regrouped = base?.views?.some((view) =>
-        view.type === "kanban" && changed.includes(view.config?.groupByPropertyId),
+    onSettled: (_data, _error, variables, context) =>
+      settleRowUpdate(variables, context),
+  });
+}
+
+function currentUserId(): string | null {
+  return getDefaultStore().get(currentUserAtom)?.user.id ?? null;
+}
+
+export function useRescheduleRowMutation() {
+  const { t } = useTranslation();
+  return useMutation<RescheduleRowResult, Error, RescheduleRowInput, RowUpdateContext>({
+    mutationKey: ROW_UPDATE_MUTATION_KEY,
+    mutationFn: (data) =>
+      enqueueRowUpdate(data.rowId, () =>
+        rescheduleRow({ ...data, requestId: newRequestId() }),
+      ),
+    onMutate: applyOptimisticRowUpdate,
+    onError: (error, variables, context) =>
+      rollbackRowUpdate(error, variables, context, t("Failed to update row")),
+    onSuccess: (result, variables, context) => {
+      const isLatest = noteRowUpdateChanges(
+        variables.rowId,
+        result.rows.flatMap((row) => Object.keys(row.cells)),
+        context,
       );
-      if (regrouped) {
-        invalidateBaseRows(pageId);
-      } else if (rowsOrderDependsOn(pageId, changed, base)) {
-        scheduleRowsRefresh(pageId, "all");
+      patchRowsCells(
+        variables.pageId,
+        result.rows
+          .filter((row) => isLatest || row.rowId !== variables.rowId)
+          .map(({ rowId, cells }) => ({ id: rowId, cells })),
+        { updatedAt: result.updatedAt, lastUpdatedById: currentUserId() },
+      );
+    },
+    onSettled: (_data, _error, variables, context) =>
+      settleRowUpdate(variables, context),
+  });
+}
+
+export function useUndoRescheduleMutation() {
+  const { t } = useTranslation();
+  return useMutation<UndoRescheduleResult, Error, UndoRescheduleInput>({
+    mutationKey: BASE_ROW_MUTATION_KEY,
+    mutationFn: (data) =>
+      undoReschedule({ ...data, requestId: newRequestId() }),
+    onSuccess: (result, variables) => {
+      patchRowsCells(
+        variables.pageId,
+        result.rows.map(({ rowId, cells }) => ({ id: rowId, cells })),
+        { updatedAt: result.updatedAt, lastUpdatedById: currentUserId() },
+      );
+      const base = queryClient.getQueryData<IBase>(["bases", variables.pageId]);
+      const changed = result.rows.flatMap((row) => Object.keys(row.cells));
+      const refreshCalendar = invalidateAffectedCalendarWindows(
+        queryClient, variables.pageId, changed, base,
+      );
+      if (rowsOrderDependsOn(variables.pageId, changed, base)) {
+        scheduleRowsRefresh(variables.pageId, "all");
       } else if (refreshCalendar) {
-        scheduleRowsRefresh(pageId, "calendar");
+        scheduleRowsRefresh(variables.pageId, "calendar");
       }
+    },
+    onError: (error) => {
+      notifications.show({
+        message: getApiErrorMessage(error, t("Failed to update row")),
+        color: "red",
+      });
     },
   });
 }

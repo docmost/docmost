@@ -28,6 +28,7 @@ import {
 import { IPagination } from "@/lib/types";
 import {
   invalidateAffectedCalendarWindows,
+  patchRowsCells,
   rowsOrderDependsOn,
 } from "@/ee/base/queries/base-row-query";
 import {
@@ -57,6 +58,16 @@ type BaseRowUpdated = {
   updatedCells: Record<string, unknown>;
   updatedAt?: string;
   lastUpdatedById?: string | null;
+  requestId?: string | null;
+};
+
+type BaseRowsRescheduled = {
+  operation: "base:rows:rescheduled";
+  pageId: string;
+  rows: { id: string; cells: Record<string, unknown> }[];
+  updatedAt: string;
+  lastUpdatedById: string | null;
+  actorId?: string;
   requestId?: string | null;
 };
 
@@ -161,6 +172,7 @@ type BaseSubscribed = {
 type BaseInboundEvent =
   | BaseRowCreated
   | BaseRowUpdated
+  | BaseRowsRescheduled
   | BaseRowDeleted
   | BaseRowsDeleted
   | BaseRowReordered
@@ -418,6 +430,34 @@ function createBaseEventHandler(
           hasKanbanForUpdate ||
           editorUnknown ||
           rowsOrderDependsOn(pageId, changedPropertyIds, baseForUpdate)
+        ) {
+          scheduleRowsRefresh(pageId, "all");
+        } else if (refreshCalendar) {
+          scheduleRowsRefresh(pageId, "calendar");
+        }
+        break;
+      }
+      case "base:rows:rescheduled": {
+        const e = event as BaseRowsRescheduled;
+        const baseForReschedule = queryClient.getQueryData<IBase>(["bases", pageId]);
+        patchRowsCells(pageId, e.rows, {
+          updatedAt: e.updatedAt,
+          lastUpdatedById: e.lastUpdatedById,
+        });
+        const changedPropertyIds = [
+          ...new Set(e.rows.flatMap((row) => Object.keys(row.cells))),
+        ];
+        const refreshCalendar = invalidateAffectedCalendarWindows(
+          queryClient, pageId, changedPropertyIds, baseForReschedule,
+        );
+        const editorUnknown =
+          typeof e.lastUpdatedById === "string" &&
+          (baseForReschedule?.properties ?? []).some((p) => p.type === "lastEditedBy") &&
+          !getDefaultStore().get(referenceStoreAtomFamily(pageId)).users[e.lastUpdatedById];
+        if (
+          (baseForReschedule?.views ?? []).some((v) => v.type === "kanban") ||
+          editorUnknown ||
+          rowsOrderDependsOn(pageId, changedPropertyIds, baseForReschedule)
         ) {
           scheduleRowsRefresh(pageId, "all");
         } else if (refreshCalendar) {
