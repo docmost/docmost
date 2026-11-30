@@ -2409,6 +2409,7 @@
   "This email is linked to a different account at your identity provider. Contact your workspace admin.": "此电子邮箱在你的身份提供商处关联到另一个账号。请联系你的工作区管理员。",
   "Your identity provider didn't share an email address. Contact your workspace admin.": "你的身份提供商未共享电子邮箱地址。请联系你的工作区管理员。",
   "Single sign-on isn't available on this workspace's plan. Contact your workspace admin.": "此工作区当前套餐不提供单点登录。请联系你的工作区管理员。",
+  "This workspace's license has expired. Contact your workspace admin.": "This workspace's license has expired. Contact your workspace admin.",
   "Something went wrong while signing you in. Try again, or contact your workspace admin if it keeps happening.": "登录时出了点问题。请重试；如果问题持续出现，请联系你的工作区管理员。",
   "Show heading": "显示标题",
   "Recently updated settings": "最近更新设置",
