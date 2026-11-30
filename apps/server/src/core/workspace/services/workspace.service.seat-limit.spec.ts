@@ -2,7 +2,7 @@ import { BadRequestException } from '@nestjs/common';
 import { WorkspaceService } from './workspace.service';
 
 const SEAT_LIMIT_MESSAGE =
-  'Your license has 5 seats and 5 are in use, including pending invitations. Deactivate a member or revoke an invitation to free a seat.';
+  'Your Starter license has 5 seats and 5 are in use, including pending invitations. Deactivate a member or revoke an invitation to free a seat.';
 
 const buildService = (assertSeatsAvailable: jest.Mock) => {
   const service = Object.create(WorkspaceService.prototype) as any;

@@ -388,7 +388,7 @@ describe('WorkspaceInvitationService seat limit', () => {
     password: 'correct-horse',
   };
   const SEAT_ERROR = new BadRequestException(
-    'Your license has 5 seats and 5 are in use, including pending invitations. Deactivate a member or revoke an invitation to free a seat.',
+    'Your Starter license has 5 seats and 5 are in use, including pending invitations. Deactivate a member or revoke an invitation to free a seat.',
   );
 
   it('checks seats for the invitations the upsert created or renewed', async () => {

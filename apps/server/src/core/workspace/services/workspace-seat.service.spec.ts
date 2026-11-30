@@ -39,7 +39,7 @@ function buildService(opts: { limit: number | null; active: number; live: number
 }
 
 const ADMIN_MESSAGE =
-  'Your license has 5 seats and 4 are in use, including pending invitations. Deactivate a member or revoke an invitation to free a seat.';
+  'Your Starter license has 5 seats and 4 are in use, including pending invitations. Deactivate a member or revoke an invitation to free a seat.';
 const INVITEE_MESSAGE = 'This workspace has no free seats. Contact your workspace admin.';
 
 describe('WorkspaceSeatService', () => {
@@ -80,7 +80,7 @@ describe('WorkspaceSeatService', () => {
   it('says "is" when one seat is in use', async () => {
     const { service } = buildService({ limit: 5, active: 1, live: 0 });
     await expect(service.assertSeatsAvailable('ws_1', 5)).rejects.toThrow(
-      'Your license has 5 seats and 1 is in use, including pending invitations. Deactivate a member or revoke an invitation to free a seat.',
+      'Your Starter license has 5 seats and 1 is in use, including pending invitations. Deactivate a member or revoke an invitation to free a seat.',
     );
   });
 
