@@ -402,6 +402,37 @@ describe("retainBaseSubscription", () => {
     }
   });
 
+  it("relations updated refreshes the filter chips of the properties it names", async () => {
+    const { queryClient: appClient } = await import("@/main.tsx");
+    const named = ["base-relations", "resolve", "page-50", "rel", ["t1"]];
+    const otherProperty = ["base-relations", "resolve", "page-50", "other-rel", ["t1"]];
+    const otherBase = ["base-relations", "resolve", "page-51", "rel", ["t1"]];
+    for (const key of [named, otherProperty, otherBase]) {
+      appClient.setQueryData(key, { items: [{ id: "t1", title: "Old title" }] });
+    }
+    vi.mocked(expandRows).mockReset();
+    vi.mocked(expandRows).mockResolvedValue({});
+    const { socket, receive } = createFakeSocket();
+    const release = retainBaseSubscription(socket, "page-50", appClient);
+    try {
+      // a row in the other base was renamed; this base shows it through "rel"
+      receive({
+        operation: "base:relations:updated",
+        pageId: "page-50",
+        rowIds: ["row-1"],
+        propertyIds: ["rel"],
+        actorId: "u2",
+        requestId: null,
+      });
+
+      expect(appClient.getQueryState(named)?.isInvalidated).toBe(true);
+      expect(appClient.getQueryState(otherProperty)?.isInvalidated).toBe(false);
+      expect(appClient.getQueryState(otherBase)?.isInvalidated).toBe(false);
+    } finally {
+      release();
+    }
+  });
+
   describe("a link edit that fails after the server saved it", () => {
     const setup = async (pageId: string) => {
       const { queryClient: appClient } = await import("@/main.tsx");

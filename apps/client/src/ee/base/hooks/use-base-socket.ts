@@ -554,6 +554,11 @@ function createBaseEventHandler(
             // the edit refetches its own list once it succeeds
             !(own && queryKey[3] === own.rowId && queryKey[4] === own.propertyId),
         });
+        // filter chips show the linked rows' titles, which a rename in the other base changes
+        queryClient.invalidateQueries({
+          queryKey: ["base-relations", "resolve", pageId],
+          predicate: ({ queryKey }) => propertyIds.has(queryKey[3] as string),
+        });
         const baseForLinks = queryClient.getQueryData<IBase>(["bases", pageId]);
         // a deleted row's links go without stamping the rows that showed them
         const updatedAt = typeof e.updatedAt === "string" ? e.updatedAt : undefined;
