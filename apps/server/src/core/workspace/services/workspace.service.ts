@@ -1,3 +1,4 @@
+import { WorkspaceSeatService } from './workspace-seat.service';
 import {
   BadRequestException,
   ForbiddenException,
@@ -89,6 +90,7 @@ export class WorkspaceService {
     private integrationConnectionRepo: IntegrationConnectionRepo,
     private wsService: WsService,
     private readonly collabAccessService: CollabAccessService,
+    private readonly workspaceSeatService: WorkspaceSeatService,
   ) {}
 
   async findById(workspaceId: string) {
@@ -1040,6 +1042,8 @@ export class WorkspaceService {
         'You cannot activate a user with owner role',
       );
     }
+
+    await this.workspaceSeatService.assertSeatsAvailable(workspaceId, 1);
 
     await this.userRepo.updateUser(
       { deactivatedAt: null },
