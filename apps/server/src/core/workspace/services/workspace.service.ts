@@ -1,4 +1,3 @@
-import { WorkspaceSeatService } from './workspace-seat.service';
 import {
   BadRequestException,
   ForbiddenException,
@@ -62,6 +61,7 @@ import {
 import { IntegrationConnectionRepo } from '../../integration/repos/integration-connection.repo';
 import { WsService } from '../../../ws/ws.service';
 import { CollabAccessService } from '../../../collaboration/services/collab-access.service';
+import { WorkspaceSeatService } from './workspace-seat.service';
 
 @Injectable()
 export class WorkspaceService {

@@ -14,7 +14,10 @@ export class WorkspaceSeatService {
     @InjectKysely() private readonly db: KyselyDB,
   ) {}
 
-  async assertSeatsAvailable(workspaceId: string, adding: number): Promise<void> {
+  async assertSeatsAvailable(
+    workspaceId: string,
+    adding: number,
+  ): Promise<void> {
     const usage = await this.getSeatUsage(workspaceId);
     if (!usage) return;
 
@@ -24,7 +27,10 @@ export class WorkspaceSeatService {
     }
   }
 
-  async assertSeatForNewMember(workspaceId: string, invited: boolean): Promise<void> {
+  async assertSeatForNewMember(
+    workspaceId: string,
+    invited: boolean,
+  ): Promise<void> {
     const usage = await this.getSeatUsage(workspaceId);
     if (!usage) return;
 
@@ -41,7 +47,8 @@ export class WorkspaceSeatService {
     const limit = this.licenseCheckService.getHardSeatLimit(licenseKey);
     if (limit === null) return null;
 
-    const activeMembers = await this.workspaceRepo.getActiveUserCount(workspaceId);
+    const activeMembers =
+      await this.workspaceRepo.getActiveUserCount(workspaceId);
     const row = await this.db
       .selectFrom('workspaceInvitations')
       .select((eb) => eb.fn.countAll().as('count'))

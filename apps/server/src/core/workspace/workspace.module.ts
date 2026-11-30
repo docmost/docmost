@@ -10,7 +10,11 @@ import { IntegrationModule } from '../integration/integration.module';
 @Module({
   imports: [SpaceModule, TokenModule, IntegrationModule],
   controllers: [WorkspaceController],
-  providers: [WorkspaceService, WorkspaceInvitationService, WorkspaceSeatService],
+  providers: [
+    WorkspaceService,
+    WorkspaceInvitationService,
+    WorkspaceSeatService,
+  ],
   exports: [WorkspaceService, WorkspaceSeatService],
 })
 export class WorkspaceModule {}
