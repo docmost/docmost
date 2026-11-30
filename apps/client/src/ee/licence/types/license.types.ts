@@ -7,5 +7,13 @@ export interface ILicenseInfo {
   licenseType: LicenseType;
   issuedAt: Date;
   expiresAt: Date;
+  graceEndsAt: Date;
   trial: boolean;
 }
+
+export type LicenseReminder = {
+  state: "expiring" | "grace" | "lapsed";
+  step: number | null;
+  closable: boolean;
+  daysLeft: number | null;
+};
