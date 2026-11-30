@@ -1264,7 +1264,8 @@ describe("BaseTimeline dependencies", () => {
       pageId: "base-1", name: "Blocked by", type: "relation",
       typeOptions: { targetBaseId: "base-1", twoWay: true, inverseName: "Blocking", allowMultiple: true },
     })));
-    fireEvent.keyDown(toggle, { key: "Escape" });
+    // WebKit can leave focus on the page after the switch is clicked.
+    fireEvent.keyDown(document.body, { key: "Escape" });
     expect(screen.queryByRole("dialog", { name: "Dependencies" })).toBeNull();
     await act(async () => finishCreate(blockedBy as IBaseProperty));
     expect(updateTimelineConfig).toHaveBeenCalledWith({ dependencyPropertyId: "blockedBy" });

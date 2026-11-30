@@ -46,6 +46,7 @@ import {
 import { orderProperties } from "@/ee/base/utils/property-order";
 import { useViewerDateContext } from "@/ee/base/hooks/use-viewer-date-context";
 import { useRowDetailModal } from "@/ee/base/hooks/use-row-detail-modal";
+import { useEscapeClose } from "@/ee/base/hooks/use-escape-close";
 import { CalendarFrame } from "@/ee/base/components/calendar/calendar-frame";
 import { CalendarEmptyState } from "@/ee/base/components/calendar/calendar-empty-state";
 import { TimelineHeader } from "@/ee/base/components/timeline/timeline-header";
@@ -414,6 +415,7 @@ function TimelineView({
   const [setup, setSetup] = useState<{ rowId: string; side: TimelineLinkSide } | null>(null);
   const openSetup = useCallback((rowId: string, side: TimelineLinkSide) => setSetup({ rowId, side }), []);
   const closeSetup = useCallback(() => setSetup(null), []);
+  useEscapeClose(!!setup, closeSetup);
   const { linkPreview, bindLinkDot } = useTimelineLinkDrag({
     scrollerRef,
     tableWidth,
