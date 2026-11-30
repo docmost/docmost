@@ -29,10 +29,11 @@ vi.mock("react-i18next", () => ({
 
 import { queryClient } from "@/main.tsx";
 import { notifications } from "@mantine/notifications";
-import { getRowInfo, rescheduleRow, undoReschedule, updateRow } from "@/ee/base/services/base-service";
+import { getRowInfo, reorderRow, rescheduleRow, undoReschedule, updateRow } from "@/ee/base/services/base-service";
 import { retainBaseSubscription } from "@/ee/base/hooks/use-base-socket";
 import type { IBaseRow, RescheduleRowResult } from "@/ee/base/types/base.types";
 import {
+  useReorderRowMutation,
   useRescheduleRowMutation,
   useUndoRescheduleMutation,
   useUpdateRowMutation,
@@ -108,6 +109,7 @@ beforeEach(() => {
   queryClient.clear();
   vi.mocked(rescheduleRow).mockReset();
   vi.mocked(undoReschedule).mockReset();
+  vi.mocked(reorderRow).mockReset();
   vi.mocked(updateRow).mockReset();
   vi.mocked(getRowInfo).mockReset();
   vi.mocked(notifications.show).mockClear();
@@ -118,6 +120,52 @@ beforeEach(() => {
   queryClient.setQueryData(DETAIL, cached("r2"));
 });
 afterEach(cleanup);
+
+describe("a timeline reorder racing another edit to the same row", () => {
+  it.each(["accepted", "rejected"] as const)(
+    "converges with another editor when the local reorder is %s",
+    async (outcome) => {
+      const receive = subscribeToRowEvents();
+      const original = cached("r2");
+      const finalPosition = outcome === "accepted" ? "local" : "remote";
+      vi.mocked(getRowInfo).mockResolvedValue({ ...original, position: finalPosition });
+      let finish!: () => void;
+      vi.mocked(reorderRow).mockReturnValue(new Promise<void>((resolve, reject) => {
+        finish = outcome === "accepted" ? resolve : () => reject(new Error("Request failed"));
+      }));
+      const { result } = renderHook(() => useReorderRowMutation(), { wrapper });
+      const move = result.current.mutateAsync({ pageId: "p1", rowId: "r2", position: "local" })
+        .catch(() => undefined);
+      await waitFor(() => expect(reorderRow).toHaveBeenCalledOnce());
+      receive({ operation: "base:row:reordered", rowId: "r2", position: "remote" });
+      expect(waitingRows().map((copy) => copy?.position)).toEqual(["local", "local"]);
+      finish();
+      await act(() => move);
+      await waitFor(() => {
+        expect(waitingRows().map((copy) => copy?.position)).toEqual([finalPosition, finalPosition]);
+      });
+    },
+  );
+
+  it("keeps computed cells from a pending edit when a later drop only saves position", async () => {
+    const original = cached("r2");
+    const edited = { ...original, cells: { ...original.cells, title: "Revised", computed: 8 } };
+    let finish!: () => void;
+    vi.mocked(updateRow).mockReturnValue(new Promise((resolve) => { finish = () => resolve(edited); }));
+    vi.mocked(reorderRow).mockResolvedValue(undefined);
+    vi.mocked(getRowInfo).mockResolvedValue({ ...edited, position: "new" });
+    const { result } = renderHook(() => ({ edit: useUpdateRowMutation(), reorder: useReorderRowMutation() }), { wrapper });
+    const edit = result.current.edit.mutateAsync({ pageId: "p1", rowId: "r2", cells: { title: "Revised" } });
+    await waitFor(() => expect(updateRow).toHaveBeenCalledOnce());
+    const reorder = result.current.reorder.mutateAsync({ pageId: "p1", rowId: "r2", position: "new" });
+    await waitFor(() => expect(cached("r2").position).toBe("new"));
+    finish();
+    await act(() => Promise.all([edit, reorder]));
+    for (const copy of waitingRows()) {
+      expect(copy).toMatchObject({ cells: edited.cells, position: "new" });
+    }
+  });
+});
 
 describe("useRescheduleRowMutation", () => {
   it.each([later, move.updatedAt])(

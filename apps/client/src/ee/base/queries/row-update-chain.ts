@@ -10,6 +10,7 @@ import {
 
 export type RowUpdateContext = {
   previousRows: [QueryKey, IBaseRow][];
+  previousDetail?: IBaseRow;
   seq: number;
   supersedes: boolean;
 };
@@ -72,6 +73,15 @@ export function invalidateRowReconcile(rowId: string): void {
   rowReconciles.delete(rowId);
 }
 
+// A live patch or older response can race an optimistic edit of the same row.
+export function deferRowPatch(rowId: string, mutationSeq?: number): boolean {
+  invalidateRowReconcile(rowId);
+  const pending = rowUpdateChains.get(rowId);
+  if (!pending || pending.seq === mutationSeq) return false;
+  pending.reconcile = true;
+  return true;
+}
+
 export function mapCachedRow(
   data: InfiniteData<IBaseRowsPage> | undefined,
   rowId: string,
@@ -94,7 +104,7 @@ export function mapCachedRow(
 export function revertRowUpdate(
   row: IBaseRow,
   previous: IBaseRow,
-  variables: UpdateRowInput,
+  variables: Partial<Pick<UpdateRowInput, "cells" | "position">>,
 ): IBaseRow {
   const cells = { ...row.cells };
   for (const propertyId of Object.keys(variables.cells ?? {})) {
@@ -104,7 +114,9 @@ export function revertRowUpdate(
   return {
     ...row,
     cells,
-    ...(variables.position !== undefined && { position: previous.position }),
+    ...(variables.position !== undefined && row.position === variables.position && {
+      position: previous.position,
+    }),
   };
 }
 

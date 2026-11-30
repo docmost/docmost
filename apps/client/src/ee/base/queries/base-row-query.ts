@@ -56,10 +56,10 @@ import { currentUserAtom } from "@/features/user/atoms/current-user-atom";
 import {
   BASE_ROW_MUTATION_KEY,
   beginRowUpdate,
+  deferRowPatch,
   endRowUpdateChain,
   enqueueRowUpdate,
   getRowUpdateChain,
-  invalidateRowReconcile,
   mapCachedRow,
   reconcileRow,
   revertRowUpdate,
@@ -397,7 +397,8 @@ export function useBaseRowQuery(
   });
 }
 
-type RowEditTarget = Pick<UpdateRowInput, "pageId" | "rowId" | "cells" | "position">;
+type RowEditTarget = Pick<UpdateRowInput, "pageId" | "rowId" | "position"> &
+  Partial<Pick<UpdateRowInput, "cells">>;
 
 // Applies a row edit to the caches before the reply and captures what rollback needs.
 async function applyOptimisticRowUpdate(
@@ -416,6 +417,13 @@ async function applyOptimisticRowUpdate(
       return row ? [[key, row]] : [];
     });
 
+  const detailKey = ["base-row", variables.pageId, variables.rowId];
+  const previousDetail = queryClient.getQueryData<IBaseRow>(detailKey);
+  const apply = (row: IBaseRow): IBaseRow => ({
+    ...row,
+    ...(variables.cells && { cells: { ...row.cells, ...variables.cells } }),
+    ...(variables.position !== undefined && { position: variables.position }),
+  });
   queryClient.setQueriesData<InfiniteData<IBaseRowsPage>>(
     { queryKey: ["base-rows", variables.pageId] },
     (old) => {
@@ -425,28 +433,16 @@ async function applyOptimisticRowUpdate(
         pages: old.pages.map((page) => ({
           ...page,
           items: page.items.map((row) =>
-            row.id === variables.rowId
-              ? {
-                  ...row,
-                  cells: { ...row.cells, ...variables.cells },
-                  ...(variables.position !== undefined && {
-                    position: variables.position,
-                  }),
-                }
-              : row,
+            row.id === variables.rowId ? apply(row) : row,
           ),
         })),
       };
     },
   );
 
-  queryClient.setQueryData<IBaseRow>(
-    ["base-row", variables.pageId, variables.rowId],
-    (old) =>
-      old ? { ...old, cells: { ...old.cells, ...variables.cells } } : old,
-  );
+  queryClient.setQueryData<IBaseRow>(detailKey, (old) => old && apply(old));
 
-  return { previousRows, seq, supersedes };
+  return { previousRows, previousDetail, seq, supersedes };
 }
 
 function rollbackRowUpdate(
@@ -461,8 +457,14 @@ function rollbackRowUpdate(
     for (const [key, previous] of context?.previousRows ?? []) {
       queryClient.setQueryData<InfiniteData<IBaseRowsPage>>(key, (old) =>
         mapCachedRow(old, variables.rowId, (row) =>
-          revertRowUpdate(row, previous, variables as UpdateRowInput),
+          revertRowUpdate(row, previous, variables),
         ),
+      );
+    }
+    const previousDetail = context?.previousDetail;
+    if (previousDetail) {
+      queryClient.setQueryData<IBaseRow>(["base-row", variables.pageId, variables.rowId], (old) =>
+        old && revertRowUpdate(old, previousDetail, variables),
       );
     }
   }
@@ -495,13 +497,16 @@ function noteRowUpdateChanges(
 }
 
 function settleRowUpdate(
-  variables: Pick<RowEditTarget, "pageId" | "rowId">,
+  variables: RowEditTarget,
   context: RowUpdateContext | undefined,
 ) {
   const chain = getRowUpdateChain(variables.rowId);
   if (!chain || chain.seq !== context?.seq) return;
   endRowUpdateChain(variables.rowId);
-  if (chain.reconcile) reconcileRow(variables.pageId, variables.rowId);
+  // A position-only reply omits any computed cells from an overlapping edit.
+  if (chain.reconcile || (!variables.cells && chain.changedPropertyIds)) {
+    reconcileRow(variables.pageId, variables.rowId);
+  }
   if (!chain.changedPropertyIds) return;
   const { pageId } = variables;
   const base = queryClient.getQueryData<IBase>(["bases", pageId]);
@@ -528,11 +533,7 @@ export function patchRowsCells(
 ): void {
   const cellsById = new Map<string, Record<string, unknown>>();
   for (const { id, cells } of rows) {
-    invalidateRowReconcile(id);
-    const chain = getRowUpdateChain(id);
-    if (chain && chain.seq !== mutationSeq) {
-      // Keep the optimistic cells until this row's own request settles.
-      chain.reconcile = true;
+    if (deferRowPatch(id, mutationSeq)) {
       noteRowUpdateChanges(id, Object.keys(cells), undefined);
     } else {
       cellsById.set(id, cells);
@@ -793,52 +794,16 @@ export function useDeleteRowsMutation() {
   });
 }
 
-
-
-
 export function useReorderRowMutation() {
   const { t } = useTranslation();
-  return useMutation<void, Error, ReorderRowInput, RowCacheContext>({
-    mutationKey: BASE_ROW_MUTATION_KEY,
-    mutationFn: (data) => reorderRow({ ...data, requestId: newRequestId() }),
-    onMutate: async (variables) => {
-      await cancelLoadedBaseRows(variables.pageId);
-
-      const snapshots = queryClient.getQueriesData<
-        InfiniteData<IBaseRowsPage>
-      >({ queryKey: ["base-rows", variables.pageId] });
-
-      queryClient.setQueriesData<InfiniteData<IBaseRowsPage>>(
-        { queryKey: ["base-rows", variables.pageId] },
-        (old) => {
-          if (!old) return old;
-          return {
-            ...old,
-            pages: old.pages.map((page) => ({
-              ...page,
-              items: page.items.map((row) =>
-                row.id === variables.rowId
-                  ? { ...row, position: variables.position }
-                  : row,
-              ),
-            })),
-          };
-        },
-      );
-
-      return { snapshots };
-    },
-    onError: (error, variables, context) => {
-      if (context?.snapshots) {
-        for (const [key, data] of context.snapshots) {
-          queryClient.setQueryData(key, data);
-        }
-      }
-      notifications.show({
-        message: getApiErrorMessage(error, t("Failed to reorder row")),
-        color: "red",
-      });
-    },
+  return useMutation<void, Error, ReorderRowInput, RowUpdateContext>({
+    mutationKey: ROW_UPDATE_MUTATION_KEY,
+    mutationFn: (data) =>
+      enqueueRowUpdate(data.rowId, () => reorderRow({ ...data, requestId: newRequestId() })),
+    onMutate: applyOptimisticRowUpdate,
+    onError: (error, variables, context) =>
+      rollbackRowUpdate(error, variables, context, t("Failed to reorder row")),
+    onSettled: (_data, _error, variables, context) => settleRowUpdate(variables, context),
   });
 }
 

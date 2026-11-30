@@ -36,6 +36,7 @@ import {
   scheduleRowsRefresh,
 } from "@/ee/base/queries/rows-refresh";
 import { patchRelationPreviews } from "@/ee/base/queries/base-relation-query";
+import { deferRowPatch } from "@/ee/base/queries/row-update-chain";
 import { expandRows } from "@/ee/base/services/base-service";
 import { RELATION_MAX_IDS_PER_CALL } from "@/ee/base/constants/relations";
 import {
@@ -506,7 +507,9 @@ function createBaseEventHandler(
         const hasKanbanForReorder = (baseForReorder?.views ?? []).some((v) => v.type === "kanban");
         if (hasKanbanForReorder) {
           scheduleRowsRefresh(pageId, "all");
-        } else {
+        }
+        if (deferRowPatch(e.rowId)) break;
+        if (!hasKanbanForReorder) {
           queryClient.setQueriesData<InfiniteData<IPagination<IBaseRow>>>(
             { queryKey: ["base-rows", pageId] },
             (old) =>
@@ -525,6 +528,9 @@ function createBaseEventHandler(
                   },
           );
         }
+        queryClient.setQueryData<IBaseRow>(["base-row", pageId, e.rowId], (old) =>
+          old && { ...old, position: e.position },
+        );
         break;
       }
       case "base:rows:updated": {
