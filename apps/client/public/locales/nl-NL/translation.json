@@ -2409,6 +2409,7 @@
   "This email is linked to a different account at your identity provider. Contact your workspace admin.": "Dit e-mailadres is gekoppeld aan een ander account bij je identiteitsprovider. Neem contact op met de workspacebeheerder.",
   "Your identity provider didn't share an email address. Contact your workspace admin.": "Je identiteitsprovider heeft geen e-mailadres gedeeld. Neem contact op met de workspacebeheerder.",
   "Single sign-on isn't available on this workspace's plan. Contact your workspace admin.": "Single sign-on is niet beschikbaar in het abonnement van deze workspace. Neem contact op met de workspacebeheerder.",
+  "This workspace's license has expired. Contact your workspace admin.": "This workspace's license has expired. Contact your workspace admin.",
   "Something went wrong while signing you in. Try again, or contact your workspace admin if it keeps happening.": "Er is iets misgegaan bij het aanmelden. Probeer het opnieuw, of neem contact op met de workspacebeheerder als dit blijft gebeuren.",
   "Show heading": "Kop weergeven",
   "Recently updated settings": "Instellingen voor recent bijgewerkt",
