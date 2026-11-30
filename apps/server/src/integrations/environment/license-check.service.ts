@@ -49,6 +49,23 @@ export class LicenseCheckService {
     }
   }
 
+  getHardSeatLimit(licenseKey: string): number | null {
+    if (this.environmentService.isCloud()) {
+      return null;
+    }
+
+    try {
+      // eslint-disable-next-line @typescript-eslint/no-require-imports
+      const LicenseModule = require('../../ee/licence/license.service');
+      const licenseService = this.moduleRef.get(LicenseModule.LicenseService, {
+        strict: false,
+      });
+      return licenseService.getHardSeatLimit(licenseKey);
+    } catch {
+      return null;
+    }
+  }
+
   getFeatures(licenseKey: string): string[] {
     try {
       // eslint-disable-next-line @typescript-eslint/no-require-imports

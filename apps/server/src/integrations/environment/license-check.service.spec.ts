@@ -1,0 +1,17 @@
+import { LicenseCheckService } from './license-check.service';
+
+describe('LicenseCheckService.getHardSeatLimit', () => {
+  it('has no seat limit on cloud', () => {
+    const moduleRef = { get: jest.fn() };
+    const service = new LicenseCheckService(moduleRef as any, { isCloud: () => true } as any);
+    expect(service.getHardSeatLimit('key')).toBeNull();
+    expect(moduleRef.get).not.toHaveBeenCalled();
+  });
+
+  it('asks the license service when self-hosted', () => {
+    const licenseService = { getHardSeatLimit: jest.fn().mockReturnValue(5) };
+    const service = new LicenseCheckService({ get: () => licenseService } as any, { isCloud: () => false } as any);
+    expect(service.getHardSeatLimit('key')).toBe(5);
+    expect(licenseService.getHardSeatLimit).toHaveBeenCalledWith('key');
+  });
+});
