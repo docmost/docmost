@@ -1,4 +1,4 @@
-export type LicenseType = 'business' | 'enterprise';
+export type LicenseType = 'starter' | 'business' | 'enterprise';
 
 export interface ILicenseInfo {
   id: string;

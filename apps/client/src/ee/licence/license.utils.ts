@@ -65,5 +65,6 @@ export function dismissLicenseReminder(licenseId: string, step: number): void {
 }
 
 export function getEditionName(licenseType: LicenseType): string {
+  if (licenseType === "starter") return "Starter";
   return licenseType === "business" ? "Business" : "Enterprise";
 }

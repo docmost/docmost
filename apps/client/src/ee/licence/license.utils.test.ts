@@ -84,6 +84,6 @@ describe("closing a license reminder", () => {
   });
 });
 
-it.each([["business", "Business"], ["enterprise", "Enterprise"]])("names the %s edition", (type, name) => {
+it.each([["starter", "Starter"], ["business", "Business"], ["enterprise", "Enterprise"]])("names the %s edition", (type, name) => {
   expect(getEditionName(type as any)).toBe(name);
 });
