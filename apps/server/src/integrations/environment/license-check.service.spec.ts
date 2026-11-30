@@ -21,3 +21,19 @@ describe('LicenseCheckService.getHardSeatLimit', () => {
     expect(licenseService.getHardSeatLimit).toHaveBeenCalledWith('key');
   });
 });
+
+describe('LicenseCheckService.refreshSeatUsage', () => {
+  it('delegates refreshSeatUsage to the license service', async () => {
+    const licenseService = { refreshSeatUsage: jest.fn().mockResolvedValue(undefined) };
+    const service = new LicenseCheckService({ get: () => licenseService } as any, { isCloud: () => false } as any);
+    await service.refreshSeatUsage('key');
+    expect(licenseService.refreshSeatUsage).toHaveBeenCalledWith('key');
+  });
+
+  it('skips refreshSeatUsage on cloud', async () => {
+    const moduleRef = { get: jest.fn() };
+    const service = new LicenseCheckService(moduleRef as any, { isCloud: () => true } as any);
+    await service.refreshSeatUsage('key');
+    expect(moduleRef.get).not.toHaveBeenCalled();
+  });
+});

@@ -42,6 +42,13 @@ export class WorkspaceSeatService {
     }
   }
 
+  async refreshSeatUsage(workspaceId: string): Promise<void> {
+    const licenseKey = await this.workspaceRepo.findLicenseKeyById(workspaceId);
+    if (!licenseKey) return;
+
+    await this.licenseCheckService.refreshSeatUsage(licenseKey);
+  }
+
   private async getSeatUsage(workspaceId: string) {
     const licenseKey = await this.workspaceRepo.findLicenseKeyById(workspaceId);
     const limit = this.licenseCheckService.getHardSeatLimit(licenseKey);

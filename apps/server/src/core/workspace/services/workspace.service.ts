@@ -1004,6 +1004,7 @@ export class WorkspaceService {
 
       return user;
     });
+    await this.workspaceSeatService.refreshSeatUsage(workspaceId);
 
     this.wsService.disconnectUser(userId);
     await this.collabAccessService.recheckAccess({ userIds: [userId] });
@@ -1135,6 +1136,7 @@ export class WorkspaceService {
 
       return user;
     });
+    await this.workspaceSeatService.refreshSeatUsage(workspaceId);
 
     this.wsService.disconnectUser(userId);
     await this.collabAccessService.recheckAccess({ userIds: [userId] });

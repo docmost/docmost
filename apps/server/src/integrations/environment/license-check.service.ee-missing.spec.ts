@@ -17,4 +17,12 @@ describe('LicenseCheckService without the EE license module', () => {
     );
     expect(service.getHardSeatLimit('key')).toBeNull();
   });
+
+  it('resolves refreshSeatUsage without the ee module', async () => {
+    const service = new LicenseCheckService(
+      { get: jest.fn() } as any,
+      { isCloud: () => false } as any,
+    );
+    await expect(service.refreshSeatUsage('key')).resolves.toBeUndefined();
+  });
 });

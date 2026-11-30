@@ -9,7 +9,7 @@ import {
 } from 'kysely';
 import { WorkspaceSeatService } from './workspace-seat.service';
 
-function buildService(opts: { limit: number | null; active: number; live: number }) {
+function buildService(opts: { limit: number | null; active: number; live: number; licenseKey?: string }) {
   const queries: CompiledQuery[] = [];
   const driver = new DummyDriver();
   driver.acquireConnection = async () =>
@@ -30,10 +30,13 @@ function buildService(opts: { limit: number | null; active: number; live: number
     },
   });
   const workspaceRepo = {
-    findLicenseKeyById: jest.fn().mockResolvedValue('stored-key'),
+    findLicenseKeyById: jest.fn().mockResolvedValue('licenseKey' in opts ? opts.licenseKey : 'stored-key'),
     getActiveUserCount: jest.fn().mockResolvedValue(opts.active),
   };
-  const licenseCheckService = { getHardSeatLimit: jest.fn().mockReturnValue(opts.limit) };
+  const licenseCheckService = {
+    getHardSeatLimit: jest.fn().mockReturnValue(opts.limit),
+    refreshSeatUsage: jest.fn().mockResolvedValue(undefined),
+  };
   const service = new WorkspaceSeatService(workspaceRepo as any, licenseCheckService as any, db as any);
   return { service, queries, workspaceRepo, licenseCheckService };
 }
@@ -97,5 +100,17 @@ describe('WorkspaceSeatService', () => {
   it('refuses a sign-up without an invitation when pending invitations hold the last seats', async () => {
     const { service } = buildService({ limit: 5, active: 4, live: 1 });
     await expect(service.assertSeatForNewMember('ws_1', false)).rejects.toThrow(INVITEE_MESSAGE);
+  });
+
+  it('recounts seat usage for the workspace license key', async () => {
+    const { service, licenseCheckService } = buildService({ limit: 5, active: 4, live: 0 });
+    await service.refreshSeatUsage('ws_1');
+    expect(licenseCheckService.refreshSeatUsage).toHaveBeenCalledWith('stored-key');
+  });
+
+  it('skips the recount when the workspace has no license key', async () => {
+    const { service, licenseCheckService } = buildService({ limit: 5, active: 4, live: 0, licenseKey: undefined });
+    await service.refreshSeatUsage('ws_1');
+    expect(licenseCheckService.refreshSeatUsage).not.toHaveBeenCalled();
   });
 });
