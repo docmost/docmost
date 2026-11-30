@@ -35,6 +35,7 @@ import { ViewPropertyVisibility } from "@/ee/base/components/views/view-property
 import { KanbanGroupByPicker } from "@/ee/base/components/kanban/kanban-group-by-picker";
 import { KanbanCardProperties } from "@/ee/base/components/kanban/kanban-card-properties";
 import { CalendarSettingsMenu } from "@/ee/base/components/calendar/calendar-settings-menu";
+import { TimelineSettingsMenu } from "@/ee/base/components/timeline/timeline-settings-menu";
 import { FormSettingsPopover } from "@/ee/base/components/form/form-settings-popover";
 import { FormSharePopover } from "@/ee/base/components/form/form-share-popover";
 import { BaseImportIndicator } from "@/ee/base/components/csv-import/base-import-indicator";
@@ -43,6 +44,8 @@ import {
   formPreviewAtomFamily,
 } from "@/ee/base/atoms/base-atoms";
 import { useBaseEditable } from "@/ee/base/context/base-editable";
+import { Feature } from "@/ee/features";
+import { useHasFeature } from "@/ee/hooks/use-feature";
 import { useTranslation } from "react-i18next";
 import classes from "@/ee/base/styles/grid.module.css";
 import toolbarClasses from "@/ee/base/styles/base-toolbar.module.css";
@@ -91,8 +94,12 @@ export function BaseToolbar({
   const isKanban = activeView?.type === "kanban";
   const isForm = activeView?.type === "form";
   const isCalendar = activeView?.type === "calendar";
+  const isTimeline = activeView?.type === "timeline";
   const editable = useBaseEditable();
-  const showCardProperties = isKanban || (isCalendar && editable);
+  const hasTimelineFeature = useHasFeature(Feature.BASE_TIMELINE);
+  const showTimelineSettings = isTimeline && editable && hasTimelineFeature;
+  const showCardProperties = isKanban || (isCalendar && editable) || showTimelineSettings;
+  const cardPropertiesLabel = isTimeline ? t("Bar properties") : t("Card properties");
   const [formPreview, setFormPreview] = useAtom(
     formPreviewAtomFamily(activeView?.id ?? ""),
   );
@@ -273,32 +280,6 @@ export function BaseToolbar({
           </KanbanGroupByPicker>
         )}
 
-        {isCalendar && activeView && editable && (
-          <CalendarSettingsMenu base={base} view={activeView} pageId={base.id} />
-        )}
-
-        {showCardProperties && activeView && (
-          <KanbanCardProperties
-            opened={cardPropertiesOpened}
-            onClose={() => setCardPropertiesOpened(false)}
-            base={base}
-            view={activeView}
-            pageId={base.id}
-          >
-            <Tooltip label={t("Card properties")}>
-              <ActionIcon
-                aria-label={t("Card properties")}
-                variant="subtle"
-                size="sm"
-                color="gray"
-                onClick={() => setCardPropertiesOpened((v) => !v)}
-              >
-                <IconAdjustments size={16} />
-              </ActionIcon>
-            </Tooltip>
-          </KanbanCardProperties>
-        )}
-
         {!isKanban && !isForm && !isCalendar && (
           <>
             <ViewSortConfigPopover
@@ -331,7 +312,7 @@ export function BaseToolbar({
               </Tooltip>
             </ViewSortConfigPopover>
 
-            {table && (
+            {table && !isTimeline && (
               <ViewPropertyVisibility
                 opened={propertiesOpened}
                 onClose={() => setPropertiesOpened(false)}
@@ -363,6 +344,37 @@ export function BaseToolbar({
               </ViewPropertyVisibility>
             )}
           </>
+        )}
+
+        {isCalendar && activeView && editable && (
+          <CalendarSettingsMenu base={base} view={activeView} pageId={base.id} />
+        )}
+
+        {showTimelineSettings && activeView && (
+          <TimelineSettingsMenu base={base} view={activeView} pageId={base.id} />
+        )}
+
+        {showCardProperties && activeView && (
+          <KanbanCardProperties
+            opened={cardPropertiesOpened}
+            onClose={() => setCardPropertiesOpened(false)}
+            base={base}
+            view={activeView}
+            pageId={base.id}
+            title={cardPropertiesLabel}
+          >
+            <Tooltip label={cardPropertiesLabel}>
+              <ActionIcon
+                aria-label={cardPropertiesLabel}
+                variant="subtle"
+                size="sm"
+                color="gray"
+                onClick={() => setCardPropertiesOpened((v) => !v)}
+              >
+                <IconAdjustments size={16} />
+              </ActionIcon>
+            </Tooltip>
+          </KanbanCardProperties>
         )}
 
         {onExpand && (

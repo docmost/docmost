@@ -29,6 +29,7 @@ export class SpaceRepo {
     opts?: {
       includeMemberCount?: boolean;
       includeArchivedBy?: boolean;
+      includeDeleted?: boolean;
       withLock?: boolean;
       trx?: KyselyTransaction;
     },
@@ -41,6 +42,9 @@ export class SpaceRepo {
       .$if(opts?.includeMemberCount, (qb) => qb.select(this.withMemberCount))
       .$if(opts?.includeArchivedBy, (qb) => qb.select(this.withArchivedBy))
       .select((eb) => this.withIsPublished(eb))
+      .$if(!opts?.includeDeleted, (qb) =>
+        qb.where('spaces.deletedAt', 'is', null),
+      )
       .where('workspaceId', '=', workspaceId);
 
     if (isValidUUID(spaceId)) {
@@ -59,13 +63,16 @@ export class SpaceRepo {
   async findBySlug(
     slug: string,
     workspaceId: string,
-    opts?: { includeMemberCount: boolean },
+    opts?: { includeMemberCount?: boolean; includeDeleted?: boolean },
   ): Promise<Space> {
     return await this.db
       .selectFrom('spaces')
       .selectAll('spaces')
       .$if(opts?.includeMemberCount, (qb) => qb.select(this.withMemberCount))
       .select((eb) => this.withIsPublished(eb))
+      .$if(!opts?.includeDeleted, (qb) =>
+        qb.where('spaces.deletedAt', 'is', null),
+      )
       .where(sql`LOWER(slug)`, '=', sql`LOWER(${slug})`)
       .where('workspaceId', '=', workspaceId)
       .executeTakeFirst();
@@ -81,6 +88,7 @@ export class SpaceRepo {
       ])
       .where('spaces.id', '=', spaceId)
       .where('spaces.workspaceId', '=', workspaceId)
+      .where('spaces.deletedAt', 'is', null)
       .executeTakeFirst();
   }
 
@@ -97,6 +105,20 @@ export class SpaceRepo {
       .where('creatorId', '=', userId)
       .where('isPersonal', '=', true)
       .where('deletedAt', 'is', null)
+      .executeTakeFirst();
+  }
+
+  async findTrashedPersonalSpace(
+    userId: string,
+    workspaceId: string,
+  ): Promise<Space | undefined> {
+    return this.db
+      .selectFrom('spaces')
+      .selectAll('spaces')
+      .where('workspaceId', '=', workspaceId)
+      .where('creatorId', '=', userId)
+      .where('isPersonal', '=', true)
+      .where('deletedAt', 'is not', null)
       .executeTakeFirst();
   }
 
@@ -257,6 +279,66 @@ export class SpaceRepo {
     });
   }
 
+  async getTrashedSpaceIdsBefore(
+    workspaceId: string,
+    before: Date,
+  ): Promise<string[]> {
+    const rows = await this.db
+      .selectFrom('spaces')
+      .select('spaces.id')
+      .where('workspaceId', '=', workspaceId)
+      .where('spaces.deletedAt', '<', before)
+      .execute();
+    return rows.map((row) => row.id);
+  }
+
+  async getTrashedSpaces(workspaceId: string, pagination: PaginationOptions) {
+    let query = this.db
+      .selectFrom('spaces')
+      .select([
+        'spaces.id',
+        'spaces.name',
+        'spaces.slug',
+        'spaces.description',
+        'spaces.logo',
+        'spaces.isPersonal',
+        'spaces.archivedAt',
+        'spaces.deletedAt',
+        'spaces.workspaceId',
+      ])
+      .select((eb) => this.withDeletedBy(eb))
+      .where('workspaceId', '=', workspaceId)
+      .where('spaces.deletedAt', 'is not', null);
+
+    if (pagination.query) {
+      query = query.where((eb) =>
+        eb(
+          sql`f_unaccent(name)`,
+          'ilike',
+          sql`f_unaccent(${'%' + pagination.query + '%'})`,
+        ).or(
+          sql`f_unaccent(description)`,
+          'ilike',
+          sql`f_unaccent(${'%' + pagination.query + '%'})`,
+        ),
+      );
+    }
+
+    return executeWithCursorPagination(query, {
+      perPage: pagination.limit,
+      cursor: pagination.cursor,
+      beforeCursor: pagination.beforeCursor,
+      fields: [
+        { expression: 'deletedAt', direction: 'desc' },
+        { expression: 'id', direction: 'desc' },
+      ],
+      parseCursor: (cursor) => ({
+        deletedAt: new Date(cursor.deletedAt),
+        id: cursor.id,
+      }),
+    });
+  }
+
   withMemberCount(eb: ExpressionBuilder<DB, 'spaces'>) {
     const subquery = eb
       .selectFrom('spaceMembers')
@@ -301,16 +383,29 @@ export class SpaceRepo {
     ).as('archivedBy');
   }
 
-  async deleteSpace(spaceId: string, workspaceId: string): Promise<void> {
-    await this.db
+  withDeletedBy(eb: ExpressionBuilder<DB, 'spaces'>) {
+    return jsonObjectFrom(
+      eb
+        .selectFrom('users')
+        .select(['users.id', 'users.name', 'users.avatarUrl'])
+        .whereRef('users.id', '=', 'spaces.deletedById'),
+    ).as('deletedBy');
+  }
+
+  async deleteSpace(spaceId: string, workspaceId: string): Promise<number> {
+    const result = await this.db
       .deleteFrom('spaces')
       .where('id', '=', spaceId)
       .where('workspaceId', '=', workspaceId)
-      .execute();
+      .executeTakeFirst();
 
-    this.eventEmitter.emit(EventName.SPACE_DELETED, {
-      spaceId,
-      workspaceId,
-    });
+    const deleted = Number(result.numDeletedRows);
+    if (deleted > 0) {
+      this.eventEmitter.emit(EventName.SPACE_DELETED, {
+        spaceId,
+        workspaceId,
+      });
+    }
+    return deleted;
   }
 }

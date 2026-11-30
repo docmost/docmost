@@ -21,6 +21,7 @@ export type WallClock = {
 
 const FORMATTER_CACHE_LIMIT = 64;
 const MAX_ZONE_LENGTH = 64;
+const MAX_DATE_MS = 8.64e15;
 
 const formatters = new Map<string, Intl.DateTimeFormat>();
 
@@ -77,6 +78,18 @@ type Fields = {
 };
 
 function fieldsAt(ms: number, zone: string): Fields {
+  if (zone === 'UTC' && Math.abs(ms) <= MAX_DATE_MS) {
+    const d = new Date(ms);
+    return {
+      year: d.getUTCFullYear(),
+      month: d.getUTCMonth() + 1,
+      day: d.getUTCDate(),
+      hour: d.getUTCHours(),
+      minute: d.getUTCMinutes(),
+      second: d.getUTCSeconds(),
+      millisecond: ((ms % 1000) + 1000) % 1000,
+    };
+  }
   const fields = {
     year: 0,
     month: 0,

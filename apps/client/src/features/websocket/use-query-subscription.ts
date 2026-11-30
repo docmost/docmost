@@ -13,12 +13,28 @@ import {
   invalidateOnUpdatePage,
 } from "../page/queries/page-query";
 import { RQ_KEY } from "../comment/queries/comment-query";
-import { applySpaceArchiveChange } from "../space/queries/space-query";
+import { useNavigate } from "react-router-dom";
+import { useTranslation } from "react-i18next";
+import { notifications } from "@mantine/notifications";
+import APP_ROUTE from "@/lib/app-route";
+import { isInsideSpace } from "../space/space.utils";
+import { ISpace } from "../space/types/space.types";
+import {
+  applySpaceArchiveChange,
+  applySpaceRemoval,
+  DELETE_SPACE_MUTATION_KEY,
+} from "../space/queries/space-query";
 import { IComment } from "@/features/comment/types/comment.types";
 
 export const useQuerySubscription = () => {
   const queryClient = useQueryClient();
   const [socket] = useAtom(socketAtom);
+  const navigate = useNavigate();
+  const { t } = useTranslation();
+  const navigateRef = React.useRef(navigate);
+  const tRef = React.useRef(t);
+  navigateRef.current = navigate;
+  tRef.current = t;
 
   React.useEffect(() => {
     socket?.on("message", (event) => {
@@ -162,6 +178,31 @@ export const useQuerySubscription = () => {
             data.archivedBy ?? null,
           );
           break;
+        case "spaceDeleted": {
+          const slug = queryClient
+            .getQueriesData<ISpace>({ queryKey: ["space"] })
+            .find(([, cached]) => cached?.id === data.spaceId)?.[1]?.slug;
+          // this tab's own delete navigates and shows its toast itself
+          const deletingHere =
+            queryClient.isMutating({
+              mutationKey: DELETE_SPACE_MUTATION_KEY,
+              predicate: (mutation) =>
+                (mutation.state.variables as Partial<ISpace>)?.id ===
+                data.spaceId,
+            }) > 0;
+          applySpaceRemoval(queryClient, data.spaceId);
+          if (
+            !deletingHere &&
+            slug &&
+            isInsideSpace(window.location.pathname, slug)
+          ) {
+            navigateRef.current(APP_ROUTE.HOME);
+            notifications.show({
+              message: tRef.current("This space was deleted"),
+            });
+          }
+          break;
+        }
       }
     });
   }, [queryClient, socket]);

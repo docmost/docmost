@@ -18,7 +18,7 @@ export class AttachmentProcessor extends WorkerHost implements OnModuleDestroy {
   async process(job: Job<any, void>): Promise<void> {
     try {
       if (job.name === QueueJob.DELETE_SPACE_ATTACHMENTS) {
-        await this.attachmentService.handleDeleteSpaceAttachments(job.data.id);
+        await this.attachmentService.handleDeleteSpaceAttachments(job.data);
       }
       if (job.name === QueueJob.DELETE_USER_AVATARS) {
         await this.attachmentService.handleDeleteUserAvatars(job.data.id);

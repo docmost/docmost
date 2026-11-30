@@ -99,6 +99,11 @@ export type SpaceArchiveUpdatedEvent = {
   archivedBy: ISpace["archivedBy"];
 };
 
+export type SpaceDeletedEvent = {
+  operation: "spaceDeleted";
+  spaceId: string;
+};
+
 export type WebSocketEvent =
   | InvalidateEvent
   | CommentCreatedEvent
@@ -112,4 +117,5 @@ export type WebSocketEvent =
   | DeleteTreeNodeEvent
   | RefetchRootTreeNodeEvent
   | VerificationUpdatedEvent
-  | SpaceArchiveUpdatedEvent;
+  | SpaceArchiveUpdatedEvent
+  | SpaceDeletedEvent;

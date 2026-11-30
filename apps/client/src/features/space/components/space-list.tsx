@@ -17,18 +17,19 @@ import NoTableResults from "@/components/common/no-table-results.tsx";
 import { usePaginateAndSearch } from "@/hooks/use-paginate-and-search.tsx";
 import rowClasses from "@/components/ui/clickable-table-row.module.css";
 import SpaceStatusFilter from "@/features/space/components/space-status-filter.tsx";
-import { SpaceListStatus } from "@/features/space/types/space.types.ts";
+import TrashedSpaceList from "@/features/space/components/trashed-space-list.tsx";
+import { SpaceListView } from "@/features/space/types/space.types.ts";
 
 export default function SpaceList() {
   const { t } = useTranslation();
   const { search, cursor, goNext, goPrev, handleSearch, resetPagination } =
     usePaginateAndSearch();
-  const [status, setStatus] = useState<SpaceListStatus>("active");
-  const { data, isPlaceholderData } = useGetSpacesQuery({
-    cursor,
-    query: search,
-    status,
-  });
+  const [status, setStatus] = useState<SpaceListView>("active");
+  const inTrash = status === "trash";
+  const { data, isPlaceholderData } = useGetSpacesQuery(
+    { cursor, query: search, status: inTrash ? undefined : status },
+    !inTrash,
+  );
   const [opened, { open, close }] = useDisclosure(false);
   const [selectedSpaceId, setSelectedSpaceId] = useState<string>(null);
 
@@ -37,7 +38,7 @@ export default function SpaceList() {
     open();
   };
 
-  const handleStatusChange = (value: SpaceListStatus) => {
+  const handleStatusChange = (value: SpaceListView) => {
     setStatus(value);
     resetPagination();
   };
@@ -54,8 +55,21 @@ export default function SpaceList() {
     <>
       <Group gap="sm" align="flex-start">
         <SearchInput onSearch={handleSearch} />
-        <SpaceStatusFilter status={status} onChange={handleStatusChange} />
+        <SpaceStatusFilter
+          status={status}
+          onChange={handleStatusChange}
+          showTrash
+        />
       </Group>
+      {inTrash ? (
+        <TrashedSpaceList
+          search={search}
+          cursor={cursor}
+          goNext={goNext}
+          goPrev={goPrev}
+        />
+      ) : (
+        <>
       <Table.ScrollContainer minWidth={500}>
         <Table highlightOnHover verticalSpacing="sm" layout="fixed">
           <Table.Thead>
@@ -141,6 +155,8 @@ export default function SpaceList() {
           onNext={() => goNext(data?.meta?.nextCursor)}
           onPrev={goPrev}
         />
+      )}
+        </>
       )}
 
       {selectedSpaceId && (

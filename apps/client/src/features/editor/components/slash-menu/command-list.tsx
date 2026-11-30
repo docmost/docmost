@@ -16,7 +16,9 @@ import {
 import classes from "./slash-menu.module.css";
 import clsx from "clsx";
 import { useTranslation } from "react-i18next";
+import { useAtomValue } from "jotai";
 import { useHasFeature } from "@/ee/hooks/use-feature";
+import { entitlementAtom } from "@/ee/entitlement/entitlement-atom";
 import { Feature } from "@/ee/features";
 import { useUpgradeLabel } from "@/ee/hooks/use-upgrade-label";
 import { UpgradeBadge } from "@/ee/components/upgrade-badge";
@@ -39,12 +41,15 @@ const CommandList = ({
   const [selectionAnnouncement, setSelectionAnnouncement] = useState("");
 
   const hasBases = useHasFeature(Feature.BASES);
+  const entitlements = useAtomValue(entitlementAtom);
   const upgradeLabel = useUpgradeLabel();
   // Without the bases entitlement the item stays visible but inert; an
   // expired license the client can't detect falls through to a handled
   // create failure.
   const isItemDisabled = (item: SlashMenuItemType) =>
-    !hasBases && item.requiresBases === true;
+    (!hasBases && item.requiresBases === true) ||
+    (!!item.requiresFeature &&
+      !entitlements?.features?.includes(item.requiresFeature));
 
   const flatItems = useMemo(() => {
     return Object.values(items).flat();
@@ -57,7 +62,7 @@ const CommandList = ({
         command(item);
       }
     },
-    [command, flatItems, hasBases],
+    [command, flatItems, hasBases, entitlements],
   );
 
   useEffect(() => {

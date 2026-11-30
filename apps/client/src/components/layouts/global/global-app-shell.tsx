@@ -24,6 +24,8 @@ import AnnouncementBanners from "@/ee/announcement/components/announcement-banne
 import { useToggleSidebar } from "@/components/layouts/global/hooks/hooks/use-toggle-sidebar.ts";
 import GlobalSidebar from "@/components/layouts/global/global-sidebar.tsx";
 import { ASIDE_PANEL_ID } from "@/hooks/use-toggle-aside.tsx";
+import { LicenseBar } from "@/ee/licence/components/license-bar.tsx";
+import { useLicenseReminder } from "@/ee/licence/hooks/use-license-reminder.ts";
 import { MAIN_CONTENT_ID, SkipToMain } from "@/components/ui/skip-to-main.tsx";
 
 export default function GlobalAppShell({
@@ -42,6 +44,7 @@ export default function GlobalAppShell({
   const [sidebarWidth, setSidebarWidth] = useAtom(sidebarWidthAtom);
   const [isResizing, setIsResizing] = useState(false);
   const [announcementsHeight, setAnnouncementsHeight] = useState(0);
+  const licenseReminder = useLicenseReminder();
   const sidebarRef = useRef(null);
 
   const startResizing = React.useCallback((mouseDownEvent) => {
@@ -116,7 +119,24 @@ export default function GlobalAppShell({
       <AppShell.Header className={classes.header}>
         {!sessionPending && (
           <>
-            <AnnouncementBanners surface="app" onHeightChange={setAnnouncementsHeight} />
+            <AnnouncementBanners
+              surface="app"
+              onHeightChange={setAnnouncementsHeight}
+              leading={
+                licenseReminder && (
+                  <LicenseBar
+                    license={licenseReminder.license}
+                    reminder={licenseReminder.reminder}
+                    onDismiss={licenseReminder.dismiss}
+                  />
+                )
+              }
+              leadingKey={
+                licenseReminder
+                  ? `${licenseReminder.reminder.state}:${licenseReminder.reminder.step ?? ""}`
+                  : undefined
+              }
+            />
             <Box px="md" h={45}>
               <AppHeader />
             </Box>

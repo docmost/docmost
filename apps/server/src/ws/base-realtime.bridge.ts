@@ -57,4 +57,8 @@ export class BaseRealtimeBridge {
   async removeSubscribersWithoutAccess(pageIds: string[]): Promise<void> {
     await this.resolve()?.removeSubscribersWithoutAccess(pageIds);
   }
+
+  async removeSpaceSubscribersWithoutAccess(spaceId: string): Promise<void> {
+    await this.resolve()?.removeSpaceSubscribersWithoutAccess(spaceId);
+  }
 }

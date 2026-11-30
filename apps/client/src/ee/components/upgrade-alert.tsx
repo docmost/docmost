@@ -4,14 +4,17 @@ import { Trans } from "react-i18next";
 
 type UpgradeAlertProps = {
   message: string;
+  compact?: boolean;
 } & Pick<AlertProps, "mb">;
 
-export function UpgradeAlert({ message, mb }: UpgradeAlertProps) {
+export function UpgradeAlert({ message, compact = false, mb }: UpgradeAlertProps) {
   return (
     <Alert
       icon={<IconInfoCircle size={16} />}
       color="blue"
       variant="light"
+      py={compact ? 6 : undefined}
+      px={compact ? "sm" : undefined}
       mb={mb}
     >
       {message}{" "}

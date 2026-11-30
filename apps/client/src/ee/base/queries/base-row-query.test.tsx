@@ -35,8 +35,8 @@ vi.mock("react-i18next", () => ({
 
 import { queryClient } from "@/main.tsx";
 import { notifications } from "@mantine/notifications";
-import { createRow, listRows, updateRow } from "@/ee/base/services/base-service";
-import type { FilterNode, IBase, ViewSortConfig } from "@/ee/base/types/base.types";
+import { createRow, listRows, reorderRow, updateRow } from "@/ee/base/services/base-service";
+import type { FilterNode, IBase, IBaseRow, ViewSortConfig } from "@/ee/base/types/base.types";
 import { scheduleRowsRefresh } from "@/ee/base/queries/rows-refresh";
 import { forgetRowsZoneNotices } from "@/ee/base/queries/rows-zone-notice";
 import {
@@ -45,6 +45,7 @@ import {
   rowsOrderDependsOn,
   useBaseRowsQuery,
   useCreateRowMutation,
+  useReorderRowMutation,
   useUpdateRowMutation,
 } from "./base-row-query";
 
@@ -65,6 +66,61 @@ beforeEach(() => {
   forgetRowsZoneNotices();
 });
 afterEach(cleanup);
+
+describe("overlapping row reorders", () => {
+  const list = ["base-rows", "p1"];
+  const cachedRows = () =>
+    queryClient.getQueryData<{ pages: { items: IBaseRow[] }[] }>(list)!.pages[0].items;
+
+  beforeEach(() => {
+    vi.mocked(reorderRow).mockReset();
+    queryClient.setQueryData(list, { pages: [page(["r1", "r2"])], pageParams: [undefined] });
+  });
+
+  it("saves two drops of the same row in gesture order while showing the latest position", async () => {
+    let accept!: () => void;
+    vi.mocked(reorderRow).mockReturnValueOnce(new Promise<void>((resolve) => { accept = resolve; }))
+      .mockResolvedValue(undefined);
+    const { result } = renderHook(() => useReorderRowMutation(), { wrapper });
+    const move = (position: string) => result.current.mutateAsync({ pageId: "p1", rowId: "r1", position });
+
+    const first = move("a1");
+    await waitFor(() => expect(reorderRow).toHaveBeenCalledTimes(1));
+    const last = move("a2");
+    await waitFor(() => expect(cachedRows()[0].position).toBe("a2"));
+    const sentBeforeFirstSettled = vi.mocked(reorderRow).mock.calls.length;
+    accept();
+    await act(() => Promise.all([first, last]));
+
+    expect(sentBeforeFirstSettled).toBe(1);
+    expect(vi.mocked(reorderRow).mock.calls.map(([data]) => data.position)).toEqual(["a1", "a2"]);
+    expect(cachedRows()[0].position).toBe("a2");
+  });
+
+  it("rolls back only the failed position and preserves other edits and reorders", async () => {
+    let reject!: (error: Error) => void;
+    vi.mocked(reorderRow).mockReturnValueOnce(new Promise<void>((_, fail) => { reject = fail; }))
+      .mockResolvedValue(undefined);
+    const { result } = renderHook(() => useReorderRowMutation(), { wrapper });
+    const first = result.current.mutateAsync({ pageId: "p1", rowId: "r1", position: "a1" })
+      .catch((error: Error) => error);
+    await waitFor(() => expect(cachedRows()[0].position).toBe("a1"));
+    await act(() => result.current.mutateAsync({ pageId: "p1", rowId: "r2", position: "a2" }));
+    const [firstRow, secondRow] = cachedRows();
+    queryClient.setQueryData(list, {
+      pages: [{ ...page([]), items: [{ ...firstRow, cells: { title: "Renamed" } }, secondRow] }],
+      pageParams: [undefined],
+    });
+
+    reject(new Error("Request failed"));
+    await act(() => first);
+
+    expect(cachedRows()).toMatchObject([
+      { id: "r1", position: "r1", cells: { title: "Renamed" } },
+      { id: "r2", position: "a2" },
+    ]);
+  });
+});
 
 describe("row mutations and the refresh scheduler", () => {
   it("asks for one refresh of all rows when a row update cancels a running refetch", async () => {

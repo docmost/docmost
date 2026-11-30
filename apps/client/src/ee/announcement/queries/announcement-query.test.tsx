@@ -127,21 +127,9 @@ describe("useVisibleAnnouncementsQuery", () => {
     expect(service.getPublicAnnouncements).not.toHaveBeenCalled();
   });
 
-  it("does not ask for the logged-in list when the workspace lacks the feature", () => {
-    const { result } = setup(() => useVisibleState("app"), []);
-    expect(result.current.fetchStatus).toBe("idle");
-    expect(service.getVisibleAnnouncements).not.toHaveBeenCalled();
-  });
-
-  it("starts asking for the logged-in list once the entitlements load", async () => {
+  it("still loads the logged-in list when the workspace lacks the feature", async () => {
     vi.mocked(service.getVisibleAnnouncements).mockResolvedValue(visible());
-    const { result, store } = setup(() => useVisibleState("app"));
-    expect(service.getVisibleAnnouncements).not.toHaveBeenCalled();
-
-    act(() => {
-      store.set(entitlementAtom, enterprise([Feature.ANNOUNCEMENTS]));
-    });
-
+    const { result } = setup(() => useVisibleState("app"), []);
     await waitFor(() => expect(result.current.data?.items).toEqual(banners));
   });
 

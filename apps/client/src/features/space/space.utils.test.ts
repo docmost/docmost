@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { includeSpace } from "./space.utils";
+import { includeSpace, isInsideSpace } from "./space.utils";
 
 const active = { id: "a", name: "Active" } as any;
 const archived = { id: "b", name: "Old", archivedAt: new Date() } as any;
@@ -13,5 +13,18 @@ describe("includeSpace", () => {
   });
   it("returns the list unchanged without a space", () => {
     expect(includeSpace([active], undefined)).toEqual([active]);
+  });
+});
+
+describe("isInsideSpace", () => {
+  it.each([
+    ["/s/eng", true],
+    ["/s/eng/p/roadmap-abc123", true],
+    ["/s/engineering", false],
+    ["/s/ENG/p/x", true],
+    ["/s/ENGINEERING", false],
+    ["/home", false],
+  ])("%s is inside eng: %s", (pathname, expected) => {
+    expect(isInsideSpace(pathname, "eng")).toBe(expected);
   });
 });

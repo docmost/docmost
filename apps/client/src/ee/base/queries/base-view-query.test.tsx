@@ -17,7 +17,7 @@ vi.mock("react-i18next", () => ({ useTranslation: () => ({ t: (key: string) => k
 
 import { queryClient } from "@/main.tsx";
 import { updateView } from "@/ee/base/services/base-service";
-import { useUpdateCalendarConfig, useUpdateViewMutation } from "./base-view-query";
+import { useUpdateCalendarConfig, useUpdateTimelineConfig, useUpdateViewMutation } from "./base-view-query";
 
 const BASE = ["bases", "base-1"];
 const calendarView = (calendar: object) =>
@@ -59,6 +59,23 @@ describe("useUpdateCalendarConfig", () => {
     act(() => result.current({ layout: "week" }));
     await waitFor(() => expect(updateView).toHaveBeenCalled());
     await waitFor(() => expect(cachedConfig()?.calendar).toEqual({ datePropertyId: "due", layout: "month" }));
+  });
+});
+
+describe("useUpdateTimelineConfig", () => {
+  it("merges a timeline patch key by key and deletes null keys", async () => {
+    vi.mocked(updateView).mockReturnValue(new Promise(() => {}));
+    queryClient.setQueryData(BASE, {
+      id: "base-1",
+      properties: [],
+      views: [{ id: "v1", pageId: "base-1", name: "T", type: "timeline", config: { timeline: { datePropertyId: "due", endPropertyId: "end", zoom: "month" } } }],
+    });
+    const { result } = renderHook(() => useUpdateTimelineConfig("base-1", "v1"), { wrapper });
+    act(() => result.current({ zoom: "week", endPropertyId: null }));
+    await waitFor(() =>
+      expect(updateView).toHaveBeenCalledWith({ viewId: "v1", pageId: "base-1", config: { timeline: { zoom: "week", endPropertyId: null } } }),
+    );
+    expect(cachedConfig()).toEqual({ timeline: { datePropertyId: "due", zoom: "week" } });
   });
 });
 
