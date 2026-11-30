@@ -77,7 +77,7 @@ describe("LicenseBar", () => {
     });
     expect(
       screen.getByText(
-        /Your license expired on 12 January, 2027\. Enterprise features stop on 11 February, 2027\./,
+        /Your license expired on 12 January, 2027\. Enterprise features become read-only on 11 February, 2027\./,
       ),
     ).toBeTruthy();
     expect(
@@ -98,7 +98,7 @@ describe("LicenseBar", () => {
       daysLeft: null,
     });
     expect(
-      screen.getByText(/Your trial has ended and Business features are off\./),
+      screen.getByText(/Your trial has ended\. Business features are now read-only\./),
     ).toBeTruthy();
   });
 

@@ -47,14 +47,14 @@ export function LicenseBar({ license, reminder, onDismiss }: LicenseBarProps) {
   let message: string;
   if (reminder.state === "lapsed") {
     message = trial
-      ? t("Your trial has ended and {{edition}} features are off.", { edition })
-      : t("Your license has expired and {{edition}} features are off.", {
+      ? t("Your trial has ended. {{edition}} features are now read-only.", { edition })
+      : t("Your license has expired. {{edition}} features are now read-only.", {
           edition,
         });
   } else if (reminder.state === "grace") {
     message = trial
-      ? t("Your trial ended on {{date}}. {{edition}} features stop on {{endDate}}.", { date, edition, endDate })
-      : t("Your license expired on {{date}}. {{edition}} features stop on {{endDate}}.", { date, edition, endDate });
+      ? t("Your trial ended on {{date}}. {{edition}} features become read-only on {{endDate}}.", { date, edition, endDate })
+      : t("Your license expired on {{date}}. {{edition}} features become read-only on {{endDate}}.", { date, edition, endDate });
   } else if (reminder.closable) {
     message = trial
       ? t("Your trial ends on {{date}}. Buy a license to keep {{edition}} features.", { date, edition })
