@@ -2409,6 +2409,7 @@
   "This email is linked to a different account at your identity provider. Contact your workspace admin.": "Этот адрес электронной почты связан с другой учётной записью у вашего поставщика удостоверений. Обратитесь к администратору рабочего пространства.",
   "Your identity provider didn't share an email address. Contact your workspace admin.": "Ваш поставщик удостоверений не предоставил адрес электронной почты. Обратитесь к администратору рабочего пространства.",
   "Single sign-on isn't available on this workspace's plan. Contact your workspace admin.": "Единый вход недоступен в тарифном плане этого рабочего пространства. Обратитесь к администратору рабочего пространства.",
+  "This workspace's license has expired. Contact your workspace admin.": "This workspace's license has expired. Contact your workspace admin.",
   "Something went wrong while signing you in. Try again, or contact your workspace admin if it keeps happening.": "Во время входа произошла ошибка. Повторите попытку или обратитесь к администратору рабочего пространства, если это будет повторяться.",
   "Show heading": "Показывать заголовок",
   "Recently updated settings": "Настройки блока \"Недавно обновленные\"",
