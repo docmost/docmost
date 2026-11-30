@@ -78,7 +78,7 @@ const FootnoteRules = Extension.create({
 
           if (refsChanged) {
             updateFootnotesList(newTr, newState);
-            return newTr;
+            return newTr.doc.eq(newState.doc) ? null : newTr;
           }
 
           return null;

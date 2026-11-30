@@ -56,6 +56,7 @@ export class PageRepo {
     pageId: string,
     opts?: {
       includeContent?: boolean;
+      includeContentForEditCheck?: boolean;
       includeTextContent?: boolean;
       includeYdoc?: boolean;
       includeSpace?: boolean;
@@ -67,13 +68,22 @@ export class PageRepo {
       withLock?: boolean;
       trx?: KyselyTransaction;
     },
-  ): Promise<Page> {
+  ): Promise<Page & { hasStoredYdoc?: boolean }> {
     const db = dbOrTx(this.db, opts?.trx);
 
     let query = db
       .selectFrom('pages')
       .select(this.baseFields)
       .$if(opts?.includeContent, (qb) => qb.select('content'))
+      .$if(opts?.includeContentForEditCheck, (qb) =>
+        qb.select(sql<boolean>`ydoc is not null`.as('hasStoredYdoc'))
+          .$if(!opts.includeContent, (qb) =>
+            // Only legacy documents and marked elements need a JSON fidelity check.
+            qb.select(sql<Page['content']>`case
+              when ydoc is null or content @? 'strict $.** ? (@.type != "text" && exists(@.marks[0]))'
+              then content end`.as('content')),
+          ),
+      )
       .$if(opts?.includeYdoc, (qb) => qb.select('ydoc'))
       .$if(opts?.includeTextContent, (qb) => qb.select('textContent'))
       .$if(opts?.includeHasChildren, (qb) =>
