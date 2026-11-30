@@ -68,5 +68,6 @@ export function normalizeInvitationMessage(
 }
 
 export function seatLimitReachedMessage(limit: number, used: number): string {
-  return `Your license has ${limit} seats and ${used} are in use, including pending invitations. Deactivate a member or revoke an invitation to free a seat.`;
+  const verb = used === 1 ? 'is' : 'are';
+  return `Your license has ${limit} seats and ${used} ${verb} in use, including pending invitations. Deactivate a member or revoke an invitation to free a seat.`;
 }

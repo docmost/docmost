@@ -77,6 +77,13 @@ describe('WorkspaceSeatService', () => {
     await expect(service.assertSeatsAvailable('ws_1', 2)).rejects.toThrow(ADMIN_MESSAGE);
   });
 
+  it('says "is" when one seat is in use', async () => {
+    const { service } = buildService({ limit: 5, active: 1, live: 0 });
+    await expect(service.assertSeatsAvailable('ws_1', 5)).rejects.toThrow(
+      'Your license has 5 seats and 1 is in use, including pending invitations. Deactivate a member or revoke an invitation to free a seat.',
+    );
+  });
+
   it('lets an invitee join while active members are below the limit, even with too many pending invitations', async () => {
     const { service } = buildService({ limit: 5, active: 4, live: 3 });
     await expect(service.assertSeatForNewMember('ws_1', true)).resolves.toBeUndefined();
