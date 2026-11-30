@@ -2409,6 +2409,7 @@
   "This email is linked to a different account at your identity provider. Contact your workspace admin.": "このメールアドレスは、あなたのIDプロバイダー上の別のアカウントに関連付けられています。ワークスペース管理者にお問い合わせください。",
   "Your identity provider didn't share an email address. Contact your workspace admin.": "あなたのIDプロバイダーからメールアドレスが共有されませんでした。ワークスペース管理者にお問い合わせください。",
   "Single sign-on isn't available on this workspace's plan. Contact your workspace admin.": "シングルサインオンは、このワークスペースのプランでは利用できません。ワークスペース管理者にお問い合わせください。",
+  "This workspace's license has expired. Contact your workspace admin.": "This workspace's license has expired. Contact your workspace admin.",
   "Something went wrong while signing you in. Try again, or contact your workspace admin if it keeps happening.": "サインイン中に問題が発生しました。もう一度お試しください。問題が続く場合は、ワークスペース管理者にお問い合わせください。",
   "Show heading": "見出しを表示",
   "Recently updated settings": "最近更新の設定",
