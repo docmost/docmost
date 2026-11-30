@@ -1,5 +1,11 @@
 import { LicenseCheckService } from './license-check.service';
 
+jest.mock(
+  '../../ee/licence/license.service',
+  () => ({ LicenseService: class LicenseService {} }),
+  { virtual: true },
+);
+
 describe('LicenseCheckService.getHardSeatLimit', () => {
   it('has no seat limit on cloud', () => {
     const moduleRef = { get: jest.fn() };

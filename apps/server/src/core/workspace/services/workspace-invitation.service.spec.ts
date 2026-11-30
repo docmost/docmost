@@ -467,6 +467,22 @@ describe('WorkspaceInvitationService seat limit', () => {
     expect(queries.filter((q) => q.sql.startsWith('update'))).toHaveLength(0);
   });
 
+  it('checks a seat before re-sending an expired invitation', async () => {
+    const { service, workspaceSeatService, queries, mailService } =
+      buildService(expiredInvitation());
+    workspaceSeatService.assertSeatsAvailable.mockRejectedValue(SEAT_ERROR);
+
+    await expect(service.resendInvitation('inv_1', WORKSPACE)).rejects.toThrow(
+      SEAT_ERROR.message,
+    );
+    expect(workspaceSeatService.assertSeatsAvailable).toHaveBeenCalledWith(
+      'ws_1',
+      1,
+    );
+    expect(queries.filter((q) => q.sql.startsWith('update'))).toHaveLength(0);
+    expect(mailService.sendToQueue).not.toHaveBeenCalled();
+  });
+
   it('resends a live invitation without a seat check', async () => {
     const { service, workspaceSeatService } = buildService(liveInvitation());
 
