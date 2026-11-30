@@ -6,7 +6,9 @@ import {
   PayloadTooLargeException,
 } from '@nestjs/common';
 import { Readable } from 'stream';
+import { finished } from 'node:stream/promises';
 import { StorageService } from '../../../integrations/storage/storage.service';
+import { StorageOption } from '../../../integrations/storage/interfaces';
 import { MultipartFile } from '@fastify/multipart';
 import {
   getAttachmentFolderPath,
@@ -14,9 +16,13 @@ import {
   prepareFile,
   validateFileType,
 } from '../attachment.utils';
-import { v4 as uuid4, v7 as uuid7 } from 'uuid';
+import { v4 as uuid4, v5 as uuid5, v7 as uuid7 } from 'uuid';
 import { AttachmentRepo } from '@docmost/db/repos/attachment/attachment.repo';
-import { AttachmentType, validImageExtensions } from '../attachment.constants';
+import {
+  AttachmentType,
+  type DiagramType,
+  validImageExtensions,
+} from '../attachment.constants';
 import { KyselyDB, KyselyTransaction } from '@docmost/db/types/kysely.types';
 import {
   Attachment,
@@ -64,15 +70,27 @@ export class AttachmentService {
     userId: string;
     spaceId: string;
     workspaceId: string;
-    attachmentId?: string;
+    previousAttachmentId?: string;
+    publishId?: string;
     type?: AttachmentType.File | AttachmentType.PageCover;
+    diagramType?: DiagramType;
   }) {
     const { filePromise, pageId, templateId, spaceId, userId, workspaceId } =
       opts;
     const type = opts.type ?? AttachmentType.File;
+    const diagramType = opts.diagramType;
     const preparedFile: PreparedFile = await prepareFile(filePromise, {
       skipBuffer: true,
+      preserveSpaces: !!diagramType,
     });
+
+    if (
+      diagramType &&
+      (preparedFile.fileExtension !== '.svg' ||
+        !preparedFile.fileName.toLowerCase().endsWith('.svg'))
+    ) {
+      throw new BadRequestException('Diagrams must be SVG files');
+    }
 
     if (
       type === AttachmentType.PageCover &&
@@ -81,36 +99,59 @@ export class AttachmentService {
       throw new BadRequestException('Cover must be a JPG, PNG or WebP image');
     }
 
-    let isUpdate = false;
-    let attachmentId = null;
-
-    // passing attachmentId to allow for updating diagrams
-    // instead of creating new files for each save
-    if (opts?.attachmentId) {
-      const existingAttachment = await this.attachmentRepo.findById(
-        opts.attachmentId,
+    // Scope each publish ID to its author, target and starting revision.
+    const diagramPublishId =
+      diagramType && opts.publishId
+        ? uuid5(
+            [
+              workspaceId,
+              userId,
+              pageId,
+              templateId,
+              diagramType,
+              opts.previousAttachmentId,
+            ].join('/'),
+            opts.publishId,
+          )
+        : undefined;
+    const findPublished = () =>
+      diagramPublishId &&
+      this.attachmentRepo.findDiagramPublish(diagramPublishId, opts);
+    const published = await findPublished();
+    if (published) {
+      await streamMultipartFile(preparedFile.multiPartFile, (stream) =>
+        finished(stream.resume()),
       );
-      if (!existingAttachment) {
-        throw new NotFoundException(
-          'Existing attachment to overwrite not found',
-        );
-      }
-
-      if (
-        (existingAttachment.pageId ?? null) !== (pageId ?? null) ||
-        (existingAttachment.templateId ?? null) !== (templateId ?? null) ||
-        existingAttachment.fileExt !== preparedFile.fileExtension ||
-        existingAttachment.workspaceId !== workspaceId
-      ) {
-        throw new BadRequestException('File attachment does not match');
-      }
-      attachmentId = opts.attachmentId;
-      isUpdate = true;
-    } else {
-      attachmentId = uuid7();
+      return { attachment: published, created: false };
     }
 
+    let previous: Attachment | undefined;
+    if (opts.previousAttachmentId) {
+      const source = await this.attachmentRepo.findById(
+        opts.previousAttachmentId,
+      );
+      if (
+        !source ||
+        !diagramType ||
+        source.type !== AttachmentType.File ||
+        source.fileExt.toLowerCase() !== '.svg' ||
+        source.aiChatId ||
+        source.deletedAt ||
+        source.workspaceId !== workspaceId ||
+        (source.pageId ?? null) !== (pageId ?? null) ||
+        (source.templateId ?? null) !== (templateId ?? null) ||
+        (source.diagramType !== null && source.diagramType !== diagramType)
+      ) {
+        throw new BadRequestException('Invalid previous diagram revision');
+      }
+      // An untyped SVG may also be embedded as an ordinary image.
+      if (source.diagramType) previous = source;
+    }
+
+    const attachmentId = uuid7();
     const filePath = `${getAttachmentFolderPath(AttachmentType.File, workspaceId)}/${attachmentId}/${preparedFile.fileName}`;
+
+    if (previous) preparedFile.fileName = previous.fileName;
 
     // Update fileSize from the consumed stream
     const isCover = type === AttachmentType.PageCover;
@@ -127,35 +168,41 @@ export class AttachmentService {
         err?.statusCode === 413 &&
         !preparedFile.multiPartFile.file.truncated
       ) {
-        throw new PayloadTooLargeException('Cover image must be 5 MB or smaller');
+        throw new PayloadTooLargeException(
+          'Cover image must be 5 MB or smaller',
+        );
       }
       throw err;
     }
 
     let attachment: Attachment = null;
     try {
-      if (isUpdate) {
-        attachment = await this.attachmentRepo.updateAttachment(
-          {
-            fileSize: preparedFile.fileSize,
-            updatedAt: new Date(),
-          },
-          attachmentId,
-        );
-      } else {
-        attachment = await this.saveAttachment({
-          attachmentId,
-          preparedFile,
-          filePath,
-          type,
-          userId,
-          spaceId,
-          workspaceId,
-          pageId,
-          templateId,
-        });
+      attachment = await this.saveAttachment({
+        attachmentId,
+        preparedFile,
+        filePath,
+        type,
+        diagramType,
+        diagramPublishId,
+        diagramId: previous?.diagramId ?? previous?.id,
+        userId,
+        spaceId,
+        workspaceId,
+        pageId,
+        templateId,
+      });
+    } catch (err) {
+      const saved = await findPublished();
+      if (saved?.id !== attachmentId) {
+        await this.storageService.delete(filePath);
+        if (saved) return { attachment: saved, created: false };
+        throw err;
       }
+      // The insert committed before its acknowledgement was lost.
+      attachment = saved;
+    }
 
+    try {
       // a cover upload that never becomes the cover is deleted too
       if (type === AttachmentType.PageCover) {
         await queueCoverCleanup(this.attachmentQueue, {
@@ -172,11 +219,10 @@ export class AttachmentService {
         await this.queueIndexContent(attachmentId);
       }
     } catch (err) {
-      // delete uploaded file on error
       this.logger.error(err);
     }
 
-    return attachment;
+    return { attachment, created: true };
   }
 
   async uploadImage(
@@ -280,7 +326,28 @@ export class AttachmentService {
   }
 
   async deleteAttachment(attachment: Attachment) {
-    await this.storageService.delete(attachment.filePath);
+    const isDiagram =
+      attachment.type === AttachmentType.File &&
+      !!attachment.diagramType &&
+      !attachment.aiChatId;
+    try {
+      await this.storageService.delete(attachment.filePath);
+    } catch (err) {
+      if (
+        !isDiagram ||
+        this.storageService.getDriverName() !== StorageOption.AZURE
+      ) {
+        throw err;
+      }
+      // Azure rejects deletes when an earlier attempt already removed the SVG.
+      const exists = await this.storageService
+        .exists(attachment.filePath)
+        .catch(() => undefined);
+      if (exists !== false) throw err;
+    }
+    if (isDiagram && attachment.diagramId) {
+      return this.attachmentRepo.deleteDiagramRevision(attachment.id);
+    }
     await this.attachmentRepo.deleteAttachmentById(attachment.id);
   }
 
@@ -298,6 +365,9 @@ export class AttachmentService {
     preparedFile: PreparedFile;
     filePath: string;
     type: AttachmentType;
+    diagramType?: DiagramType | null;
+    diagramId?: string;
+    diagramPublishId?: string;
     userId: string;
     workspaceId: string;
     pageId?: string;
@@ -321,6 +391,9 @@ export class AttachmentService {
       {
         id: attachmentId,
         type: type,
+        diagramType: opts.diagramType ?? null,
+        diagramId: opts.diagramId,
+        diagramPublishId: opts.diagramPublishId,
         filePath: filePath,
         fileName: preparedFile.fileName,
         fileSize: preparedFile.fileSize,
@@ -401,6 +474,7 @@ export class AttachmentService {
         await this.attachmentRepo.insertAttachment({
           id: newId,
           type: source.type,
+          diagramType: source.diagramType,
           filePath: newPath,
           fileName: source.fileName,
           fileSize: source.fileSize,

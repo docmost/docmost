@@ -10,3 +10,10 @@ export function getEditorUploadTarget(editor: Editor): UploadTarget | null {
   if (storage?.templateId) return { templateId: storage.templateId };
   return null;
 }
+
+export function uploadTargetKey(target: UploadTarget | null) {
+  if (!target) return;
+  return "pageId" in target
+    ? `page:${target.pageId}`
+    : `template:${target.templateId}`;
+}

@@ -98,7 +98,14 @@ export const tiptapExtensions = [
   Heading,
   SectionAnchor,
   UniqueID.configure({
-    types: ['heading', 'paragraph', 'transclusionSource', 'sectionAnchor'],
+    types: [
+      'heading',
+      'paragraph',
+      'transclusionSource',
+      'sectionAnchor',
+      'drawio',
+      'excalidraw',
+    ],
   }),
   Comment,
   TextAlign.configure({ types: ['heading', 'paragraph'] }),

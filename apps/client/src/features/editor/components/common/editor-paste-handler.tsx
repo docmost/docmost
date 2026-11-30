@@ -4,7 +4,7 @@ import { uploadAttachmentAction } from "../attachment/upload-attachment-action";
 import { uploadPdfAction } from "../pdf/upload-pdf-action";
 import { createMentionAction } from "@/features/editor/components/link/internal-link-paste.ts";
 import { INTERNAL_LINK_REGEX } from "@/lib/constants.ts";
-import { Editor } from "@tiptap/core";
+import { Editor, type EditorEvents } from "@tiptap/core";
 import type { Node as ProseMirrorNode } from "@tiptap/pm/model";
 import { TextSelection } from "@tiptap/pm/state";
 import { find } from "linkifyjs";
@@ -15,10 +15,19 @@ import {
 } from "@docmost/editor-ext";
 import { linkPasteMenuKey } from "@/features/editor/extensions/link-paste-menu";
 import { isLinkPreviewDisabled } from "@/lib/config";
+import { pastedNodes } from "@/features/editor/utils/pasted-nodes";
+import {
+  getEditorUploadTarget,
+  uploadTargetKey,
+} from "@/features/editor/utils/upload-target";
 import { integrationPasteMenuKey } from "@/features/editor/extensions/integration-paste-menu";
 import { canPlaceIntegrationCard } from "@/features/editor/components/integration-link/integration-display";
 import { queryClient } from "@/main.tsx";
 import { Integration } from "@/features/integration/types/integration.types";
+import type {
+  DiagramType,
+  IAttachment,
+} from "@/features/attachments/types/attachment.types";
 import {
   getAttachmentInfo,
   uploadFile,
@@ -34,7 +43,7 @@ const ATTACHMENT_NODE_TYPES = [
   "drawio",
 ];
 
-const ATTACHMENT_URL_RE = /\/api\/files\/([0-9a-f-]+)\//;
+const ATTACHMENT_URL_RE = /\/files\/[0-9a-f-]+\//;
 
 // copied cards and mentions paste back as nodes
 const INTEGRATION_NODE_HTML_RE = /data-type="integration(Card|Mention)"/;
@@ -223,10 +232,23 @@ export const handlePaste = (
   }
 
   if (htmlData && ATTACHMENT_URL_RE.test(htmlData)) {
-    const docBeforePaste = editor.state.doc;
-    setTimeout(() => {
-      reuploadPastedAttachments(editor, uploadTarget, docBeforePaste);
-    }, 0);
+    const onPaste = ({
+      transaction,
+      appendedTransactions,
+    }: EditorEvents["transaction"]) => {
+      if (!transaction.docChanged) return;
+      editor.off("transaction", onPaste);
+      const nodes = pastedNodes(
+        transaction,
+        appendedTransactions,
+        editor.state.doc,
+        (node) => ATTACHMENT_NODE_TYPES.includes(node.type.name),
+      );
+      void reuploadPastedAttachments(editor, uploadTarget, nodes);
+    };
+    editor.on("transaction", onPaste);
+    // The editor may decline the paste (for example inside a code block).
+    queueMicrotask(() => editor.off("transaction", onPaste));
   }
 
   return false;
@@ -235,149 +257,107 @@ export const handlePaste = (
 async function reuploadPastedAttachments(
   editor: Editor,
   uploadTarget: UploadTarget,
-  docBeforePaste: ProseMirrorNode,
+  pasted: Map<number, ProseMirrorNode>,
 ) {
-  const doc = editor.state.doc;
-  const pasteFrom = docBeforePaste.content.findDiffStart(doc.content);
-  if (pasteFrom === null) return;
-  const diffEnd = docBeforePaste.content.findDiffEnd(doc.content);
-  const pasteEnd = Math.max(
-    diffEnd?.b ?? pasteFrom,
-    pasteFrom + doc.content.size - docBeforePaste.content.size,
-  );
-  if (pasteEnd <= pasteFrom) return;
-
-  type PastedNode = {
+  const pastedFiles: {
     pos: number;
     attachmentId: string;
-    nodeTypeName: string;
-    src?: string;
-    url?: string;
-    fileName?: string;
-  };
-
-  const pastedNodes: PastedNode[] = [];
-  const seenAttachmentIds = new Set<string>();
-
-  editor.state.doc.nodesBetween(pasteFrom, pasteEnd, (node, pos) => {
-    if (!ATTACHMENT_NODE_TYPES.includes(node.type.name)) return;
+    draftId?: string;
+  }[] = [];
+  const files = new Map<string, { name?: string; diagramType?: DiagramType }>();
+  for (const [pos, node] of pasted) {
     const attachmentId = node.attrs.attachmentId;
-    if (!attachmentId) return;
-
     const src = node.attrs.src || node.attrs.url || "";
-    const match = ATTACHMENT_URL_RE.exec(src);
-    if (!match) return;
+    if (!attachmentId || !ATTACHMENT_URL_RE.test(src)) continue;
 
-    const cleanSrc = src.split("?")[0];
-    const fileName =
-      node.attrs.name || cleanSrc.split("/").pop() || "file";
-
-    pastedNodes.push({
-      pos,
-      attachmentId,
-      nodeTypeName: node.type.name,
-      src: node.attrs.src,
-      url: node.attrs.url,
-      fileName,
-    });
-    seenAttachmentIds.add(attachmentId);
-  });
-
-  if (pastedNodes.length === 0) return;
-
-  const attachmentOwnerMap = new Map<
-    string,
-    { pageId: string | null; templateId: string | null } | null
-  >();
-  await Promise.all(
-    [...seenAttachmentIds].map(async (id) => {
-      try {
-        const info = await getAttachmentInfo(id);
-        attachmentOwnerMap.set(id, {
-          pageId: info.pageId,
-          templateId: info.templateId ?? null,
-        });
-      } catch {
-        attachmentOwnerMap.set(id, null);
-      }
-    }),
-  );
-
-  const nodesToReupload = pastedNodes.filter((n) => {
-    const owner = attachmentOwnerMap.get(n.attachmentId);
-    if (!owner) return false;
-    return "pageId" in uploadTarget
-      ? owner.pageId !== uploadTarget.pageId
-      : owner.templateId !== uploadTarget.templateId;
-  });
-
-  if (nodesToReupload.length === 0) return;
-
-  const uniqueNodes = new Map<string, (typeof nodesToReupload)[0]>();
-  for (const node of nodesToReupload) {
-    if (!uniqueNodes.has(node.attachmentId)) {
-      uniqueNodes.set(node.attachmentId, node);
+    pastedFiles.push({ pos, attachmentId, draftId: node.attrs.draftId });
+    const type = node.type.name;
+    const diagramType =
+      type === "drawio" || type === "excalidraw" ? type : undefined;
+    const file = files.get(attachmentId);
+    if (!file) {
+      files.set(attachmentId, { name: node.attrs.name, diagramType });
+    } else if (file.diagramType !== diagramType) {
+      // Conflicting uses share one ordinary copy until a diagram is edited.
+      file.diagramType = undefined;
     }
   }
 
-  const reuploadResults = new Map<
-    string,
-    { id: string; fileName: string; fileSize: number; mimeType: string }
-  >();
+  if (!files.size) return;
 
+  const copies = new Map<string, IAttachment>();
   await Promise.all(
-    [...uniqueNodes.values()].map(async (node) => {
-      const fileUrl = node.src || node.url;
-      if (!fileUrl) return;
-
+    Array.from(files, async ([id, file]) => {
       try {
-        const response = await fetch(fileUrl, { credentials: "include" });
+        const source = await getAttachmentInfo(id);
+        const sameOwner =
+          "pageId" in uploadTarget
+            ? source.pageId === uploadTarget.pageId
+            : source.templateId === uploadTarget.templateId;
+        if (sameOwner) return;
+
+        const url = `/api/files/${id}/${encodeURIComponent(source.fileName)}`;
+        const response = await fetch(url, { credentials: "include" });
         if (!response.ok) return;
         const blob = await response.blob();
-        const file = new File([blob], node.fileName, { type: blob.type });
-        const newAttachment = await uploadFile(file, uploadTarget);
-        reuploadResults.set(node.attachmentId, {
-          id: newAttachment.id,
-          fileName: newAttachment.fileName,
-          fileSize: newAttachment.fileSize,
-          mimeType: newAttachment.mimeType,
+        const upload = new File([blob], file.name || source.fileName, {
+          type: blob.type,
         });
+        const copy =
+          file.diagramType && upload.name.toLowerCase().endsWith(".svg")
+            ? await uploadFile(upload, uploadTarget, { type: file.diagramType })
+            : await uploadFile(upload, uploadTarget);
+        copies.set(id, copy);
       } catch {
         // keep original reference on failure
       }
     }),
   );
 
-  if (reuploadResults.size === 0) return;
+  if (copies.size === 0) return;
   if (editor.isDestroyed) return;
+  const owner = getEditorUploadTarget(editor);
+  if (owner && uploadTargetKey(owner) !== uploadTargetKey(uploadTarget)) return;
 
   editor.chain().command(({ tr }) => {
-    const sorted = [...nodesToReupload].sort((a, b) => b.pos - a.pos);
-
-    for (const pastedNode of sorted) {
-      const result = reuploadResults.get(pastedNode.attachmentId);
+    let diagramPositions: Map<string, number> | undefined;
+    for (const pastedFile of pastedFiles) {
+      const result = copies.get(pastedFile.attachmentId);
       if (!result) continue;
 
-      const node = tr.doc.nodeAt(pastedNode.pos);
-      if (!node || node.attrs.attachmentId !== pastedNode.attachmentId)
-        continue;
+      let pos = pastedFile.pos;
+      let node = pos < tr.doc.content.size ? tr.doc.nodeAt(pos) : null;
+      if (pastedFile.draftId && node?.attrs.draftId !== pastedFile.draftId) {
+        // The user may have moved this block while the attachment was uploading.
+        if (!diagramPositions) {
+          diagramPositions = new Map();
+          tr.doc.descendants((current, currentPos) => {
+            if (current.attrs.draftId)
+              diagramPositions.set(current.attrs.draftId, currentPos);
+          });
+        }
+        pos = diagramPositions.get(pastedFile.draftId);
+        if (pos === undefined) continue;
+        node = tr.doc.nodeAt(pos);
+      }
+      if (node?.attrs.attachmentId !== pastedFile.attachmentId) continue;
 
       const newAttrs = { ...node.attrs };
       newAttrs.attachmentId = result.id;
 
-      if (newAttrs.src) {
-        newAttrs.src = `/api/files/${result.id}/${result.fileName}`;
+      const url = `/api/files/${result.id}/${encodeURIComponent(result.fileName)}`;
+      if (newAttrs.src) newAttrs.src = url;
+      if (newAttrs.url) newAttrs.url = url;
+      if (node.type.name === "drawio" || node.type.name === "excalidraw") {
+        newAttrs.title = result.fileName;
       }
-      if (newAttrs.url) {
-        newAttrs.url = `/api/files/${result.id}/${result.fileName}`;
-      }
-      if (pastedNode.nodeTypeName === "attachment") {
+      if (node.type.name === "attachment") {
         newAttrs.name = result.fileName;
         newAttrs.mime = result.mimeType;
         newAttrs.size = result.fileSize;
       }
 
-      tr.setNodeMarkup(pastedNode.pos, undefined, newAttrs);
+      tr.setNodeMarkup(pos, undefined, newAttrs);
     }
 
     return true;

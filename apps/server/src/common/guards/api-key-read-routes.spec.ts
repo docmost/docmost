@@ -3,6 +3,7 @@ import { listApiKeyReadRoutes } from '../../../test/api-key-read-routes.helper';
 // Read-only API keys reach these. Add a route only if it changes nothing and returns no credentials.
 const READ_ROUTES = [
   'GET /files/:fileId/:fileName',
+  'POST /attachments/diagram-history',
   'POST /comments',
   'POST /comments/info',
   'POST /favorites',

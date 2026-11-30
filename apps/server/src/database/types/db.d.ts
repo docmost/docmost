@@ -68,6 +68,10 @@ export interface Attachments {
   createdAt: Generated<Timestamp>;
   creatorId: string;
   deletedAt: Timestamp | null;
+  diagramId: string | null;
+  diagramPublishId: string | null;
+  diagramType: string | null;
+  diagramVersion: number | null;
   fileExt: string;
   fileName: string;
   filePath: string;
@@ -821,7 +825,31 @@ export interface OauthTokens {
   workspaceId: string;
 }
 
+export interface DiagramDrafts {
+  active: Generated<boolean>;
+  baseAttachmentId: string | null;
+  draftKey: string;
+  id: string;
+  publishId: string | null;
+  updatedAt: Generated<Timestamp>;
+}
+
+export interface DeletedDiagramRevisions {
+  attachmentId: string;
+  diagramId: string;
+}
+
+export interface DiagramVersionCounters {
+  diagramId: string;
+  lastVersion: number;
+  pageId: string | null;
+  templateId: string | null;
+}
+
 export interface DB {
+  deletedDiagramRevisions: DeletedDiagramRevisions;
+  diagramDrafts: DiagramDrafts;
+  diagramVersionCounters: DiagramVersionCounters;
   aiChats: AiChats;
   aiChatMessages: AiChatMessages;
   announcements: Announcements;
