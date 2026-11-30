@@ -532,16 +532,19 @@
   top: 0;
   bottom: 0;
   z-index: 1;
+  box-sizing: content-box;
   width: 6px;
   cursor: ew-resize;
 }
 
 .barHandle[data-timeline-handle="start"] {
-  left: 0;
+  left: -4px;
+  border-left: 4px solid transparent;
 }
 
 .barHandle[data-timeline-handle="end"] {
-  right: 0;
+  right: -4px;
+  border-right: 4px solid transparent;
 }
 
 .barHandle::after {
@@ -575,6 +578,7 @@
 
   .bar:has(.barHandle[data-date]:hover) .linkDot {
     opacity: 0;
+    pointer-events: none;
   }
 
   .barHandle[data-date]:hover::before {
@@ -622,43 +626,54 @@
   pointer-events: none;
 }
 
+.linkHoverArea {
+  position: absolute;
+  top: 50%;
+  min-width: 8px;
+  height: var(--timeline-link-size);
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
 .linkDot {
   position: absolute;
   top: 50%;
   z-index: 1;
-  width: 16px;
-  height: 16px;
-  margin-top: -8px;
+  width: var(--timeline-link-size);
+  height: var(--timeline-link-size);
+  transform: translateY(-50%);
+  background-color: var(--mantine-color-body);
+  border: 1.5px solid light-dark(var(--mantine-color-gray-5), var(--mantine-color-dark-3));
+  border-radius: 50%;
+  clip-path: circle(50%);
   cursor: crosshair;
   opacity: 0;
   pointer-events: none;
 }
 
-/* the box touches the bar's outer edge, past its 1px border, so the pointer can move onto it */
 .linkDot[data-timeline-link="start"] {
-  right: calc(100% + 1px);
+  right: calc(100% + 1px + var(--timeline-link-gap));
 }
 
 .linkDot[data-timeline-link="end"] {
-  left: calc(100% + 1px);
-}
-
-.linkDot::after {
-  content: "";
-  position: absolute;
-  inset: 3px;
-  background-color: var(--mantine-color-body);
-  border: 1.5px solid light-dark(var(--mantine-color-gray-5), var(--mantine-color-dark-3));
-  border-radius: 50%;
+  left: calc(100% + 1px + var(--timeline-link-gap));
 }
 
 @media (hover: hover) {
-  .bar:hover .linkDot {
+  /* Keep the dots visible across the gap without routing a press there to the task or the link. */
+  .linkHoverArea::before {
+    content: "";
+    position: absolute;
+    inset: 0 calc(0px - var(--timeline-link-gap) - var(--timeline-link-size));
+    pointer-events: auto;
+  }
+
+  :where(.bar:hover, .linkHoverArea:hover + .bar) .linkDot {
     opacity: 1;
     pointer-events: auto;
   }
 
-  .linkDot:hover::after {
+  .linkDot:hover {
     border-color: var(--mantine-primary-color-filled);
   }
 }

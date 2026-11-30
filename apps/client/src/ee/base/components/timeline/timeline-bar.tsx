@@ -55,6 +55,7 @@ export function TimelineBar({
   const clippedStart = start < left;
   const clippedEnd = end > right;
   const width = right - left;
+  const position = { left, width };
   const withHandles = resizable && width >= MIN_RESIZABLE_WIDTH;
   const withGrips = width >= MIN_GRIP_WIDTH;
 
@@ -64,7 +65,7 @@ export function TimelineBar({
     onOpen(row.id);
   };
 
-  return (
+  const bar = (
     <div
       className={classes.bar}
       data-timeline-bar={row.id}
@@ -73,7 +74,7 @@ export function TimelineBar({
       role="button"
       tabIndex={0}
       aria-label={t("Open {{title}}, {{dates}}", { title, dates: formatRange(range) })}
-      style={{ left, width }}
+      style={position}
       onKeyDown={handleKeyDown}
       {...pointerProps}
     >
@@ -129,6 +130,13 @@ export function TimelineBar({
         />
       )}
     </div>
+  );
+
+  return (
+    <>
+      {linkable && <span aria-hidden className={classes.linkHoverArea} style={position} />}
+      {bar}
+    </>
   );
 }
 

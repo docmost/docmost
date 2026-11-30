@@ -366,8 +366,8 @@ describe("TimelineDependencyHitLayer", () => {
       linkPreview: { fromRowId: "r1", side: "end", x: 300, y: 60, targetRowId: "r2" },
     });
     const link = hits().querySelector("[data-dependency-link]")!;
-    expect(link.querySelector("path")!.getAttribute("d")).toBe(`M${4 * 40 + 8} ${centre(0)}L300 60`);
-    expect(link.querySelector("circle")!.getAttribute("cx")).toBe(`${4 * 40 + 8}`);
+    expect(link.querySelector("path")!.getAttribute("d")).toBe(`M${4 * 40 + 13} ${centre(0)}L300 60`);
+    expect(link.querySelector("circle")!.getAttribute("cx")).toBe(`${4 * 40 + 13}`);
     expect(outlinedBars()).toEqual(["r2"]);
     const outline = hits().querySelector('[data-dependency-bar="r2"]')!;
     expect([outline.getAttribute("x"), outline.getAttribute("y"), outline.getAttribute("width")]).toEqual([
@@ -381,7 +381,7 @@ describe("TimelineDependencyHitLayer", () => {
       linkPreview: { fromRowId: "r2", side: "start", x: 20, y: 10, targetRowId: null },
     });
     expect(hits().querySelector("[data-dependency-link] path")!.getAttribute("d")).toBe(
-      `M${5 * 40 - 8} ${centre(1)}L20 10`,
+      `M${5 * 40 - 13} ${centre(1)}L20 10`,
     );
     expect(outlinedBars()).toEqual([]);
   });

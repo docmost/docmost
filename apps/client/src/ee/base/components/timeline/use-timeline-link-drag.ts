@@ -81,6 +81,7 @@ export function useTimelineLinkDrag(args: UseTimelineLinkDragArgs): TimelineLink
   const startLink = useCallback((event: ReactPointerEvent, fromRowId: string, side: TimelineLinkSide) => {
     cancelRef.current?.();
     const { pointerId, clientX: startX, clientY: startY } = event;
+    const dot = event.currentTarget;
     const needsSetup = !!argsRef.current.onRequestSetup;
     let moved = false;
     let cancelled = false;
@@ -137,7 +138,7 @@ export function useTimelineLinkDrag(args: UseTimelineLinkDragArgs): TimelineLink
       finish();
       swallowNextClick(argsRef.current.scrollerRef.current);
       if (needsSetup) {
-        if (!moved && !cancelled && barRowIdAt(e.target, argsRef.current.scrollerRef.current) === fromRowId) {
+        if (!moved && !cancelled && e.target instanceof Node && dot.contains(e.target)) {
           argsRef.current.onRequestSetup?.(fromRowId, side);
         }
         return;

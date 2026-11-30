@@ -1230,6 +1230,14 @@ describe("BaseTimeline dependencies", () => {
     expect(openRow).not.toHaveBeenCalled();
   });
 
+  it("ignores a connector click released back on the task", () => {
+    renderTimeline();
+    const dot = bar("r1")!.querySelector('[data-timeline-link="end"]')!;
+    press(dot, 500);
+    releasePointer(bar("r1")!, 501);
+    expect(screen.queryByRole("dialog", { name: "Dependencies" })).toBeNull();
+  });
+
   it("dismisses setup when its task leaves the timeline", () => {
     const { rerender } = renderTimeline();
     const dot = bar("r1")!.querySelector('[data-timeline-link="end"]')!;

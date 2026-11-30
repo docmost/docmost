@@ -8,11 +8,11 @@ import type {
   TimelineDependencyLayout,
 } from "@/ee/base/services/timeline-dependencies";
 import type { TimelineLinkPreview } from "@/ee/base/components/timeline/use-timeline-link-drag";
+import { TIMELINE_LINK_DOT_SIZE, TIMELINE_LINK_GAP } from "@/ee/base/components/timeline/timeline.constants";
 import classes from "@/ee/base/styles/timeline.module.css";
 
-// match .linkDot: a 10 px dot centred 8 px past the bar's outer edge
-const LINK_DOT_OFFSET_PX = 8;
-const LINK_DOT_RADIUS = 4.25;
+const LINK_DOT_OFFSET_PX = TIMELINE_LINK_GAP + TIMELINE_LINK_DOT_SIZE / 2;
+const LINK_DOT_RADIUS = (TIMELINE_LINK_DOT_SIZE - 1.5) / 2;
 // matches the border-radius of .bar
 const BAR_RADIUS = 8;
 

@@ -79,6 +79,8 @@ import { useTimelineLinkDrag, type TimelineLinkSide } from "@/ee/base/components
 import {
   TIMELINE_AXIS_HEIGHT,
   TIMELINE_BAR_HEIGHT,
+  TIMELINE_LINK_DOT_SIZE,
+  TIMELINE_LINK_GAP,
   TIMELINE_PROPERTY_COLUMN_WIDTH,
   TIMELINE_ROW_HEIGHT,
   TIMELINE_TITLE_MIN_WIDTH,
@@ -482,6 +484,8 @@ function TimelineView({
     "--timeline-row-height": `${TIMELINE_ROW_HEIGHT}px`,
     "--timeline-axis-height": `${TIMELINE_AXIS_HEIGHT}px`,
     "--timeline-bar-height": `${TIMELINE_BAR_HEIGHT}px`,
+    "--timeline-link-size": `${TIMELINE_LINK_DOT_SIZE}px`,
+    "--timeline-link-gap": `${TIMELINE_LINK_GAP}px`,
     "--timeline-table-width": `${tableWidth}px`,
     "--timeline-viewport-height": `${scrollerSize.height}px`,
     "--timeline-table-columns": [
