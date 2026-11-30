@@ -193,6 +193,20 @@ type DependencyRowsReaderOptions = {
   readRange: (row: IBaseRow) => TimelineRange | null;
 };
 
+// Keep the lookup independent of the previous page used to build the new index.
+function rowRangeLookup(
+  rows: readonly IBaseRow[],
+  indexById: ReadonlyMap<string, number>,
+  rangeOf: DependencyRowsReaderOptions["readRange"],
+): TimelineRangeLookup {
+  return {
+    get(id) {
+      const index = indexById.get(id);
+      return index === undefined ? undefined : rangeOf(rows[index]);
+    },
+  };
+}
+
 // Keeps each part as the same object until a change touches it, so work keyed on that part is skipped.
 export function createDependencyRowsReader({
   propertyId,
@@ -280,12 +294,7 @@ export function createDependencyRowsReader({
       edges = prev && sameEdges(collected, prev.edges) ? prev.edges : collected;
       titles = collectDependencyTitles(rows, propertyId, inversePropertyId, fullLists);
     }
-    const ranges: TimelineRangeLookup = {
-      get: (id) => {
-        const index = indexById.get(id);
-        return index === undefined ? undefined : rangeOf(rows[index]);
-      },
-    };
+    const ranges = rowRangeLookup(rows, indexById, rangeOf);
     last = { rows, fullLists, indexById, dated, ranges, edges, titles };
     return last;
   };

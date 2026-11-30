@@ -1,3 +1,5 @@
+import { Session } from "node:inspector/promises";
+import { setImmediate as nextTurn } from "node:timers/promises";
 import { describe, expect, it } from "vitest";
 import type { IBaseRow, RelationPreview } from "@/ee/base/types/base.types";
 import type { TimelineRange } from "@/ee/base/services/timeline-adapter";
@@ -12,6 +14,7 @@ import {
   rowsWithMoreLinks,
   stubShape,
   type TimelineDependencyEdge,
+  type TimelineDependencyRows,
 } from "./timeline-dependencies";
 
 const ROW = TIMELINE_ROW_HEIGHT;
@@ -392,6 +395,30 @@ describe("createDependencyRowsReader", () => {
   const task = (id: string, day: number | null, blockers: string[], waiting: string[]) =>
     ({ id, cells: { day }, relations: { blockedBy: preview(blockers), blocking: preview(waiting) } }) as unknown as IBaseRow;
   const withDay = (r: IBaseRow, day: number | null) => ({ ...r, cells: { ...r.cells, day } }) as IBaseRow;
+
+  it("releases earlier page indexes while the current reader is still in use", async () => {
+    const read = createDependencyRowsReader(options);
+    const indexes: WeakRef<TimelineDependencyRows["indexById"]>[] = [];
+    let rows: IBaseRow[] = [];
+    for (let i = 0; i < 32; i++) {
+      rows = [...rows, task(String(i), i, [], [])];
+      indexes.push(new WeakRef(read(rows, NO_FULL_LISTS).indexById));
+    }
+
+    const inspector = new Session();
+    inspector.connect();
+    try {
+      // WeakRef targets stay alive until the end of the turn that created them.
+      await nextTurn();
+      await inspector.post("HeapProfiler.collectGarbage");
+      const current = read(rows, NO_FULL_LISTS);
+      expect(indexes.pop()!.deref()).toBe(current.indexById);
+      expect(current.ranges.get("31")).toEqual(range(31, 32));
+      expect(indexes.filter((ref) => ref.deref() !== undefined)).toHaveLength(0);
+    } finally {
+      inspector.disconnect();
+    }
+  });
 
   it("returns the parts a date patch leaves alone as the same objects", () => {
     const read = createDependencyRowsReader(options);
