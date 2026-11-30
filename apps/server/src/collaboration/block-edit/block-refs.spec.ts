@@ -16,6 +16,54 @@ const doc = (...content: JSONContent[]): JSONContent => ({
 const refsOf = (json: JSONContent) => computeBlockRefs(jsonToNode(json));
 
 describe('computeBlockRefs', () => {
+  it('shares schema-default attributes without sharing block identities or custom attributes', () => {
+    const defaults = { colspan: 1, rowspan: 1, colwidth: null };
+    const row = (attrs: typeof defaults) => ({
+      type: 'tableRow',
+      content: [
+        { type: 'tableCell', attrs, content: [paragraph('duplicate')] },
+      ],
+    });
+    const stored = doc({
+      type: 'table',
+      content: [
+        row({ ...defaults }),
+        row({ ...defaults }),
+        row({ ...defaults, colspan: 2 }),
+      ],
+    });
+    const unmodified = structuredClone(stored);
+    const native = jsonToNode(stored);
+    const parsed = editableDocument(stored);
+    const table = parsed.firstChild;
+    expect(parsed.toJSON()).toEqual(native.toJSON());
+    expect(pageRevision(parsed)).toBe(pageRevision(native));
+    expect(stored).toEqual(unmodified);
+    expect(table.child(0).firstChild.attrs).toBe(
+      table.child(1).firstChild.attrs,
+    );
+    expect(table.child(2).firstChild.attrs.colspan).toBe(2);
+    const refs = computeBlockRefs(parsed);
+    expect(refs.byNode.get(table.child(0))).toBe('b2');
+    expect(refs.byNode.get(table.child(1))).toBe('b3');
+    expect(refs.byRef.get('b3').node).toBe(table.child(1));
+  });
+
+  it('preserves required footnote attributes and rejects a missing ID', () => {
+    const footnotes = (attrs: Record<string, string>) =>
+      doc(paragraph('Body'), {
+        type: 'footnotes',
+        content: [{ type: 'footnote', attrs, content: [paragraph('Note')] }],
+      });
+    const attrs = { dir: 'auto', id: 'fn-1', 'data-id': '1' };
+    expect(editableDocument(footnotes(attrs)).lastChild.firstChild.attrs).toEqual(
+      attrs,
+    );
+    expect(() => editableDocument(footnotes({ dir: 'auto' }))).toThrow(
+      'No value supplied for attribute id',
+    );
+  });
+
   it('numbers addressable blocks in preorder using base 36', () => {
     const { byRef } = refsOf(
       doc(paragraph('one'), paragraph('two'), { type: 'horizontalRule' }),

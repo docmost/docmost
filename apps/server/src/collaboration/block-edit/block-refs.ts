@@ -101,12 +101,18 @@ function checkedJson(
   }
   // Yjs omits null element attributes, so schema defaults also apply on a stored-page read.
   let attrs = node.attrs;
+  let defaultsOnly = true;
   for (const [key, value] of Object.entries(attrs ?? {})) {
-    if (value === null && type.spec.attrs?.[key]?.default != null) {
+    const defaultValue = type.spec.attrs?.[key]?.default;
+    if (value === null && defaultValue != null) {
       if (attrs === node.attrs) attrs = { ...attrs };
       delete attrs[key];
+    } else if (!Object.is(value, defaultValue)) {
+      defaultsOnly = false;
     }
   }
+  // ProseMirror shares a node type's default attributes when they are omitted.
+  if (attrs && defaultsOnly && !type.hasRequiredAttrs()) attrs = undefined;
   let content = node.content;
   node.content?.forEach((child, i) => {
     const checked = checkedJson(child, schema, elementMarks);
