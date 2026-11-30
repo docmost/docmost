@@ -2,6 +2,20 @@ import { Fragment, Node } from '@tiptap/pm/model';
 import { ReplaceStep, Transform } from '@tiptap/pm/transform';
 import { TiptapTransformer } from '@hocuspocus/transformer';
 import * as Y from 'yjs';
+import {
+  getPageChildOrder,
+  prepareTableRowInsert,
+  withTableLayoutRead,
+} from '@docmost/editor-ext';
+import { clonePageElement, readPageYDoc } from '../yjs-page-content';
+import { columnReorderHint, reorderTableColumns } from './block-columns';
+import { prepareColumnOrderSplice } from './block-column-splice';
+import { normalizeTableWidths } from './block-table-widths';
+import {
+  tableContentError,
+  tableGeometryError,
+  tableRowSpliceError,
+} from './block-table-structure';
 import { tiptapExtensions } from '../collaboration.util';
 import { validateBlockAttributes } from './block-attributes';
 import {
@@ -11,6 +25,11 @@ import {
 } from './block-cells';
 import { documentInsertion } from './block-document';
 import {
+  containsFootnotes,
+  planFootnotes,
+  prepareFootnotes,
+} from './block-footnotes';
+import {
   changedAttributes,
   changesOnlyTextMarks,
   prepareFormatSplice,
@@ -18,6 +37,7 @@ import {
 import {
   BlockRefIndex,
   computeBlockRefs,
+  editableDocument,
   editableNode,
   pageRevision,
 } from './block-refs';
@@ -62,6 +82,7 @@ type ResolvedEdit = {
   insert: BlockSplice['insert'];
   text?: TextChange;
   cells?: CellChange[];
+  columns?: { table: Node; rows: number[][] };
   attrs?: Record<string, unknown>;
 };
 
@@ -139,7 +160,7 @@ function expectedShape(doc: Node, splice: BlockSplice): ExpectedNode[] {
 export const yNodeAt = (fragment: Y.XmlFragment, path: number[]) => {
   let node = fragment;
   for (const index of path) {
-    const child = node.get(index);
+    const child = (getPageChildOrder(node) ?? node).get(index);
     if (!(child instanceof Y.XmlElement)) return null;
     node = child;
   }
@@ -221,6 +242,20 @@ function resolveEdit(
   const anchors = [start, end];
 
   switch (edit.type) {
+    case 'reorder_columns': {
+      if (edit.endRef !== undefined || edit.targetRef !== undefined)
+        return invalidEdit(n, 'reorder_columns takes a single table ref.');
+      const columns = reorderTableColumns(nodeAt(doc, start), edit.order);
+      if ('error' in columns) return invalidEdit(n, columns.error, columns.code);
+      return {
+        range,
+        removes: false,
+        anchors: [start],
+        nodes: [],
+        insert: [],
+        columns,
+      };
+    }
     case 'set_attrs': {
       const node = nodeAt(doc, start);
       if (edit.endRef !== undefined || edit.targetRef !== undefined)
@@ -240,7 +275,7 @@ function resolveEdit(
     case 'update_cells': {
       if (edit.endRef || edit.targetRef)
         return invalidEdit(n, 'update_cells takes a single table row ref.');
-      const cells = resolveCellChanges(nodeAt(doc, start), start, edit.changes);
+      const cells = resolveCellChanges(doc, start, edit.changes);
       if (!Array.isArray(cells)) {
         return {
           ...invalidEdit(n, cells.error, cells.code),
@@ -351,7 +386,7 @@ function findOverlap(resolved: ResolvedEdit[]): BlockEditFailure | undefined {
     const j = resolved.findIndex(
       (other, k) =>
         k !== i &&
-        ((edit.removes &&
+        (((edit.removes || edit.columns) &&
           other.anchors.some((path) => isInside(path, edit.range))) ||
           (edit.attrs &&
             other.attrs &&
@@ -394,6 +429,40 @@ function requiresMove(edit: ResolvedEdit, resolved: ResolvedEdit[]) {
         comparePaths(other.position.parentPath, destination.parentPath) === 0,
     )
   );
+}
+
+function findTableError(
+  doc: Node,
+  resolved: ResolvedEdit[],
+  changedTables: Set<Node>,
+): BlockEditFailure | undefined {
+  for (const [i, edit] of resolved.entries()) {
+    const { range, position, nodes, removes, move } = edit;
+    if ((!position && !removes) || (move && !requiresMove(edit, resolved)))
+      continue;
+    const source = nodeAt(doc, range.parentPath);
+    const end = range.to + 1;
+    const replaced =
+      removes && position && !move ? source.children.slice(range.from, end) : [];
+    let error = !move ? tableContentError(nodes, replaced, changedTables) : undefined;
+    if (removes) {
+      error ??= tableRowSpliceError(source, range.from, end, move ? [] : nodes);
+    }
+    if (position && (move || !removes)) {
+      error ??= tableRowSpliceError(
+        nodeAt(doc, position.parentPath),
+        position.index,
+        position.index,
+        nodes,
+      );
+    }
+    if (error)
+      return invalidEdit(
+        i + 1,
+        error + columnReorderHint(replaced),
+        'invalid_table',
+      );
+  }
 }
 
 // Ask the editor how deleting a dragged range fits the source tree. A cut
@@ -476,9 +545,20 @@ function groupSplices(doc: Node, resolved: ResolvedEdit[]): PlannedSplice[] {
     const to = Math.max(
       ...local.map(({ splice }) => splice.index + splice.deleteCount),
     );
-    if (to - from !== count || nodeAt(doc, path).canReplace(from, to)) continue;
+    const parent = nodeAt(doc, path);
+    if (to - from !== count || parent.canReplace(from, to)) continue;
     const source = { parentPath: path, from, to: to - 1 };
-    const cut = dragCut(doc, source);
+    // The schema fills an emptied table with a zero-cell row. Remove its wrapper when moving every row.
+    const emptyTable =
+      parent.type.spec.tableRole === 'table' &&
+      from === 0 &&
+      to === parent.childCount;
+    const cut = dragCut(
+      doc,
+      emptyTable
+        ? { parentPath: path.slice(0, -1), from: lastOf(path), to: lastOf(path) }
+        : source,
+    );
     if (!cut) continue;
 
     // Keep an explicitly targeted container. A sibling drop in an emptied wrapper can map to the cut gap.
@@ -751,7 +831,6 @@ function findSchemaError(
 ): BlockEditFailure | undefined {
   try {
     newDoc.check();
-    return undefined;
   } catch {
     const failures = parents.flatMap(({ node, edits }) => {
       const message = contentError(node);
@@ -762,14 +841,20 @@ function findSchemaError(
       }));
     });
     // No failing parent means the invalid content predates these edits.
-    if (failures.length === 0) return undefined;
-    failures.sort((a, b) => a.i - b.i);
-    return {
-      ok: false,
-      code: 'invalid_operation',
-      operation: failures[0].i + 1,
-      error: failures.map(({ line }) => line).join('\n'),
-    };
+    if (failures.length) {
+      failures.sort((a, b) => a.i - b.i);
+      return {
+        ok: false,
+        code: 'invalid_operation',
+        operation: failures[0].i + 1,
+        error: failures.map(({ line }) => line).join('\n'),
+      };
+    }
+  }
+  for (const { node, edits } of parents) {
+    const error = tableGeometryError(node);
+    if (error)
+      return invalidEdit(Math.min(...edits) + 1, error, 'invalid_table');
   }
 }
 
@@ -951,6 +1036,9 @@ export function planBlockEdits(
 
   const overlap = findOverlap(resolved);
   if (overlap) return overlap;
+  const changedTables = new Set<Node>();
+  const tableError = findTableError(doc, resolved, changedTables);
+  if (tableError) return tableError;
   const planned = groupSplices(doc, resolved);
   const textChanges = resolved
     .flatMap((edit) => edit.text ?? [])
@@ -963,6 +1051,19 @@ export function planBlockEdits(
   const splices: EditSplice[] = [];
   const updatedCells: UpdatedCell[] = [];
   for (const [i, edit] of resolved.entries()) {
+    if (edit.columns) {
+      const path = edit.anchors[0];
+      const before = nodeAt(editedDoc, path);
+      if (edit.columns.table !== before) {
+        editedDoc = updateAt(editedDoc, path, () => edit.columns.table);
+        splices.push({
+          path,
+          order: edits[i].order,
+          columnOrder: edit.columns.rows,
+          expected: [],
+        });
+      }
+    }
     if (edit.attrs) {
       const path = edit.anchors[0];
       const node = nodeAt(editedDoc, path);
@@ -995,8 +1096,26 @@ export function planBlockEdits(
     splices.push(change.splice);
   }
   const { newDoc, parents } = simulateSplices(editedDoc, planned);
+  for (const { node } of parents) {
+    if (node.type.spec.tableRole === 'table') changedTables.add(node);
+  }
+  const widths = normalizeTableWidths(newDoc, changedTables);
+  const widthDoc = widths.doc;
+  const touchesFootnotes =
+    planned.some(({ nodes, splice }) =>
+      nodes.some(containsFootnotes) ||
+      (splice.deleteCount > 0 &&
+        nodeAt(doc, splice.parentPath).children
+          .slice(splice.index, splice.index + splice.deleteCount)
+          .some(containsFootnotes)),
+    ) || resolved.some(({ columns }) => columns && containsFootnotes(columns.table));
+  const reconciled = touchesFootnotes ? planFootnotes(doc, widthDoc) : undefined;
+  if (typeof reconciled === 'string')
+    return { ok: false, code: 'invalid_operation', error: reconciled };
+  const finalDoc = reconciled?.doc ?? widthDoc;
   const error =
-    findSchemaError(newDoc, parents) ?? duplicatePageId(doc, newDoc, resolved);
+    findSchemaError(finalDoc, parents) ??
+    duplicatePageId(doc, newDoc, resolved);
   if (error) return error;
 
   for (const change of planned) {
@@ -1010,9 +1129,14 @@ export function planBlockEdits(
       !explicitRemoval &&
       steps.some((step) => 'deleteCount' in step && step.deleteCount > 0)
     ) {
+      const range = removal?.range;
+      const source =
+        range && edits[change.removal]?.type === 'replace'
+          ? nodeAt(doc, range.parentPath).children.slice(range.from, range.to + 1)
+          : [];
       return invalidEdit(
         change.removal + 1,
-        'this replacement would detach existing collaborative content. Pending edits to those nodes could disappear from the page. No edits in this batch were applied. Use set_attrs for block properties, update_cells for table fields or replace_text for text, keeping the existing nodes in place.',
+        'this replacement would detach existing collaborative content. Pending edits to those nodes could disappear from the page. No edits in this batch were applied. Use set_attrs for block properties, update_cells for table fields or replace_text for text, keeping the existing nodes in place.' + columnReorderHint(source),
       );
     }
     splices.push(...steps);
@@ -1025,6 +1149,15 @@ export function planBlockEdits(
         'This batch would detach and recreate a deleted block. Use move_before or move_after to place existing blocks beside a target, or move_into to place them inside a container.',
     };
   }
+  if (widths.cells.length) {
+    splices.push({
+      path: [],
+      tableWidths: widths.cells,
+      sourceRevision: pageRevision(doc),
+      expected: [],
+    });
+  }
+  if (reconciled) splices.push(reconciled.splice);
   for (const splice of splices) {
     // Multiple marked text nodes can share a single Y.XmlText.
     splice.expected =
@@ -1038,6 +1171,8 @@ export function planBlockEdits(
   const newRefs = resolved.some(({ nodes }) => nodes.length)
     ? computeBlockRefs(newDoc)
     : undefined;
+  const resultRefs =
+    finalDoc !== newDoc && newRefs ? computeBlockRefs(finalDoc) : newRefs;
   const movedInto: MoveDestination[] = [];
   for (const [i, edit] of resolved.entries()) {
     if (edit.move !== 'move_into') continue;
@@ -1051,10 +1186,10 @@ export function planBlockEdits(
   }
   return {
     ok: true,
-    doc: newDoc,
+    doc: finalDoc,
     splices,
     sourceRefs: refs,
-    resultRefs: newRefs,
+    resultRefs,
     textTargets: resolved.flatMap(({ text }, edit) =>
       text
         ? [
@@ -1069,9 +1204,12 @@ export function planBlockEdits(
     ...(updatedCells.length > 0 && { updatedCells }),
     ...(movedInto.length > 0 && { movedInto }),
     insertedRefs: resolved.map(({ nodes }) =>
-      nodes
-        .map((node) => newRefs.byNode.get(node))
-        .filter((ref) => ref !== undefined),
+      nodes.flatMap((node) => {
+        const ref = newRefs.byNode.get(node);
+        return ref && resultRefs.byRef.get(ref)?.node.type === node.type
+          ? [ref]
+          : [];
+      }),
     ),
   };
 }
@@ -1080,11 +1218,19 @@ export function applyBlockSplices(
   fragment: Y.XmlFragment,
   changes: EditSplice[],
   movedElements?: Map<Y.XmlElement, Y.XmlElement>,
+  source?: Node,
 ): boolean {
   if (
     !changes.every(({ expected }) =>
       expected.every((node) => matchesShape(fragment, node)),
     )
+  )
+    return false;
+  const widthStep = changes.find((change) => 'tableWidths' in change);
+  if (
+    widthStep &&
+    widthStep.sourceRevision !==
+      pageRevision(source ?? editableDocument(readPageYDoc(fragment.doc)))
   )
     return false;
   const splices = changes.filter(
@@ -1102,6 +1248,16 @@ export function applyBlockSplices(
       : [],
   );
   if (statusSteps.some((step) => !step)) return false;
+  const columnSteps = changes.flatMap((change) =>
+    'columnOrder' in change
+      ? [prepareColumnOrderSplice(yNodeAt(fragment, change.path), change)]
+      : [],
+  );
+  if (columnSteps.some((step) => !step)) return false;
+  const footnoteSteps = changes.flatMap((change) =>
+    'footnotes' in change ? [prepareFootnotes(fragment, change.footnotes)] : [],
+  );
+  if (footnoteSteps.some((step) => !step)) return false;
 
   const json = insertedContent(splices);
   const formats = changes.filter(
@@ -1142,9 +1298,9 @@ export function applyBlockSplices(
     splice,
     parent: yNodeAt(fragment, splice.parentPath),
     elements: splice.insert.map((item) => {
-      if ('json' in item) return created.get(next++).clone();
+      if ('json' in item) return (created.get(next++) as Y.XmlElement).clone();
       const source = yNodeAt(fragment, item.movedFrom) as Y.XmlElement;
-      const moved = source.clone();
+      const moved = clonePageElement(source);
       movedElements?.set(source, moved);
       return moved;
     }),
@@ -1159,9 +1315,25 @@ export function applyBlockSplices(
   for (const step of formatSteps) step();
   for (const step of statusSteps) step();
   for (const step of textSteps) step();
+  for (const step of columnSteps) step();
   for (const { splice, parent, elements } of steps) {
-    if (splice.deleteCount > 0) parent.delete(splice.index, splice.deleteCount);
-    if (elements.length > 0) parent.insert(splice.index, elements);
+    const children = getPageChildOrder(parent) ?? parent;
+    if (splice.deleteCount > 0) children.delete(splice.index, splice.deleteCount);
+    if (elements.length > 0) {
+      prepareTableRowInsert(parent, elements);
+      children.insert(splice.index, elements);
+    }
   }
+  if (widthStep) {
+    const updates = withTableLayoutRead(fragment.doc, () =>
+      widthStep.tableWidths.map(({ path, colwidth }) => ({
+        cell: yNodeAt(fragment, path) as Y.XmlElement,
+        colwidth,
+      })),
+    );
+    for (const { cell, colwidth } of updates)
+      cell.setAttribute('colwidth', colwidth as any);
+  }
+  for (const step of footnoteSteps) step();
   return true;
 }

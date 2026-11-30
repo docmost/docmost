@@ -14,6 +14,7 @@ export type BlockEditType =
   | 'replace_text'
   | 'set_attrs'
   | 'update_cells'
+  | 'reorder_columns'
   | 'replace_document'
   | 'append_document'
   | 'prepend_document';
@@ -29,6 +30,7 @@ export type BlockEdit = {
   newText?: string;
   occurrence?: number;
   changes?: CellEdit[];
+  order?: number[];
   attrs?: Record<string, unknown>;
 };
 
@@ -54,6 +56,9 @@ export type BlockEditChange = {
   attrs?: Record<string, unknown>;
   text?: string;
   textTruncated?: true;
+  order?: number[];
+  headers?: string[];
+  headersTruncated?: true;
   destination?: {
     parentType: string;
     parentRef?: string;
@@ -129,7 +134,32 @@ export type StatusSplice = {
   patch: { text?: string; color?: StatusColor };
   expected: ExpectedNode[];
 };
+export type ColumnOrderSplice = {
+  path: number[];
+  order: number[];
+  columnOrder: number[][];
+  expected: ExpectedNode[];
+};
+export type TableCellWidth = { path: number[]; colwidth: number[] };
+export type TableWidthSplice = {
+  path: [];
+  tableWidths: TableCellWidth[];
+  sourceRevision: string;
+  expected: ExpectedNode[];
+};
+export type FootnoteSplice = {
+  path: [];
+  footnotes: {
+    original: { references: string[]; definitions: string[] };
+    order: string[];
+    fill: boolean;
+  };
+  expected: ExpectedNode[];
+};
 export type EditSplice =
+  | TableWidthSplice
+  | FootnoteSplice
+  | ColumnOrderSplice
   | BlockSplice
   | TextSplice
   | FormatSplice

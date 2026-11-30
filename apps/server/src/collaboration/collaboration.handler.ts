@@ -2,6 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { Hocuspocus, Document } from '@hocuspocus/server';
 import { TiptapTransformer } from '@hocuspocus/transformer';
 import type { JSONContent } from '@tiptap/core';
+import { readPageYDoc } from './yjs-page-content';
 import {
   prosemirrorNodeToYElement,
   tiptapExtensions,
@@ -133,10 +134,7 @@ export class CollaborationHandler {
         documentName: string,
       ): Promise<JSONContent | null> => {
         if (!hocuspocus.documents.has(documentName)) return null;
-        return TiptapTransformer.fromYdoc(
-          hocuspocus.documents.get(documentName),
-          'default',
-        );
+        return readPageYDoc(hocuspocus.documents.get(documentName));
       },
       applyBlockEdits: async (
         documentName: string,

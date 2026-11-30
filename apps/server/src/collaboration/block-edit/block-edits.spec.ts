@@ -1183,7 +1183,7 @@ describe('targeted table cell edits', () => {
     },
   );
 
-  it('edits duplicate text by physical column and changes only the native badge label', () => {
+  it('edits duplicate text by visual column and changes only the native badge label', () => {
     const comment = {
       type: 'comment',
       attrs: { commentId: 'c1', resolved: false },
@@ -1210,12 +1210,20 @@ describe('targeted table cell edits', () => {
     );
     const content = paragraphs.map((block) => block.toArray());
     const before = page.read().child(0).child(0);
-    expect(page.edit([update(owner, office, status)])).toMatchObject({
+    const visible = [owner, office, status].map((change) => ({
+      ...change, column: change.column + 1,
+    }));
+    const original = page.state();
+    expect(page.edit([update({ ...owner, column: 2 })])).toMatchObject({
+      ok: false, code: 'merged_cell_target',
+    });
+    expect(page.state()).toEqual(original);
+    expect(page.edit([update(...visible)])).toMatchObject({
       ok: true,
       updatedCells: [
-        { rowRef: 'b2', column: 2, value: 'Lin' },
-        { rowRef: 'b2', column: 3, value: 'Floor 4' },
-        { rowRef: 'b2', column: 4, value: 'Approved' },
+        { rowRef: 'b2', column: 3, value: 'Lin' },
+        { rowRef: 'b2', column: 4, value: 'Floor 4' },
+        { rowRef: 'b2', column: 5, value: 'Approved' },
       ],
     });
     const after = page.read().child(0).child(0);

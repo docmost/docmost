@@ -2,6 +2,10 @@ import { createHash } from 'crypto';
 import { getSchema, type JSONContent } from '@tiptap/core';
 import type { MarkType, Node, NodeType, Schema } from '@tiptap/pm/model';
 import { tiptapExtensions } from '../collaboration.util';
+import {
+  checkInlineMarkRuns,
+  normalizeInlineMarks,
+} from './block-inline-marks';
 
 export const BLOCK_REF_CONTAINERS: ReadonlySet<string> = new Set([
   'doc',
@@ -50,8 +54,22 @@ function checkAttributes(
   }
 }
 
+function checkedMarkType(
+  mark: NonNullable<JSONContent['marks']>[number],
+  schema: Schema,
+) {
+  const type = schema.marks[mark.type];
+  if (!type) throw new RangeError(`Unsupported mark type "${mark.type}".`);
+  checkAttributes(type, mark.attrs, true);
+  return type;
+}
+
 // Node.fromJSON fills defaults and silently drops unrecognized attributes.
-function checkedJson(node: JSONContent, schema: Schema): JSONContent {
+function checkedJson(
+  node: JSONContent,
+  schema: Schema,
+  elementMarks: { stored: boolean; normalize: boolean },
+): JSONContent {
   const type = schema.nodes[node.type];
   if (!type) throw new RangeError(`Unsupported node type "${node.type}".`);
   if (
@@ -68,15 +86,15 @@ function checkedJson(node: JSONContent, schema: Schema): JSONContent {
   ) {
     throw new RangeError(`Invalid structure for ${type.name}.`);
   }
+  for (const mark of node.marks ?? []) checkedMarkType(mark, schema);
+  // The legacy collaboration loader drops known marks on XML elements.
   if (!type.isText && node.marks?.length) {
-    throw new RangeError(
-      `Formatting on ${type.name} cannot be preserved in collaboration.`,
-    );
-  }
-  for (const mark of node.marks ?? []) {
-    const type = schema.marks[mark.type];
-    if (!type) throw new RangeError(`Unsupported mark type "${mark.type}".`);
-    checkAttributes(type, mark.attrs, true);
+    if (elementMarks.stored) {
+      node = { ...node };
+      delete node.marks;
+    } else {
+      elementMarks.normalize = true;
+    }
   }
   if (type.isText && node.content?.length) {
     throw new RangeError('Text cannot contain child nodes.');
@@ -91,7 +109,7 @@ function checkedJson(node: JSONContent, schema: Schema): JSONContent {
   }
   let content = node.content;
   node.content?.forEach((child, i) => {
-    const checked = checkedJson(child, schema);
+    const checked = checkedJson(child, schema, elementMarks);
     if (checked !== child) {
       if (content === node.content) content = [...content];
       content[i] = checked;
@@ -102,19 +120,74 @@ function checkedJson(node: JSONContent, schema: Schema): JSONContent {
     : { ...node, attrs, content };
 }
 
-export function editableNode(json: JSONContent, schema: Schema): Node {
-  const node = schema.nodeFromJSON(checkedJson(json, schema));
+function checkedNode(
+  json: JSONContent,
+  schema: Schema,
+  omitStoredElementMarks = false,
+): Node {
+  const elementMarks = { stored: omitStoredElementMarks, normalize: false };
+  const node = schema.nodeFromJSON(checkedJson(json, schema, elementMarks));
   // A new page has an empty Y.XmlFragment until its first edit.
   if (node.type !== schema.topNodeType || node.childCount > 0) node.check();
-  return node;
+  return elementMarks.normalize ? normalizeInlineMarks(node) : node;
 }
 
-export function editableDocument(json: JSONContent): Node {
+function documentSchema(json: JSONContent) {
   const schema = (pageSchema ??= getSchema(tiptapExtensions));
   if (json?.type !== schema.topNodeType.name) {
     throw new RangeError('Expected a page document.');
   }
-  return editableNode(json, schema);
+  return schema;
+}
+
+export function validateLegacyPageJson(json: JSONContent): void {
+  checkedNode(json, documentSchema(json), true);
+}
+
+export function validateStoredContentForEdit(
+  json: JSONContent,
+  hasStoredYdoc: boolean,
+): void {
+  if (!hasStoredYdoc || json.marks?.length) {
+    editableDocument(json);
+    return;
+  }
+  // Native Yjs owns the page. Only compare mark runs around stored elements.
+  const schema = (pageSchema ??= getSchema(tiptapExtensions));
+  function check(node: JSONContent) {
+    if (!Array.isArray(node?.content)) return;
+    const marked = node.content.filter(
+      (child) =>
+        child?.type !== 'text' &&
+        Array.isArray(child?.marks) &&
+        child.marks.length,
+    );
+    if (marked.length) {
+      const types = new Set(
+        marked.flatMap((child) => child.marks.map((mark) => mark.type)),
+      );
+      checkInlineMarkRuns(
+        node.content.map((child) => ({
+          type: child?.type,
+          marks: Array.isArray(child?.marks)
+            ? child.marks
+                .filter((mark) => types.has(mark.type))
+                .map((mark) => checkedMarkType(mark, schema).create(mark.attrs))
+            : [],
+        })),
+      );
+    }
+    node.content.forEach(check);
+  }
+  check(json);
+}
+
+export function editableNode(json: JSONContent, schema: Schema): Node {
+  return checkedNode(json, schema);
+}
+
+export function editableDocument(json: JSONContent): Node {
+  return editableNode(json, documentSchema(json));
 }
 
 export function pageRevision(doc: Node): string {

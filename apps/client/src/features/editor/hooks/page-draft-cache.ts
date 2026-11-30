@@ -7,6 +7,7 @@ import { messageYjsSyncStep2, messageYjsUpdate } from "y-protocols/sync";
 import * as Y from "yjs";
 import { fromBase64, toBase64 } from "lib0/buffer";
 import { failedPageWrites } from "@/lib/local-page-data";
+import { installPageChildOrder } from "@docmost/editor-ext";
 
 // Keep the y-indexeddb store layout. Only server-confirmed updates go in
 // "updates". Individual drafts stay in "custom" until their packet is acknowledged.
@@ -132,6 +133,7 @@ export class PageDraftCache {
     private canReplayDrafts: () => boolean = () => true,
   ) {
     this.name = `page.${pageId}.user.${userId}`;
+    installPageChildOrder(this.ydoc);
     try {
       this.lockManager = navigator.locks;
     } catch {

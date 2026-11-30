@@ -1,7 +1,9 @@
-import { TiptapTransformer } from '@hocuspocus/transformer';
+import { getPageChildOrder } from '@docmost/editor-ext';
+import { readPageYDoc } from '../yjs-page-content';
 import type { Node } from '@tiptap/pm/model';
 import * as Y from 'yjs';
 import { editableCellValue } from './block-cells';
+import { cellAtColumn, tableGrid } from './table-grid';
 import {
   applyBlockSplices,
   isMoveEdit,
@@ -39,7 +41,8 @@ function savedBlockLookup(fragment: Y.XmlFragment, doc: Node) {
     const savedParent = find(parent)?.node;
     if (!savedParent) return;
     indexed.add(parent);
-    parent.toArray().forEach((child, index) => {
+    const children = getPageChildOrder(parent)?.children() ?? parent.toArray();
+    children.forEach((child, index) => {
       const node = savedParent.maybeChild(index);
       if (child instanceof Y.XmlElement && node?.type.name === child.nodeName)
         blocks.set(child, { node, parent: savedParent, index });
@@ -60,10 +63,11 @@ function captureTargets(
       const start = pathOf(edit.ref);
       const end = pathOf(edit.endRef ?? edit.ref);
       const parent = yNodeAt(fragment, start.slice(0, -1));
-      const moved = parent?.slice(
-        start[start.length - 1],
-        end[end.length - 1] + 1,
-      );
+      const from = start[start.length - 1];
+      const to = end[end.length - 1] + 1;
+      const moved =
+        getPageChildOrder(parent)?.children().slice(from, to) ??
+        parent?.slice(from, to);
       return {
         moved: (moved ?? []).filter(
           (child): child is Y.XmlElement => child instanceof Y.XmlElement,
@@ -74,7 +78,8 @@ function captureTargets(
     if (
       edit.type === 'set_attrs' ||
       edit.type === 'replace_text' ||
-      edit.type === 'update_cells'
+      edit.type === 'update_cells' ||
+      edit.type === 'reorder_columns'
     ) {
       return { block: yNodeAt(fragment, pathOf(edit.ref)) };
     }
@@ -83,6 +88,33 @@ function captureTargets(
 }
 
 type TextTarget = { edit: number; from: number; element: Y.XmlFragment };
+
+// Index headers by logical column, including the slots occupied by merged headers.
+function savedHeaders(
+  table: Node,
+): Pick<BlockEditChange, 'headers' | 'headersTruncated'> {
+  const row = table.firstChild;
+  if (
+    !row?.childCount ||
+    row.children.some((cell) => cell.type.spec.tableRole !== 'header_cell')
+  )
+    return {};
+  const headers: string[] = [];
+  let truncated = false;
+  for (const cell of row.children) {
+    const label = cell.textBetween(0, cell.content.size, ' ', (leaf) =>
+      String(leaf.attrs.label ?? leaf.attrs.text ?? leaf.attrs.name ?? ''),
+    );
+    const characters = Array.from(label);
+    const preview = characters.slice(0, 80).join('');
+    truncated ||= characters.length > 80;
+    for (let slot = 0; slot < cell.attrs.colspan; slot++) {
+      if (headers.length === 64) return { headers, headersTruncated: true };
+      headers.push(preview);
+    }
+  }
+  return { headers, ...(truncated && { headersTruncated: true }) };
+}
 
 function readSavedText(
   targets: TextTarget[],
@@ -128,7 +160,7 @@ function commitWithReceipt(
     element: yNodeAt(fragment, path),
   }));
   const movedElements = new Map<Y.XmlElement, Y.XmlElement>();
-  if (!applyBlockSplices(fragment, plan.splices, movedElements)) {
+  if (!applyBlockSplices(fragment, plan.splices, movedElements, before)) {
     return {
       ok: false,
       code: 'collab_conflict',
@@ -138,7 +170,7 @@ function commitWithReceipt(
   }
 
   const saved = plan.splices.length
-    ? editableDocument(TiptapTransformer.fromYdoc(doc, 'default'))
+    ? editableDocument(readPageYDoc(doc))
     : before;
   const refs =
     saved === before && plan.sourceRefs
@@ -188,18 +220,26 @@ function commitWithReceipt(
       });
       return change;
     }
-    const block = lookup(target.block)?.node;
+    const location = lookup(target.block);
+    const block = location?.node;
     const ref = refs.byNode.get(block);
     if (!ref) return change;
     change.refs = [ref];
+    if (edit.type === 'reorder_columns') {
+      change.order = edit.order;
+      Object.assign(change, savedHeaders(block));
+    }
     if (edit.type === 'set_attrs') {
       change.attrs = Object.fromEntries(
         Object.keys(edit.attrs).map((key) => [key, block.attrs[key]]),
       );
     }
     if (edit.type === 'update_cells') {
+      const row = tableGrid(location.parent)?.rows[location.index];
+      if (!row) return change;
       for (const { column, color } of edit.changes) {
-        const cell = block.child(column - 1);
+        const cell = cellAtColumn(row, column)?.node;
+        if (!cell) continue;
         updatedCells.push({
           rowRef: ref,
           column,
@@ -240,7 +280,7 @@ export function applyBlockEditsToYDoc(
     let before: Node;
     let plan: BlockEditPlan;
     try {
-      before = editableDocument(TiptapTransformer.fromYdoc(doc, 'default'));
+      before = editableDocument(readPageYDoc(doc));
       plan = planBlockEdits(before, edits, expectedRevision);
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
