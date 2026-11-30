@@ -49,6 +49,7 @@ import { useRowDetailModal } from "@/ee/base/hooks/use-row-detail-modal";
 import { CalendarFrame } from "@/ee/base/components/calendar/calendar-frame";
 import { CalendarEmptyState } from "@/ee/base/components/calendar/calendar-empty-state";
 import { TimelineHeader } from "@/ee/base/components/timeline/timeline-header";
+import { TimelineDependencySettings } from "@/ee/base/components/timeline/timeline-dependency-settings";
 import { TimelineAxis } from "@/ee/base/components/timeline/timeline-axis";
 import { TimelineBackground } from "@/ee/base/components/timeline/timeline-background";
 import {
@@ -74,7 +75,7 @@ import {
   type TimelineDragMode,
 } from "@/ee/base/components/timeline/use-timeline-drag";
 import { useTimelineUndo } from "@/ee/base/components/timeline/use-timeline-undo";
-import { useTimelineLinkDrag } from "@/ee/base/components/timeline/use-timeline-link-drag";
+import { useTimelineLinkDrag, type TimelineLinkSide } from "@/ee/base/components/timeline/use-timeline-link-drag";
 import {
   TIMELINE_AXIS_HEIGHT,
   TIMELINE_BAR_HEIGHT,
@@ -408,11 +409,15 @@ function TimelineView({
     },
     [linkPropertyId, updateLinks, dismissUndo],
   );
+  const [setup, setSetup] = useState<{ rowId: string; side: TimelineLinkSide } | null>(null);
+  const openSetup = useCallback((rowId: string, side: TimelineLinkSide) => setSetup({ rowId, side }), []);
+  const closeSetup = useCallback(() => setSetup(null), []);
   const { linkPreview, bindLinkDot } = useTimelineLinkDrag({
     scrollerRef,
     tableWidth,
-    enabled: !!linkPropertyId,
+    enabled: editable,
     onLink: handleLink,
+    onRequestSetup: editable && !dependencyProperty ? openSetup : undefined,
   });
 
   const getItemKey = useCallback((index: number) => rows[index]?.id ?? NEW_ROW_ID, [rows]);
@@ -425,6 +430,11 @@ function TimelineView({
     getItemKey,
   });
   const virtualItems = virtualizer.getVirtualItems();
+  useEffect(() => {
+    if (setup && (!editable || !virtualItems.some((item) => rows[item.index]?.id === setup.rowId))) {
+      closeSetup();
+    }
+  }, [setup, editable, virtualItems, rows, closeSetup]);
   const firstIndex = virtualItems.length > 0 ? virtualItems[0].index : 0;
   const lastIndex = virtualItems.length > 0 ? virtualItems[virtualItems.length - 1].index : -1;
   const dependencies = useTimelineDependencies({
@@ -605,7 +615,17 @@ function TimelineView({
                     bindTrack={bindTrack}
                     clearHover={clearHover}
                     linkable={
-                      !!linkPropertyId && row.relations?.[linkPropertyId]?.permissions?.canEdit === true
+                      editable &&
+                      (!dependencyProperty || row.relations?.[dependencyProperty.id]?.permissions?.canEdit === true)
+                    }
+                    dependencySetup={
+                      editable && setup?.rowId === row.id
+                        ? {
+                            side: setup.side,
+                            onClose: closeSetup,
+                            content: <TimelineDependencySettings base={base} view={view} pageId={pageId} showSetupHint />,
+                          }
+                        : undefined
                     }
                     bindLinkDot={bindLinkDot}
                     onOpen={handleOpen}

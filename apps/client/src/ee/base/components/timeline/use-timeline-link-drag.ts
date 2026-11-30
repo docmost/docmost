@@ -35,6 +35,7 @@ type UseTimelineLinkDragArgs = {
   tableWidth: number;
   enabled: boolean;
   onLink: (edge: TimelineDependencyEdge) => void;
+  onRequestSetup?: (rowId: string, side: TimelineLinkSide) => void;
 };
 
 // in the dependency layers' coordinates: x from the track's start, y from the first row's top
@@ -80,6 +81,7 @@ export function useTimelineLinkDrag(args: UseTimelineLinkDragArgs): TimelineLink
   const startLink = useCallback((event: ReactPointerEvent, fromRowId: string, side: TimelineLinkSide) => {
     cancelRef.current?.();
     const { pointerId, clientX: startX, clientY: startY } = event;
+    const needsSetup = !!argsRef.current.onRequestSetup;
     let moved = false;
     let cancelled = false;
     let bodyCursor: string | null = null;
@@ -117,10 +119,15 @@ export function useTimelineLinkDrag(args: UseTimelineLinkDragArgs): TimelineLink
       if (!moved) {
         if (Math.hypot(e.clientX - startX, e.clientY - startY) < TIMELINE_DRAG_THRESHOLD_PX) return;
         moved = true;
+        if (needsSetup) {
+          argsRef.current.onRequestSetup?.(fromRowId, side);
+          return;
+        }
         bodyCursor = document.body.style.cursor;
         document.body.style.cursor = "crosshair";
         document.body.dataset.timelineDragging = "";
       }
+      if (needsSetup) return;
       const point = pointInLayers(argsRef.current, e.clientX, e.clientY);
       if (point) setLinkPreview({ fromRowId, side, ...point, targetRowId: targetAt(e.target) });
     };
@@ -129,6 +136,12 @@ export function useTimelineLinkDrag(args: UseTimelineLinkDragArgs): TimelineLink
       if (e.pointerId !== pointerId) return;
       finish();
       swallowNextClick(argsRef.current.scrollerRef.current);
+      if (needsSetup) {
+        if (!moved && !cancelled && barRowIdAt(e.target, argsRef.current.scrollerRef.current) === fromRowId) {
+          argsRef.current.onRequestSetup?.(fromRowId, side);
+        }
+        return;
+      }
       const targetRowId = moved && !cancelled ? targetAt(e.target) : null;
       if (!targetRowId) return;
       argsRef.current.onLink(
@@ -144,9 +157,10 @@ export function useTimelineLinkDrag(args: UseTimelineLinkDragArgs): TimelineLink
 
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key !== "Escape" || cancelled) return;
+      cancelled = true;
+      if (needsSetup) return;
       e.preventDefault();
       e.stopPropagation();
-      cancelled = true;
       releaseCursor();
       setLinkPreview(null);
     };

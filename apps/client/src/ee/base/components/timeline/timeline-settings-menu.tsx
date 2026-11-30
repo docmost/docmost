@@ -11,17 +11,8 @@ import {
 } from "@mantine/core";
 import { IconPlus, IconSettings } from "@tabler/icons-react";
 import { useTranslation } from "react-i18next";
-import {
-  IBase,
-  IBaseView,
-  RelationTypeOptions,
-  TimelineDependencyShift,
-} from "@/ee/base/types/base.types";
-import { useCreatePropertyMutation } from "@/ee/base/queries/base-property-query";
-import {
-  isTimelineSourceEditable,
-  resolveTimelineSource,
-} from "@/ee/base/services/timeline-adapter";
+import type { IBase, IBaseView } from "@/ee/base/types/base.types";
+import { TimelineDependencySettings } from "./timeline-dependency-settings";
 import { useUpdateTimelineConfig } from "@/ee/base/queries/base-view-query";
 import { getCalendarDateProperties } from "@/ee/base/services/calendar-adapter";
 import { useCreateCalendarDateProperty } from "@/ee/base/components/calendar/use-create-calendar-date-property";
@@ -31,8 +22,6 @@ type TimelineSettingsMenuProps = {
   view: IBaseView;
   pageId: string;
 };
-
-const SHIFT_VALUES: TimelineDependencyShift[] = ["overlap", "keepGap", "none"];
 
 export function TimelineSettingsMenu({ base, view, pageId }: TimelineSettingsMenuProps) {
   const { t } = useTranslation();
@@ -54,57 +43,6 @@ export function TimelineSettingsMenu({ base, view, pageId }: TimelineSettingsMen
     endProperties.find((p) => p.id === timelineConfig?.endPropertyId)?.id ?? null;
   const needsEndProperty = endProperties.length === 0;
   const hasStart = datePropertyId !== null;
-
-  const createProperty = useCreatePropertyMutation();
-  const selfRelations = base.properties.filter(
-    (p) => p.type === "relation" && (p.typeOptions as Partial<RelationTypeOptions>)?.targetBaseId === base.id,
-  );
-  const dependencyPropertyId =
-    selfRelations.find((p) => p.id === timelineConfig?.dependencyPropertyId)?.id ?? null;
-  const dependencyShift = timelineConfig?.dependencyShift ?? "overlap";
-  const source = resolveTimelineSource(base.properties, timelineConfig);
-  const canShift = source !== null && isTimelineSourceEditable(source);
-  const shiftLabels: Record<TimelineDependencyShift, string> = {
-    overlap: t("Move waiting tasks only if they'd overlap"),
-    keepGap: t("Move waiting tasks by the same amount"),
-    none: t("Don't move waiting tasks"),
-  };
-
-  const handleDependenciesChange = (checked: boolean) => {
-    if (!checked) {
-      updateTimelineConfig({ dependencyPropertyId: null, dependencyShift: null });
-      return;
-    }
-    if (selfRelations.length === 0) {
-      createProperty.mutate(
-        {
-          pageId,
-          name: t("Blocked by"),
-          type: "relation",
-          typeOptions: {
-            targetBaseId: base.id,
-            twoWay: true,
-            inverseName: t("Blocking"),
-            allowMultiple: true,
-          },
-        },
-        {
-          onSuccess: (created) =>
-            updateTimelineConfig({ dependencyPropertyId: created.id }),
-        },
-      );
-      return;
-    }
-    const usedElsewhere = base.views.find(
-      (v) =>
-        v.id !== view.id &&
-        v.type === "timeline" &&
-        selfRelations.some((p) => p.id === v.config?.timeline?.dependencyPropertyId),
-    )?.config?.timeline?.dependencyPropertyId;
-    updateTimelineConfig({
-      dependencyPropertyId: usedElsewhere ?? selfRelations[0].id,
-    });
-  };
 
   const handleDatePropertyChange = (value: string | null) => {
     if (!value || value === datePropertyId) return;
@@ -231,52 +169,7 @@ export function TimelineSettingsMenu({ base, view, pageId }: TimelineSettingsMen
               updateTimelineConfig({ showTable: event.currentTarget.checked })
             }
           />
-          <Switch
-            size="xs"
-            label={t("Dependencies")}
-            checked={dependencyPropertyId !== null}
-            disabled={createProperty.isPending}
-            onChange={(event) => handleDependenciesChange(event.currentTarget.checked)}
-          />
-          {dependencyPropertyId && (
-            <>
-              <Text size="xs" fw={600} c="dimmed">
-                {t("Waiting on")}
-              </Text>
-              <Select
-                size="xs"
-                aria-label={t("Waiting on")}
-                data={selfRelations.map((p) => ({ value: p.id, label: p.name }))}
-                value={dependencyPropertyId}
-                onChange={(value) => {
-                  if (value && value !== dependencyPropertyId) {
-                    updateTimelineConfig({ dependencyPropertyId: value });
-                  }
-                }}
-                allowDeselect={false}
-                comboboxProps={{ withinPortal: false }}
-              />
-              <Text size="xs" fw={600} c="dimmed">
-                {t("When a task moves")}
-              </Text>
-              <Select
-                size="xs"
-                aria-label={t("When a task moves")}
-                data={SHIFT_VALUES.map((value) => ({ value, label: shiftLabels[value] }))}
-                value={dependencyShift}
-                disabled={!canShift}
-                onChange={(value) => {
-                  if (value && value !== dependencyShift) {
-                    updateTimelineConfig({
-                      dependencyShift: value as TimelineDependencyShift,
-                    });
-                  }
-                }}
-                allowDeselect={false}
-                comboboxProps={{ withinPortal: false }}
-              />
-            </>
-          )}
+          <TimelineDependencySettings base={base} view={view} pageId={pageId} />
         </Stack>
       </Popover.Dropdown>
     </Popover>

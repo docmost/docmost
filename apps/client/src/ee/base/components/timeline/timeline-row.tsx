@@ -1,5 +1,5 @@
-import { memo, useEffect, useMemo, useSyncExternalStore } from "react";
-import { ActionIcon } from "@mantine/core";
+import { memo, type ReactNode, useEffect, useMemo, useSyncExternalStore } from "react";
+import { ActionIcon, Popover, Stack } from "@mantine/core";
 import { IconArrowLeft, IconArrowRight, IconPlus } from "@tabler/icons-react";
 import { useTranslation } from "react-i18next";
 import { IBaseProperty, IBaseRow } from "@/ee/base/types/base.types";
@@ -15,7 +15,7 @@ import {
   NEW_ROW_ID,
   type TimelineDrag,
 } from "@/ee/base/components/timeline/use-timeline-drag";
-import type { TimelineLinkDrag } from "@/ee/base/components/timeline/use-timeline-link-drag";
+import type { TimelineLinkDrag, TimelineLinkSide } from "@/ee/base/components/timeline/use-timeline-link-drag";
 import { TimelineBar, TimelinePlaceholder, type FormatTimelineRange } from "@/ee/base/components/timeline/timeline-bar";
 import { TimelineTableCell } from "@/ee/base/components/timeline/timeline-table-panel";
 import classes from "@/ee/base/styles/timeline.module.css";
@@ -43,6 +43,7 @@ type TimelineRowProps = {
   bindTrack: TimelineDrag["bindTrack"];
   clearHover: TimelineDrag["clearHover"];
   linkable: boolean;
+  dependencySetup?: { side: TimelineLinkSide; content: ReactNode; onClose: () => void };
   bindLinkDot: TimelineLinkDrag["bindLinkDot"];
   onOpen: (rowId: string) => void;
   onReveal: (range: TimelineRange) => void;
@@ -71,6 +72,7 @@ export const TimelineRow = memo(function TimelineRow({
   bindTrack,
   clearHover,
   linkable,
+  dependencySetup,
   bindLinkDot,
   onOpen,
   onReveal,
@@ -139,6 +141,29 @@ export const TimelineRow = memo(function TimelineRow({
             bindLinkDot={bindLinkDot}
             onOpen={onOpen}
           />
+        )}
+        {shown && dependencySetup && (
+          <Popover
+            opened
+            onDismiss={dependencySetup.onClose}
+            position="bottom-start"
+            preventPositionChangeWhenVisible={false}
+            width={300}
+            shadow="md"
+            trapFocus
+            withRoles={false}
+          >
+            <Popover.Target>
+              <span
+                aria-hidden
+                className={classes.dependencySetupAnchor}
+                style={{ left: dayToX(dependencySetup.side === "start" ? shown.startDay : shown.endDay) }}
+              />
+            </Popover.Target>
+            <Popover.Dropdown p="sm" role="dialog" aria-label={t("Dependencies")}>
+              <Stack gap={8}>{dependencySetup.content}</Stack>
+            </Popover.Dropdown>
+          </Popover>
         )}
         {placeholder && <TimelinePlaceholder range={placeholder} dayToX={dayToX} />}
         {side === "right" && reveal}

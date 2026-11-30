@@ -81,6 +81,7 @@ export function TimelineBar({
         <span
           className={classes.linkDot}
           data-timeline-link="start"
+          title={t("Dependencies")}
           aria-hidden
           {...bindLinkDot(row.id, "start")}
         />
@@ -122,6 +123,7 @@ export function TimelineBar({
         <span
           className={classes.linkDot}
           data-timeline-link="end"
+          title={t("Dependencies")}
           aria-hidden
           {...bindLinkDot(row.id, "end")}
         />

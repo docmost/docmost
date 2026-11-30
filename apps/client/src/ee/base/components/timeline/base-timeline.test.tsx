@@ -4,7 +4,7 @@ import { InfiniteData, QueryClientProvider, useQuery } from "@tanstack/react-que
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { IBase, IBaseRow, IBaseView } from "@/ee/base/types/base.types";
+import type { IBase, IBaseProperty, IBaseRow, IBaseView } from "@/ee/base/types/base.types";
 import type { IBaseRowsPage } from "@/ee/base/services/base-service";
 
 vi.hoisted(() => {
@@ -93,7 +93,7 @@ vi.mock("@/ee/base/services/base-service", () => ({
 
 import { getDefaultStore } from "jotai";
 import { queryClient } from "@/main.tsx";
-import { createRow, rescheduleRow, undoReschedule, updateRow } from "@/ee/base/services/base-service";
+import { createProperty, createRow, rescheduleRow, undoReschedule, updateRow } from "@/ee/base/services/base-service";
 import { updateRelationLinks } from "@/ee/base/services/base-relation-service";
 import { flattenRows } from "@/ee/base/queries/base-row-query";
 import { timelineLocalSettingsAtomFamily } from "@/ee/base/atoms/base-atoms";
@@ -278,6 +278,7 @@ beforeEach(() => {
   openRow.mockReset();
   updateTimelineConfig.mockReset();
   announce.mockReset();
+  vi.mocked(createProperty).mockReset();
   vi.mocked(createRow).mockReset();
   vi.mocked(updateRow).mockReset();
   vi.mocked(rescheduleRow).mockReset();
@@ -1205,8 +1206,61 @@ describe("BaseTimeline dependencies", () => {
     expect(document.querySelector("[data-timeline-link]")).toBeNull();
     cleanup();
 
-    renderLinkable({ view: timelineView() });
+    renderLinkable({ view: timelineView(), editable: false });
     expect(document.querySelector("[data-timeline-link]")).toBeNull();
+  });
+
+  it("opens setup when an editor starts dragging an unconfigured connector", () => {
+    renderTimeline();
+    const dot = bar("r1")!.querySelector('[data-timeline-link="end"]')!;
+    expect(linkDots("r1")).toEqual(["start", "end"]);
+    fireEvent.pointerEnter(bar("r1")!, pointer(500));
+    expect(screen.queryByRole("switch", { name: "Dependencies" })).toBeNull();
+    press(dot, 600);
+    movePointer(dot, 608);
+    const toggle = screen.getByRole("switch", { name: "Dependencies" });
+    releasePointer(bar("r1")!, 608);
+    fireEvent.click(bar("r1")!);
+    fireEvent.keyDown(toggle, { key: "Escape" });
+    expect(screen.queryByRole("switch", { name: "Dependencies" })).toBeNull();
+    expect(createProperty).not.toHaveBeenCalled();
+    expect(updateTimelineConfig).not.toHaveBeenCalled();
+    expect(updateRelationLinks).not.toHaveBeenCalled();
+    expect(updateRow).not.toHaveBeenCalled();
+    expect(openRow).not.toHaveBeenCalled();
+  });
+
+  it("dismisses setup when its task leaves the timeline", () => {
+    const { rerender } = renderTimeline();
+    const dot = bar("r1")!.querySelector('[data-timeline-link="end"]')!;
+    press(dot, 500);
+    releasePointer(dot, 500);
+    expect(screen.getByRole("dialog", { name: "Dependencies" })).toBeTruthy();
+    rerender({ rows: [someday] });
+    rerender({ rows: [launch, someday] });
+    expect(screen.queryByRole("dialog", { name: "Dependencies" })).toBeNull();
+  });
+
+  it("finishes enabling dependencies if the editor dismisses setup while the property pair is being created", async () => {
+    let finishCreate!: (property: IBaseProperty) => void;
+    vi.mocked(createProperty).mockReturnValue(new Promise((resolve) => { finishCreate = resolve; }));
+    renderTimeline();
+    const dot = bar("r1")!.querySelector('[data-timeline-link="start"]')!;
+    press(dot, 500);
+    releasePointer(dot, 500);
+    fireEvent.click(dot);
+    const toggle = screen.getByRole("switch", { name: "Dependencies" });
+    expect(createProperty).not.toHaveBeenCalled();
+    fireEvent.click(toggle);
+    await waitFor(() => expect(createProperty).toHaveBeenCalledWith(expect.objectContaining({
+      pageId: "base-1", name: "Blocked by", type: "relation",
+      typeOptions: { targetBaseId: "base-1", twoWay: true, inverseName: "Blocking", allowMultiple: true },
+    })));
+    fireEvent.keyDown(toggle, { key: "Escape" });
+    expect(screen.queryByRole("dialog", { name: "Dependencies" })).toBeNull();
+    await act(async () => finishCreate(blockedBy as IBaseProperty));
+    expect(updateTimelineConfig).toHaveBeenCalledWith({ dependencyPropertyId: "blockedBy" });
+    expect(updateRelationLinks).not.toHaveBeenCalled();
   });
 
   it("makes the bar a dot is dragged onto wait on the dot's bar, moving no task", async () => {

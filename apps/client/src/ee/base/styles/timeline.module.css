@@ -614,6 +614,14 @@
   }
 }
 
+.dependencySetupAnchor {
+  position: absolute;
+  top: 50%;
+  width: 1px;
+  height: 1px;
+  pointer-events: none;
+}
+
 .linkDot {
   position: absolute;
   top: 50%;
