@@ -8,6 +8,7 @@ import {
   PostgresQueryCompiler,
 } from 'kysely';
 import { addDays } from 'date-fns';
+import { BadRequestException } from '@nestjs/common';
 import { AuditEvent } from '../../../common/events/audit-events';
 import { WorkspaceInvitationService } from './workspace-invitation.service';
 
@@ -51,6 +52,10 @@ function buildService(
   const domainService = { getUrl: () => 'https://acme.example.com' };
   const auditService = { log: jest.fn() };
   const mailService = { sendToQueue: jest.fn() };
+  const workspaceSeatService = {
+    assertSeatsAvailable: jest.fn().mockResolvedValue(undefined),
+    assertSeatForNewMember: jest.fn().mockResolvedValue(undefined),
+  };
   const service = new WorkspaceInvitationService(
     userRepo as any,
     {} as any,
@@ -62,8 +67,9 @@ function buildService(
     {} as any,
     {} as any,
     auditService as any,
+    workspaceSeatService as any,
   );
-  return { service, queries, auditService, mailService };
+  return { service, queries, auditService, mailService, workspaceSeatService };
 }
 
 function collectText(node: any): string {
@@ -369,5 +375,103 @@ describe('WorkspaceInvitationService expiry', () => {
     expect(
       insert.parameters.filter((value) => value === 'ada@example.com'),
     ).toHaveLength(1);
+  });
+});
+
+describe('WorkspaceInvitationService seat limit', () => {
+  const INVITE = { emails: ['ada@example.com'], role: 'member', groupIds: [] };
+  const ADMIN = { id: 'user_1', role: 'admin', name: 'Grace' } as any;
+  const ACCEPT = {
+    invitationId: 'inv_1',
+    token: 'invite-token',
+    name: 'Ada',
+    password: 'correct-horse',
+  };
+  const SEAT_ERROR = new BadRequestException(
+    'Your license has 5 seats and 5 are in use, including pending invitations. Deactivate a member or revoke an invitation to free a seat.',
+  );
+
+  it('checks seats for the invitations the upsert created or renewed', async () => {
+    const { service, workspaceSeatService } = buildService(
+      undefined,
+      liveInvitation(),
+    );
+
+    await service.createInvitation(INVITE as any, WORKSPACE, ADMIN);
+
+    expect(workspaceSeatService.assertSeatsAvailable).toHaveBeenCalledWith(
+      'ws_1',
+      1,
+    );
+  });
+
+  it('does not check seats when the upsert changed no rows', async () => {
+    const { service, workspaceSeatService } = buildService();
+
+    await service.createInvitation(INVITE as any, WORKSPACE, ADMIN);
+
+    expect(workspaceSeatService.assertSeatsAvailable).not.toHaveBeenCalled();
+  });
+
+  it('rejects the whole batch with the seat message and sends no email', async () => {
+    const { service, workspaceSeatService, mailService } = buildService(
+      undefined,
+      liveInvitation(),
+    );
+    workspaceSeatService.assertSeatsAvailable.mockRejectedValue(SEAT_ERROR);
+
+    await expect(
+      service.createInvitation(INVITE as any, WORKSPACE, ADMIN),
+    ).rejects.toThrow(SEAT_ERROR.message);
+    expect(mailService.sendToQueue).not.toHaveBeenCalled();
+  });
+
+  it('keeps the invitation when the workspace has no free seat', async () => {
+    const { service, workspaceSeatService, queries } = buildService(
+      liveInvitation(),
+    );
+    const inviteeError = new BadRequestException(
+      'This workspace has no free seats. Contact your workspace admin.',
+    );
+    workspaceSeatService.assertSeatForNewMember.mockRejectedValue(inviteeError);
+
+    await expect(service.acceptInvitation(ACCEPT, WORKSPACE)).rejects.toThrow(
+      inviteeError.message,
+    );
+    expect(workspaceSeatService.assertSeatForNewMember).toHaveBeenCalledWith(
+      'ws_1',
+      true,
+    );
+    expect(
+      queries.filter(
+        (q) =>
+          q.sql.startsWith('insert into "users"') ||
+          q.sql.startsWith('delete from "workspace_invitations"'),
+      ),
+    ).toHaveLength(0);
+  });
+
+  it('checks a seat before renewing an expired invitation', async () => {
+    const { service, workspaceSeatService, queries } = buildService(
+      expiredInvitation(),
+    );
+    workspaceSeatService.assertSeatsAvailable.mockRejectedValue(SEAT_ERROR);
+
+    await expect(
+      service.getInvitationLinkById('inv_1', WORKSPACE),
+    ).rejects.toThrow(SEAT_ERROR.message);
+    expect(workspaceSeatService.assertSeatsAvailable).toHaveBeenCalledWith(
+      'ws_1',
+      1,
+    );
+    expect(queries.filter((q) => q.sql.startsWith('update'))).toHaveLength(0);
+  });
+
+  it('resends a live invitation without a seat check', async () => {
+    const { service, workspaceSeatService } = buildService(liveInvitation());
+
+    await service.resendInvitation('inv_1', WORKSPACE);
+
+    expect(workspaceSeatService.assertSeatsAvailable).not.toHaveBeenCalled();
   });
 });

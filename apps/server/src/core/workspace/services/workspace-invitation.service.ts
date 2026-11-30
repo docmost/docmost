@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   ForbiddenException,
+  HttpException,
   Inject,
   Injectable,
   Logger,
@@ -49,6 +50,7 @@ import {
 } from '../workspace.util';
 import { INVITATION_EXPIRY_DAYS } from '../workspace.constants';
 import { addDays } from 'date-fns';
+import { WorkspaceSeatService } from './workspace-seat.service';
 
 @Injectable()
 export class WorkspaceInvitationService {
@@ -64,6 +66,7 @@ export class WorkspaceInvitationService {
     @InjectQueue(QueueName.BILLING_QUEUE) private billingQueue: Queue,
     private readonly environmentService: EnvironmentService,
     @Inject(AUDIT_SERVICE) private readonly auditService: IAuditService,
+    private readonly workspaceSeatService: WorkspaceSeatService,
   ) {}
 
   async getInvitations(workspaceId: string, pagination: PaginationOptions) {
@@ -204,8 +207,16 @@ export class WorkspaceInvitationService {
           )
           .returningAll()
           .execute();
+
+        if (invites.length > 0) {
+          await this.workspaceSeatService.assertSeatsAvailable(
+            workspace.id,
+            invites.length,
+          );
+        }
       });
     } catch (err) {
+      if (err instanceof HttpException) throw err;
       this.logger.error(`createInvitation - ${err}`);
       throw new BadRequestException(
         'An error occurred while processing the invitations.',
@@ -275,6 +286,7 @@ export class WorkspaceInvitationService {
 
     validateSsoEnforcement(workspace);
     validateAllowedEmail(invitation.email, workspace);
+    await this.workspaceSeatService.assertSeatForNewMember(workspace.id, true);
 
     let newUser: User;
 
@@ -415,7 +427,7 @@ export class WorkspaceInvitationService {
       throw new BadRequestException('Invitation not found');
     }
 
-    const token = await this.renewInvitation(invitation);
+    const token = await this.renewInvitation(invitation, workspace.id);
 
     const invitedByUser = await this.userRepo.findById(
       invitation.invitedById,
@@ -444,10 +456,15 @@ export class WorkspaceInvitationService {
 
   private async renewInvitation(
     invitation: Pick<WorkspaceInvitation, 'id' | 'token' | 'expiresAt'>,
+    workspaceId: string,
   ): Promise<string> {
+    const expired = invitation.expiresAt < new Date();
+    if (expired) {
+      await this.workspaceSeatService.assertSeatsAvailable(workspaceId, 1);
+    }
+
     // expired links stay dead; a live invite keeps its token for earlier emails
-    const token =
-      invitation.expiresAt < new Date() ? nanoIdGen(16) : invitation.token;
+    const token = expired ? nanoIdGen(16) : invitation.token;
 
     await this.db
       .updateTable('workspaceInvitations')
@@ -507,7 +524,7 @@ export class WorkspaceInvitationService {
 
     // instances without SMTP rely on this link, so it renews an expired invite
     if (invitation.expiresAt < new Date()) {
-      inviteToken = await this.renewInvitation(invitation);
+      inviteToken = await this.renewInvitation(invitation, workspace.id);
 
       this.auditService.log({
         event: AuditEvent.WORKSPACE_INVITE_RESENT,
