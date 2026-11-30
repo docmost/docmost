@@ -77,11 +77,7 @@ export default function LicenseDetails() {
           <Table.Tr>
             <Table.Th>Status</Table.Th>
             <Table.Td>
-              {isLicenseExpired(license) ? (
-                <Badge color="red" variant="light">
-                  Expired
-                </Badge>
-              ) : license.seatLimitExceeded ? (
+              {license.seatLimitExceeded ? (
                 <>
                   <Badge color="red" variant="light">
                     Over seat limit
@@ -92,6 +88,10 @@ export default function LicenseDetails() {
                     back on.
                   </Text>
                 </>
+              ) : isLicenseExpired(license) ? (
+                <Badge color="red" variant="light">
+                  Expired
+                </Badge>
               ) : (
                 <Badge color="blue" variant="light">
                   Valid

@@ -98,6 +98,7 @@ export function useDeleteWorkspaceMemberMutation() {
       notifications.show({ message: "Member deleted successfully" });
       queryClient.invalidateQueries({ queryKey: ["license"] });
       queryClient.invalidateQueries({ queryKey: ["entitlements"] });
+      queryClient.invalidateQueries({ queryKey: ["currentUser"] });
       return refreshWorkspaceMembers(queryClient);
     },
     onError: (error) => {
@@ -123,6 +124,7 @@ export function useDeactivateWorkspaceMemberMutation() {
       notifications.show({ message: t("Member deactivated successfully") });
       queryClient.invalidateQueries({ queryKey: ["license"] });
       queryClient.invalidateQueries({ queryKey: ["entitlements"] });
+      queryClient.invalidateQueries({ queryKey: ["currentUser"] });
       return refreshWorkspaceMembers(queryClient);
     },
     onError: (error) => {
