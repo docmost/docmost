@@ -2409,6 +2409,7 @@
   "This email is linked to a different account at your identity provider. Contact your workspace admin.": "Cette adresse e-mail est associée à un autre compte auprès de votre fournisseur d'identité. Contactez l'administrateur de votre espace de travail.",
   "Your identity provider didn't share an email address. Contact your workspace admin.": "Votre fournisseur d'identité n'a pas partagé d'adresse e-mail. Contactez l'administrateur de votre espace de travail.",
   "Single sign-on isn't available on this workspace's plan. Contact your workspace admin.": "L'authentification unique n'est pas disponible avec l'offre de cet espace de travail. Contactez l'administrateur de votre espace de travail.",
+  "This workspace's license has expired. Contact your workspace admin.": "This workspace's license has expired. Contact your workspace admin.",
   "Something went wrong while signing you in. Try again, or contact your workspace admin if it keeps happening.": "Une erreur s'est produite lors de votre connexion. Réessayez ou contactez l'administrateur de votre espace de travail si le problème persiste.",
   "Show heading": "Afficher le titre",
   "Recently updated settings": "Paramètres des pages récemment mises à jour",
