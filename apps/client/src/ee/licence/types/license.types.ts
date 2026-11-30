@@ -9,6 +9,7 @@ export interface ILicenseInfo {
   expiresAt: Date;
   graceEndsAt: Date;
   trial: boolean;
+  seatLimitExceeded?: boolean;
 }
 
 export type LicenseReminder = {

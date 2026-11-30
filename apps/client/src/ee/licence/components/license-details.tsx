@@ -1,4 +1,4 @@
-import { Badge, Table } from "@mantine/core";
+import { Badge, Table, Text } from "@mantine/core";
 import { useLicenseInfo } from "@/ee/licence/queries/license-query.ts";
 import { getEditionName, isLicenseExpired } from "@/ee/licence/license.utils.ts";
 import { useAtom } from "jotai";
@@ -81,6 +81,17 @@ export default function LicenseDetails() {
                 <Badge color="red" variant="light">
                   Expired
                 </Badge>
+              ) : license.seatLimitExceeded ? (
+                <>
+                  <Badge color="red" variant="light">
+                    Over seat limit
+                  </Badge>
+                  <Text size="sm" c="dimmed" mt={4}>
+                    Paid features are off because more members are active than
+                    your Starter license allows. Deactivate members to turn them
+                    back on.
+                  </Text>
+                </>
               ) : (
                 <Badge color="blue" variant="light">
                   Valid
