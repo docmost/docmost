@@ -2409,6 +2409,7 @@
   "This email is linked to a different account at your identity provider. Contact your workspace admin.": "이 이메일은 ID 공급자의 다른 계정에 연결되어 있습니다. 워크스페이스 관리자에게 문의하세요.",
   "Your identity provider didn't share an email address. Contact your workspace admin.": "ID 공급자가 이메일 주소를 제공하지 않았습니다. 워크스페이스 관리자에게 문의하세요.",
   "Single sign-on isn't available on this workspace's plan. Contact your workspace admin.": "이 워크스페이스의 요금제에서는 싱글 사인온을 사용할 수 없습니다. 워크스페이스 관리자에게 문의하세요.",
+  "This workspace's license has expired. Contact your workspace admin.": "This workspace's license has expired. Contact your workspace admin.",
   "Something went wrong while signing you in. Try again, or contact your workspace admin if it keeps happening.": "로그인하는 동안 문제가 발생했습니다. 다시 시도하거나, 이 문제가 계속되면 워크스페이스 관리자에게 문의하세요.",
   "Show heading": "제목 표시",
   "Recently updated settings": "최근 업데이트 설정",
