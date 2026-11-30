@@ -526,6 +526,19 @@ describe("BaseTimeline", () => {
     expect(onFetchNextPage).toHaveBeenCalledTimes(1);
   });
 
+  it("retries a failed next page when the user returns to the loaded boundary", () => {
+    const many = Array.from({ length: 100 }, (_, i) => row(`row-${i}`, { title: `Row ${i}` }));
+    const { onFetchNextPage } = renderTimeline({ rows: many, hasNextPage: true });
+    const bottom = 52 + 101 * 37 - SCROLLER_HEIGHT;
+    for (const top of [bottom, 0, bottom]) {
+      act(() => {
+        scroller().scrollTop = top;
+        scroller().dispatchEvent(new Event("scroll"));
+      });
+    }
+    expect(onFetchNextPage).toHaveBeenCalledTimes(2);
+  });
+
   it("lists the eight zooms and saves an editor's choice", () => {
     renderTimeline();
     fireEvent.click(screen.getByRole("button", { name: "Zoom: Month" }));
@@ -633,6 +646,105 @@ describe("BaseTimeline", () => {
 });
 
 describe("BaseTimeline interactions", () => {
+  it("shows the insertion line and reorders when a bar drag starts vertically", () => {
+    const onRowReorder = vi.fn();
+    renderTimeline({ onRowReorder });
+    const source = bar("r1")!;
+    press(source, 500, { clientY: 70 });
+    movePointer(source, 503, { clientY: 72 });
+    movePointer(source, 501, { clientY: 81 });
+    movePointer(document.body, 620, { clientY: 119 });
+    const line = document.querySelector<HTMLElement>("[data-timeline-row-drop]")!;
+    expect(line.hidden).toBe(false);
+    expect(line.style.top).toBe("74px");
+    expect(leftOf("r1")).toBe(`${LAUNCH_LEFT}px`);
+    releasePointer(scroller(), 620, { clientY: 119 });
+    fireEvent.click(source);
+    expect(onRowReorder).toHaveBeenCalledExactlyOnceWith("r1", "r2", "below");
+    expect(line.isConnected).toBe(false);
+    expect(openRow).not.toHaveBeenCalled();
+    expect(updateRow).not.toHaveBeenCalled();
+    expect(rescheduleRow).not.toHaveBeenCalled();
+  });
+
+  it("keeps a horizontal drag on the date axis even when it ends over another row", async () => {
+    const onRowReorder = vi.fn();
+    renderTimeline({ onRowReorder });
+    const source = bar("r1")!;
+    press(source, 500, { clientY: 70 });
+    movePointer(source, 501, { clientY: 74 });
+    movePointer(source, 512, { clientY: 71 });
+    movePointer(source, 540, { clientY: 119 });
+    releasePointer(source, 540, { clientY: 119 });
+    await waitFor(() => expect(updateRow).toHaveBeenCalledTimes(1));
+    expect(onRowReorder).not.toHaveBeenCalled();
+  });
+
+  it("ignores a drop in the same slot, outside the canvas, or after Escape", () => {
+    const onRowReorder = vi.fn();
+    renderTimeline({ onRowReorder });
+    const source = bar("r1")!;
+    for (const y of [95, 620]) {
+      press(source, 500, { clientY: 70 });
+      movePointer(source, 500, { clientY: y });
+      releasePointer(source, 500, { clientY: y });
+    }
+    press(source, 500, { clientY: 70 });
+    movePointer(source, 500, { clientY: 119 });
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(document.querySelector("[data-timeline-row-drop]")).toBeNull();
+    releasePointer(scroller(), 500, { clientY: 119 });
+    expect(onRowReorder).not.toHaveBeenCalled();
+    expect(updateRow).not.toHaveBeenCalled();
+  });
+
+  it("does not open or move a bar when a short diagonal drag returns to its starting point", () => {
+    const onRowReorder = vi.fn();
+    renderTimeline({ onRowReorder });
+    const source = bar("r1")!;
+    press(source, 500, { clientY: 70 });
+    movePointer(source, 504, { clientY: 75 });
+    releasePointer(source, 500, { clientY: 70 });
+    fireEvent.click(source);
+    expect(openRow).not.toHaveBeenCalled();
+    expect(onRowReorder).not.toHaveBeenCalled();
+    expect(updateRow).not.toHaveBeenCalled();
+  });
+
+  it("enables vertical moves for editors in manual order, including on a system date", () => {
+    const onRowReorder = vi.fn();
+    const tasks = [someday, { ...launch, createdAt: "2026-11-20T10:00:00.000Z" }];
+    const view = timelineView({ datePropertyId: "created" });
+    const { rerender } = renderTimeline({ view, rows: tasks, editable: false, onRowReorder });
+    function moveUp() {
+      const source = bar("r1")!;
+      press(source, 500, { clientY: 108 });
+      movePointer(source, 500, { clientY: 60 });
+      releasePointer(source, 500, { clientY: 60 });
+    }
+    moveUp();
+    const sorted = { ...view, config: { ...view.config, sorts: [{ propertyId: "title", direction: "asc" as const }] } };
+    rerender({ editable: true, view: sorted });
+    moveUp();
+    expect(onRowReorder).not.toHaveBeenCalled();
+    rerender({ editable: true, view });
+    moveUp();
+    expect(onRowReorder).toHaveBeenCalledExactlyOnceWith("r1", "r2", "above");
+    expect(updateRow).not.toHaveBeenCalled();
+  });
+
+  it("waits for the next row before dropping at the end of a partially loaded page", () => {
+    const onRowReorder = vi.fn();
+    const { rerender } = renderTimeline({ onRowReorder, hasNextPage: true });
+    const source = bar("r1")!;
+    press(source, 500, { clientY: 70 });
+    movePointer(source, 500, { clientY: 119 });
+    expect(document.querySelector<HTMLElement>("[data-timeline-row-drop]")!.hidden).toBe(true);
+    rerender({ rows: [launch, someday, row("r3", {})] });
+    releasePointer(scroller(), 500, { clientY: 119 });
+    expect(onRowReorder).toHaveBeenCalledExactlyOnceWith("r1", "r2", "below");
+  });
+
   it("drags a bar three days later and saves both dates", async () => {
     renderTimeline();
     press(bar("r1")!, 500);

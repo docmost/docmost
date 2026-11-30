@@ -4,6 +4,7 @@ import { useAtom } from "jotai";
 import { useQueryClient } from "@tanstack/react-query";
 import { notifications } from "@mantine/notifications";
 import { useVirtualizer } from "@tanstack/react-virtual";
+import type { ReorderTimelineRow } from "./timeline-row-reorder";
 import * as liveRegion from "@atlaskit/pragmatic-drag-and-drop-live-region";
 import { dateKindOfProperty, type DateKind } from "@docmost/base-formula/client";
 import {
@@ -116,6 +117,7 @@ export type BaseTimelineProps = {
   hasNextPage: boolean;
   isFetchingNextPage: boolean;
   onFetchNextPage: () => void;
+  onRowReorder?: ReorderTimelineRow;
   editable: boolean;
   embedded?: boolean;
 };
@@ -149,6 +151,7 @@ function TimelineView({
   hasNextPage,
   isFetchingNextPage,
   onFetchNextPage,
+  onRowReorder,
   editable,
   embedded,
   source,
@@ -383,7 +386,8 @@ function TimelineView({
     [scrollToDay, pxPerDay],
   );
 
-  const { preview, hoverRange, bindBar, bindTrack, clearHover } = useTimelineDrag({
+  const reorder = editable && !view.config?.sorts?.length ? onRowReorder : undefined;
+  const { preview, hoverRange, reorderOverlayRef, bindBar, bindTrack, clearHover } = useTimelineDrag({
     scale,
     source,
     xToDay,
@@ -391,6 +395,8 @@ function TimelineView({
     tableWidth,
     editable: canEdit,
     rows,
+    onRowReorder: reorder,
+    hasNextPage,
     onCommit: handleCommit,
     onCreate: handleCreate,
     onOpen: handleOpen,
@@ -470,9 +476,13 @@ function TimelineView({
 
   const fetchedAtRef = useRef(0);
   useEffect(() => {
+    if (lastIndex < rows.length - FETCH_AHEAD_ROWS) {
+      // A failed page can be retried on the next approach to the boundary.
+      fetchedAtRef.current = 0;
+      return;
+    }
     if (rows.length < fetchedAtRef.current) fetchedAtRef.current = 0;
-    if (!hasNextPage || isFetchingNextPage) return;
-    if (lastIndex < rows.length - FETCH_AHEAD_ROWS || rows.length <= fetchedAtRef.current) return;
+    if (!hasNextPage || isFetchingNextPage || rows.length === fetchedAtRef.current) return;
     fetchedAtRef.current = rows.length;
     onFetchNextPage();
   }, [lastIndex, rows.length, hasNextPage, isFetchingNextPage, onFetchNextPage]);
@@ -650,6 +660,7 @@ function TimelineView({
                   onRemove={handleUnlink}
                 />
               )}
+              {reorder && <div ref={reorderOverlayRef} className={classes.rowReorderOverlay} aria-hidden inert />}
             </div>
           </div>
         )}

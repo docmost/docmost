@@ -402,6 +402,30 @@
   position: relative;
 }
 
+.rowReorderOverlay {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  overflow: clip;
+  pointer-events: none;
+}
+
+.rowDropLine {
+  position: absolute;
+  inset-inline: 0;
+  height: 2px;
+  background: var(--mantine-color-blue-5);
+}
+
+.bar.rowDragPreview {
+  top: 0;
+  opacity: 0.65;
+}
+
+.bar[data-reordering] {
+  opacity: 0.35;
+}
+
 .tablePanel {
   position: sticky;
   left: 0;
