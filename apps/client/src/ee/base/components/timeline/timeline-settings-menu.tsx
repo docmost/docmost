@@ -11,7 +11,8 @@ import {
 } from "@mantine/core";
 import { IconPlus, IconSettings } from "@tabler/icons-react";
 import { useTranslation } from "react-i18next";
-import { IBase, IBaseView } from "@/ee/base/types/base.types";
+import type { IBase, IBaseView } from "@/ee/base/types/base.types";
+import { TimelineDependencySettings } from "./timeline-dependency-settings";
 import { useUpdateTimelineConfig } from "@/ee/base/queries/base-view-query";
 import { getCalendarDateProperties } from "@/ee/base/services/calendar-adapter";
 import { useCreateCalendarDateProperty } from "@/ee/base/components/calendar/use-create-calendar-date-property";
@@ -58,7 +59,8 @@ export function TimelineSettingsMenu({ base, view, pageId }: TimelineSettingsMen
       onChange={setOpened}
       position="bottom-end"
       shadow="md"
-      width={260}
+      // wide enough for the longest "When a task moves" choice
+      width={300}
       withinPortal
       trapFocus
       closeOnEscape
@@ -167,6 +169,7 @@ export function TimelineSettingsMenu({ base, view, pageId }: TimelineSettingsMen
               updateTimelineConfig({ showTable: event.currentTarget.checked })
             }
           />
+          <TimelineDependencySettings base={base} view={view} pageId={pageId} />
         </Stack>
       </Popover.Dropdown>
     </Popover>

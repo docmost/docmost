@@ -28,6 +28,7 @@ import {
 import { IPagination } from "@/lib/types";
 import {
   invalidateAffectedCalendarWindows,
+  patchRowsCells,
   rowsOrderDependsOn,
 } from "@/ee/base/queries/base-row-query";
 import {
@@ -35,6 +36,7 @@ import {
   scheduleRowsRefresh,
 } from "@/ee/base/queries/rows-refresh";
 import { patchRelationPreviews } from "@/ee/base/queries/base-relation-query";
+import { deferRowPatch } from "@/ee/base/queries/row-update-chain";
 import { expandRows } from "@/ee/base/services/base-service";
 import { RELATION_MAX_IDS_PER_CALL } from "@/ee/base/constants/relations";
 import {
@@ -57,6 +59,16 @@ type BaseRowUpdated = {
   updatedCells: Record<string, unknown>;
   updatedAt?: string;
   lastUpdatedById?: string | null;
+  requestId?: string | null;
+};
+
+type BaseRowsRescheduled = {
+  operation: "base:rows:rescheduled";
+  pageId: string;
+  rows: { id: string; cells: Record<string, unknown> }[];
+  updatedAt: string;
+  lastUpdatedById: string | null;
+  actorId?: string;
   requestId?: string | null;
 };
 
@@ -161,6 +173,7 @@ type BaseSubscribed = {
 type BaseInboundEvent =
   | BaseRowCreated
   | BaseRowUpdated
+  | BaseRowsRescheduled
   | BaseRowDeleted
   | BaseRowsDeleted
   | BaseRowReordered
@@ -383,30 +396,11 @@ function createBaseEventHandler(
         ) {
           editStamp.lastUpdatedById = e.lastUpdatedById;
         }
-        if (!hasKanbanForUpdate) {
-          queryClient.setQueriesData<InfiniteData<IPagination<IBaseRow>>>(
-            { queryKey: ["base-rows", pageId] },
-            (old) =>
-              !old
-                ? old
-                : {
-                    ...old,
-                    pages: old.pages.map((page) => ({
-                      ...page,
-                      items: page.items.map((row) =>
-                        row.id === e.rowId
-                          ? {
-                              ...row,
-                              ...editStamp,
-                              cells: { ...row.cells, ...e.updatedCells },
-                            }
-                          : row,
-                      ),
-                    })),
-                  },
-          );
-        }
-        const changedPropertyIds = Object.keys(e.updatedCells ?? {});
+        const cells = e.updatedCells ?? {};
+        patchRowsCells(queryClient, pageId, [{ id: e.rowId, cells }], editStamp, {
+          patchLists: !hasKanbanForUpdate,
+        });
+        const changedPropertyIds = Object.keys(cells);
         const refreshCalendar = invalidateAffectedCalendarWindows(
           queryClient, pageId, changedPropertyIds, baseForUpdate,
         );
@@ -418,6 +412,34 @@ function createBaseEventHandler(
           hasKanbanForUpdate ||
           editorUnknown ||
           rowsOrderDependsOn(pageId, changedPropertyIds, baseForUpdate)
+        ) {
+          scheduleRowsRefresh(pageId, "all");
+        } else if (refreshCalendar) {
+          scheduleRowsRefresh(pageId, "calendar");
+        }
+        break;
+      }
+      case "base:rows:rescheduled": {
+        const e = event as BaseRowsRescheduled;
+        const baseForReschedule = queryClient.getQueryData<IBase>(["bases", pageId]);
+        patchRowsCells(queryClient, pageId, e.rows, {
+          updatedAt: e.updatedAt,
+          lastUpdatedById: e.lastUpdatedById,
+        });
+        const changedPropertyIds = [
+          ...new Set(e.rows.flatMap((row) => Object.keys(row.cells))),
+        ];
+        const refreshCalendar = invalidateAffectedCalendarWindows(
+          queryClient, pageId, changedPropertyIds, baseForReschedule,
+        );
+        const editorUnknown =
+          typeof e.lastUpdatedById === "string" &&
+          (baseForReschedule?.properties ?? []).some((p) => p.type === "lastEditedBy") &&
+          !getDefaultStore().get(referenceStoreAtomFamily(pageId)).users[e.lastUpdatedById];
+        if (
+          (baseForReschedule?.views ?? []).some((v) => v.type === "kanban") ||
+          editorUnknown ||
+          rowsOrderDependsOn(pageId, changedPropertyIds, baseForReschedule)
         ) {
           scheduleRowsRefresh(pageId, "all");
         } else if (refreshCalendar) {
@@ -485,7 +507,9 @@ function createBaseEventHandler(
         const hasKanbanForReorder = (baseForReorder?.views ?? []).some((v) => v.type === "kanban");
         if (hasKanbanForReorder) {
           scheduleRowsRefresh(pageId, "all");
-        } else {
+        }
+        if (deferRowPatch(e.rowId)) break;
+        if (!hasKanbanForReorder) {
           queryClient.setQueriesData<InfiniteData<IPagination<IBaseRow>>>(
             { queryKey: ["base-rows", pageId] },
             (old) =>
@@ -504,6 +528,9 @@ function createBaseEventHandler(
                   },
           );
         }
+        queryClient.setQueryData<IBaseRow>(["base-row", pageId, e.rowId], (old) =>
+          old && { ...old, position: e.position },
+        );
         break;
       }
       case "base:rows:updated": {

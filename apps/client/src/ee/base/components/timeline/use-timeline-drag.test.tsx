@@ -57,6 +57,7 @@ function Harness({ editable = true, rows = ROWS }: { editable?: boolean; rows?: 
       <div data-testid="bar" {...latest.bindBar(row, RANGE)}>
         <span data-testid="start" data-timeline-handle="start" />
         <span data-testid="end" data-timeline-handle="end" />
+        <span data-testid="link" data-timeline-link="end" />
       </div>
       <div data-testid="track" {...latest.bindTrack(NEW_ROW_ID)}>
         <button type="button">New</button>
@@ -128,12 +129,25 @@ describe("useTimelineDrag", () => {
     dragPointer(bar(), 100, 180);
 
     expect(onCommit).toHaveBeenCalledTimes(1);
-    expect(onCommit).toHaveBeenCalledWith(row, shifted(2), "move");
+    expect(onCommit).toHaveBeenCalledWith(row, shifted(2), "move", expect.any(Function));
     expect(latest.preview).toEqual({ rowId: "r1", range: shifted(2), committed: true });
     expect(latest.hoverRange).toEqual({ rowId: "r1", range: shifted(2), placeholder: false });
 
     rerender(<Harness rows={[{ ...row }]} />);
     expect(latest.preview).toBeNull();
+  });
+
+  it("puts the hovered range back on the bar's dates when the commit fails, unless the pointer moved on", () => {
+    render(<Harness />);
+    const failCommit = (call: number) => act(() => (onCommit.mock.calls[call][3] as () => void)());
+    dragPointer(bar(), 100, 180);
+    failCommit(0);
+    expect(latest.hoverRange).toEqual({ rowId: "r1", range: RANGE, placeholder: false });
+
+    dragPointer(bar(), 100, 260);
+    fireEvent.pointerLeave(bar(), pointer(260));
+    failCommit(1);
+    expect(latest.hoverRange).toBeNull();
   });
 
   it("drops the preview at once when nothing was sent", () => {
@@ -346,6 +360,17 @@ describe("useTimelineDrag", () => {
     expect(latest.hoverRange?.range).toEqual({ startDay: ORIGIN + 3, endDay: ORIGIN + 4 });
     fireEvent.pointerLeave(track(), pointer(140));
     expect(latest.hoverRange).toBeNull();
+  });
+
+  it("leaves a press on a link dot to the link drag", () => {
+    render(<Harness />);
+    press(screen.getByTestId("link"), 100);
+    movePointer(bar(), 180);
+    releasePointer(bar(), 180);
+
+    expect(latest.preview).toBeNull();
+    expect(HTMLElement.prototype.setPointerCapture).not.toHaveBeenCalled();
+    expect(onCommit).not.toHaveBeenCalled();
   });
 
   it("gives viewers clicks and the hovered range only", () => {

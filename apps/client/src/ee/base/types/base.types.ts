@@ -243,9 +243,13 @@ export type TimelineZoom =
   | 'year'
   | 'fiveYears';
 
+export type TimelineDependencyShift = "overlap" | "keepGap" | "none";
+
 export type TimelineViewConfig = {
   datePropertyId?: string;
   endPropertyId?: string;
+  dependencyPropertyId?: string;
+  dependencyShift?: TimelineDependencyShift;
   zoom?: TimelineZoom;
   showTable?: boolean;
   tableWidth?: number;
@@ -491,6 +495,45 @@ export type UpdateRowInput = {
   cells: Record<string, unknown>;
   position?: string;
   requestId?: string;
+};
+
+export type RescheduleRowInput = {
+  pageId: string;
+  viewId: string;
+  rowId: string;
+  cells: Record<string, unknown>;
+  timeZone: string;
+  requestId?: string;
+};
+
+export type RescheduleRowResult = {
+  rows: {
+    rowId: string;
+    cells: Record<string, unknown>;
+    before: Record<string, unknown>;
+    after: Record<string, unknown>;
+  }[];
+  moved: number;
+  loop: boolean;
+  updatedAt: string;
+};
+
+export type UndoRescheduleInput = {
+  pageId: string;
+  viewId: string;
+  rows: {
+    rowId: string;
+    before: Record<string, unknown>;
+    after: Record<string, unknown>;
+  }[];
+  requestId?: string;
+};
+
+export type UndoRescheduleResult = {
+  rows: { rowId: string; cells: Record<string, unknown> }[];
+  restored: number;
+  skipped: number;
+  updatedAt: string;
 };
 
 export type DeleteRowInput = {

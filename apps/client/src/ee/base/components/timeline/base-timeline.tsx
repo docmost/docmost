@@ -2,7 +2,9 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { useTranslation } from "react-i18next";
 import { useAtom } from "jotai";
 import { useQueryClient } from "@tanstack/react-query";
+import { notifications } from "@mantine/notifications";
 import { useVirtualizer } from "@tanstack/react-virtual";
+import type { ReorderTimelineRow } from "./timeline-row-reorder";
 import * as liveRegion from "@atlaskit/pragmatic-drag-and-drop-live-region";
 import { dateKindOfProperty, type DateKind } from "@docmost/base-formula/client";
 import {
@@ -19,8 +21,10 @@ import {
 import { useUpdateTimelineConfig } from "@/ee/base/queries/base-view-query";
 import {
   useCreateRowMutation,
+  useRescheduleRowMutation,
   useUpdateRowMutation,
 } from "@/ee/base/queries/base-row-query";
+import { useUpdateRelationLinksMutation } from "@/ee/base/queries/base-relation-query";
 import {
   DEFAULT_TIMELINE_ZOOM,
   TIMELINE_SCALES,
@@ -34,6 +38,7 @@ import {
   type TimelineDateSource,
   type TimelineRange,
 } from "@/ee/base/services/timeline-adapter";
+import type { TimelineDependencyEdge } from "@/ee/base/services/timeline-dependencies";
 import {
   dateTypeOptionsOf,
   resolveTimeFormat,
@@ -42,17 +47,25 @@ import {
 import { orderProperties } from "@/ee/base/utils/property-order";
 import { useViewerDateContext } from "@/ee/base/hooks/use-viewer-date-context";
 import { useRowDetailModal } from "@/ee/base/hooks/use-row-detail-modal";
+import { useEscapeClose } from "@/ee/base/hooks/use-escape-close";
 import { CalendarFrame } from "@/ee/base/components/calendar/calendar-frame";
 import { CalendarEmptyState } from "@/ee/base/components/calendar/calendar-empty-state";
 import { TimelineHeader } from "@/ee/base/components/timeline/timeline-header";
+import { TimelineDependencySettings } from "@/ee/base/components/timeline/timeline-dependency-settings";
 import { TimelineAxis } from "@/ee/base/components/timeline/timeline-axis";
 import { TimelineBackground } from "@/ee/base/components/timeline/timeline-background";
+import {
+  TimelineDependencyHitLayer,
+  TimelineDependencyLayer,
+} from "@/ee/base/components/timeline/timeline-dependency-layer";
+import { useTimelineDependencies } from "@/ee/base/components/timeline/use-timeline-dependencies";
 import {
   TimelineShowTableButton,
   TimelineTableHeader,
   TimelineTableResizer,
 } from "@/ee/base/components/timeline/timeline-table-panel";
 import { TimelineNewRow, TimelineRow } from "@/ee/base/components/timeline/timeline-row";
+import type { FormatTimelineRange } from "@/ee/base/components/timeline/timeline-bar";
 import {
   todayMarkerDay,
   useTimelineViewport,
@@ -63,9 +76,13 @@ import {
   useTimelineDrag,
   type TimelineDragMode,
 } from "@/ee/base/components/timeline/use-timeline-drag";
+import { useTimelineUndo } from "@/ee/base/components/timeline/use-timeline-undo";
+import { useTimelineLinkDrag, type TimelineLinkSide } from "@/ee/base/components/timeline/use-timeline-link-drag";
 import {
   TIMELINE_AXIS_HEIGHT,
   TIMELINE_BAR_HEIGHT,
+  TIMELINE_LINK_DOT_SIZE,
+  TIMELINE_LINK_GAP,
   TIMELINE_PROPERTY_COLUMN_WIDTH,
   TIMELINE_ROW_HEIGHT,
   TIMELINE_TITLE_MIN_WIDTH,
@@ -83,11 +100,11 @@ const UNDATED_ROW: Pick<IBaseRow, "cells"> = { cells: {} };
 
 const estimateRowSize = () => TIMELINE_ROW_HEIGHT;
 
-const rangeDateFormat = (locale: string, kind: DateKind | null, timeFormat: TimeFormat) =>
+const rangeDateFormat = (locale: string, kind: DateKind | null, timeFormat: TimeFormat, withYear = true) =>
   new Intl.DateTimeFormat(locale, {
     month: "short",
     day: "numeric",
-    year: "numeric",
+    year: withYear ? "numeric" : undefined,
     ...(kind === "datetime" ? { hour: "numeric", minute: "2-digit", hour12: timeFormat === "12h" } : {}),
     timeZone: "UTC",
   });
@@ -100,6 +117,7 @@ export type BaseTimelineProps = {
   hasNextPage: boolean;
   isFetchingNextPage: boolean;
   onFetchNextPage: () => void;
+  onRowReorder?: ReorderTimelineRow;
   editable: boolean;
   embedded?: boolean;
 };
@@ -133,6 +151,7 @@ function TimelineView({
   hasNextPage,
   isFetchingNextPage,
   onFetchNextPage,
+  onRowReorder,
   editable,
   embedded,
   source,
@@ -143,6 +162,9 @@ function TimelineView({
   const queryClient = useQueryClient();
   const createRow = useCreateRowMutation().mutate;
   const updateRow = useUpdateRowMutation().mutate;
+  const rescheduleRow = useRescheduleRowMutation().mutate;
+  const { showUndo, dismissUndo } = useTimelineUndo({ pageId, viewId: view.id });
+  const updateLinks = useUpdateRelationLinksMutation(pageId).mutate;
   const canEdit = editable && isTimelineSourceEditable(source);
   const updateTimelineConfig = useUpdateTimelineConfig(pageId, view.id);
   const config = view.config?.timeline;
@@ -167,6 +189,12 @@ function TimelineView({
         .filter((p): p is IBaseProperty => !!p && !p.isPrimary),
     [base.properties, tablePropertyIds],
   );
+  const dependencyPropertyId = config?.dependencyPropertyId;
+  const dependencyProperty = useMemo(
+    () => base.properties.find((p) => p.id === dependencyPropertyId && p.type === "relation"),
+    [base.properties, dependencyPropertyId],
+  );
+  const linkPropertyId = editable ? dependencyProperty?.id : undefined;
 
   const scale =
     TIMELINE_SCALES[localSettings.zoom ?? config?.zoom ?? DEFAULT_TIMELINE_ZOOM] ??
@@ -227,14 +255,18 @@ function TimelineView({
   const endProperty = source.end ?? source.start;
   const endKind = dateKindOfProperty(endProperty.type, endProperty.typeOptions);
   const endTimeFormat = resolveTimeFormat(dateTypeOptionsOf(endProperty.typeOptions).timeFormat, locale);
-  const formatRange = useMemo(() => {
+  const formatRange = useMemo<FormatTimelineRange>(() => {
     const startFormat = rangeDateFormat(locale, kind, timeFormat);
     const endFormat = rangeDateFormat(locale, endKind, endTimeFormat);
     const sameFormat = kind === endKind && (kind !== "datetime" || timeFormat === endTimeFormat);
-    return (range: TimelineRange) => {
+    const shortStart = rangeDateFormat(locale, kind, timeFormat, false);
+    const shortEnd = sameFormat ? shortStart : rangeDateFormat(locale, endKind, endTimeFormat, false);
+    return (range, edge) => {
       const start = new Date(range.startDay * MS_PER_DAY);
+      if (edge === "start") return shortStart.format(start);
       const lastDay = endKind === "datetime" ? range.endDay : Math.ceil(range.endDay) - 1;
       const end = new Date(lastDay * MS_PER_DAY);
+      if (edge === "end") return shortEnd.format(end);
       return sameFormat
         ? startFormat.formatRange(start, end)
         : `${startFormat.format(start)} → ${endFormat.format(end)}`;
@@ -272,7 +304,7 @@ function TimelineView({
   );
 
   const handleCommit = useCallback(
-    (row: IBaseRow, range: TimelineRange, mode: TimelineDragMode) => {
+    (row: IBaseRow, range: TimelineRange, mode: TimelineDragMode, onFail: () => void) => {
       const cells = rangeToCells(range, row, source, timeZone);
       if (!cells) return false;
       const title = timelineRowTitle(row, titleProperty) ?? t("Untitled");
@@ -283,10 +315,39 @@ function TimelineView({
           : mode === "create"
             ? t("Scheduled {{title}} for {{date}}", { title, date })
             : t("Resized {{title}} to {{date}}", { title, date });
-      updateRow({ pageId, rowId: row.id, cells }, { onSuccess: () => liveRegion.announce(message) });
+      dismissUndo();
+      if (config?.dependencyPropertyId && config.dependencyShift !== "none") {
+        rescheduleRow(
+          { pageId, viewId: view.id, rowId: row.id, cells, timeZone },
+          {
+            onSuccess: (result) => {
+              liveRegion.announce(message);
+              showUndo(result, title);
+              if (result.loop) {
+                const loopNoticeId = `timeline-loop-${view.id}`;
+                // a notice already showing would keep the earlier task's title
+                notifications.hide(loopNoticeId);
+                notifications.show({
+                  id: loopNoticeId,
+                  message: t("These tasks wait on each other in a loop, so only {{title}} moved.", { title }),
+                });
+              }
+            },
+            onError: onFail,
+          },
+        );
+        return true;
+      }
+      updateRow(
+        { pageId, rowId: row.id, cells },
+        { onSuccess: () => liveRegion.announce(message), onError: onFail },
+      );
       return true;
     },
-    [source, timeZone, titleProperty, t, formatRange, updateRow, pageId],
+    [
+      source, timeZone, titleProperty, t, formatRange, updateRow, rescheduleRow, pageId, view.id,
+      config?.dependencyPropertyId, config?.dependencyShift, dismissUndo, showUndo,
+    ],
   );
 
   const handleZoomChange = useCallback(
@@ -325,7 +386,8 @@ function TimelineView({
     [scrollToDay, pxPerDay],
   );
 
-  const { preview, hoverRange, bindBar, bindTrack, clearHover } = useTimelineDrag({
+  const reorder = editable && !view.config?.sorts?.length ? onRowReorder : undefined;
+  const { preview, hoverRange, reorderOverlayRef, bindBar, bindTrack, clearHover } = useTimelineDrag({
     scale,
     source,
     xToDay,
@@ -333,9 +395,39 @@ function TimelineView({
     tableWidth,
     editable: canEdit,
     rows,
+    onRowReorder: reorder,
+    hasNextPage,
     onCommit: handleCommit,
     onCreate: handleCreate,
     onOpen: handleOpen,
+  });
+
+  const handleLink = useCallback(
+    ({ blockerId, waitingId }: TimelineDependencyEdge) => {
+      if (!linkPropertyId) return;
+      dismissUndo();
+      updateLinks({ rowId: waitingId, propertyId: linkPropertyId, add: [blockerId] });
+    },
+    [linkPropertyId, updateLinks, dismissUndo],
+  );
+  const handleUnlink = useCallback(
+    ({ blockerId, waitingId }: TimelineDependencyEdge) => {
+      if (!linkPropertyId) return;
+      dismissUndo();
+      updateLinks({ rowId: waitingId, propertyId: linkPropertyId, remove: [blockerId] });
+    },
+    [linkPropertyId, updateLinks, dismissUndo],
+  );
+  const [setup, setSetup] = useState<{ rowId: string; side: TimelineLinkSide } | null>(null);
+  const openSetup = useCallback((rowId: string, side: TimelineLinkSide) => setSetup({ rowId, side }), []);
+  const closeSetup = useCallback(() => setSetup(null), []);
+  useEscapeClose(!!setup, closeSetup);
+  const { linkPreview, bindLinkDot } = useTimelineLinkDrag({
+    scrollerRef,
+    tableWidth,
+    enabled: editable,
+    onLink: handleLink,
+    onRequestSetup: editable && !dependencyProperty ? openSetup : undefined,
   });
 
   const getItemKey = useCallback((index: number) => rows[index]?.id ?? NEW_ROW_ID, [rows]);
@@ -348,13 +440,49 @@ function TimelineView({
     getItemKey,
   });
   const virtualItems = virtualizer.getVirtualItems();
+  useEffect(() => {
+    if (setup && (!editable || !virtualItems.some((item) => rows[item.index]?.id === setup.rowId))) {
+      closeSetup();
+    }
+  }, [setup, editable, virtualItems, rows, closeSetup]);
+  const firstIndex = virtualItems.length > 0 ? virtualItems[0].index : 0;
   const lastIndex = virtualItems.length > 0 ? virtualItems[virtualItems.length - 1].index : -1;
+  const dependencies = useTimelineDependencies({
+    rows,
+    firstIndex,
+    lastIndex,
+    source,
+    timeZone,
+    dayToX,
+    property: dependencyProperty,
+    pageId,
+    preview,
+  });
+
+  const revealArrowhead = useCallback((waitingId: string) => {
+    const bar = dependencies?.bars.find((bar) => bar.rowId === waitingId);
+    const scroller = scrollerRef.current;
+    if (!bar || !scroller) return;
+    const left = scroller.scrollLeft;
+    if (bar.x < left + REVEAL_LEAD_PX || bar.x > left + trackViewportWidth) {
+      scrollToDay(xToDay(bar.x - REVEAL_LEAD_PX), "start");
+    }
+    const visibleHeight = scroller.clientHeight - TIMELINE_AXIS_HEIGHT;
+    if (bar.y < scroller.scrollTop) scroller.scrollTop = bar.y;
+    else if (bar.y + bar.height > scroller.scrollTop + visibleHeight) {
+      scroller.scrollTop = bar.y + bar.height - visibleHeight;
+    }
+  }, [dependencies, scrollerRef, trackViewportWidth, scrollToDay, xToDay]);
 
   const fetchedAtRef = useRef(0);
   useEffect(() => {
+    if (lastIndex < rows.length - FETCH_AHEAD_ROWS) {
+      // A failed page can be retried on the next approach to the boundary.
+      fetchedAtRef.current = 0;
+      return;
+    }
     if (rows.length < fetchedAtRef.current) fetchedAtRef.current = 0;
-    if (!hasNextPage || isFetchingNextPage) return;
-    if (lastIndex < rows.length - FETCH_AHEAD_ROWS || rows.length <= fetchedAtRef.current) return;
+    if (!hasNextPage || isFetchingNextPage || rows.length === fetchedAtRef.current) return;
     fetchedAtRef.current = rows.length;
     onFetchNextPage();
   }, [lastIndex, rows.length, hasNextPage, isFetchingNextPage, onFetchNextPage]);
@@ -368,6 +496,8 @@ function TimelineView({
     "--timeline-row-height": `${TIMELINE_ROW_HEIGHT}px`,
     "--timeline-axis-height": `${TIMELINE_AXIS_HEIGHT}px`,
     "--timeline-bar-height": `${TIMELINE_BAR_HEIGHT}px`,
+    "--timeline-link-size": `${TIMELINE_LINK_DOT_SIZE}px`,
+    "--timeline-link-gap": `${TIMELINE_LINK_GAP}px`,
     "--timeline-table-width": `${tableWidth}px`,
     "--timeline-viewport-height": `${scrollerSize.height}px`,
     "--timeline-table-columns": [
@@ -426,6 +556,7 @@ function TimelineView({
                 originDay={originDay}
                 trackWidth={trackWidth}
                 viewportDays={trackViewportWidth / pxPerDay}
+                tableHidden={!showTable}
                 subscribeVisible={subscribeVisible}
                 getVisibleDays={getVisibleDays}
                 locale={locale}
@@ -445,6 +576,13 @@ function TimelineView({
                 today={today}
                 timeZone={timeZone}
               />
+              {dependencies && (
+                <TimelineDependencyLayer
+                  dependencies={dependencies}
+                  trackWidth={trackWidth}
+                  height={bodyHeight}
+                />
+              )}
               {showTable && <div className={classes.tablePanel} data-timeline-panel />}
               {virtualItems.map((item) => {
                 const top = item.start - TIMELINE_AXIS_HEIGHT;
@@ -488,14 +626,41 @@ function TimelineView({
                     subscribeVisible={subscribeVisible}
                     getVisibleDays={getVisibleDays}
                     formatRange={formatRange}
+                    showEdgeDates={!!dependencyProperty && (hoverRange?.rowId === rowId || !!previewRange)}
                     bindBar={bindBar}
                     bindTrack={bindTrack}
                     clearHover={clearHover}
+                    linkable={
+                      editable &&
+                      (!dependencyProperty || row.relations?.[dependencyProperty.id]?.permissions?.canEdit === true)
+                    }
+                    dependencySetup={
+                      editable && setup?.rowId === row.id
+                        ? {
+                            side: setup.side,
+                            onClose: closeSetup,
+                            content: <TimelineDependencySettings base={base} view={view} pageId={pageId} showSetupHint />,
+                          }
+                        : undefined
+                    }
+                    bindLinkDot={bindLinkDot}
                     onOpen={handleOpen}
                     onReveal={handleReveal}
                   />
                 );
               })}
+              {dependencies && (
+                <TimelineDependencyHitLayer
+                  dependencies={dependencies}
+                  trackWidth={trackWidth}
+                  height={bodyHeight}
+                  editable={editable}
+                  linkPreview={linkPreview}
+                  onSelect={revealArrowhead}
+                  onRemove={handleUnlink}
+                />
+              )}
+              {reorder && <div ref={reorderOverlayRef} className={classes.rowReorderOverlay} aria-hidden inert />}
             </div>
           </div>
         )}

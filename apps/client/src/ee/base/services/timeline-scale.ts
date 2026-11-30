@@ -1,5 +1,7 @@
 import type { TimelineZoom } from "@/ee/base/types/base.types";
 
+export { ymdToDay, dayToYmd, wallToDay, dayToWall } from "@docmost/base-formula/client";
+
 export const TIMELINE_ZOOMS: readonly TimelineZoom[] = [
   "hours",
   "day",
@@ -40,32 +42,6 @@ export const TIMELINE_SCALES: Record<TimelineZoom, TimelineScale> = {
 const MS_PER_DAY = 86_400_000;
 const EPSILON = 1e-9;
 const SECONDS_PER_DAY = 86_400;
-const WALL = /^(\d{4}-\d{2}-\d{2})[ T](\d{2}):(\d{2})(?::(\d{2}))?$/;
-
-const pad = (n: number) => String(n).padStart(2, "0");
-
-export function ymdToDay(ymd: string): number {
-  return Date.parse(`${ymd}T00:00:00Z`) / MS_PER_DAY;
-}
-
-export function dayToYmd(day: number): string {
-  return new Date(Math.floor(day) * MS_PER_DAY).toISOString().slice(0, 10);
-}
-
-export function wallToDay(wall: string): number {
-  const match = WALL.exec(wall);
-  if (!match) throw new RangeError("Invalid wall-clock time: " + wall);
-  const seconds = Number(match[2]) * 3600 + Number(match[3]) * 60 + Number(match[4] ?? 0);
-  return ymdToDay(match[1]) + seconds / SECONDS_PER_DAY;
-}
-
-export function dayToWall(day: number): string {
-  const total = Math.round(day * SECONDS_PER_DAY);
-  const whole = Math.floor(total / SECONDS_PER_DAY);
-  const rest = total - whole * SECONDS_PER_DAY;
-  const clock = `${pad(Math.floor(rest / 3600))}:${pad(Math.floor(rest / 60) % 60)}:${pad(rest % 60)}`;
-  return `${dayToYmd(whole)} ${clock}`;
-}
 
 export function snapDay(day: number, snapMinutes: number): number {
   const perDay = 1440 / snapMinutes;

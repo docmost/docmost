@@ -20,10 +20,12 @@ import {
   type TimelineEdit,
   type TimelineRange,
 } from "@/ee/base/services/timeline-adapter";
+import { TIMELINE_AXIS_HEIGHT, TIMELINE_DRAG_THRESHOLD_PX } from "./timeline.constants";
+import { startTimelineRowReorder, type ReorderTimelineRow } from "./timeline-row-reorder";
 
-const DRAG_THRESHOLD_PX = 3;
 const AUTO_SCROLL_EDGE_PX = 48;
 const AUTO_SCROLL_MAX_STEP_PX = 24;
+const BAR_DIRECTION_THRESHOLD_PX = 8;
 const MINUTES_PER_DAY = 1440;
 
 export const NEW_ROW_ID = "new";
@@ -42,6 +44,7 @@ export type TimelinePointerProps = Pick<
 export type TimelineDrag = {
   preview: TimelinePreview | null;
   hoverRange: TimelineHover | null;
+  reorderOverlayRef: RefObject<HTMLDivElement | null>;
   bindBar: (row: IBaseRow, range: TimelineRange) => TimelinePointerProps;
   bindTrack: (target: IBaseRow | typeof NEW_ROW_ID) => TimelinePointerProps;
   clearHover: (rowId: string) => void;
@@ -55,7 +58,14 @@ type UseTimelineDragArgs = {
   tableWidth: number;
   editable: boolean;
   rows: IBaseRow[];
-  onCommit: (row: IBaseRow, range: TimelineRange, mode: TimelineDragMode) => boolean;
+  onRowReorder?: ReorderTimelineRow;
+  hasNextPage?: boolean;
+  onCommit: (
+    row: IBaseRow,
+    range: TimelineRange,
+    mode: TimelineDragMode,
+    onFail: () => void,
+  ) => boolean;
   onCreate: (range: TimelineRange) => void;
   onOpen: (rowId: string) => void;
 };
@@ -73,18 +83,17 @@ function dayAtPointer({ scrollerRef, tableWidth, xToDay }: UseTimelineDragArgs, 
   return xToDay(clientX - trackLeft + scroller.scrollLeft);
 }
 
-function autoScrollStep({ scrollerRef, tableWidth }: UseTimelineDragArgs, clientX: number) {
-  const scroller = scrollerRef.current;
-  if (!scroller) return 0;
-  const left = scroller.getBoundingClientRect().left + scroller.clientLeft;
-  const towardsStart = left + tableWidth + AUTO_SCROLL_EDGE_PX - clientX;
-  const towardsEnd = clientX - (left + scroller.clientWidth - AUTO_SCROLL_EDGE_PX);
+function autoScrollStep(pointer: number, start: number, end: number) {
+  const towardsStart = start + AUTO_SCROLL_EDGE_PX - pointer;
+  const towardsEnd = pointer - (end - AUTO_SCROLL_EDGE_PX);
   const depth = towardsStart > 0 ? -towardsStart : Math.max(towardsEnd, 0);
   return Math.max(-1, Math.min(1, depth / AUTO_SCROLL_EDGE_PX)) * AUTO_SCROLL_MAX_STEP_PX;
 }
 
 export function useTimelineDrag(args: UseTimelineDragArgs): TimelineDrag {
   const { editable, rows } = args;
+  const canDragBar = editable || !!args.onRowReorder;
+  const reorderOverlayRef = useRef<HTMLDivElement>(null);
   const argsRef = useRef(args);
   useLayoutEffect(() => {
     argsRef.current = args;
@@ -115,13 +124,19 @@ export function useTimelineDrag(args: UseTimelineDragArgs): TimelineDrag {
       origin: TimelineRange,
     ) => {
       const startDay = dayAtPointer(argsRef.current, event.clientX);
-      if (startDay === null) return;
+      const scroller = argsRef.current.scrollerRef.current;
+      if (startDay === null || !scroller) return;
       cancelRef.current?.();
       const element = event.currentTarget;
       const { pointerId, clientX: startX, clientY: startY } = event;
       let clientX = startX;
+      let clientY = startY;
+      let captureTarget = element;
+      let reorder: ReturnType<typeof startTimelineRowReorder> | null = null;
+      let contentObserver: ResizeObserver | undefined;
       let range = origin;
       let moved = false;
+      let passedClickThreshold = false;
       let cancelled = false;
       let frame = 0;
       let bodyCursor: string | null = null;
@@ -135,6 +150,11 @@ export function useTimelineDrag(args: UseTimelineDragArgs): TimelineDrag {
       };
 
       const follow = () => {
+        if (reorder) {
+          const { rows, hasNextPage } = argsRef.current;
+          reorder.update(clientX, clientY, rows, !!hasNextPage);
+          return;
+        }
         const day = dayAtPointer(argsRef.current, clientX);
         if (day === null) return;
         const next = rangeAt(day);
@@ -148,14 +168,34 @@ export function useTimelineDrag(args: UseTimelineDragArgs): TimelineDrag {
         frame = 0;
       };
 
+      const scrollStep = () => {
+        const rect = scroller.getBoundingClientRect();
+        const left = rect.left + scroller.clientLeft;
+        if (reorder) {
+          if (clientX < left || clientX >= left + scroller.clientWidth) return 0;
+          const top = rect.top + scroller.clientTop;
+          return autoScrollStep(clientY, top + TIMELINE_AXIS_HEIGHT, top + scroller.clientHeight);
+        }
+        return autoScrollStep(clientX, left + argsRef.current.tableWidth, left + scroller.clientWidth);
+      };
+
       const autoScroll = () => {
         frame = 0;
-        const scroller = argsRef.current.scrollerRef.current;
-        const step = autoScrollStep(argsRef.current, clientX);
-        if (!scroller || step === 0) return;
-        scroller.scrollLeft += step;
+        const step = scrollStep();
+        if (step === 0) return;
+        if (reorder) {
+          const previous = scroller.scrollTop;
+          scroller.scrollTop += step;
+          if (scroller.scrollTop === previous) return;
+        } else {
+          scroller.scrollLeft += step;
+        }
         follow();
         frame = requestAnimationFrame(autoScroll);
+      };
+
+      const requestAutoScroll = () => {
+        if (!frame && scrollStep() !== 0) frame = requestAnimationFrame(autoScroll);
       };
 
       const releaseCursor = () => {
@@ -163,6 +203,13 @@ export function useTimelineDrag(args: UseTimelineDragArgs): TimelineDrag {
         document.body.style.cursor = bodyCursor;
         delete document.body.dataset.timelineDragging;
         bodyCursor = null;
+      };
+
+      const clearReorder = () => {
+        contentObserver?.disconnect();
+        scroller.removeEventListener("scroll", follow);
+        reorder?.remove();
+        reorder = null;
       };
 
       const finish = () => {
@@ -173,7 +220,8 @@ export function useTimelineDrag(args: UseTimelineDragArgs): TimelineDrag {
         window.removeEventListener("blur", cancel);
         stopAutoScroll();
         releaseCursor();
-        if (element.hasPointerCapture(pointerId)) element.releasePointerCapture(pointerId);
+        clearReorder();
+        if (captureTarget.hasPointerCapture(pointerId)) captureTarget.releasePointerCapture(pointerId);
         if (cancelRef.current === cancel) cancelRef.current = null;
       };
 
@@ -190,34 +238,71 @@ export function useTimelineDrag(args: UseTimelineDragArgs): TimelineDrag {
         }
         if (cancelled) return;
         clientX = e.clientX;
+        clientY = e.clientY;
         if (!moved) {
-          if (Math.hypot(e.clientX - startX, e.clientY - startY) < DRAG_THRESHOLD_PX) return;
+          const dx = Math.abs(clientX - startX);
+          const dy = Math.abs(clientY - startY);
+          if (Math.hypot(dx, dy) < TIMELINE_DRAG_THRESHOLD_PX) return;
+          passedClickThreshold = true;
+          // Give a diagonal start room to settle while keeping precise horizontal date edits.
+          if (mode === "move" && dy > dx / 2 && Math.max(dx, dy) < BAR_DIRECTION_THRESHOLD_PX) return;
           moved = true;
+          if (mode === "move" && dy > dx) {
+            const overlay = reorderOverlayRef.current;
+            if (!argsRef.current.onRowReorder || !overlay) {
+              cancelled = true;
+              return;
+            }
+            reorder = startTimelineRowReorder(
+              rowId, element, scroller, overlay, argsRef.current.tableWidth, startY,
+            );
+            // The original bar may leave the virtual window while scrolling.
+            captureTarget = scroller;
+            scroller.setPointerCapture(pointerId);
+            scroller.addEventListener("scroll", follow);
+            // Resume at a stationary pointer when the next page extends the canvas.
+            contentObserver = new ResizeObserver(requestAutoScroll);
+            contentObserver.observe(overlay);
+          } else if (!argsRef.current.editable) {
+            cancelled = true;
+            return;
+          }
           bodyCursor = document.body.style.cursor;
           document.body.style.cursor = mode === "move" ? "grabbing" : "ew-resize";
           document.body.dataset.timelineDragging = "";
           setHoverRange(null);
-          setPreview({ rowId, range, committed: false });
+          setPreview(reorder ? null : { rowId, range, committed: false });
         }
         follow();
-        if (!frame && autoScrollStep(argsRef.current, clientX) !== 0) {
-          frame = requestAnimationFrame(autoScroll);
-        }
+        requestAutoScroll();
       };
 
       const handleUp = (e: PointerEvent) => {
         if (e.pointerId !== pointerId) return;
+        const { onRowReorder, rows, hasNextPage } = argsRef.current;
+        const wasReordering = !!reorder;
+        const drop = reorder?.update(e.clientX, e.clientY, rows, !!hasNextPage);
         finish();
-        if (moved || cancelled) {
+        if (passedClickThreshold || cancelled) {
           clickSuppressedRef.current = true;
           requestAnimationFrame(() => {
             clickSuppressedRef.current = false;
           });
         }
         if (cancelled || (!moved && mode !== "create")) return;
+        if (wasReordering) {
+          if (drop && onRowReorder && rows.some((row) => row.id === rowId)) {
+            onRowReorder(rowId, drop.targetRowId, drop.position);
+          }
+          return;
+        }
+        if (!argsRef.current.editable) {
+          setPreview(null);
+          return;
+        }
         const day = moved ? dayAtPointer(argsRef.current, e.clientX) : null;
         const final = day === null ? range : rangeAt(day);
-        const { onCommit, onCreate, rows } = argsRef.current;
+        const { onCommit, onCreate } = argsRef.current;
         if (rowId === NEW_ROW_ID) {
           setPreview(null);
           setHoverRange(null);
@@ -226,7 +311,14 @@ export function useTimelineDrag(args: UseTimelineDragArgs): TimelineDrag {
         }
         const row = rows.find((r) => r.id === rowId);
         const changed = mode === "create" || !sameRange(final, origin);
-        const sent = !!row && changed && onCommit(row, final, mode);
+        // the bar snaps back, so the axis goes back to its dates if the pointer is still on it
+        const handleFail = () =>
+          setHoverRange((current) =>
+            current?.rowId === rowId && !current.placeholder && sameRange(current.range, final)
+              ? { ...current, range: origin }
+              : current,
+          );
+        const sent = !!row && changed && onCommit(row, final, mode, handleFail);
         setPreview(sent ? { rowId, range: final, committed: true } : null);
         setHoverRange(
           mode === "create" ? null : { rowId, range: sent ? final : origin, placeholder: false },
@@ -244,6 +336,7 @@ export function useTimelineDrag(args: UseTimelineDragArgs): TimelineDrag {
         cancelled = true;
         stopAutoScroll();
         releaseCursor();
+        clearReorder();
         setPreview(null);
       };
 
@@ -270,20 +363,20 @@ export function useTimelineDrag(args: UseTimelineDragArgs): TimelineDrag {
       onPointerLeave: () => {
         if (!cancelRef.current) clearHover(row.id);
       },
-      onMouseDown: editable ? blockPressDefault : undefined,
-      onPointerDown: editable
+      onMouseDown: canDragBar ? blockPressDefault : undefined,
+      onPointerDown: canDragBar
         ? (event) => {
             if (event.button !== 0 || event.pointerType === "touch") return;
-            const handle =
-              event.target instanceof Element
-                ? event.target.closest<HTMLElement>("[data-timeline-handle]")
-                : null;
+            const target = event.target instanceof Element ? event.target : null;
+            // the link dots inside a bar start a link drag instead
+            if (target?.closest("[data-timeline-link]")) return;
+            const handle = target?.closest<HTMLElement>("[data-timeline-handle]");
             const edge = handle?.dataset.timelineHandle;
             startGesture(event, row.id, edge === "start" || edge === "end" ? edge : "move", range);
           }
         : undefined,
     }),
-    [editable, startGesture, clearHover, blockPressDefault],
+    [canDragBar, startGesture, clearHover, blockPressDefault],
   );
 
   const bindTrack = useCallback(
@@ -320,5 +413,5 @@ export function useTimelineDrag(args: UseTimelineDragArgs): TimelineDrag {
     [editable, startGesture, clearHover, blockPressDefault],
   );
 
-  return { preview, hoverRange, bindBar, bindTrack, clearHover };
+  return { preview, hoverRange, reorderOverlayRef, bindBar, bindTrack, clearHover };
 }

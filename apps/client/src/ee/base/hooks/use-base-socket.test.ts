@@ -964,6 +964,78 @@ describe("retainBaseSubscription", () => {
     vi.useRealTimers();
   });
 
+  describe("base:rows:rescheduled", () => {
+    const pageId = "page-resched";
+    const event = (extra: object = {}) => ({
+      operation: "base:rows:rescheduled",
+      pageId,
+      rows: [{ id: "row-1", cells: { a: 5 } }],
+      updatedAt: "2026-11-29T10:00:00.000Z",
+      lastUpdatedById: "u7",
+      actorId: "u7",
+      requestId: "other-tab",
+      ...extra,
+    });
+
+    afterEach(async () => {
+      const { queryClient: appClient } = await import("@/main.tsx");
+      appClient.clear();
+    });
+
+    it("patches the cached rows and stamps the edit", async () => {
+      const { queryClient: appClient } = await import("@/main.tsx");
+      seedRow(appClient, pageId, stored);
+      const { socket, receive } = createFakeSocket();
+      const release = retainBaseSubscription(socket, pageId, appClient);
+
+      receive(event());
+
+      expect(rowOf(appClient, pageId)).toMatchObject({
+        cells: { a: 5 },
+        updatedAt: "2026-11-29T10:00:00.000Z",
+        lastUpdatedById: "u7",
+      });
+      release();
+    });
+
+    it("skips the echo of this tab's own request", async () => {
+      const { queryClient: appClient } = await import("@/main.tsx");
+      const { markRequestIdOutbound } = await import("./use-base-socket");
+      seedRow(appClient, pageId, stored);
+      const { socket, receive } = createFakeSocket();
+      const release = retainBaseSubscription(socket, pageId, appClient);
+      markRequestIdOutbound("own-request");
+
+      receive(event({ requestId: "own-request" }));
+
+      expect(rowOf(appClient, pageId).cells).toEqual({ a: 1 });
+      release();
+    });
+
+    it("refreshes all rows once when the view sorts by a patched property", async () => {
+      vi.useFakeTimers();
+      const { queryClient: appClient } = await import("@/main.tsx");
+      const key = ["base-rows", pageId, undefined, [{ propertyId: "a", direction: "asc" }], undefined];
+      appClient.setQueryData(key, { pages: [{ items: [stored], meta: {} }], pageParams: [null] });
+      appClient.setQueryData(["bases", pageId], {
+        id: pageId,
+        properties: [{ id: "a", type: "date" }],
+        views: [{ id: "view-1", type: "table" }],
+      });
+      const observer = new QueryObserver(appClient, { queryKey: key, queryFn: () => new Promise(() => {}), staleTime: Infinity });
+      const unsubscribe = observer.subscribe(() => {});
+      const { socket, receive } = createFakeSocket();
+      const release = retainBaseSubscription(socket, pageId, appClient);
+
+      receive(event());
+      vi.advanceTimersByTime(5000);
+
+      expect(appClient.getQueryState(key)?.isInvalidated).toBe(true);
+      release();
+      unsubscribe();
+    });
+  });
+
   describe("another user's change under a sorted or filtered list", () => {
     const pageId = "page-7";
     const base = {
@@ -1100,10 +1172,23 @@ describe("retainBaseSubscription", () => {
       expect(allRowsRefreshes()).toBe(0);
     });
 
-    it("refreshes all rows once when the base has a board", async () => {
-      const { receive, allRowsRefreshes, appClient } = await observeList(undefined, sortOnDue);
-      appClient.setQueryData(["bases", pageId], { ...base, views: [{ id: "view-2", type: "kanban" }] });
-      receive({ operation: "base:row:updated", pageId, rowId: "row-1", updatedCells: { prpdue0000001: { start: "2026-11-12" } } });
+    it("refreshes grouped lists together and updates the open row when its board column changes", async () => {
+      const filter = { op: "and", children: [{ propertyId: "status", op: "eq", value: "todo" }] };
+      const { receive, allRowsRefreshes, appClient } = await observeList(filter, undefined);
+      appClient.setQueryData(["bases", pageId], {
+        ...base, views: [{ id: "view-2", type: "kanban", config: { groupByPropertyId: "status" } }],
+      });
+      const row = { ...stored, cells: { status: "todo" } };
+      const listKey = ["base-rows", pageId, filter, undefined, undefined];
+      const column = appClient.setQueryData(listKey, { pages: [{ items: [row], meta: {} }], pageParams: [null] });
+      const detailKey = ["base-row", pageId, row.id];
+      appClient.setQueryData(detailKey, row);
+
+      const stamp = { updatedAt: "2026-11-12T12:00:00.000Z", lastUpdatedById: "u2" };
+      receive({ operation: "base:row:updated", pageId, rowId: row.id, updatedCells: { status: "done" }, ...stamp });
+
+      expect(appClient.getQueryData(listKey)).toBe(column);
+      expect(appClient.getQueryData(detailKey)).toEqual({ ...row, cells: { status: "done" }, ...stamp });
       expect(allRowsRefreshes()).toBe(1);
     });
   });

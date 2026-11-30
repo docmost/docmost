@@ -77,7 +77,7 @@ vi.mock("@/ee/base/components/row-detail-modal/row-detail-modal", async () => {
 vi.mock("@/features/page/trash/components/deleted-page-banner", () => ({
   DeletedPageBanner: () => null,
 }));
-vi.mock("@mantine/notifications", () => ({ notifications: { show: vi.fn() } }));
+vi.mock("@mantine/notifications", () => ({ notifications: { show: vi.fn(), update: vi.fn(), hide: vi.fn() } }));
 vi.mock("@/ee/base/services/base-service", () => ({
   listRows: vi.fn(),
   createRow: vi.fn(),

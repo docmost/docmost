@@ -15,3 +15,4 @@ export * from "./number";
 export * from "./date";
 export * from "./property";
 export * from "./compile";
+export * from "./timeline";

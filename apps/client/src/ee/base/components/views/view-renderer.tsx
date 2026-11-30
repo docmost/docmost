@@ -163,6 +163,7 @@ export function ViewRenderer(props: ViewRendererProps) {
         hasNextPage={props.hasNextPage}
         isFetchingNextPage={props.isFetchingNextPage}
         onFetchNextPage={props.onFetchNextPage}
+        onRowReorder={props.onRowReorder}
         editable={props.editable}
         embedded={props.embedded}
       />

@@ -13,6 +13,10 @@ import {
   ReorderPropertyInput,
   CreateRowInput,
   UpdateRowInput,
+  RescheduleRowInput,
+  RescheduleRowResult,
+  UndoRescheduleInput,
+  UndoRescheduleResult,
   DeleteRowInput,
   DeleteRowsInput,
   ReorderRowInput,
@@ -175,6 +179,28 @@ export async function updateRow(data: UpdateRowInput): Promise<IBaseRow> {
   const req = await api.post<IBaseRow>("/bases/rows/update", data, {
     timeout: 30_000,
   });
+  return req.data;
+}
+
+export async function rescheduleRow(
+  data: RescheduleRowInput,
+): Promise<RescheduleRowResult> {
+  const req = await api.post<RescheduleRowResult>(
+    "/bases/rows/reschedule",
+    data,
+    { timeout: 30_000 },
+  );
+  return req.data;
+}
+
+export async function undoReschedule(
+  data: UndoRescheduleInput,
+): Promise<UndoRescheduleResult> {
+  const req = await api.post<UndoRescheduleResult>(
+    "/bases/rows/reschedule/undo",
+    data,
+    { timeout: 30_000 },
+  );
   return req.data;
 }
 
