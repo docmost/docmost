@@ -1,6 +1,4 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
-import { InjectKysely } from 'nestjs-kysely';
-import { KyselyDB } from '@docmost/db/types/kysely.types';
 import { WorkspaceRepo } from '@docmost/db/repos/workspace/workspace.repo';
 import { LicenseCheckService } from '../../../integrations/environment/license-check.service';
 import { NO_FREE_SEATS_MESSAGE } from '../workspace.constants';
@@ -11,33 +9,20 @@ export class WorkspaceSeatService {
   constructor(
     private readonly workspaceRepo: WorkspaceRepo,
     private readonly licenseCheckService: LicenseCheckService,
-    @InjectKysely() private readonly db: KyselyDB,
   ) {}
 
-  async assertSeatsAvailable(
-    workspaceId: string,
-    adding: number,
-  ): Promise<void> {
+  async assertSeatsAvailable(workspaceId: string): Promise<void> {
     const usage = await this.getSeatUsage(workspaceId);
-    if (!usage) return;
-
-    const used = usage.activeMembers + usage.liveInvitations;
-    if (used + adding > usage.limit) {
-      throw new BadRequestException(seatLimitReachedMessage(usage.limit, used));
+    if (usage && usage.activeMembers >= usage.limit) {
+      throw new BadRequestException(
+        seatLimitReachedMessage(usage.limit, usage.activeMembers),
+      );
     }
   }
 
-  async assertSeatForNewMember(
-    workspaceId: string,
-    invited: boolean,
-  ): Promise<void> {
+  async assertSeatForNewMember(workspaceId: string): Promise<void> {
     const usage = await this.getSeatUsage(workspaceId);
-    if (!usage) return;
-
-    const used = invited
-      ? usage.activeMembers
-      : usage.activeMembers + usage.liveInvitations;
-    if (used + 1 > usage.limit) {
+    if (usage && usage.activeMembers >= usage.limit) {
       throw new BadRequestException(NO_FREE_SEATS_MESSAGE);
     }
   }
@@ -56,13 +41,6 @@ export class WorkspaceSeatService {
 
     const activeMembers =
       await this.workspaceRepo.getActiveUserCount(workspaceId);
-    const row = await this.db
-      .selectFrom('workspaceInvitations')
-      .select((eb) => eb.fn.countAll().as('count'))
-      .where('workspaceId', '=', workspaceId)
-      .where('expiresAt', '>', new Date())
-      .executeTakeFirst();
-
-    return { limit, activeMembers, liveInvitations: Number(row?.count ?? 0) };
+    return { limit, activeMembers };
   }
 }

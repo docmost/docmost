@@ -388,10 +388,10 @@ describe('WorkspaceInvitationService seat limit', () => {
     password: 'correct-horse',
   };
   const SEAT_ERROR = new BadRequestException(
-    'Your Starter license has 5 seats and 5 are in use, including pending invitations. Deactivate a member or revoke an invitation to free a seat.',
+    'Your Starter license has 5 seats and 5 are in use. Deactivate a member to free a seat.',
   );
 
-  it('checks seats for the invitations the upsert created or renewed', async () => {
+  it('checks for a free seat before inviting', async () => {
     const { service, workspaceSeatService } = buildService(
       undefined,
       liveInvitation(),
@@ -401,28 +401,20 @@ describe('WorkspaceInvitationService seat limit', () => {
 
     expect(workspaceSeatService.assertSeatsAvailable).toHaveBeenCalledWith(
       'ws_1',
-      1,
     );
   });
 
-  it('does not check seats when the upsert changed no rows', async () => {
-    const { service, workspaceSeatService } = buildService();
-
-    await service.createInvitation(INVITE as any, WORKSPACE, ADMIN);
-
-    expect(workspaceSeatService.assertSeatsAvailable).not.toHaveBeenCalled();
-  });
-
-  it('rejects the whole batch with the seat message and sends no email', async () => {
-    const { service, workspaceSeatService, mailService } = buildService(
-      undefined,
-      liveInvitation(),
-    );
+  it('invites nobody and sends no email when every seat holds an active member', async () => {
+    const { service, workspaceSeatService, mailService, queries } =
+      buildService(undefined, liveInvitation());
     workspaceSeatService.assertSeatsAvailable.mockRejectedValue(SEAT_ERROR);
 
     await expect(
       service.createInvitation(INVITE as any, WORKSPACE, ADMIN),
     ).rejects.toThrow(SEAT_ERROR.message);
+    expect(
+      queries.filter((q) => q.sql.startsWith('insert into "workspace_invitations"')),
+    ).toHaveLength(0);
     expect(mailService.sendToQueue).not.toHaveBeenCalled();
   });
 
@@ -440,7 +432,6 @@ describe('WorkspaceInvitationService seat limit', () => {
     );
     expect(workspaceSeatService.assertSeatForNewMember).toHaveBeenCalledWith(
       'ws_1',
-      true,
     );
     expect(
       queries.filter(
@@ -462,7 +453,6 @@ describe('WorkspaceInvitationService seat limit', () => {
     ).rejects.toThrow(SEAT_ERROR.message);
     expect(workspaceSeatService.assertSeatsAvailable).toHaveBeenCalledWith(
       'ws_1',
-      1,
     );
     expect(queries.filter((q) => q.sql.startsWith('update'))).toHaveLength(0);
   });
@@ -477,7 +467,6 @@ describe('WorkspaceInvitationService seat limit', () => {
     );
     expect(workspaceSeatService.assertSeatsAvailable).toHaveBeenCalledWith(
       'ws_1',
-      1,
     );
     expect(queries.filter((q) => q.sql.startsWith('update'))).toHaveLength(0);
     expect(mailService.sendToQueue).not.toHaveBeenCalled();

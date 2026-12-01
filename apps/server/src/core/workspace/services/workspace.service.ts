@@ -1045,7 +1045,7 @@ export class WorkspaceService {
       );
     }
 
-    await this.workspaceSeatService.assertSeatsAvailable(workspaceId, 1);
+    await this.workspaceSeatService.assertSeatsAvailable(workspaceId);
 
     await this.userRepo.updateUser(
       { deactivatedAt: null },

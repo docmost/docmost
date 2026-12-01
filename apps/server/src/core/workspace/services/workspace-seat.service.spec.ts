@@ -1,34 +1,6 @@
-import {
-  CamelCasePlugin,
-  CompiledQuery,
-  DummyDriver,
-  Kysely,
-  PostgresAdapter,
-  PostgresIntrospector,
-  PostgresQueryCompiler,
-} from 'kysely';
 import { WorkspaceSeatService } from './workspace-seat.service';
 
-function buildService(opts: { limit: number | null; active: number; live: number; licenseKey?: string }) {
-  const queries: CompiledQuery[] = [];
-  const driver = new DummyDriver();
-  driver.acquireConnection = async () =>
-    ({
-      executeQuery: async () => ({ rows: [{ count: String(opts.live) }] }),
-      streamQuery: async function* () {},
-    }) as any;
-  const db = new Kysely<any>({
-    dialect: {
-      createAdapter: () => new PostgresAdapter(),
-      createDriver: () => driver,
-      createIntrospector: (kysely) => new PostgresIntrospector(kysely),
-      createQueryCompiler: () => new PostgresQueryCompiler(),
-    },
-    plugins: [new CamelCasePlugin()],
-    log: (event) => {
-      if (event.level === 'query') queries.push(event.query);
-    },
-  });
+function buildService(opts: { limit: number | null; active: number; licenseKey?: string }) {
   const workspaceRepo = {
     findLicenseKeyById: jest.fn().mockResolvedValue('licenseKey' in opts ? opts.licenseKey : 'stored-key'),
     getActiveUserCount: jest.fn().mockResolvedValue(opts.active),
@@ -37,79 +9,60 @@ function buildService(opts: { limit: number | null; active: number; live: number
     getHardSeatLimit: jest.fn().mockReturnValue(opts.limit),
     refreshSeatUsage: jest.fn().mockResolvedValue(undefined),
   };
-  const service = new WorkspaceSeatService(workspaceRepo as any, licenseCheckService as any, db as any);
-  return { service, queries, workspaceRepo, licenseCheckService };
+  const service = new WorkspaceSeatService(workspaceRepo as any, licenseCheckService as any);
+  return { service, workspaceRepo, licenseCheckService };
 }
 
 const ADMIN_MESSAGE =
-  'Your Starter license has 5 seats and 4 are in use, including pending invitations. Deactivate a member or revoke an invitation to free a seat.';
+  'Your Starter license has 5 seats and 5 are in use. Deactivate a member to free a seat.';
 const INVITEE_MESSAGE = 'This workspace has no free seats. Contact your workspace admin.';
 
 describe('WorkspaceSeatService', () => {
   it('reads the license key from the workspace row', async () => {
-    const { service, workspaceRepo, licenseCheckService } = buildService({ limit: null, active: 0, live: 0 });
-    await service.assertSeatsAvailable('ws_1', 1);
+    const { service, workspaceRepo, licenseCheckService } = buildService({ limit: null, active: 0 });
+    await service.assertSeatsAvailable('ws_1');
     expect(workspaceRepo.findLicenseKeyById).toHaveBeenCalledWith('ws_1');
     expect(licenseCheckService.getHardSeatLimit).toHaveBeenCalledWith('stored-key');
   });
 
   it('counts nothing when the license has no hard limit', async () => {
-    const { service, queries, workspaceRepo } = buildService({ limit: null, active: 50, live: 9 });
-    await expect(service.assertSeatsAvailable('ws_1', 3)).resolves.toBeUndefined();
-    await expect(service.assertSeatForNewMember('ws_1', false)).resolves.toBeUndefined();
+    const { service, workspaceRepo } = buildService({ limit: null, active: 50 });
+    await expect(service.assertSeatsAvailable('ws_1')).resolves.toBeUndefined();
+    await expect(service.assertSeatForNewMember('ws_1')).resolves.toBeUndefined();
     expect(workspaceRepo.getActiveUserCount).not.toHaveBeenCalled();
-    expect(queries).toHaveLength(0);
   });
 
-  it('counts only invitations that have not expired', async () => {
-    const { service, queries } = buildService({ limit: 5, active: 1, live: 1 });
-    await service.assertSeatsAvailable('ws_1', 1);
-    expect(queries[0].sql).toBe(
-      'select count(*) as "count" from "workspace_invitations" where "workspace_id" = $1 and "expires_at" > $2',
-    );
-    expect(queries[0].parameters[1]).toBeInstanceOf(Date);
+  it('allows adding someone while an active member seat is free', async () => {
+    const { service } = buildService({ limit: 5, active: 4 });
+    await expect(service.assertSeatsAvailable('ws_1')).resolves.toBeUndefined();
+    await expect(service.assertSeatForNewMember('ws_1')).resolves.toBeUndefined();
   });
 
-  it('allows adding people up to the limit, counting pending invitations', async () => {
-    const { service } = buildService({ limit: 5, active: 3, live: 1 });
-    await expect(service.assertSeatsAvailable('ws_1', 1)).resolves.toBeUndefined();
-  });
-
-  it('refuses to go past the limit with the admin message', async () => {
-    const { service } = buildService({ limit: 5, active: 3, live: 1 });
-    await expect(service.assertSeatsAvailable('ws_1', 2)).rejects.toThrow(ADMIN_MESSAGE);
+  it('refuses the admin with the seat message when every seat holds an active member', async () => {
+    const { service } = buildService({ limit: 5, active: 5 });
+    await expect(service.assertSeatsAvailable('ws_1')).rejects.toThrow(ADMIN_MESSAGE);
   });
 
   it('says "is" when one seat is in use', async () => {
-    const { service } = buildService({ limit: 5, active: 1, live: 0 });
-    await expect(service.assertSeatsAvailable('ws_1', 5)).rejects.toThrow(
-      'Your Starter license has 5 seats and 1 is in use, including pending invitations. Deactivate a member or revoke an invitation to free a seat.',
+    const { service } = buildService({ limit: 0, active: 1 });
+    await expect(service.assertSeatsAvailable('ws_1')).rejects.toThrow(
+      'Your Starter license has 0 seats and 1 is in use. Deactivate a member to free a seat.',
     );
   });
 
-  it('lets an invitee join while active members are below the limit, even with too many pending invitations', async () => {
-    const { service } = buildService({ limit: 5, active: 4, live: 3 });
-    await expect(service.assertSeatForNewMember('ws_1', true)).resolves.toBeUndefined();
-  });
-
-  it('refuses an invitee when every seat holds an active member', async () => {
-    const { service } = buildService({ limit: 5, active: 5, live: 0 });
-    await expect(service.assertSeatForNewMember('ws_1', true)).rejects.toThrow(INVITEE_MESSAGE);
-  });
-
-  it('refuses a sign-up without an invitation when pending invitations hold the last seats', async () => {
-    const { service } = buildService({ limit: 5, active: 4, live: 1 });
-    await expect(service.assertSeatForNewMember('ws_1', false)).rejects.toThrow(INVITEE_MESSAGE);
+  it('refuses a new member when every seat holds an active member', async () => {
+    const { service } = buildService({ limit: 5, active: 5 });
+    await expect(service.assertSeatForNewMember('ws_1')).rejects.toThrow(INVITEE_MESSAGE);
   });
 
   it('recounts seat usage for the workspace license key', async () => {
-    const { service, licenseCheckService } = buildService({ limit: 5, active: 4, live: 0 });
+    const { service, licenseCheckService } = buildService({ limit: 5, active: 4 });
     await service.refreshSeatUsage('ws_1');
     expect(licenseCheckService.refreshSeatUsage).toHaveBeenCalledWith('stored-key');
   });
 
   it('skips the recount when the workspace has no license key', async () => {
-    const { service, licenseCheckService } = buildService({ limit: 5, active: 4, live: 0, licenseKey: undefined });
+    const { service, licenseCheckService } = buildService({ limit: 5, active: 4, licenseKey: undefined });
     await service.refreshSeatUsage('ws_1');
     expect(licenseCheckService.refreshSeatUsage).not.toHaveBeenCalled();
   });

@@ -1,7 +1,6 @@
 import {
   BadRequestException,
   ForbiddenException,
-  HttpException,
   Inject,
   Injectable,
   Logger,
@@ -140,6 +139,8 @@ export class WorkspaceInvitationService {
       throw new ForbiddenException();
     }
 
+    await this.workspaceSeatService.assertSeatsAvailable(workspace.id);
+
     let invites: WorkspaceInvitation[] = [];
 
     try {
@@ -207,16 +208,8 @@ export class WorkspaceInvitationService {
           )
           .returningAll()
           .execute();
-
-        if (invites.length > 0) {
-          await this.workspaceSeatService.assertSeatsAvailable(
-            workspace.id,
-            invites.length,
-          );
-        }
       });
     } catch (err) {
-      if (err instanceof HttpException) throw err;
       this.logger.error(`createInvitation - ${err}`);
       throw new BadRequestException(
         'An error occurred while processing the invitations.',
@@ -286,7 +279,7 @@ export class WorkspaceInvitationService {
 
     validateSsoEnforcement(workspace);
     validateAllowedEmail(invitation.email, workspace);
-    await this.workspaceSeatService.assertSeatForNewMember(workspace.id, true);
+    await this.workspaceSeatService.assertSeatForNewMember(workspace.id);
 
     let newUser: User;
 
@@ -460,7 +453,7 @@ export class WorkspaceInvitationService {
   ): Promise<string> {
     const expired = invitation.expiresAt < new Date();
     if (expired) {
-      await this.workspaceSeatService.assertSeatsAvailable(workspaceId, 1);
+      await this.workspaceSeatService.assertSeatsAvailable(workspaceId);
     }
 
     // expired links stay dead; a live invite keeps its token for earlier emails
