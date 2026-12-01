@@ -61,6 +61,16 @@ describe('WorkspaceSeatService', () => {
     expect(licenseCheckService.refreshSeatUsage).toHaveBeenCalledWith('stored-key');
   });
 
+  it('keeps a failed recount from failing the request', async () => {
+    const { service, workspaceRepo } = buildService({ limit: 5, active: 4 });
+    const err = new Error('connection lost');
+    workspaceRepo.findLicenseKeyById.mockRejectedValue(err);
+    const logError = jest.spyOn((service as any).logger, 'error').mockImplementation(() => undefined);
+
+    await expect(service.refreshSeatUsage('ws_1')).resolves.toBeUndefined();
+    expect(logError).toHaveBeenCalledWith({ err }, 'Failed to recount seats');
+  });
+
   it('skips the recount when the workspace has no license key', async () => {
     const { service, licenseCheckService } = buildService({ limit: 5, active: 4, licenseKey: undefined });
     await service.refreshSeatUsage('ws_1');

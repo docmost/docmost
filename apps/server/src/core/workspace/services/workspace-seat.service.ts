@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable, Logger } from '@nestjs/common';
 import { WorkspaceRepo } from '@docmost/db/repos/workspace/workspace.repo';
 import { LicenseCheckService } from '../../../integrations/environment/license-check.service';
 import { NO_FREE_SEATS_MESSAGE } from '../workspace.constants';
@@ -6,6 +6,8 @@ import { seatLimitReachedMessage } from '../workspace.util';
 
 @Injectable()
 export class WorkspaceSeatService {
+  private readonly logger = new Logger(WorkspaceSeatService.name);
+
   constructor(
     private readonly workspaceRepo: WorkspaceRepo,
     private readonly licenseCheckService: LicenseCheckService,
@@ -28,10 +30,15 @@ export class WorkspaceSeatService {
   }
 
   async refreshSeatUsage(workspaceId: string): Promise<void> {
-    const licenseKey = await this.workspaceRepo.findLicenseKeyById(workspaceId);
-    if (!licenseKey) return;
+    try {
+      const licenseKey =
+        await this.workspaceRepo.findLicenseKeyById(workspaceId);
+      if (!licenseKey) return;
 
-    await this.licenseCheckService.refreshSeatUsage(licenseKey);
+      await this.licenseCheckService.refreshSeatUsage(licenseKey);
+    } catch (err) {
+      this.logger.error({ err }, 'Failed to recount seats');
+    }
   }
 
   private async getSeatUsage(workspaceId: string) {
