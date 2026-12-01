@@ -414,6 +414,7 @@
 }
 
 .footerStatus {
+  flex: none;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -445,12 +446,12 @@
 }
 
 .kbdHint {
+  flex: 1;
+  min-width: 0;
   display: flex;
   align-items: center;
-  justify-content: flex-end;
   gap: 10px;
   flex-wrap: wrap;
-  width: 100%;
 }
 
 .kbdGroup {
