@@ -98,6 +98,12 @@
   border-top: 1px solid light-dark(var(--mantine-color-gray-2), var(--mantine-color-dark-4));
 }
 
+.footer {
+  display: flex;
+  justify-content: flex-end;
+  padding: 8px;
+}
+
 .toggle {
   align-items: center;
   height: 32px;
