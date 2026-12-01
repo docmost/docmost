@@ -11,34 +11,34 @@ import {
 export async function getMemberAccessSummary(
   userId: string,
 ): Promise<IMemberAccessSummary> {
-  const req = await api.post("/access-overview/member-summary", { userId });
+  const req = await api.post("/users/access/summary", { userId });
   return req.data;
 }
 
 export async function getMemberAccessSpaces(
   params: { userId: string } & QueryParams,
 ): Promise<IPagination<IMemberAccessSpace>> {
-  const req = await api.post("/access-overview/member-spaces", params);
+  const req = await api.post("/users/access/spaces", params);
   return req.data;
 }
 
 export async function getMemberAccessGroups(
   params: { userId: string } & QueryParams,
 ): Promise<IPagination<IMemberAccessGroup>> {
-  const req = await api.post("/access-overview/member-groups", params);
+  const req = await api.post("/users/access/groups", params);
   return req.data;
 }
 
 export async function getGroupAccessSummary(
   groupId: string,
 ): Promise<IGroupAccessSummary> {
-  const req = await api.post("/access-overview/group-summary", { groupId });
+  const req = await api.post("/groups/access/summary", { groupId });
   return req.data;
 }
 
 export async function getGroupAccessSpaces(
   params: { groupId: string } & QueryParams,
 ): Promise<IPagination<IAccessSpace>> {
-  const req = await api.post("/access-overview/group-spaces", params);
+  const req = await api.post("/groups/access/spaces", params);
   return req.data;
 }
