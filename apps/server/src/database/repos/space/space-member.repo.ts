@@ -504,7 +504,7 @@ export class SpaceMemberRepo {
         sql<boolean>`bool_or(access.group_id is null)`.as('isDirect'),
         sql<
           { id: string; name: string }[]
-        >`coalesce(json_agg(distinct jsonb_build_object('id', groups.id, 'name', groups.name)) filter (where groups.id is not null), '[]')`.as(
+        >`coalesce(json_agg(jsonb_build_object('id', groups.id, 'name', groups.name) order by groups.name) filter (where groups.id is not null), '[]')`.as(
           'groups',
         ),
       ])

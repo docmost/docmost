@@ -40,6 +40,7 @@ describe('GroupRepo member group queries', () => {
     expect(sql).toContain('"groups"."workspace_id" = $');
     expect(sql).toContain('from "space_members"');
     expect(sql).toContain('"spaces"."deleted_at" is null');
+    expect(sql).not.toContain('"deactivated_at" is null');
     expect(sql).toMatch(/order by .*"name" asc, .*"id" asc/);
     expect(parameters).toEqual(expect.arrayContaining(['user-1', 'ws-1']));
   });

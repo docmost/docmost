@@ -1,9 +1,10 @@
 import { useState } from "react";
-import { Group, Modal, Tabs, Text } from "@mantine/core";
+import { Badge, Group, Modal, Tabs, Text } from "@mantine/core";
 import { useDebouncedValue } from "@mantine/hooks";
 import { IconUsersGroup } from "@tabler/icons-react";
 import { useTranslation } from "react-i18next";
 import { CustomAvatar } from "@/components/ui/custom-avatar";
+import { formatMemberCount } from "@/lib/utils";
 import { IGroup } from "@/features/group/types/group.types";
 import {
   useGroupAccessMembersQuery,
@@ -54,20 +55,18 @@ export function GroupAccessModal({
       centered
       title={
         <Group gap="sm" wrap="nowrap">
-          <div className={classes.groupIcon}>
+          <div className={classes.groupIcon} aria-hidden>
             <IconUsersGroup size={16} />
           </div>
-          <div>
-            <Text fw={600} lineClamp={1}>
-              {t("Access for {{name}}", { name: group.name })}
-            </Text>
-            <Text fz="xs" c="dimmed" lineClamp={1}>
-              {t("{{count}} members", { count: group.memberCount })}
-            </Text>
-          </div>
+          <Text fw={600} lineClamp={1}>
+            {t("Access for {{name}}", { name: group.name })}
+          </Text>
         </Group>
       }
     >
+      <Text fz="xs" c="dimmed" mb="sm">
+        {formatMemberCount(group.memberCount, t)}
+      </Text>
       <Tabs value={tab} onChange={setTab}>
         <Tabs.List>
           <Tabs.Tab value="spaces">
@@ -126,7 +125,14 @@ export function GroupAccessModal({
                   size={28}
                 />
                 <div className={classes.rowBody}>
-                  <span className={classes.rowName}>{member.name}</span>
+                  <Group gap={6} wrap="nowrap">
+                    <span className={classes.rowName}>{member.name}</span>
+                    {member.deactivatedAt && (
+                      <Badge variant="light" color="orange" size="sm">
+                        {t("Deactivated")}
+                      </Badge>
+                    )}
+                  </Group>
                   <Text fz="xs" c="dimmed" lineClamp={1}>
                     {member.email}
                   </Text>

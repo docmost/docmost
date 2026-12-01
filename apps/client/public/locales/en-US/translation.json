@@ -2553,8 +2553,6 @@
   "Direct, via {{groups}}": "Direct, via {{groups}}",
   "Grants access to {{count}} spaces_one": "Grants access to 1 space",
   "Grants access to {{count}} spaces_other": "Grants access to {{count}} spaces",
-  "{{count}} members_one": "1 member",
-  "{{count}} members_other": "{{count}} members",
   "No spaces": "No spaces",
   "No groups": "No groups",
   "This member has no space access.": "This member has no space access.",

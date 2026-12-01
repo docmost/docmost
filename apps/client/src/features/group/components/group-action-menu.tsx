@@ -110,7 +110,7 @@ export default function GroupActionMenu(props: GroupActionMenuProps = {}) {
         </>
       )}
 
-      {group && hasAccessOverview && (
+      {group && hasAccessOverview && accessOpened && (
         <GroupAccessModal
           opened={accessOpened}
           onClose={closeAccess}

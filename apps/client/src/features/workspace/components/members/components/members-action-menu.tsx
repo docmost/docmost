@@ -106,11 +106,11 @@ export default function MemberActionMenu({
         </Menu.Dropdown>
       </Menu>
 
-      {hasAccessOverview && (
+      {hasAccessOverview && accessOpened && (
         <MemberAccessModal
           opened={accessOpened}
           onClose={closeAccess}
-          member={{ id: userId, name, email, avatarUrl, role }}
+          member={{ id: userId, name, email, avatarUrl, role, deactivatedAt }}
         />
       )}
     </>

@@ -4,6 +4,7 @@ import { useDebouncedValue } from "@mantine/hooks";
 import { IconUsersGroup } from "@tabler/icons-react";
 import { useTranslation } from "react-i18next";
 import { CustomAvatar } from "@/components/ui/custom-avatar";
+import { formatMemberCount } from "@/lib/utils";
 import { getUserRoleLabel } from "@/features/workspace/types/user-role-data";
 import {
   useMemberAccessGroupsQuery,
@@ -24,6 +25,7 @@ type MemberAccessModalProps = {
     email: string;
     avatarUrl?: string;
     role: string;
+    deactivatedAt?: Date | null;
   };
 };
 
@@ -62,19 +64,26 @@ export function MemberAccessModal({
       centered
       title={
         <Group gap="sm" wrap="nowrap">
-          <CustomAvatar avatarUrl={member.avatarUrl} name={member.name} />
-          <div>
-            <Text fw={600} lineClamp={1}>
-              {t("Access for {{name}}", { name: member.name })}
-            </Text>
-            <Text fz="xs" c="dimmed" lineClamp={1}>
-              {member.email}
-              {roleLabel ? ` · ${t(roleLabel)}` : ""}
-            </Text>
-          </div>
+          <span aria-hidden>
+            <CustomAvatar avatarUrl={member.avatarUrl} name={member.name} />
+          </span>
+          <Text fw={600} lineClamp={1}>
+            {t("Access for {{name}}", { name: member.name })}
+          </Text>
         </Group>
       }
     >
+      <Group gap={6} mb="sm" wrap="nowrap">
+        <Text fz="xs" c="dimmed" lineClamp={1}>
+          {member.email}
+          {roleLabel ? ` · ${t(roleLabel)}` : ""}
+        </Text>
+        {member.deactivatedAt && (
+          <Badge variant="light" color="orange" size="sm">
+            {t("Deactivated")}
+          </Badge>
+        )}
+      </Group>
       <Tabs value={tab} onChange={setTab}>
         <Tabs.List>
           <Tabs.Tab value="spaces">
@@ -152,7 +161,7 @@ export function MemberAccessModal({
                   </Text>
                 </div>
                 <Text fz="xs" c="dimmed" className={classes.rowEnd}>
-                  {t("{{count}} members", { count: group.memberCount })}
+                  {formatMemberCount(group.memberCount, t)}
                 </Text>
               </div>
             ))}

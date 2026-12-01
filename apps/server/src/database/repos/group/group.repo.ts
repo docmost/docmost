@@ -195,7 +195,7 @@ export class GroupRepo {
       .selectFrom('groups')
       .innerJoin('groupUsers', 'groupUsers.groupId', 'groups.id')
       .select(['groups.id', 'groups.name', 'groups.isDefault'])
-      .select((eb) => this.withMemberCount(eb))
+      .select((eb) => this.withMemberCount(eb, { adminView: true }))
       .select((eb) =>
         eb
           .selectFrom('spaceMembers')
