@@ -16,6 +16,7 @@ export function useMemberAccessSummaryQuery(userId: string, enabled: boolean) {
     queryFn: () => getMemberAccessSummary(userId),
     enabled,
     staleTime: 0,
+    refetchOnMount: true,
   });
 }
 
@@ -38,6 +39,7 @@ export function useMemberAccessSpacesQuery(
       lastPage.meta.hasNextPage ? lastPage.meta.nextCursor : undefined,
     enabled,
     staleTime: 0,
+    refetchOnMount: true,
   });
 }
 
@@ -60,6 +62,7 @@ export function useMemberAccessGroupsQuery(
       lastPage.meta.hasNextPage ? lastPage.meta.nextCursor : undefined,
     enabled,
     staleTime: 0,
+    refetchOnMount: true,
   });
 }
 
@@ -69,6 +72,7 @@ export function useGroupAccessSummaryQuery(groupId: string, enabled: boolean) {
     queryFn: () => getGroupAccessSummary(groupId),
     enabled,
     staleTime: 0,
+    refetchOnMount: true,
   });
 }
 
@@ -91,6 +95,7 @@ export function useGroupAccessSpacesQuery(
       lastPage.meta.hasNextPage ? lastPage.meta.nextCursor : undefined,
     enabled,
     staleTime: 0,
+    refetchOnMount: true,
   });
 }
 
@@ -112,5 +117,6 @@ export function useGroupAccessMembersQuery(
       lastPage.meta.hasNextPage ? lastPage.meta.nextCursor : undefined,
     enabled,
     staleTime: 0,
+    refetchOnMount: true,
   });
 }
