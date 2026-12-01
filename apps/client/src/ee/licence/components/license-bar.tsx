@@ -44,8 +44,15 @@ export function LicenseBar({ license, reminder, onDismiss }: LicenseBarProps) {
   const endDate = formatDate(license.graceEndsAt);
   const { trial } = license;
 
+  const isOverSeatLimit = reminder.state === "over-seat-limit";
+
   let message: string;
-  if (reminder.state === "lapsed") {
+  if (isOverSeatLimit) {
+    message = t(
+      "Your license is over its seat limit. {{edition}} features are now read-only.",
+      { edition },
+    );
+  } else if (reminder.state === "lapsed") {
     message = trial
       ? t("Your trial has ended. {{edition}} features are now read-only.", { edition })
       : t("Your license has expired. {{edition}} features are now read-only.", {
@@ -79,9 +86,15 @@ export function LicenseBar({ license, reminder, onDismiss }: LicenseBarProps) {
         {/* The colon stays out of the key: i18next reads a spaceless "x:" key as a namespace */}
         <VisuallyHidden>{`${t(typeLabel)}: `}</VisuallyHidden>
         {message}{" "}
-        <Link to={APP_ROUTE.SETTINGS.WORKSPACE.LICENSE}>
-          {t("Manage license")}
-        </Link>
+        {isOverSeatLimit ? (
+          <Link to={APP_ROUTE.SETTINGS.WORKSPACE.MEMBERS}>
+            {t("Manage members")}
+          </Link>
+        ) : (
+          <Link to={APP_ROUTE.SETTINGS.WORKSPACE.LICENSE}>
+            {t("Manage license")}
+          </Link>
+        )}
       </div>
       {reminder.closable && (
         <span className={classes.close}>

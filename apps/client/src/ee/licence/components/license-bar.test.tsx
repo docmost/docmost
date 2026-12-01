@@ -90,6 +90,26 @@ describe("LicenseBar", () => {
     ).toBe("/settings/license");
   });
 
+  it("shows the seat limit warning with a link to members, without a close button", () => {
+    renderBar(
+      { ...enterpriseLicense, licenseType: "starter", seatCount: 5, seatLimitExceeded: true },
+      { state: "over-seat-limit", step: null, closable: false, daysLeft: null },
+    );
+    expect(
+      screen.getByText(
+        /Your license is over its seat limit\. Starter features are now read-only\./,
+      ),
+    ).toBeTruthy();
+    expect(
+      screen.queryByRole("button", { name: "Dismiss license reminder" }),
+    ).toBeNull();
+    expect(
+      screen
+        .getByRole("link", { name: "Manage members" })
+        .getAttribute("href"),
+    ).toBe("/settings/members");
+  });
+
   it("uses the trial wording once a trial has lapsed", () => {
     renderBar(businessTrial, {
       state: "lapsed",

@@ -499,6 +499,7 @@
   "Your trial ended on {{date}}. {{edition}} features become read-only on {{endDate}}.": "Your trial ended on {{date}}. {{edition}} features become read-only on {{endDate}}.",
   "Your license has expired. {{edition}} features are now read-only.": "Your license has expired. {{edition}} features are now read-only.",
   "Your trial has ended. {{edition}} features are now read-only.": "Your trial has ended. {{edition}} features are now read-only.",
+  "Your license is over its seat limit. {{edition}} features are now read-only.": "Your license is over its seat limit. {{edition}} features are now read-only.",
   "Manage license": "Manage license",
   "Dismiss license reminder": "Dismiss license reminder",
   "{{count}} command available_one": "1 command available",

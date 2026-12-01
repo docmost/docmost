@@ -13,7 +13,7 @@ export interface ILicenseInfo {
 }
 
 export type LicenseReminder = {
-  state: "expiring" | "grace" | "lapsed";
+  state: "expiring" | "grace" | "lapsed" | "over-seat-limit";
   step: number | null;
   closable: boolean;
   daysLeft: number | null;
