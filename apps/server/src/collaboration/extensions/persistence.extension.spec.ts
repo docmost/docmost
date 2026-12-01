@@ -6,6 +6,7 @@ import {
   type onStoreDocumentPayload,
 } from '@hocuspocus/server';
 import { TiptapTransformer } from '@hocuspocus/transformer';
+import * as pageContent from '../yjs-page-content';
 import { Logger } from '@nestjs/common';
 import * as Y from 'yjs';
 import { PersistenceExtension } from './persistence.extension';
@@ -178,7 +179,7 @@ function setup() {
 }
 
 function failConversion() {
-  return jest.spyOn(TiptapTransformer, 'fromYdoc').mockImplementation(() => {
+  return jest.spyOn(pageContent, 'readPageYDoc').mockImplementation(() => {
     throw new Error('Editor conversion failed');
   });
 }

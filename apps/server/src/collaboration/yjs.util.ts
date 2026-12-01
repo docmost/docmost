@@ -5,6 +5,8 @@ import {
 import * as Y from 'yjs';
 import { Document } from '@hocuspocus/server';
 import { getSchema } from '@tiptap/core';
+import type { Schema } from '@tiptap/pm/model';
+import { getPageChildOrder, installPageChildOrder } from '@docmost/editor-ext';
 import { tiptapExtensions } from './collaboration.util';
 
 export type YjsSelection = {
@@ -20,6 +22,7 @@ export function setYjsMark(
   markAttributes: Record<string, any>,
 ) {
   const schema = getSchema(tiptapExtensions);
+  installPageChildOrder(doc);
   const { mapping } = initProseMirrorDoc(fragment, schema);
 
   // Convert JSON positions to Y.js RelativePosition objects
@@ -50,7 +53,7 @@ export function setYjsMark(
 
   // Apply mark directly to Y.js XmlText nodes
   // This bypasses updateYFragment which has compatibility issues
-  applyMarkToYFragment(fragment, from, to, markName, markAttributes);
+  applyMarkToYFragment(fragment, from, to, markName, markAttributes, schema);
 }
 
 function applyMarkToYFragment(
@@ -59,6 +62,7 @@ function applyMarkToYFragment(
   to: number,
   markName: string,
   markAttributes: Record<string, any>,
+  schema: Schema,
 ) {
   let pos = 0;
 
@@ -80,9 +84,13 @@ function applyMarkToYFragment(
       }
       pos = itemEnd;
     } else if (item instanceof Y.XmlElement) {
+      if (schema.nodes[item.nodeName]?.isLeaf) {
+        pos++; // ProseMirror leaf nodes occupy one position.
+        return true;
+      }
       pos++; // Opening tag
-      for (let i = 0; i < item.length; i++) {
-        if (!processItem(item.get(i), item.nodeName)) return false;
+      for (const child of getPageChildOrder(item)?.children() ?? item.toArray()) {
+        if (!processItem(child, item.nodeName)) return false;
       }
       pos++; // Closing tag
     }

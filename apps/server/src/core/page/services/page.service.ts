@@ -48,6 +48,7 @@ import {
 } from 'src/collaboration/collaboration.util';
 import { CopyPageMapEntry } from '../dto/duplicate-page.dto';
 import { Node as PMNode } from '@tiptap/pm/model';
+import type { JSONContent } from '@tiptap/core';
 import { StorageService } from '../../../integrations/storage/storage.service';
 import { InjectQueue } from '@nestjs/bullmq';
 import { Queue } from 'bullmq';
@@ -55,6 +56,7 @@ import { QueueJob, QueueName } from '../../../integrations/queue/constants';
 import { EventName } from '../../../common/events/event.contants';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { CollaborationGateway } from '../../../collaboration/collaboration.gateway';
+import { LIVE_READ_TIMEOUT_MS } from '../../../collaboration/constants';
 import {
   INTERNAL_LINK_REGEX,
   extractPageSlugId,
@@ -66,6 +68,10 @@ import { TransclusionService } from '../transclusion/transclusion.service';
 import { LabelRepo } from '@docmost/db/repos/label/label.repo';
 import { WsService } from '../../../ws/ws.service';
 import { CollabAccessService } from '../../../collaboration/services/collab-access.service';
+import {
+  BlockEdit,
+  BlockEditResult,
+} from '../../../collaboration/block-edit/block-edits.types';
 import { ShareService } from '../../share/share.service';
 import {
   buildCoverFileUrl,
@@ -463,6 +469,61 @@ export class PageService {
       documentName,
       { operation, prosemirrorJson, user },
     );
+  }
+
+  async getLiveContent(pageId: string): Promise<JSONContent | null> {
+    let timer: NodeJS.Timeout | undefined;
+    const timeout = new Promise<never>((_, reject) => {
+      timer = setTimeout(
+        () => reject(new Error(`timed out after ${LIVE_READ_TIMEOUT_MS} ms`)),
+        LIVE_READ_TIMEOUT_MS,
+      );
+    });
+    try {
+      const content = await Promise.race([
+        this.collaborationGateway.handleYjsEvent(
+          'getPageContent',
+          `page.${pageId}`,
+          undefined,
+          true,
+        ),
+        timeout,
+      ]);
+      return content ?? null;
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      this.logger.warn(
+        `Reading live content of page ${pageId} failed: ${message}`,
+      );
+      return null;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  async applyBlockEdits(
+    pageId: string,
+    edits: BlockEdit[],
+    user: User,
+    expectedRevision?: string,
+  ): Promise<BlockEditResult> {
+    const unavailable: BlockEditResult = {
+      ok: false,
+      code: 'collab_unavailable',
+      error: 'The page could not be edited right now.',
+    };
+    try {
+      const result = await this.collaborationGateway.handleYjsEvent(
+        'applyBlockEdits',
+        `page.${pageId}`,
+        { edits, user, expectedRevision },
+      );
+      return result ?? unavailable;
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      this.logger.warn(`Block edits on page ${pageId} failed: ${message}`);
+      return unavailable;
+    }
   }
 
   async getSidebarPages(
