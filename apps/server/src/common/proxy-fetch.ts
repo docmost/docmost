@@ -21,7 +21,13 @@ export function createEnvProxyAgent(
     .map((s) => s.trim())
     .filter(Boolean)
     .join(',');
-  return new EnvHttpProxyAgent({ ...options, noProxy: merged });
+  // undici 8 defaults to HTTP/2 and untunnelled http://; keep HTTP/1.1 and CONNECT
+  return new EnvHttpProxyAgent({
+    allowH2: false,
+    proxyTunnel: true,
+    ...options,
+    noProxy: merged,
+  });
 }
 
 export function getProxyAwareFetch(): typeof fetch | undefined {
