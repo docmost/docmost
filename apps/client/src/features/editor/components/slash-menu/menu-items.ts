@@ -912,6 +912,17 @@ export const getSuggestionItems = ({
     normalizeSearchText(value).includes(search);
   const filteredGroups: SlashMenuGroupedItemsType = {};
 
+  const titleMatchRank = (title: string) =>
+    Math.min(
+      ...[title, i18n.t(title)].map((value) => {
+        const normalized = normalizeSearchText(value);
+        if (normalized === search) return 0;
+        if (normalized.startsWith(search)) return 1;
+        if (normalized.includes(search)) return 2;
+        return 3;
+      }),
+    );
+
   const fuzzyMatch = (query: string, target: string) => {
     let queryIndex = 0;
     for (const char of normalizeSearchText(target)) {
@@ -941,13 +952,9 @@ export const getSuggestionItems = ({
     });
 
     if (filteredItems.length) {
-      filteredGroups[group] = filteredItems.sort((a, b) => {
-        const aTitle =
-          containsSearch(a.title) || containsSearch(i18n.t(a.title)) ? 0 : 1;
-        const bTitle =
-          containsSearch(b.title) || containsSearch(i18n.t(b.title)) ? 0 : 1;
-        return aTitle - bTitle;
-      });
+      filteredGroups[group] = filteredItems.sort(
+        (a, b) => titleMatchRank(a.title) - titleMatchRank(b.title),
+      );
     }
   }
 
