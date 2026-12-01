@@ -29,3 +29,23 @@ export type UserSpaceIdsOptions = {
   excludeArchived?: boolean;
   keepArchivedSpaceId?: string; // with excludeArchived: still keep this space
 };
+
+export type UserSpaceAccessRow = {
+  id: string;
+  name: string;
+  slug: string;
+  logo: string | null;
+  archivedAt: Date | null;
+  roles: string[];
+  isDirect: boolean;
+  groups: { id: string; name: string }[];
+};
+
+export type GroupSpaceRow = {
+  id: string;
+  name: string;
+  slug: string;
+  logo: string | null;
+  archivedAt: Date | null;
+  role: string;
+};

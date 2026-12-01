@@ -12,8 +12,17 @@ import {
   UpdatableSpaceMember,
 } from '@docmost/db/types/entity.types';
 import { PaginationOptions } from '../../pagination/pagination-options';
-import { MemberInfo, UserSpaceIdsOptions, UserSpaceRole } from './types';
-import { executeWithCursorPagination } from '@docmost/db/pagination/cursor-pagination';
+import {
+  GroupSpaceRow,
+  MemberInfo,
+  UserSpaceAccessRow,
+  UserSpaceIdsOptions,
+  UserSpaceRole,
+} from './types';
+import {
+  CursorPaginationResult,
+  executeWithCursorPagination,
+} from '@docmost/db/pagination/cursor-pagination';
 import { GroupRepo } from '@docmost/db/repos/group/group.repo';
 import { SpaceRepo } from '@docmost/db/repos/space/space.repo';
 import { CacheOptions, withCache } from '../../../common/helpers/with-cache';
@@ -452,5 +461,148 @@ export class SpaceMemberRepo {
       ],
       parseCursor: (cursor) => ({ name: cursor.name, id: cursor.id }),
     });
+  }
+
+  async getUserSpaceAccessPaginated(
+    userId: string,
+    workspaceId: string,
+    pagination: PaginationOptions,
+  ): Promise<CursorPaginationResult<UserSpaceAccessRow>> {
+    const access = this.db
+      .selectFrom('spaceMembers')
+      .select([
+        'spaceMembers.spaceId',
+        'spaceMembers.role',
+        sql<string | null>`null::uuid`.as('groupId'),
+      ])
+      .where('spaceMembers.userId', '=', userId)
+      .unionAll(
+        this.db
+          .selectFrom('spaceMembers')
+          .innerJoin('groupUsers', 'groupUsers.groupId', 'spaceMembers.groupId')
+          .select([
+            'spaceMembers.spaceId',
+            'spaceMembers.role',
+            'spaceMembers.groupId',
+          ])
+          .where('groupUsers.userId', '=', userId),
+      );
+
+    let baseQuery = this.db
+      .selectFrom(access.as('access'))
+      .innerJoin('spaces', 'spaces.id', 'access.spaceId')
+      .leftJoin('groups', 'groups.id', 'access.groupId')
+      .select([
+        'spaces.id',
+        'spaces.name',
+        'spaces.slug',
+        'spaces.logo',
+        'spaces.archivedAt',
+      ])
+      .select([
+        sql<string[]>`array_agg(distinct access.role)`.as('roles'),
+        sql<boolean>`bool_or(access.group_id is null)`.as('isDirect'),
+        sql<
+          { id: string; name: string }[]
+        >`coalesce(json_agg(distinct jsonb_build_object('id', groups.id, 'name', groups.name)) filter (where groups.id is not null), '[]')`.as(
+          'groups',
+        ),
+      ])
+      .where('spaces.workspaceId', '=', workspaceId)
+      .where('spaces.deletedAt', 'is', null)
+      .groupBy('spaces.id');
+
+    if (pagination.query) {
+      baseQuery = baseQuery.where(
+        sql`f_unaccent(spaces.name)`,
+        'ilike',
+        sql`f_unaccent(${'%' + pagination.query + '%'})`,
+      );
+    }
+
+    const query = this.db.selectFrom(baseQuery.as('sub')).selectAll('sub');
+
+    return executeWithCursorPagination(query, {
+      perPage: pagination.limit,
+      cursor: pagination.cursor,
+      beforeCursor: pagination.beforeCursor,
+      fields: [
+        { expression: 'sub.name', direction: 'asc', key: 'name' },
+        { expression: 'sub.id', direction: 'asc', key: 'id' },
+      ],
+      parseCursor: (cursor) => ({ name: cursor.name, id: cursor.id }),
+    }) as Promise<CursorPaginationResult<UserSpaceAccessRow>>;
+  }
+
+  async countUserSpaces(
+    userId: string,
+    workspaceId: string,
+  ): Promise<number | string> {
+    const row = await this.db
+      .selectFrom('spaces')
+      .select((eb) => eb.fn.count('spaces.id').as('count'))
+      .where('spaces.workspaceId', '=', workspaceId)
+      .where('spaces.id', 'in', this.getUserSpaceIdsQuery(userId))
+      .executeTakeFirst();
+
+    return (row?.count ?? 0) as number | string;
+  }
+
+  async getGroupSpacesPaginated(
+    groupId: string,
+    workspaceId: string,
+    pagination: PaginationOptions,
+  ): Promise<CursorPaginationResult<GroupSpaceRow>> {
+    let baseQuery = this.db
+      .selectFrom('spaces')
+      .innerJoin('spaceMembers', 'spaceMembers.spaceId', 'spaces.id')
+      .select([
+        'spaces.id',
+        'spaces.name',
+        'spaces.slug',
+        'spaces.logo',
+        'spaces.archivedAt',
+        'spaceMembers.role',
+      ])
+      .where('spaceMembers.groupId', '=', groupId)
+      .where('spaces.workspaceId', '=', workspaceId)
+      .where('spaces.deletedAt', 'is', null);
+
+    if (pagination.query) {
+      baseQuery = baseQuery.where(
+        sql`f_unaccent(spaces.name)`,
+        'ilike',
+        sql`f_unaccent(${'%' + pagination.query + '%'})`,
+      );
+    }
+
+    const query = this.db.selectFrom(baseQuery.as('sub')).selectAll('sub');
+
+    return executeWithCursorPagination(query, {
+      perPage: pagination.limit,
+      cursor: pagination.cursor,
+      beforeCursor: pagination.beforeCursor,
+      fields: [
+        { expression: 'sub.name', direction: 'asc', key: 'name' },
+        { expression: 'sub.id', direction: 'asc', key: 'id' },
+      ],
+      parseCursor: (cursor) => ({ name: cursor.name, id: cursor.id }),
+    }) as Promise<CursorPaginationResult<GroupSpaceRow>>;
+  }
+
+  async countGroupSpaces(
+    groupId: string,
+    workspaceId: string,
+  ): Promise<number | string> {
+    const row = await this.db
+      .selectFrom('spaces')
+      .innerJoin('spaceMembers', 'spaceMembers.spaceId', 'spaces.id')
+      .select((eb) => eb.fn.count('spaces.id').as('count'))
+      .where('spaceMembers.groupId', '=', groupId)
+      .where('spaces.workspaceId', '=', workspaceId)
+      .where('spaces.deletedAt', 'is', null)
+      .executeTakeFirst();
+
+    return (row?.count ?? 0) as number | string;
   }
 }

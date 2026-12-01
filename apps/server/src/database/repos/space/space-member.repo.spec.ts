@@ -176,3 +176,57 @@ describe('SpaceMemberRepo trashed spaces', () => {
     expect(queries[queries.length - 1].sql).toContain('"spaces"."deleted_at" is null');
   });
 });
+
+describe('SpaceMemberRepo access overview queries', () => {
+  const page = (query?: string) =>
+    Object.assign(new PaginationOptions(), { limit: 20, query });
+
+  it('lists a member\'s spaces from direct and group access, trashed ones dropped', async () => {
+    const { repo, queries } = buildRepo();
+    await repo.getUserSpaceAccessPaginated('user-1', 'ws-1', page());
+
+    const { sql, parameters } = queries[0];
+    expect(sql).toContain('"spaces"."deleted_at" is null');
+    expect(sql).not.toContain('archived_at" is');
+    expect(sql).toContain('union all');
+    expect(sql).toContain('"group_users"."user_id" = $');
+    expect(sql).toMatch(/order by .*"name" asc, .*"id" asc/);
+    expect(parameters.filter((p) => p === 'user-1')).toHaveLength(2);
+    expect(parameters).toContain('ws-1');
+  });
+
+  it('searches member spaces by unaccented name', async () => {
+    const { repo, queries } = buildRepo();
+    await repo.getUserSpaceAccessPaginated('user-1', 'ws-1', page('eng'));
+
+    expect(queries[0].sql).toContain('f_unaccent(');
+    expect(queries[0].parameters).toContain('%eng%');
+  });
+
+  it('counts a member\'s spaces inside the workspace', async () => {
+    const { repo, queries } = buildRepo();
+    await repo.countUserSpaces('user-1', 'ws-1');
+
+    expect(queries[0].sql).toContain('count(');
+    expect(queries[0].sql).toContain('"spaces"."workspace_id" = $');
+  });
+
+  it('lists a group\'s spaces with its role, trashed ones dropped', async () => {
+    const { repo, queries } = buildRepo();
+    await repo.getGroupSpacesPaginated('group-1', 'ws-1', page());
+
+    const { sql, parameters } = queries[0];
+    expect(sql).toContain('"space_members"."group_id" = $');
+    expect(sql).toContain('"spaces"."deleted_at" is null');
+    expect(sql).not.toContain('archived_at" is');
+    expect(sql).toMatch(/order by .*"name" asc, .*"id" asc/);
+    expect(parameters).toEqual(expect.arrayContaining(['group-1', 'ws-1']));
+  });
+
+  it('counts a group\'s spaces', async () => {
+    const { repo, queries } = buildRepo();
+    await repo.countGroupSpaces('group-1', 'ws-1');
+
+    expect(queries[0].sql).toContain('count(');
+  });
+});
