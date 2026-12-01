@@ -1,7 +1,7 @@
 import { NodeViewProps, NodeViewWrapper, useEditorState } from "@tiptap/react";
 import { Skeleton } from "@mantine/core";
 import { IconSettings, IconTrash } from "@tabler/icons-react";
-import { useEffect, useId, useRef, useState } from "react";
+import { useContext, useEffect, useId, useRef, useState } from "react";
 import { useLocation, useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { useAtomValue } from "jotai";
@@ -9,6 +9,7 @@ import type { SubpagesAttributes } from "@docmost/editor-ext";
 import { pageEditorBindingAtom } from "@/features/editor/atoms/editor-atoms";
 import { publicSpaceTreeDataAtom } from "@/features/public-space/atoms/public-space-atoms.ts";
 import { extractPageSlugId } from "@/lib";
+import { SpaceHomeContext } from "./space-home-context";
 import SubpageItem from "./subpage-item";
 import { SubpagesSettings } from "./subpages-settings";
 import { useSubpages } from "./use-subpages";
@@ -47,6 +48,7 @@ export default function SubpagesView(props: NodeViewProps) {
   }, [editable]);
 
   const publicSpaceTreeData = useAtomValue(publicSpaceTreeDataAtom);
+  const spaceHome = useContext(SpaceHomeContext);
 
   // @ts-ignore
   const storagePageId = editor.storage.pageId;
@@ -71,7 +73,9 @@ export default function SubpagesView(props: NodeViewProps) {
     hideHeading = false,
   } = node.attrs as SubpagesAttributes;
   const { subpages, isLoading, error, refetch } = useSubpages(
-    currentPageId,
+    spaceHome && spaceHome.pageId === currentPageId
+      ? { spaceId: spaceHome.spaceId }
+      : { pageId: currentPageId },
     sortBy,
   );
   const defaultHeading = t("Subpages");

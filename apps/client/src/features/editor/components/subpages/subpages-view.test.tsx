@@ -13,6 +13,7 @@ import { createStore, Provider } from "jotai";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import { pageEditorBindingAtom } from "@/features/editor/atoms/editor-atoms";
+import { SpaceHomeContext } from "./space-home-context";
 import SubpagesView from "./subpages-view";
 
 vi.mock("react-i18next", async (importOriginal) => ({
@@ -33,19 +34,31 @@ const legacyBlock = '<div data-type="subpages" data-sort-by="recent"></div>';
 const settingsButton = () =>
   screen.getByRole("button", { name: "Subpages settings" });
 
-function show(content: string, { editable = true, path = "/" } = {}) {
+function show(
+  content: string,
+  {
+    editable = true,
+    path = "/",
+    pageId = undefined as string | undefined,
+    spaceHome = null as { pageId: string; spaceId: string } | null,
+  } = {},
+) {
   const editor = new Editor({
     extensions: [StarterKit, Subpages.configure({ view: SubpagesView })],
     content,
     editable,
   });
+  // @ts-ignore
+  editor.storage.pageId = pageId;
   editors.push(editor);
   const store = createStore();
   const { unmount } = render(
     <Provider store={store}>
       <MemoryRouter initialEntries={[path]}>
         <MantineProvider env="test">
-          <EditorContent editor={editor} />
+          <SpaceHomeContext.Provider value={spaceHome}>
+            <EditorContent editor={editor} />
+          </SpaceHomeContext.Provider>
         </MantineProvider>
       </MemoryRouter>
     </Provider>,
@@ -83,7 +96,7 @@ afterEach(() => {
 it("refreshes the current page and only its expanded branches", async () => {
   const refreshRoot = vi.fn();
   const refreshChild = vi.fn();
-  querySubpages.mockImplementation((pageId, _sortBy, enabled = true) => {
+  querySubpages.mockImplementation(({ pageId }, _sortBy, enabled = true) => {
     if (pageId === child.id) {
       return { subpages: [], refetch: enabled ? refreshChild : undefined };
     }
@@ -111,6 +124,23 @@ it("refreshes the current page and only its expanded branches", async () => {
   await refreshList();
   expect(refreshRoot).toHaveBeenCalledTimes(3);
   expect(refreshChild).toHaveBeenCalledTimes(1);
+});
+
+it("lists the space's root pages only for the home page on the space home", () => {
+  const spaceHome = { pageId: "home", spaceId: "space-1" };
+  show(legacyBlock, { path: "/s/team", pageId: "home", spaceHome });
+  expect(querySubpages).toHaveBeenLastCalledWith({ spaceId: "space-1" }, "recent");
+  cleanup();
+
+  show(legacyBlock, { path: "/s/team", pageId: "synced-source", spaceHome });
+  expect(querySubpages).toHaveBeenLastCalledWith(
+    { pageId: "synced-source" },
+    "recent",
+  );
+  cleanup();
+
+  show(legacyBlock, { path: "/s/team/p/home", pageId: "home" });
+  expect(querySubpages).toHaveBeenLastCalledWith({ pageId: "home" }, "recent");
 });
 
 it("nests report headings under the current section and follows heading edits", async () => {
