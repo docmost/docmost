@@ -81,8 +81,8 @@ export function AccessList({
       ) : isEmpty ? (
         <EmptyState
           icon={IconSearch}
-          title={emptyTitle}
-          description={emptyDescription}
+          title={query ? t("No results found") : emptyTitle}
+          description={query ? undefined : emptyDescription}
         />
       ) : (
         <>

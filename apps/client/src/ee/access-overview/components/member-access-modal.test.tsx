@@ -25,8 +25,10 @@ const page = <T,>(items: T[]) => ({
 
 vi.mock("../services/access-overview-service", () => ({
   getMemberAccessSummary: vi.fn(async () => ({ spaceCount: 2, groupCount: 1 })),
-  getMemberAccessSpaces: vi.fn(async () =>
-    page([
+  getMemberAccessSpaces: vi.fn(async (params: { query?: string }) =>
+    params.query
+      ? page([])
+      : page([
       {
         id: "s1",
         name: "Product",
@@ -111,5 +113,32 @@ describe("MemberAccessModal", () => {
 
     fireEvent.click(screen.getByRole("tab", { name: "Groups 1" }));
     expect(await screen.findByText("Grants access to 6 spaces")).toBeTruthy();
+  });
+
+  it("does not claim the member has no access when a search finds nothing", async () => {
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <MantineProvider env="test">
+          <MemberAccessModal
+            opened
+            onClose={() => {}}
+            member={{
+              id: "u1",
+              name: "Jane Cooper",
+              email: "jane@example.com",
+              avatarUrl: "",
+              role: "member",
+            }}
+          />
+        </MantineProvider>
+      </QueryClientProvider>,
+    );
+
+    fireEvent.change(await screen.findByPlaceholderText("Search spaces"), {
+      target: { value: "zzz" },
+    });
+
+    expect(await screen.findByText("No results found")).toBeTruthy();
+    expect(screen.queryByText("This member has no space access.")).toBeNull();
   });
 });
