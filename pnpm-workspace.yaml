@@ -12,7 +12,7 @@ overrides:
   glob: 14.0.3
   ws: 8.21.3
   dompurify: 3.4.17
-  undici: 7.30.1
+  undici@<8: 7.30.2
   tmp: 0.2.7
   nanoid@^3: 3.3.18
   flatted: 3.4.2

@@ -53,6 +53,8 @@ export class OutboundAgentFactory implements IOutboundAgentFactory {
     };
 
     const agentOptions: Agent.Options = {
+      // undici 8 negotiates HTTP/2 by default; keep HTTP/1.1
+      allowH2: false,
       connect: {
         ca: tls?.caCert || undefined,
         rejectUnauthorized: tls?.rejectUnauthorized ?? true,
