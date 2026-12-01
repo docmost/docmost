@@ -1,7 +1,9 @@
 import { MantineProvider } from "@mantine/core";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { getUserProfileUrl } from "@/lib/config";
 import { MemberAccessModal } from "./member-access-modal";
 
 vi.mock("react-i18next", () => ({
@@ -86,21 +88,23 @@ afterEach(() => {
 describe("MemberAccessModal", () => {
   it("shows a member's spaces and groups", async () => {
     render(
-      <QueryClientProvider client={new QueryClient()}>
-        <MantineProvider env="test">
-          <MemberAccessModal
-            opened
-            onClose={() => {}}
-            member={{
-              id: "u1",
-              name: "Jane Cooper",
-              email: "jane@example.com",
-              avatarUrl: "",
-              role: "member",
-            }}
-          />
-        </MantineProvider>
-      </QueryClientProvider>,
+      <MemoryRouter>
+        <QueryClientProvider client={new QueryClient()}>
+          <MantineProvider env="test">
+            <MemberAccessModal
+              opened
+              onClose={() => {}}
+              member={{
+                id: "u1",
+                name: "Jane Cooper",
+                email: "jane@example.com",
+                avatarUrl: "",
+                role: "member",
+              }}
+            />
+          </MantineProvider>
+        </QueryClientProvider>
+      </MemoryRouter>,
     );
 
     expect(screen.getByText("Access for Jane Cooper")).toBeTruthy();
@@ -109,7 +113,10 @@ describe("MemberAccessModal", () => {
     expect(await screen.findByText("Full access")).toBeTruthy();
     expect(screen.getByText("Archived")).toBeTruthy();
     expect(screen.getByText("Direct, via Engineering")).toBeTruthy();
-    expect(screen.getByRole("dialog").querySelectorAll("a")).toHaveLength(0);
+    expect(screen.getByRole("dialog").querySelectorAll("a")).toHaveLength(1);
+    expect(
+      screen.getByRole("link", { name: "View profile" }).getAttribute("href"),
+    ).toBe(getUserProfileUrl("u1"));
 
     fireEvent.click(screen.getByRole("tab", { name: "Groups 1" }));
     expect(await screen.findByText("Grants access to 6 spaces")).toBeTruthy();
@@ -117,21 +124,23 @@ describe("MemberAccessModal", () => {
 
   it("does not claim the member has no access when a search finds nothing", async () => {
     render(
-      <QueryClientProvider client={new QueryClient()}>
-        <MantineProvider env="test">
-          <MemberAccessModal
-            opened
-            onClose={() => {}}
-            member={{
-              id: "u1",
-              name: "Jane Cooper",
-              email: "jane@example.com",
-              avatarUrl: "",
-              role: "member",
-            }}
-          />
-        </MantineProvider>
-      </QueryClientProvider>,
+      <MemoryRouter>
+        <QueryClientProvider client={new QueryClient()}>
+          <MantineProvider env="test">
+            <MemberAccessModal
+              opened
+              onClose={() => {}}
+              member={{
+                id: "u1",
+                name: "Jane Cooper",
+                email: "jane@example.com",
+                avatarUrl: "",
+                role: "member",
+              }}
+            />
+          </MantineProvider>
+        </QueryClientProvider>
+      </MemoryRouter>,
     );
 
     fireEvent.change(await screen.findByPlaceholderText("Search spaces"), {

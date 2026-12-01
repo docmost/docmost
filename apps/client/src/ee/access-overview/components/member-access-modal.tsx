@@ -1,9 +1,11 @@
 import { useState } from "react";
-import { Badge, Group, Modal, Tabs, Text } from "@mantine/core";
+import { Badge, Button, Group, Modal, Tabs, Text } from "@mantine/core";
 import { useDebouncedValue } from "@mantine/hooks";
 import { IconUsersGroup } from "@tabler/icons-react";
 import { useTranslation } from "react-i18next";
+import { Link } from "react-router-dom";
 import { CustomAvatar } from "@/components/ui/custom-avatar";
+import { getUserProfileUrl } from "@/lib/config";
 import { formatMemberCount } from "@/lib/utils";
 import { getUserRoleLabel } from "@/features/workspace/types/user-role-data";
 import {
@@ -73,16 +75,27 @@ export function MemberAccessModal({
         </Group>
       }
     >
-      <Group gap={6} mb="sm" wrap="nowrap">
-        <Text fz="xs" c="dimmed" lineClamp={1}>
-          {member.email}
-          {roleLabel ? ` · ${t(roleLabel)}` : ""}
-        </Text>
-        {member.deactivatedAt && (
-          <Badge variant="light" color="orange" size="sm">
-            {t("Deactivated")}
-          </Badge>
-        )}
+      <Group gap="sm" mb="sm" wrap="nowrap" justify="space-between">
+        <Group gap={6} wrap="nowrap" miw={0}>
+          <Text fz="xs" c="dimmed" lineClamp={1}>
+            {member.email}
+            {roleLabel ? ` · ${t(roleLabel)}` : ""}
+          </Text>
+          {member.deactivatedAt && (
+            <Badge variant="light" color="orange" size="sm">
+              {t("Deactivated")}
+            </Badge>
+          )}
+        </Group>
+        <Button
+          variant="default"
+          size="compact-sm"
+          component={Link}
+          to={getUserProfileUrl(member.id)}
+          onClick={onClose}
+        >
+          {t("View profile")}
+        </Button>
       </Group>
       <Tabs value={tab} onChange={setTab}>
         <Tabs.List>
