@@ -81,21 +81,18 @@ export default function GroupActionMenu(props: GroupActionMenuProps = {}) {
             </Menu.Target>
 
             <Menu.Dropdown>
-              {hasAccessOverview && (
-                <>
-                  <Menu.Item
-                    onClick={openAccess}
-                    disabled={!isAdmin}
-                    leftSection={<IconShieldSearch size={16} />}
-                  >
-                    {t("View access")}
-                  </Menu.Item>
-                  <Menu.Divider />
-                </>
-              )}
               <Menu.Item onClick={open} disabled={group.isDefault}>
                 {t("Edit group")}
               </Menu.Item>
+              {hasAccessOverview && (
+                <Menu.Item
+                  onClick={openAccess}
+                  disabled={!isAdmin}
+                  leftSection={<IconShieldSearch size={16} />}
+                >
+                  {t("View access")}
+                </Menu.Item>
+              )}
               <Menu.Divider />
               <Menu.Item
                 c="red"
