@@ -28,6 +28,11 @@ export function AccessSpaceRow({ space, description }: AccessSpaceRowProps) {
       <div className={classes.rowBody}>
         <Group gap={6} wrap="nowrap">
           <span className={classes.rowName}>{space.name}</span>
+          {space.isPersonal && (
+            <Badge variant="light" color="gray" size="sm">
+              {t("Personal space")}
+            </Badge>
+          )}
           {space.archivedAt && (
             <Badge variant="light" color="gray" size="sm">
               {t("Archived")}

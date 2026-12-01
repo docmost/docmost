@@ -4,6 +4,7 @@ export type IAccessSpace = {
   slug: string;
   logo: string | null;
   archivedAt: string | null;
+  isPersonal?: boolean;
   role: string;
 };
 
@@ -27,4 +28,5 @@ export type IMemberAccessSummary = {
 
 export type IGroupAccessSummary = {
   spaceCount: number;
+  memberCount: number;
 };

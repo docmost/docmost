@@ -25,7 +25,7 @@ const page = <T,>(items: T[]) => ({
 });
 
 vi.mock("../services/access-overview-service", () => ({
-  getGroupAccessSummary: vi.fn(async () => ({ spaceCount: 2 })),
+  getGroupAccessSummary: vi.fn(async () => ({ spaceCount: 2, memberCount: 25 })),
   getGroupAccessSpaces: vi.fn(async () =>
     page([
       {
@@ -104,13 +104,15 @@ describe("GroupAccessModal", () => {
 
     expect(screen.getByText("Access for Engineering")).toBeTruthy();
     expect(await screen.findByRole("tab", { name: "Spaces 2" })).toBeTruthy();
-    expect(screen.getByRole("tab", { name: "Members 24" })).toBeTruthy();
+    expect(screen.getByRole("tab", { name: "Members 25" })).toBeTruthy();
+    expect(screen.getByText("25 members")).toBeTruthy();
+    expect(screen.queryByText("24 members")).toBeNull();
     expect(await screen.findByText("Full access")).toBeTruthy();
     expect(screen.getByText("Can view")).toBeTruthy();
     expect(screen.queryByText(/Direct|Via/)).toBeNull();
     expect(screen.getByRole("dialog").querySelectorAll("a")).toHaveLength(0);
 
-    fireEvent.click(screen.getByRole("tab", { name: "Members 24" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Members 25" }));
     expect(await screen.findByText("Jane Cooper")).toBeTruthy();
     expect(screen.getByText("jane@example.com")).toBeTruthy();
     expect(screen.getByRole("dialog").querySelectorAll("a")).toHaveLength(0);

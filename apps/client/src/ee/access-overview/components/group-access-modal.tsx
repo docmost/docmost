@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Badge, Group, Modal, Tabs, Text } from "@mantine/core";
+import { Badge, Group, Modal, Skeleton, Tabs, Text } from "@mantine/core";
 import { useDebouncedValue } from "@mantine/hooks";
 import { IconUsersGroup } from "@tabler/icons-react";
 import { useTranslation } from "react-i18next";
@@ -64,9 +64,13 @@ export function GroupAccessModal({
         </Group>
       }
     >
-      <Text fz="xs" c="dimmed" mb="sm">
-        {formatMemberCount(group.memberCount, t)}
-      </Text>
+      {summary.data ? (
+        <Text fz="xs" c="dimmed" mb="sm">
+          {formatMemberCount(summary.data.memberCount, t)}
+        </Text>
+      ) : (
+        <Skeleton height={12} width={70} radius="xs" mt={3} mb={19} />
+      )}
       <Tabs value={tab} onChange={setTab}>
         <Tabs.List>
           <Tabs.Tab value="spaces">
@@ -75,7 +79,9 @@ export function GroupAccessModal({
               : t("Spaces")}
           </Tabs.Tab>
           <Tabs.Tab value="members">
-            {t("Members {{count}}", { count: group.memberCount })}
+            {summary.data
+              ? t("Members {{count}}", { count: summary.data.memberCount })
+              : t("Members")}
           </Tabs.Tab>
         </Tabs.List>
 

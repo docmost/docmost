@@ -36,6 +36,7 @@ export type UserSpaceAccessRow = {
   slug: string;
   logo: string | null;
   archivedAt: Date | null;
+  isPersonal: boolean;
   roles: string[];
   isDirect: boolean;
   groups: { id: string; name: string }[];

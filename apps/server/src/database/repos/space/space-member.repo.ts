@@ -468,70 +468,95 @@ export class SpaceMemberRepo {
     workspaceId: string,
     pagination: PaginationOptions,
   ): Promise<CursorPaginationResult<UserSpaceAccessRow>> {
-    const access = this.db
-      .selectFrom('spaceMembers')
-      .select([
-        'spaceMembers.spaceId',
-        'spaceMembers.role',
-        sql<string | null>`null::uuid`.as('groupId'),
-      ])
-      .where('spaceMembers.userId', '=', userId)
-      .unionAll(
-        this.db
-          .selectFrom('spaceMembers')
-          .innerJoin('groupUsers', 'groupUsers.groupId', 'spaceMembers.groupId')
-          .select([
-            'spaceMembers.spaceId',
-            'spaceMembers.role',
-            'spaceMembers.groupId',
-          ])
-          .where('groupUsers.userId', '=', userId),
-      );
-
-    let baseQuery = this.db
-      .selectFrom(access.as('access'))
-      .innerJoin('spaces', 'spaces.id', 'access.spaceId')
-      .leftJoin('groups', 'groups.id', 'access.groupId')
-      .select([
-        'spaces.id',
-        'spaces.name',
-        'spaces.slug',
-        'spaces.logo',
-        'spaces.archivedAt',
-      ])
-      .select([
-        sql<string[]>`array_agg(distinct access.role)`.as('roles'),
-        sql<boolean>`bool_or(access.group_id is null)`.as('isDirect'),
-        sql<
-          { id: string; name: string }[]
-        >`coalesce(json_agg(jsonb_build_object('id', groups.id, 'name', groups.name) order by groups.name) filter (where groups.id is not null), '[]')`.as(
-          'groups',
-        ),
-      ])
-      .where('spaces.workspaceId', '=', workspaceId)
-      .where('spaces.deletedAt', 'is', null)
-      .groupBy('spaces.id');
+    let spacesQuery = this.db
+      .selectFrom('spaces')
+      .select(['id', 'name', 'slug', 'logo', 'archivedAt', 'isPersonal'])
+      .where('workspaceId', '=', workspaceId)
+      .where('id', 'in', this.getUserSpaceIdsQuery(userId));
 
     if (pagination.query) {
-      baseQuery = baseQuery.where(
-        sql`f_unaccent(spaces.name)`,
+      spacesQuery = spacesQuery.where(
+        sql`f_unaccent(name)`,
         'ilike',
         sql`f_unaccent(${'%' + pagination.query + '%'})`,
       );
     }
 
-    const query = this.db.selectFrom(baseQuery.as('sub')).selectAll('sub');
-
-    return executeWithCursorPagination(query, {
+    const page = await executeWithCursorPagination(spacesQuery, {
       perPage: pagination.limit,
       cursor: pagination.cursor,
       beforeCursor: pagination.beforeCursor,
       fields: [
-        { expression: 'sub.name', direction: 'asc', key: 'name' },
-        { expression: 'sub.id', direction: 'asc', key: 'id' },
+        { expression: 'name', direction: 'asc' },
+        { expression: 'id', direction: 'asc' },
       ],
       parseCursor: (cursor) => ({ name: cursor.name, id: cursor.id }),
-    }) as Promise<CursorPaginationResult<UserSpaceAccessRow>>;
+    });
+
+    if (page.items.length === 0) {
+      return { ...page, items: [] };
+    }
+
+    const accessRows = await this.db
+      .selectFrom('spaceMembers')
+      .leftJoin('groups', 'groups.id', 'spaceMembers.groupId')
+      .select([
+        'spaceMembers.spaceId',
+        'spaceMembers.role',
+        'groups.id as groupId',
+        'groups.name as groupName',
+      ])
+      .where(
+        'spaceMembers.spaceId',
+        'in',
+        page.items.map((space) => space.id),
+      )
+      .where((eb) =>
+        eb.or([
+          eb('spaceMembers.userId', '=', userId),
+          eb(
+            'spaceMembers.groupId',
+            'in',
+            eb
+              .selectFrom('groupUsers')
+              .select('groupUsers.groupId')
+              .where('groupUsers.userId', '=', userId),
+          ),
+        ]),
+      )
+      .orderBy('groups.name')
+      .execute();
+
+    const accessBySpace = new Map<
+      string,
+      Pick<UserSpaceAccessRow, 'roles' | 'isDirect' | 'groups'>
+    >();
+    for (const row of accessRows) {
+      const access = accessBySpace.get(row.spaceId) ?? {
+        roles: [],
+        isDirect: false,
+        groups: [],
+      };
+      if (!access.roles.includes(row.role)) access.roles.push(row.role);
+      if (row.groupId) {
+        access.groups.push({ id: row.groupId, name: row.groupName });
+      } else {
+        access.isDirect = true;
+      }
+      accessBySpace.set(row.spaceId, access);
+    }
+
+    return {
+      ...page,
+      items: page.items.map((space) => ({
+        ...space,
+        ...(accessBySpace.get(space.id) ?? {
+          roles: [],
+          isDirect: false,
+          groups: [],
+        }),
+      })),
+    };
   }
 
   async countUserSpaces(

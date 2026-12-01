@@ -51,6 +51,17 @@ vi.mock("../services/access-overview-service", () => ({
             isDirect: false,
             groups: [{ id: "g1", name: "Engineering" }],
           },
+          {
+            id: "s3",
+            name: "Jane Cooper",
+            slug: "jane-cooper",
+            logo: null,
+            archivedAt: null,
+            isPersonal: true,
+            role: "writer",
+            isDirect: true,
+            groups: [],
+          },
         ]),
   ),
   getMemberAccessGroups: vi.fn(async () =>
@@ -113,6 +124,7 @@ describe("MemberAccessModal", () => {
     expect(await screen.findByText("Full access")).toBeTruthy();
     expect(screen.getByText("Archived")).toBeTruthy();
     expect(screen.getByText("Direct, via Engineering")).toBeTruthy();
+    expect(screen.getAllByText("Personal space")).toHaveLength(1);
     expect(screen.getByRole("dialog").querySelectorAll("a")).toHaveLength(1);
     expect(
       screen.getByRole("link", { name: "View profile" }).getAttribute("href"),

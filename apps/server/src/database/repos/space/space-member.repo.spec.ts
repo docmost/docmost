@@ -181,18 +181,32 @@ describe('SpaceMemberRepo access overview queries', () => {
   const page = (query?: string) =>
     Object.assign(new PaginationOptions(), { limit: 20, query });
 
-  it('lists a member\'s spaces from direct and group access, trashed ones dropped', async () => {
+  it('pages a member\'s spaces from direct and group access, trashed ones dropped', async () => {
     const { repo, queries } = buildRepo();
     await repo.getUserSpaceAccessPaginated('user-1', 'ws-1', page());
 
     const { sql, parameters } = queries[0];
     expect(sql).toContain('"spaces"."deleted_at" is null');
     expect(sql).not.toContain('archived_at" is');
-    expect(sql).toContain('union all');
+    expect(sql).toContain('union');
     expect(sql).toContain('"group_users"."user_id" = $');
+    expect(sql).toContain('"is_personal"');
+    expect(sql).not.toContain('array_agg');
     expect(sql).toMatch(/order by .*"name" asc, .*"id" asc/);
     expect(parameters.filter((p) => p === 'user-1')).toHaveLength(2);
     expect(parameters).toContain('ws-1');
+  });
+
+  it('skips the access lookup when the page is empty', async () => {
+    const { repo, queries } = buildRepo();
+    const result = await repo.getUserSpaceAccessPaginated(
+      'user-1',
+      'ws-1',
+      page(),
+    );
+
+    expect(result.items).toEqual([]);
+    expect(queries).toHaveLength(1);
   });
 
   it('searches member spaces by unaccented name', async () => {
