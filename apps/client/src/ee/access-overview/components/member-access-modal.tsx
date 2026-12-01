@@ -93,6 +93,7 @@ export function MemberAccessModal({
           <AccessList
             query={spaceSearch}
             onQueryChange={setSpaceSearch}
+            isSearching={!!debouncedSpaceSearch}
             searchPlaceholder={t("Search spaces")}
             isPending={spaces.isPending}
             isError={spaces.isError}
@@ -118,6 +119,7 @@ export function MemberAccessModal({
           <AccessList
             query={groupSearch}
             onQueryChange={setGroupSearch}
+            isSearching={!!debouncedGroupSearch}
             searchPlaceholder={t("Search groups")}
             isPending={groups.isPending}
             isError={groups.isError}

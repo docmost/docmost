@@ -29,27 +29,27 @@ vi.mock("../services/access-overview-service", () => ({
     params.query
       ? page([])
       : page([
-      {
-        id: "s1",
-        name: "Product",
-        slug: "product",
-        logo: null,
-        archivedAt: "2026-01-01T00:00:00.000Z",
-        role: "admin",
-        isDirect: true,
-        groups: [{ id: "g1", name: "Engineering" }],
-      },
-      {
-        id: "s2",
-        name: "Handbook",
-        slug: "handbook",
-        logo: null,
-        archivedAt: null,
-        role: "reader",
-        isDirect: false,
-        groups: [{ id: "g1", name: "Engineering" }],
-      },
-    ]),
+          {
+            id: "s1",
+            name: "Product",
+            slug: "product",
+            logo: null,
+            archivedAt: "2026-01-01T00:00:00.000Z",
+            role: "admin",
+            isDirect: true,
+            groups: [{ id: "g1", name: "Engineering" }],
+          },
+          {
+            id: "s2",
+            name: "Handbook",
+            slug: "handbook",
+            logo: null,
+            archivedAt: null,
+            role: "reader",
+            isDirect: false,
+            groups: [{ id: "g1", name: "Engineering" }],
+          },
+        ]),
   ),
   getMemberAccessGroups: vi.fn(async () =>
     page([
@@ -140,5 +140,11 @@ describe("MemberAccessModal", () => {
 
     expect(await screen.findByText("No results found")).toBeTruthy();
     expect(screen.queryByText("This member has no space access.")).toBeNull();
+
+    fireEvent.change(screen.getByPlaceholderText("Search spaces"), {
+      target: { value: "" },
+    });
+    expect(screen.queryByText("This member has no space access.")).toBeNull();
+    expect(await screen.findByText("Full access")).toBeTruthy();
   });
 });

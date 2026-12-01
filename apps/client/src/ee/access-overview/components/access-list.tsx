@@ -8,6 +8,7 @@ import classes from "./access-overview.module.css";
 type AccessListProps = {
   query: string;
   onQueryChange: (value: string) => void;
+  isSearching: boolean;
   searchPlaceholder: string;
   isPending: boolean;
   isError: boolean;
@@ -24,6 +25,7 @@ type AccessListProps = {
 export function AccessList({
   query,
   onQueryChange,
+  isSearching,
   searchPlaceholder,
   isPending,
   isError,
@@ -81,8 +83,8 @@ export function AccessList({
       ) : isEmpty ? (
         <EmptyState
           icon={IconSearch}
-          title={query ? t("No results found") : emptyTitle}
-          description={query ? undefined : emptyDescription}
+          title={isSearching ? t("No results found") : emptyTitle}
+          description={isSearching ? undefined : emptyDescription}
         />
       ) : (
         <>
