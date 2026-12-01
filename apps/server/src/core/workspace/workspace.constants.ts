@@ -146,3 +146,6 @@ export const DISALLOWED_HOSTNAMES = [
   'group',
   'members',
 ];
+
+export const NO_FREE_SEATS_MESSAGE =
+  'This workspace has no free seats. Contact your workspace admin.';

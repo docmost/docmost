@@ -59,6 +59,14 @@ describe("getLicenseReminder", () => {
     const fromApi = { ...paid, expiresAt: expiresAt.toISOString(), graceEndsAt: paid.graceEndsAt.toISOString() };
     expect(getLicenseReminder(fromApi as any, daysBefore(30))?.step).toBe(30);
   });
+
+  it("puts the seat limit warning ahead of every expiry state", () => {
+    const over = { ...paid, seatLimitExceeded: true };
+    const expected = { state: "over-seat-limit", step: null, closable: false, daysLeft: null };
+    expect(getLicenseReminder(over, daysBefore(60))).toEqual(expected);
+    expect(getLicenseReminder(over, daysBefore(3))).toEqual(expected);
+    expect(getLicenseReminder(over, addDays(expiresAt, 1))).toEqual(expected);
+  });
 });
 
 describe("closing a license reminder", () => {
@@ -84,6 +92,6 @@ describe("closing a license reminder", () => {
   });
 });
 
-it.each([["business", "Business"], ["enterprise", "Enterprise"]])("names the %s edition", (type, name) => {
+it.each([["starter", "Starter"], ["business", "Business"], ["enterprise", "Enterprise"]])("names the %s edition", (type, name) => {
   expect(getEditionName(type as any)).toBe(name);
 });

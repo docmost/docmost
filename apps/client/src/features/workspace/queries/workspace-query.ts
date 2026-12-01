@@ -30,7 +30,8 @@ import {
   IVersion,
   IWorkspace,
 } from "@/features/workspace/types/workspace.types.ts";
-import { IUser } from "@/features/user/types/user.types.ts";
+import { ICurrentUser, IUser } from "@/features/user/types/user.types.ts";
+import { ILicenseInfo } from "@/ee/licence/types/license.types.ts";
 import { useTranslation } from "react-i18next";
 
 export function useWorkspaceQuery(): UseQueryResult<IWorkspace, Error> {
@@ -83,6 +84,36 @@ export function refreshWorkspaceMembers(queryClient: QueryClient) {
   return queryClient.invalidateQueries({ predicate: related });
 }
 
+function updateMemberCount(queryClient: QueryClient, change: number) {
+  const current = queryClient.setQueryData<ICurrentUser>(
+    ["currentUser"],
+    (user) =>
+      user?.workspace
+        ? {
+            ...user,
+            workspace: {
+              ...user.workspace,
+              memberCount: Number(user.workspace.memberCount ?? 0) + change,
+            },
+          }
+        : user,
+  );
+
+  const license = queryClient.getQueryData<ILicenseInfo>(["license"]);
+  const memberCount = current?.workspace?.memberCount;
+  if (
+    license?.seatLimitExceeded &&
+    memberCount !== undefined &&
+    memberCount <= license.seatCount
+  ) {
+    queryClient.setQueryData<ILicenseInfo>(["license"], {
+      ...license,
+      seatLimitExceeded: false,
+    });
+    queryClient.invalidateQueries({ queryKey: ["entitlements"] });
+  }
+}
+
 export function useDeleteWorkspaceMemberMutation() {
   const queryClient = useQueryClient();
 
@@ -91,11 +122,13 @@ export function useDeleteWorkspaceMemberMutation() {
     Error,
     {
       userId: string;
+      isDeactivated?: boolean;
     }
   >({
-    mutationFn: (data) => deleteWorkspaceMember(data),
-    onSuccess: () => {
+    mutationFn: ({ userId }) => deleteWorkspaceMember({ userId }),
+    onSuccess: (_data, { isDeactivated }) => {
       notifications.show({ message: "Member deleted successfully" });
+      if (!isDeactivated) updateMemberCount(queryClient, -1);
       return refreshWorkspaceMembers(queryClient);
     },
     onError: (error) => {
@@ -119,6 +152,7 @@ export function useDeactivateWorkspaceMemberMutation() {
     mutationFn: (data) => deactivateWorkspaceMember(data),
     onSuccess: () => {
       notifications.show({ message: t("Member deactivated successfully") });
+      updateMemberCount(queryClient, -1);
       return refreshWorkspaceMembers(queryClient);
     },
     onError: (error) => {
@@ -142,6 +176,7 @@ export function useActivateWorkspaceMemberMutation() {
     mutationFn: (data) => activateWorkspaceMember(data),
     onSuccess: () => {
       notifications.show({ message: t("Member activated successfully") });
+      updateMemberCount(queryClient, 1);
       return refreshWorkspaceMembers(queryClient);
     },
     onError: (error) => {

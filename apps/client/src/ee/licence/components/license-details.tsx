@@ -17,6 +17,8 @@ export default function LicenseDetails() {
     return null;
   }
 
+  const isOverSeatLimit = Number(workspace?.memberCount ?? 0) > license.seatCount;
+
   return (
     <Table.ScrollContainer minWidth={500} py="md">
       <Table
@@ -53,7 +55,12 @@ export default function LicenseDetails() {
           <Table.Tr>
             <Table.Th>Seat count</Table.Th>
             <Table.Td>
-              {license.seatCount} ({workspace?.memberCount} used)
+              {license.seatCount} ({workspace?.memberCount} used){" "}
+              {isOverSeatLimit && (
+                <Badge color="red" variant="light">
+                  Over seat limit
+                </Badge>
+              )}
             </Table.Td>
           </Table.Tr>
 

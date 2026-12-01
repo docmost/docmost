@@ -66,3 +66,8 @@ export function normalizeInvitationMessage(
   ).trim();
   return normalized || null;
 }
+
+export function seatLimitReachedMessage(limit: number, used: number): string {
+  const verb = used === 1 ? 'is' : 'are';
+  return `Your Starter license has ${limit} seats and ${used} ${verb} in use. Deactivate a member to free a seat.`;
+}

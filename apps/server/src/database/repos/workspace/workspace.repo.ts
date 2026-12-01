@@ -171,6 +171,19 @@ export class WorkspaceRepo {
     return activeUsers.length;
   }
 
+  async getActiveUserCountByLicenseKey(licenseKey: string): Promise<number> {
+    const row = await this.db
+      .selectFrom('users')
+      .innerJoin('workspaces', 'workspaces.id', 'users.workspaceId')
+      .select((eb) => eb.fn.countAll().as('count'))
+      .where('workspaces.licenseKey', '=', licenseKey)
+      .where('users.deletedAt', 'is', null)
+      .where('users.deactivatedAt', 'is', null)
+      .executeTakeFirst();
+
+    return Number(row?.count ?? 0);
+  }
+
   async updateApiSettings(
     workspaceId: string,
     prefKey: string,

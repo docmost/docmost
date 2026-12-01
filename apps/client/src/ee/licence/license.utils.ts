@@ -15,9 +15,21 @@ export function isLicenseExpired(license: ILicenseInfo): boolean {
 }
 
 export function getLicenseReminder(
-  license: Pick<ILicenseInfo, "expiresAt" | "graceEndsAt" | "trial">,
+  license: Pick<
+    ILicenseInfo,
+    "expiresAt" | "graceEndsAt" | "trial" | "seatLimitExceeded"
+  >,
   now = new Date(),
 ): LicenseReminder | null {
+  if (license.seatLimitExceeded) {
+    return {
+      state: "over-seat-limit",
+      step: null,
+      closable: false,
+      daysLeft: null,
+    };
+  }
+
   const expiresAt = new Date(license.expiresAt);
   const graceEndsAt = new Date(license.graceEndsAt);
 
@@ -65,5 +77,6 @@ export function dismissLicenseReminder(licenseId: string, step: number): void {
 }
 
 export function getEditionName(licenseType: LicenseType): string {
+  if (licenseType === "starter") return "Starter";
   return licenseType === "business" ? "Business" : "Enterprise";
 }

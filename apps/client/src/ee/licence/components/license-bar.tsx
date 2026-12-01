@@ -1,7 +1,8 @@
 import { ActionIcon, VisuallyHidden } from "@mantine/core";
 import { IconX } from "@tabler/icons-react";
 import { Link } from "react-router-dom";
-import { useTranslation } from "react-i18next";
+import type { ReactNode } from "react";
+import { Trans, useTranslation } from "react-i18next";
 import { MAIN_CONTENT_ID } from "@/components/ui/skip-to-main.tsx";
 import {
   ANNOUNCEMENT_COLOR_STYLES,
@@ -44,8 +45,21 @@ export function LicenseBar({ license, reminder, onDismiss }: LicenseBarProps) {
   const endDate = formatDate(license.graceEndsAt);
   const { trial } = license;
 
-  let message: string;
-  if (reminder.state === "lapsed") {
+  const isOverSeatLimit = reminder.state === "over-seat-limit";
+
+  let message: ReactNode;
+  if (isOverSeatLimit) {
+    message = (
+      <Trans
+        i18nKey="Your license is over its seat limit. {{edition}} features are read-only until you <upgrade>upgrade</upgrade> or <members>deactivate members</members>."
+        values={{ edition }}
+        components={{
+          upgrade: <Link to={APP_ROUTE.SETTINGS.WORKSPACE.LICENSE} />,
+          members: <Link to={APP_ROUTE.SETTINGS.WORKSPACE.MEMBERS} />,
+        }}
+      />
+    );
+  } else if (reminder.state === "lapsed") {
     message = trial
       ? t("Your trial has ended. {{edition}} features are now read-only.", { edition })
       : t("Your license has expired. {{edition}} features are now read-only.", {
@@ -78,10 +92,15 @@ export function LicenseBar({ license, reminder, onDismiss }: LicenseBarProps) {
       <div>
         {/* The colon stays out of the key: i18next reads a spaceless "x:" key as a namespace */}
         <VisuallyHidden>{`${t(typeLabel)}: `}</VisuallyHidden>
-        {message}{" "}
-        <Link to={APP_ROUTE.SETTINGS.WORKSPACE.LICENSE}>
-          {t("Manage license")}
-        </Link>
+        {message}
+        {!isOverSeatLimit && (
+          <>
+            {" "}
+            <Link to={APP_ROUTE.SETTINGS.WORKSPACE.LICENSE}>
+              {t("Manage license")}
+            </Link>
+          </>
+        )}
       </div>
       {reminder.closable && (
         <span className={classes.close}>

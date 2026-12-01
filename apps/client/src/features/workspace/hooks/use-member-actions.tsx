@@ -57,7 +57,7 @@ export function useMemberActions({
     });
 
   const onDeleteConfirm = async () => {
-    await deleteWorkspaceMemberMutation.mutateAsync({ userId });
+    await deleteWorkspaceMemberMutation.mutateAsync({ userId, isDeactivated });
     onDelete?.();
   };
 
