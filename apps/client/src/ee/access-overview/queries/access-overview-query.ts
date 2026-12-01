@@ -1,5 +1,8 @@
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import { getGroupMembers } from "@/features/group/services/group-service";
 import {
+  getGroupAccessSpaces,
+  getGroupAccessSummary,
   getMemberAccessGroups,
   getMemberAccessSpaces,
   getMemberAccessSummary,
@@ -46,6 +49,55 @@ export function useMemberAccessGroupsQuery(
     queryFn: ({ pageParam }) =>
       getMemberAccessGroups({
         userId,
+        query,
+        cursor: pageParam,
+        limit: PAGE_SIZE,
+      }),
+    initialPageParam: undefined as string | undefined,
+    getNextPageParam: (lastPage) =>
+      lastPage.meta.hasNextPage ? lastPage.meta.nextCursor : undefined,
+    enabled,
+  });
+}
+
+export function useGroupAccessSummaryQuery(groupId: string, enabled: boolean) {
+  return useQuery({
+    queryKey: ["access-overview", "group", groupId, "summary"],
+    queryFn: () => getGroupAccessSummary(groupId),
+    enabled,
+  });
+}
+
+export function useGroupAccessSpacesQuery(
+  groupId: string,
+  query: string,
+  enabled: boolean,
+) {
+  return useInfiniteQuery({
+    queryKey: ["access-overview", "group", groupId, "spaces", query],
+    queryFn: ({ pageParam }) =>
+      getGroupAccessSpaces({
+        groupId,
+        query,
+        cursor: pageParam,
+        limit: PAGE_SIZE,
+      }),
+    initialPageParam: undefined as string | undefined,
+    getNextPageParam: (lastPage) =>
+      lastPage.meta.hasNextPage ? lastPage.meta.nextCursor : undefined,
+    enabled,
+  });
+}
+
+export function useGroupAccessMembersQuery(
+  groupId: string,
+  query: string,
+  enabled: boolean,
+) {
+  return useInfiniteQuery({
+    queryKey: ["access-overview", "group", groupId, "members", query],
+    queryFn: ({ pageParam }) =>
+      getGroupMembers(groupId, {
         query,
         cursor: pageParam,
         limit: PAGE_SIZE,

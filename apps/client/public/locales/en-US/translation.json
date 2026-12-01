@@ -2558,5 +2558,10 @@
   "No spaces": "No spaces",
   "No groups": "No groups",
   "This member has no space access.": "This member has no space access.",
-  "This member isn't in any groups.": "This member isn't in any groups."
+  "This member isn't in any groups.": "This member isn't in any groups.",
+  "Members {{count}}": "Members {{count}}",
+  "Search members": "Search members",
+  "No members": "No members",
+  "This group has no space access.": "This group has no space access.",
+  "This group has no members.": "This group has no members."
 }
