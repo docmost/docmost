@@ -138,6 +138,71 @@ describe("changing a property to a date", () => {
   });
 });
 
+describe("changing the default of an existing property", () => {
+  const openOptions = (property: IBaseProperty) => {
+    const onClose = vi.fn();
+    render(
+      <QueryClientProvider client={queryClient}>
+        <MantineProvider env="test">
+          <PropertyMenuContent
+            property={property}
+            opened
+            onClose={onClose}
+            pageId="base-1"
+            initialPanel="options"
+          />
+        </MantineProvider>
+      </QueryClientProvider>,
+    );
+    return onClose;
+  };
+  const setDefault = (value: string) =>
+    fireEvent.change(screen.getByRole("textbox", { name: "Default value" }), {
+      target: { value },
+    });
+  const save = () => fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+  it("asks before saving a new default and saves on confirm", async () => {
+    const onClose = openOptions(notes);
+    setDefault("TBD");
+    save();
+    expect(screen.getByText("Change default value?")).toBeTruthy();
+    expect(updateProperty).not.toHaveBeenCalled();
+    expect(onClose).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Change default" }));
+    await waitFor(() =>
+      expect(updateProperty).toHaveBeenCalledWith({
+        propertyId: "p1",
+        pageId: "base-1",
+        typeOptions: { defaultValue: "TBD" },
+      }),
+    );
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("goes back to the options with the edit kept on Cancel", () => {
+    const onClose = openOptions(notes);
+    setDefault("TBD");
+    save();
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(screen.queryByText("Change default value?")).toBeNull();
+    expect(
+      (screen.getByRole("textbox", { name: "Default value" }) as HTMLInputElement).value,
+    ).toBe("TBD");
+    expect(updateProperty).not.toHaveBeenCalled();
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it("saves without asking when the default is cleared", async () => {
+    const onClose = openOptions({ ...notes, typeOptions: { defaultValue: "TBD" } } as IBaseProperty);
+    setDefault("");
+    save();
+    expect(screen.queryByText("Change default value?")).toBeNull();
+    await waitFor(() => expect(updateProperty).toHaveBeenCalledTimes(1));
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe("a relation property", () => {
   it("the change type menu is not offered for a relation property", () => {
     const project = {
