@@ -1377,7 +1377,7 @@
   "Delete record": "Supprimer l'enregistrement",
   "Delete record?": "Supprimer l'enregistrement ?",
   "This action cannot be undone.": "Cette action ne peut pas être annulée.",
-  "to navigate": "pour naviguer",
+  "to switch records": "to switch records",
   "to close": "pour fermer",
   "Expand row {{number}}": "Développer la ligne {{number}}",
   "Saving…": "Enregistrement…",
