@@ -109,4 +109,52 @@ describe("TiptapDocument", () => {
 
     editor.destroy();
   });
+
+  describe("Backspace in an empty first paragraph", () => {
+    it("removes the paragraph and puts the caret at the start of the next line", () => {
+      const editor = createEditor([
+        { type: "paragraph" },
+        { type: "paragraph", content: [{ type: "text", text: "Next" }] },
+      ]);
+      editor.commands.setTextSelection(1);
+
+      pressKey(editor, "Backspace", 8);
+
+      expect(editor.state.doc.childCount).toBe(1);
+      expect(editor.state.doc.firstChild?.textContent).toBe("Next");
+      expect(editor.state.selection).toBeInstanceOf(TextSelection);
+      expect(editor.state.selection.head).toBe(1);
+
+      editor.destroy();
+    });
+
+    it("selects a block node that follows it", () => {
+      const editor = createEditor([
+        { type: "paragraph" },
+        { type: "atomBlock" },
+        { type: "paragraph" },
+      ]);
+      editor.commands.setTextSelection(1);
+
+      pressKey(editor, "Backspace", 8);
+
+      expect(editor.state.doc.firstChild?.type.name).toBe("atomBlock");
+      expect(editor.state.selection).toBeInstanceOf(NodeSelection);
+      expect(editor.state.selection.from).toBe(0);
+
+      editor.destroy();
+    });
+
+    it("keeps the paragraph when only footnotes follow", () => {
+      const editor = createEditor([{ type: "paragraph" }, { type: "footnotes" }]);
+      editor.commands.setTextSelection(1);
+
+      pressKey(editor, "Backspace", 8);
+
+      expect(editor.state.doc.firstChild?.type.name).toBe("paragraph");
+      expect(editor.state.doc.childCount).toBe(2);
+
+      editor.destroy();
+    });
+  });
 });
