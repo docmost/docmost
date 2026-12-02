@@ -364,38 +364,16 @@ export function RowDetailModal({
 
           <footer className={classes.footer}>
             <div className={classes.kbdHint}>
-              {editingField ? (
+              {!editingField && rowIndex >= 0 && rows.length > 1 && (
                 <>
-                  <span className={classes.kbdGroup}>
-                    <kbd className={classes.kbd}>Ctrl/Cmd</kbd>
-                    <span className={classes.kbdPlus} >+</span>
-                    <kbd className={classes.kbd}>Enter</kbd>
-                    <span>{t("to save")}</span>
-                  </span>
-
+                  <kbd className={classes.kbd}>↑</kbd>
+                  <kbd className={classes.kbd}>↓</kbd>
+                  <span>{t("to switch records")}</span>
                   <span className={classes.kbdSeparator} />
-
-                  <span className={classes.kbdGroup}>
-                    <kbd className={classes.kbd}>Esc</kbd>
-                    <span>{t("to close")}</span>
-                  </span>
-                </>
-              ) : (
-                <>
-                  {rowIndex >= 0 && rows.length > 1 && (
-                    <>
-                      <kbd className={classes.kbd}>↑</kbd>
-                      <kbd className={classes.kbd}>↓</kbd>
-                      <span>{t("to navigate")}</span>
-                      <span className={classes.kbdSeparator} />
-                    </>
-                  )}
-                  <>
-                    <kbd className={classes.kbd}>Esc</kbd>
-                    <span>{t("to close")}</span>
-                  </>
                 </>
               )}
+              <kbd className={classes.kbd}>Esc</kbd>
+              <span>{t("to close")}</span>
             </div>
             <div className={classes.footerStatus}>
               {!canEdit ? (

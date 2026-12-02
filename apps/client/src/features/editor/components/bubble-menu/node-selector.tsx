@@ -15,11 +15,18 @@ import {
   IconQuote,
   IconTypography,
 } from "@tabler/icons-react";
-import { Popover, Button, ScrollArea, Tooltip } from "@mantine/core";
+import {
+  Popover,
+  Button,
+  ScrollArea,
+  Tooltip,
+  UnstyledButton,
+} from "@mantine/core";
 import type { Editor } from "@tiptap/react";
 import { useEditorState } from "@tiptap/react";
 import { useTranslation } from "react-i18next";
 import { isEditorReady } from "@docmost/editor-ext";
+import clsx from "clsx";
 import classes from "./bubble-menu.module.css";
 
 interface NodeSelectorProps {
@@ -156,7 +163,7 @@ export const NodeSelector: FC<NodeSelectorProps> = ({
   };
 
   return (
-    <Popover opened={isOpen} onChange={setIsOpen} withArrow>
+    <Popover opened={isOpen} onChange={setIsOpen}>
       <Popover.Target>
         <Tooltip
           label={t("Turn into")}
@@ -165,10 +172,8 @@ export const NodeSelector: FC<NodeSelectorProps> = ({
           disabled={isOpen}
         >
           <Button
-            className={classes.buttonRoot}
+            className={clsx(classes.control, classes.buttonRoot)}
             variant="default"
-            style={{ border: "none", height: "34px" }}
-            radius="0"
             rightSection={<IconChevronDown size={16} />}
             onClick={() => setIsOpen(!isOpen)}
             aria-label={t("Turn into")}
@@ -180,29 +185,22 @@ export const NodeSelector: FC<NodeSelectorProps> = ({
         </Tooltip>
       </Popover.Target>
 
-      <Popover.Dropdown>
+      <Popover.Dropdown className={classes.menuDropdown}>
         <ScrollArea.Autosize type="scroll" mah={400}>
-          <Button.Group orientation="vertical">
-            {items.map((item, index) => (
-              <Button
-                key={index}
-                variant="default"
-                leftSection={<item.icon size={16} />}
-                rightSection={
-                  activeItem.name === item.name && <IconCheck size={16} />
-                }
-                justify="left"
-                fullWidth
-                onClick={() => {
-                  if (isEditorReady(editor)) item.command();
-                  setIsOpen(false);
-                }}
-                style={{ border: "none" }}
-              >
-                {t(item.name)}
-              </Button>
-            ))}
-          </Button.Group>
+          {items.map((item, index) => (
+            <UnstyledButton
+              key={index}
+              className={classes.menuItem}
+              onClick={() => {
+                if (isEditorReady(editor)) item.command();
+                setIsOpen(false);
+              }}
+            >
+              <item.icon size={16} />
+              <span className={classes.menuItemLabel}>{t(item.name)}</span>
+              {activeItem.name === item.name && <IconCheck size={16} />}
+            </UnstyledButton>
+          ))}
         </ScrollArea.Autosize>
       </Popover.Dropdown>
     </Popover>
