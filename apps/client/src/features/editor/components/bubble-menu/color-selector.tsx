@@ -199,9 +199,26 @@ export const ColorSelector: FC<ColorSelectorProps> = ({
     },
   });
 
-  const activeColorItem = TEXT_COLORS.find(
-    ({ color }) => editorState?.[`text_${color}`],
-  );
+  const textColor = useEditorState({
+    editor,
+    selector: (ctx) => {
+      if (!ctx.editor) {
+        return null;
+      }
+
+      const color: string | undefined =
+        ctx.editor.getAttributes("textStyle").color;
+      return color && ctx.editor.isActive("textStyle", { color })
+        ? color
+        : null;
+    },
+  });
+
+  const isImportedTextColor =
+    !!textColor &&
+    !TEXT_COLORS.some(
+      ({ color }) => color.toLowerCase() === textColor.toLowerCase(),
+    );
 
   const activeHighlightItem = HIGHLIGHT_COLORS.find(
     ({ color }) => editorState?.[`highlight_${color}`],
@@ -215,7 +232,6 @@ export const ColorSelector: FC<ColorSelectorProps> = ({
         rightSection={<IconChevronDown size={16} />}
         onMouseDown={(e) => e.preventDefault()}
         onClick={() => editor && setIsOpen(!isOpen)}
-        data-text-color={activeColorItem?.color || ""}
         data-highlight-color={activeHighlightItem?.color || ""}
         className={clsx(["color-selector-trigger", classes.buttonRoot])}
         style={{
@@ -226,7 +242,20 @@ export const ColorSelector: FC<ColorSelectorProps> = ({
         aria-haspopup="dialog"
         aria-expanded={isOpen}
       >
-        A
+        <span className={classes.textColorIcon}>
+          A
+          <span
+            className={clsx(classes.textColorBar, {
+              [classes.importedTextColor]: isImportedTextColor,
+            })}
+            data-text-color={textColor ?? undefined}
+            style={
+              textColor
+                ? ({ "--text-color": textColor } as React.CSSProperties)
+                : undefined
+            }
+          />
+        </span>
       </Button>
     </Tooltip>
   );
