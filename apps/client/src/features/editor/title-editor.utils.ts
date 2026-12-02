@@ -1,4 +1,4 @@
-import { Editor } from "@tiptap/core";
+import { Editor, isTextSelection } from "@tiptap/core";
 
 export function splitTitleIntoPage(
   titleEditor: Editor,
@@ -25,8 +25,11 @@ export function splitTitleIntoPage(
         ? [{ type: "text", text: textAfterCursor }]
         : undefined,
     })
-    .focus("start")
     .run();
+
+  if (inserted) {
+    focusPageEditorStart(pageEditor);
+  }
 
   // Delete text after cursor from title (this will be in undo history)
   if (inserted && textAfterCursor) {
@@ -35,4 +38,17 @@ export function splitTitleIntoPage(
   }
 
   return inserted;
+}
+
+export function focusPageEditorStart(pageEditor: Editor): void {
+  pageEditor.commands.focus("start");
+
+  // Chrome keeps its real caret at the editor root after focus while reporting the first line, so Enter would strand it there
+  requestAnimationFrame(() => {
+    if (pageEditor.isDestroyed) return;
+    const { view, state } = pageEditor;
+    if (!view.hasFocus() || !isTextSelection(state.selection)) return;
+    const { node, offset } = view.domAtPos(state.selection.head);
+    window.getSelection()?.collapse(node, offset);
+  });
 }
