@@ -30,6 +30,11 @@
   text-transform: uppercase;
 }
 
+/* one step below the embed's base name */
+[data-embedded] .title {
+  font-size: var(--mantine-font-size-md);
+}
+
 .notice {
   display: inline-flex;
   align-items: center;
@@ -46,14 +51,15 @@
   color: var(--mantine-color-red-text);
 }
 
-.monthDay {
+/* doubled classes outrank @mantine/schedule's rules regardless of stylesheet order */
+.monthDay.monthDay {
   height: var(
     --calendar-month-day-height,
     calc(30px + var(--month-view-max-events, 2) * 24px)
   );
 }
 
-.monthDay:where([data-weekend]:not([data-outside])) {
+.monthDay.monthDay:where([data-weekend]:not([data-outside])) {
   color: var(--mantine-color-dimmed);
 }
 
@@ -95,12 +101,12 @@
   opacity: 1;
 }
 
-.monthDay:where([data-resize-preview]),
-.monthDay:where([data-resize-preview]):hover {
+.monthDay.monthDay:where([data-resize-preview]),
+.monthDay.monthDay:where([data-resize-preview]):hover {
   background-color: var(--mantine-primary-color-light);
 }
 
-.monthDay:where([data-resize-preview])::before {
+.monthDay.monthDay:where([data-resize-preview])::before {
   content: "";
   position: absolute;
   inset: calc(-0.0625rem * var(--mantine-scale));
@@ -110,7 +116,7 @@
   pointer-events: none;
 }
 
-.monthEvents {
+.monthEvents.monthEvents {
   bottom: var(--calendar-month-slack, 0px);
 }
 
@@ -166,7 +172,7 @@
   display: none;
 }
 
-.weekDayLabel:where([data-weekend]) {
+.weekDayLabel.weekDayLabel:where([data-weekend]) {
   color: var(--mantine-color-dimmed);
 }
 
@@ -174,11 +180,11 @@
   display: none;
 }
 
-.mobileHeader {
+.mobileHeader.mobileHeader {
   display: none;
 }
 
-.mobileDay:where([data-weekend]:not([data-selected])) {
+.mobileDay.mobileDay:where([data-weekend]:not([data-selected])) {
   color: var(--mantine-color-dimmed);
 }
 

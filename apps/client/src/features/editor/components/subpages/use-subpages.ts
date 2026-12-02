@@ -9,6 +9,7 @@ import { publicSpaceTreeDataAtom } from "@/features/public-space/atoms/public-sp
 import { findSubpagesInTree } from "@/features/share/utils";
 import { sortSubpages } from "./subpages.utils";
 
+// Without a pageId, a spaceId lists the space's root pages.
 export function useSubpages(
   parent: Pick<SidebarPagesParams, "pageId" | "spaceId">,
   sortBy: SubpagesSortBy,

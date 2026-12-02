@@ -1,8 +1,125 @@
 diff --git a/dist/index.cjs b/dist/index.cjs
-index c0c4c65b0e1f3a6b4e44e021ccbd81bce0f9ab7d..32617dcef22384452ade7ce826b06d3a8a73a027 100644
+index c0c4c65b0e1f3a6b4e44e021ccbd81bce0f9ab7d..7246e39cfa69e296e1abdccb9811ef9886bbac46 100644
 --- a/dist/index.cjs
 +++ b/dist/index.cjs
-@@ -1523,6 +1523,8 @@ const defaultColors = [{
+@@ -54,0 +55,21 @@ let lib0_diff = require("lib0/diff");
++// Some editor nodes display their existing Yjs children in a different order.
++const tableColumnOrder = Symbol.for("docmost.tableColumnOrder");
++const rowOrder = (type, snapshot) => (type.nodeName === "tableRow" || type.nodeName === "footnotes") ? type.doc?.[tableColumnOrder]?.(type, snapshot) : void 0;
++const childrenInOrder = (type) => rowOrder(type)?.children() ?? type.toArray();
++const editorAttributes = (element, snapshot) => {
++	const attrs = element.getAttributes(snapshot);
++	const isInternal = element.doc?.[tableColumnOrder]?.isColumnOrderAttribute;
++	if (isInternal) for (const key in attrs) if (isInternal(element.nodeName, key)) delete attrs[key];
++	if ((element.nodeName === "footnote" || element.nodeName === "footnoteReference") && isInternal) element.doc[tableColumnOrder].numberFootnote?.(element, attrs, snapshot);
++	return attrs;
++};
++const cellOffset = (cells, target, mapping) => {
++	let offset = 0;
++	for (const cell of cells) {
++		if (cell === target) return offset;
++		const size = getYTypeSize(cell, mapping);
++		if (size === null) return null;
++		offset += size;
++	}
++	return target == null ? offset : null;
++};
+@@ -101,0 +123,17 @@ const absolutePositionToRelativePosition = (pos, type, mapping) => {
++			const order = pos < pNodeSize && rowOrder(n);
++			if (order) {
++				pos--;
++				let cell;
++				for (const child of order.children()) {
++					const size = getYTypeSize(child, mapping) ?? 0;
++					if (pos < size) {
++						cell = child;
++						break;
++					}
++					pos -= size;
++				}
++				if (!cell) return yjs.createRelativePositionFromTypeIndex(n, n.length);
++				if (pos === 0) return createRelativePosition(n, cell._item);
++				n = cell;
++				continue;
++			}
+@@ -169,0 +208,2 @@ function getParentOffset(parent, type, mapping) {
++	const order = rowOrder(parent);
++	if (order) return cellOffset(order.children(), type, mapping);
+@@ -187 +227,13 @@ function getParentOffset(parent, type, mapping) {
+-function getYContentOffset(type, index, mapping) {
++function getYContentOffset(type, index, mapping, relPos) {
++	const order = rowOrder(type);
++	if (order) {
++		const cells = order.children();
++		const left = relPos.assoc < 0;
++		if (relPos.item === null) return left ? 0 : cellOffset(cells, null, mapping);
++		if (left && index === 0) return 0;
++		const cell = type.get(left ? index - 1 : index);
++		const before = cellOffset(cells, cell, mapping);
++		if (!left || before === null || !cell) return before;
++		const size = getYTypeSize(cell, mapping);
++		return size === null ? null : before + size;
++	}
+@@ -224 +276 @@ const relativePositionToAbsolutePosition = (y, documentType, relPos, mapping) =>
+-		const offset = getYContentOffset(type, decodedPos.index, mapping);
++		const offset = getYContentOffset(type, decodedPos.index, mapping, relPos);
+@@ -780,3 +832,5 @@ const getSnapshotChildren = (el, snapshot, prevSnapshot, contentSnapshot) => {
+-	if (snapshot === void 0 || prevSnapshot === void 0) return el.toArray();
+-	if (contentSnapshot !== snapshot) return contentSnapshot === void 0 ? el.toArray() : yjs.typeListToArraySnapshot(el, contentSnapshot);
+-	return yjs.typeListToArraySnapshot(el, new yjs.Snapshot(prevSnapshot.ds, snapshot.sv));
++	if (snapshot === void 0 || prevSnapshot === void 0) return childrenInOrder(el);
++	const children = contentSnapshot === snapshot
++		? yjs.typeListToArraySnapshot(el, new yjs.Snapshot(prevSnapshot.ds, snapshot.sv))
++		: contentSnapshot === void 0 ? el.toArray() : yjs.typeListToArraySnapshot(el, contentSnapshot);
++	return rowOrder(el, contentSnapshot)?.children(children) ?? children;
+@@ -823 +877 @@ const createNodeFromYElement = (el, schema, meta, snapshot, prevSnapshot, comput
+-		const attrs = el.getAttributes(contentSnapshot);
++		const attrs = editorAttributes(el, contentSnapshot);
+@@ -949 +1003 @@ const equalYTypePNode = (ytype, pnode, mapping) => {
+-		return ytype._length === normalizedContent.length && equalAttrs(ytype.getAttributes(), pnode.attrs) && ytype.toArray().every((ychild, index) => mappedIdentity(mapping === null || mapping === void 0 ? void 0 : mapping.get(ychild), normalizedContent[index]) || equalYTypePNode(ychild, normalizedContent[index], mapping));
++		return ytype._length === normalizedContent.length && equalAttrs(editorAttributes(ytype), pnode.attrs) && childrenInOrder(ytype).every((ychild, index) => mappedIdentity(mapping === null || mapping === void 0 ? void 0 : mapping.get(ychild), normalizedContent[index]) || equalYTypePNode(ychild, normalizedContent[index], mapping));
+@@ -1045,2 +1099,4 @@ const deleteYChildren = (yDomFragment, index, length, meta) => {
+-		yDomFragment.slice(index, index + length).forEach((type) => deleteMapping(meta.mapping, type));
+-		yDomFragment.delete(index, length);
++		const order = rowOrder(yDomFragment);
++		const removed = order ? order.children().slice(index, index + length) : yDomFragment.slice(index, index + length);
++		removed.forEach((type) => deleteMapping(meta.mapping, type));
++		(order ?? yDomFragment).delete(index, length);
+@@ -1055 +1111,2 @@ const insertPChildren = (yDomFragment, index, pChildren, start, end, meta) => {
+-		yDomFragment.insert(index, children);
++		if (yDomFragment.nodeName === "table") yDomFragment.doc?.[tableColumnOrder]?.prepareTableRowInsert?.(yDomFragment, children);
++		(rowOrder(yDomFragment) ?? yDomFragment).insert(index, children);
+@@ -1096 +1153 @@ const computeChildEqualityFactor = (ytype, pnode, meta) => {
+-	const yChildren = ytype.toArray();
++	const yChildren = childrenInOrder(ytype);
+@@ -1128 +1185 @@ const updateYFragment = (y, yDomFragment, pNode, meta) => {
+-		const yDomAttrs = yDomFragment.getAttributes();
++		const yDomAttrs = editorAttributes(yDomFragment);
+@@ -1141 +1198 @@ const updateYFragment = (y, yDomFragment, pNode, meta) => {
+-	const yChildren = yDomFragment.toArray();
++	const yChildren = childrenInOrder(yDomFragment);
+@@ -1196,3 +1253,2 @@ const updateYFragment = (y, yDomFragment, pNode, meta) => {
+-			deleteMapping(meta.mapping, yDomFragment.get(left));
+-			yDomFragment.delete(left, 1);
+-			yDomFragment.insert(left, [createTypeFromTextOrElementNode(leftP, meta)]);
++			deleteYChildren(yDomFragment, left, 1, meta);
++			insertPChildren(yDomFragment, left, pChildren, left, left + 1, meta);
+@@ -1205,8 +1261,2 @@ const updateYFragment = (y, yDomFragment, pNode, meta) => {
+-		} else if (yDelLen > 0) {
+-			yDomFragment.slice(left, left + yDelLen).forEach((type) => deleteMapping(meta.mapping, type));
+-			yDomFragment.delete(left, yDelLen);
+-		}
+-		if (left + right >= pChildCnt) return;
+-		const childrenToInsert = [];
+-		for (let index = left; index < pChildCnt - right; index++) childrenToInsert.push(createTypeFromTextOrElementNode(pChildren[index], meta));
+-		yDomFragment.insert(left, childrenToInsert);
++		} else deleteYChildren(yDomFragment, left, yDelLen, meta);
++		insertPChildren(yDomFragment, left, pChildren, left, pChildCnt - right, meta);
+@@ -1394,0 +1445 @@ var ProsemirrorBinding = class {
++			if (this.doc[tableColumnOrder]) historyDoc[tableColumnOrder] = this.doc[tableColumnOrder];
+@@ -1462,0 +1514 @@ var ProsemirrorBinding = class {
++			this.doc[tableColumnOrder]?.invalidateTableRows?.(transaction.changed, (row) => deleteMapping(this.mapping, row));
+@@ -1523,6 +1575,8 @@ const defaultColors = [{
  const ySyncPlugin = (yXmlFragment, { colors = defaultColors, colorMapping = /* @__PURE__ */ new Map(), permanentUserData = null, onFirstRender = () => {}, mapping, onInvalidContent } = {}) => {
  	let initialContentChanged = false;
  	const binding = new ProsemirrorBinding(yXmlFragment, mapping, onInvalidContent);
@@ -11,7 +128,7 @@ index c0c4c65b0e1f3a6b4e44e021ccbd81bce0f9ab7d..32617dcef22384452ade7ce826b06d3a
  	return new prosemirror_state.Plugin({
  		filterTransaction: (transaction) => binding.invalidContentError === null || !transaction.docChanged || transaction.getMeta(ySyncPluginKey) !== void 0,
  		props: { editable: (state) => {
-@@ -1532,6 +1534,8 @@ const ySyncPlugin = (yXmlFragment, { colors = defaultColors, colorMapping = /* @
+@@ -1532,6 +1586,8 @@ const ySyncPlugin = (yXmlFragment, { colors = defaultColors, colorMapping = /* @
  		key: ySyncPluginKey,
  		state: {
  			init: (_initargs, _state) => {
@@ -20,7 +137,7 @@ index c0c4c65b0e1f3a6b4e44e021ccbd81bce0f9ab7d..32617dcef22384452ade7ce826b06d3a
  				return {
  					type: yXmlFragment,
  					doc: binding.doc,
-@@ -1584,8 +1588,11 @@ const ySyncPlugin = (yXmlFragment, { colors = defaultColors, colorMapping = /* @
+@@ -1584,8 +1640,11 @@ const ySyncPlugin = (yXmlFragment, { colors = defaultColors, colorMapping = /* @
  			clearPositionMigrations(binding.doc);
  			binding.doc.on("afterTransaction", clearMigrations);
  			binding.initView(view);
@@ -34,7 +151,7 @@ index c0c4c65b0e1f3a6b4e44e021ccbd81bce0f9ab7d..32617dcef22384452ade7ce826b06d3a
  			return {
  				update: () => {
  					const pluginState = getSyncPluginState(view.state);
-@@ -1609,6 +1616,8 @@ const ySyncPlugin = (yXmlFragment, { colors = defaultColors, colorMapping = /* @
+@@ -1609,6 +1668,8 @@ const ySyncPlugin = (yXmlFragment, { colors = defaultColors, colorMapping = /* @
  					}
  				},
  				destroy: () => {
@@ -43,11 +160,134 @@ index c0c4c65b0e1f3a6b4e44e021ccbd81bce0f9ab7d..32617dcef22384452ade7ce826b06d3a
  					binding.doc.off("afterTransaction", clearMigrations);
  					binding.destroy();
  				}
+@@ -1752 +1813 @@ function yXmlFragmentToProsemirrorJSON(xmlFragment) {
+-			const attrs = item.getAttributes();
++			const attrs = editorAttributes(item);
+@@ -1754 +1815 @@ function yXmlFragmentToProsemirrorJSON(xmlFragment) {
+-			const children = item.toArray();
++			const children = childrenInOrder(item);
 diff --git a/dist/index.js b/dist/index.js
-index 186b363b7d87eb2e935882ca3b72919378df1041..c4934b8994e2287cce08288ff1c63f1cb742c957 100644
+index 186b363b7d87eb2e935882ca3b72919378df1041..8e77874d7c29b609e2d10276d49b8a5746b8dbc6 100644
 --- a/dist/index.js
 +++ b/dist/index.js
-@@ -1490,6 +1490,8 @@ const defaultColors = [{
+@@ -21,0 +22,21 @@ import { simpleDiff } from "lib0/diff";
++// Some editor nodes display their existing Yjs children in a different order.
++const tableColumnOrder = Symbol.for("docmost.tableColumnOrder");
++const rowOrder = (type, snapshot) => (type.nodeName === "tableRow" || type.nodeName === "footnotes") ? type.doc?.[tableColumnOrder]?.(type, snapshot) : void 0;
++const childrenInOrder = (type) => rowOrder(type)?.children() ?? type.toArray();
++const editorAttributes = (element, snapshot) => {
++	const attrs = element.getAttributes(snapshot);
++	const isInternal = element.doc?.[tableColumnOrder]?.isColumnOrderAttribute;
++	if (isInternal) for (const key in attrs) if (isInternal(element.nodeName, key)) delete attrs[key];
++	if ((element.nodeName === "footnote" || element.nodeName === "footnoteReference") && isInternal) element.doc[tableColumnOrder].numberFootnote?.(element, attrs, snapshot);
++	return attrs;
++};
++const cellOffset = (cells, target, mapping) => {
++	let offset = 0;
++	for (const cell of cells) {
++		if (cell === target) return offset;
++		const size = getYTypeSize(cell, mapping);
++		if (size === null) return null;
++		offset += size;
++	}
++	return target == null ? offset : null;
++};
+@@ -68,0 +90,17 @@ const absolutePositionToRelativePosition = (pos, type, mapping) => {
++			const order = pos < pNodeSize && rowOrder(n);
++			if (order) {
++				pos--;
++				let cell;
++				for (const child of order.children()) {
++					const size = getYTypeSize(child, mapping) ?? 0;
++					if (pos < size) {
++						cell = child;
++						break;
++					}
++					pos -= size;
++				}
++				if (!cell) return Y.createRelativePositionFromTypeIndex(n, n.length);
++				if (pos === 0) return createRelativePosition(n, cell._item);
++				n = cell;
++				continue;
++			}
+@@ -136,0 +175,2 @@ function getParentOffset(parent, type, mapping) {
++	const order = rowOrder(parent);
++	if (order) return cellOffset(order.children(), type, mapping);
+@@ -154 +194,13 @@ function getParentOffset(parent, type, mapping) {
+-function getYContentOffset(type, index, mapping) {
++function getYContentOffset(type, index, mapping, relPos) {
++	const order = rowOrder(type);
++	if (order) {
++		const cells = order.children();
++		const left = relPos.assoc < 0;
++		if (relPos.item === null) return left ? 0 : cellOffset(cells, null, mapping);
++		if (left && index === 0) return 0;
++		const cell = type.get(left ? index - 1 : index);
++		const before = cellOffset(cells, cell, mapping);
++		if (!left || before === null || !cell) return before;
++		const size = getYTypeSize(cell, mapping);
++		return size === null ? null : before + size;
++	}
+@@ -191 +243 @@ const relativePositionToAbsolutePosition = (y, documentType, relPos, mapping) =>
+-		const offset = getYContentOffset(type, decodedPos.index, mapping);
++		const offset = getYContentOffset(type, decodedPos.index, mapping, relPos);
+@@ -747,3 +799,5 @@ const getSnapshotChildren = (el, snapshot, prevSnapshot, contentSnapshot) => {
+-	if (snapshot === void 0 || prevSnapshot === void 0) return el.toArray();
+-	if (contentSnapshot !== snapshot) return contentSnapshot === void 0 ? el.toArray() : Y.typeListToArraySnapshot(el, contentSnapshot);
+-	return Y.typeListToArraySnapshot(el, new Y.Snapshot(prevSnapshot.ds, snapshot.sv));
++	if (snapshot === void 0 || prevSnapshot === void 0) return childrenInOrder(el);
++	const children = contentSnapshot === snapshot
++		? Y.typeListToArraySnapshot(el, new Y.Snapshot(prevSnapshot.ds, snapshot.sv))
++		: contentSnapshot === void 0 ? el.toArray() : Y.typeListToArraySnapshot(el, contentSnapshot);
++	return rowOrder(el, contentSnapshot)?.children(children) ?? children;
+@@ -790 +844 @@ const createNodeFromYElement = (el, schema, meta, snapshot, prevSnapshot, comput
+-		const attrs = el.getAttributes(contentSnapshot);
++		const attrs = editorAttributes(el, contentSnapshot);
+@@ -916 +970 @@ const equalYTypePNode = (ytype, pnode, mapping) => {
+-		return ytype._length === normalizedContent.length && equalAttrs(ytype.getAttributes(), pnode.attrs) && ytype.toArray().every((ychild, index) => mappedIdentity(mapping === null || mapping === void 0 ? void 0 : mapping.get(ychild), normalizedContent[index]) || equalYTypePNode(ychild, normalizedContent[index], mapping));
++		return ytype._length === normalizedContent.length && equalAttrs(editorAttributes(ytype), pnode.attrs) && childrenInOrder(ytype).every((ychild, index) => mappedIdentity(mapping === null || mapping === void 0 ? void 0 : mapping.get(ychild), normalizedContent[index]) || equalYTypePNode(ychild, normalizedContent[index], mapping));
+@@ -1012,2 +1066,4 @@ const deleteYChildren = (yDomFragment, index, length, meta) => {
+-		yDomFragment.slice(index, index + length).forEach((type) => deleteMapping(meta.mapping, type));
+-		yDomFragment.delete(index, length);
++		const order = rowOrder(yDomFragment);
++		const removed = order ? order.children().slice(index, index + length) : yDomFragment.slice(index, index + length);
++		removed.forEach((type) => deleteMapping(meta.mapping, type));
++		(order ?? yDomFragment).delete(index, length);
+@@ -1022 +1078,2 @@ const insertPChildren = (yDomFragment, index, pChildren, start, end, meta) => {
+-		yDomFragment.insert(index, children);
++		if (yDomFragment.nodeName === "table") yDomFragment.doc?.[tableColumnOrder]?.prepareTableRowInsert?.(yDomFragment, children);
++		(rowOrder(yDomFragment) ?? yDomFragment).insert(index, children);
+@@ -1063 +1120 @@ const computeChildEqualityFactor = (ytype, pnode, meta) => {
+-	const yChildren = ytype.toArray();
++	const yChildren = childrenInOrder(ytype);
+@@ -1095 +1152 @@ const updateYFragment = (y, yDomFragment, pNode, meta) => {
+-		const yDomAttrs = yDomFragment.getAttributes();
++		const yDomAttrs = editorAttributes(yDomFragment);
+@@ -1108 +1165 @@ const updateYFragment = (y, yDomFragment, pNode, meta) => {
+-	const yChildren = yDomFragment.toArray();
++	const yChildren = childrenInOrder(yDomFragment);
+@@ -1163,3 +1220,2 @@ const updateYFragment = (y, yDomFragment, pNode, meta) => {
+-			deleteMapping(meta.mapping, yDomFragment.get(left));
+-			yDomFragment.delete(left, 1);
+-			yDomFragment.insert(left, [createTypeFromTextOrElementNode(leftP, meta)]);
++			deleteYChildren(yDomFragment, left, 1, meta);
++			insertPChildren(yDomFragment, left, pChildren, left, left + 1, meta);
+@@ -1172,8 +1228,2 @@ const updateYFragment = (y, yDomFragment, pNode, meta) => {
+-		} else if (yDelLen > 0) {
+-			yDomFragment.slice(left, left + yDelLen).forEach((type) => deleteMapping(meta.mapping, type));
+-			yDomFragment.delete(left, yDelLen);
+-		}
+-		if (left + right >= pChildCnt) return;
+-		const childrenToInsert = [];
+-		for (let index = left; index < pChildCnt - right; index++) childrenToInsert.push(createTypeFromTextOrElementNode(pChildren[index], meta));
+-		yDomFragment.insert(left, childrenToInsert);
++		} else deleteYChildren(yDomFragment, left, yDelLen, meta);
++		insertPChildren(yDomFragment, left, pChildren, left, pChildCnt - right, meta);
+@@ -1361,0 +1412 @@ var ProsemirrorBinding = class {
++			if (this.doc[tableColumnOrder]) historyDoc[tableColumnOrder] = this.doc[tableColumnOrder];
+@@ -1429,0 +1481 @@ var ProsemirrorBinding = class {
++			this.doc[tableColumnOrder]?.invalidateTableRows?.(transaction.changed, (row) => deleteMapping(this.mapping, row));
+@@ -1490,6 +1542,8 @@ const defaultColors = [{
  const ySyncPlugin = (yXmlFragment, { colors = defaultColors, colorMapping = /* @__PURE__ */ new Map(), permanentUserData = null, onFirstRender = () => {}, mapping, onInvalidContent } = {}) => {
  	let initialContentChanged = false;
  	const binding = new ProsemirrorBinding(yXmlFragment, mapping, onInvalidContent);
@@ -56,7 +296,7 @@ index 186b363b7d87eb2e935882ca3b72919378df1041..c4934b8994e2287cce08288ff1c63f1c
  	return new Plugin({
  		filterTransaction: (transaction) => binding.invalidContentError === null || !transaction.docChanged || transaction.getMeta(ySyncPluginKey) !== void 0,
  		props: { editable: (state) => {
-@@ -1499,6 +1501,8 @@ const ySyncPlugin = (yXmlFragment, { colors = defaultColors, colorMapping = /* @
+@@ -1499,6 +1553,8 @@ const ySyncPlugin = (yXmlFragment, { colors = defaultColors, colorMapping = /* @
  		key: ySyncPluginKey,
  		state: {
  			init: (_initargs, _state) => {
@@ -65,7 +305,7 @@ index 186b363b7d87eb2e935882ca3b72919378df1041..c4934b8994e2287cce08288ff1c63f1c
  				return {
  					type: yXmlFragment,
  					doc: binding.doc,
-@@ -1551,8 +1555,11 @@ const ySyncPlugin = (yXmlFragment, { colors = defaultColors, colorMapping = /* @
+@@ -1551,8 +1607,11 @@ const ySyncPlugin = (yXmlFragment, { colors = defaultColors, colorMapping = /* @
  			clearPositionMigrations(binding.doc);
  			binding.doc.on("afterTransaction", clearMigrations);
  			binding.initView(view);
@@ -79,7 +319,7 @@ index 186b363b7d87eb2e935882ca3b72919378df1041..c4934b8994e2287cce08288ff1c63f1c
  			return {
  				update: () => {
  					const pluginState = getSyncPluginState(view.state);
-@@ -1576,6 +1583,8 @@ const ySyncPlugin = (yXmlFragment, { colors = defaultColors, colorMapping = /* @
+@@ -1576,6 +1635,8 @@ const ySyncPlugin = (yXmlFragment, { colors = defaultColors, colorMapping = /* @
  					}
  				},
  				destroy: () => {
@@ -88,3 +328,9 @@ index 186b363b7d87eb2e935882ca3b72919378df1041..c4934b8994e2287cce08288ff1c63f1c
  					binding.doc.off("afterTransaction", clearMigrations);
  					binding.destroy();
  				}
+@@ -1719 +1780 @@ function yXmlFragmentToProsemirrorJSON(xmlFragment) {
+-			const attrs = item.getAttributes();
++			const attrs = editorAttributes(item);
+@@ -1721 +1782 @@ function yXmlFragmentToProsemirrorJSON(xmlFragment) {
+-			const children = item.toArray();
++			const children = childrenInOrder(item);

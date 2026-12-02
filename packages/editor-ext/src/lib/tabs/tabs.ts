@@ -217,7 +217,7 @@ export const Tabs = Node.create<TabsOptions>({
           const source = tabs.child(sourceIndex);
           const copy = source.type.create(
             { ...source.attrs, id: generateNodeId() },
-            withFreshTabIds(source.content),
+            withFreshTabIds(source.content, { duplicateDiagrams: true }),
           );
           tr.insert(
             getTabPos(tabs, tabsPos, sourceIndex) + source.nodeSize,

@@ -305,8 +305,13 @@ export function useGetSidebarPagesQuery(
   return query;
 }
 
-export function useGetRootSidebarPagesQuery({ spaceId }: SidebarPagesParams) {
-  return useGetSidebarPagesQuery({ spaceId }, { loadAll: true });
+export function useGetRootSidebarPagesQuery(
+  { spaceId }: SidebarPagesParams,
+  enabled = true,
+) {
+  return useGetSidebarPagesQuery(enabled ? { spaceId } : null, {
+    loadAll: enabled,
+  });
 }
 
 export function usePageBreadcrumbsQuery(

@@ -9,6 +9,8 @@ import {
   IBase,
   IBaseView,
   CalendarViewConfig,
+  TimelineViewConfig,
+  TimelineViewConfigPatch,
   CreateViewInput,
   UpdateViewInput,
   DeleteViewInput,
@@ -26,7 +28,14 @@ function applyConfigPatch(
     else if (value === undefined) continue;
     else if (key === "calendar")
       merged[key] = { ...existing?.calendar, ...(value as CalendarViewConfig) };
-    else merged[key] = value;
+    else if (key === "timeline") {
+      const next: Record<string, unknown> = { ...existing?.timeline };
+      for (const [k, v] of Object.entries(value as TimelineViewConfigPatch)) {
+        if (v === null) delete next[k];
+        else if (v !== undefined) next[k] = v;
+      }
+      merged[key] = next as TimelineViewConfig;
+    } else merged[key] = value;
   }
   return merged as ViewConfig;
 }
@@ -132,6 +141,20 @@ export function useUpdateViewMutation() {
       );
     },
   });
+}
+
+export function useUpdateTimelineConfig(pageId: string, viewId: string) {
+  const { mutate } = useUpdateViewMutation();
+  return useCallback(
+    (patch: TimelineViewConfigPatch) => {
+      const view = queryClient
+        .getQueryData<IBase>(["bases", pageId])
+        ?.views.find((v) => v.id === viewId);
+      if (!view) return;
+      mutate({ viewId, pageId, config: { timeline: patch } });
+    },
+    [pageId, viewId, mutate],
+  );
 }
 
 export function useUpdateCalendarConfig(pageId: string, viewId: string) {

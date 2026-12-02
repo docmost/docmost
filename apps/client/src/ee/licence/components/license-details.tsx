@@ -1,6 +1,6 @@
 import { Badge, Table } from "@mantine/core";
 import { useLicenseInfo } from "@/ee/licence/queries/license-query.ts";
-import { isLicenseExpired } from "@/ee/licence/license.utils.ts";
+import { getEditionName, isLicenseExpired } from "@/ee/licence/license.utils.ts";
 import { useAtom } from "jotai";
 import { workspaceAtom } from "@/features/user/atoms/current-user-atom.ts";
 import { formatLocalized, useDateFnsLocale } from "@/lib/date-locale.ts";
@@ -17,6 +17,8 @@ export default function LicenseDetails() {
     return null;
   }
 
+  const isOverSeatLimit = Number(workspace?.memberCount ?? 0) > license.seatCount;
+
   return (
     <Table.ScrollContainer minWidth={500} py="md">
       <Table
@@ -26,13 +28,21 @@ export default function LicenseDetails() {
         withTableBorder
       >
         <Table.Caption>
-          Contact sales@docmost.com for support and enquiries.
+          Renew or manage your license at{" "}
+          <a
+            href="https://customers.docmost.com/"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            customers.docmost.com
+          </a>
+          , or contact <a href="mailto:sales@docmost.com">sales@docmost.com</a>.
         </Table.Caption>
         <Table.Tbody>
           <Table.Tr>
             <Table.Th w={160}>Edition</Table.Th>
             <Table.Td>
-              {license.licenseType === "business" ? "Business" : "Enterprise"}{" "}
+              {getEditionName(license.licenseType)}{" "}
               {license.trial && <Badge color="green">Trial</Badge>}
             </Table.Td>
           </Table.Tr>
@@ -45,7 +55,12 @@ export default function LicenseDetails() {
           <Table.Tr>
             <Table.Th>Seat count</Table.Th>
             <Table.Td>
-              {license.seatCount} ({workspace?.memberCount} used)
+              {license.seatCount} ({workspace?.memberCount} used){" "}
+              {isOverSeatLimit && (
+                <Badge color="red" variant="light">
+                  Over seat limit
+                </Badge>
+              )}
             </Table.Td>
           </Table.Tr>
 

@@ -27,7 +27,12 @@ import { useDisablePrint } from "@/ee/security/hooks/use-disable-print.ts";
 import { PageCover } from "@/features/page-cover/components/page-cover.tsx";
 import { PageFormattingToolbar } from "@/features/editor/components/fixed-toolbar/fixed-toolbar";
 import { usePageEditLockCheck } from "@/ee/page-verification/hooks/use-page-edit-mode";
-import { PageLoadingContent, PageLoadError, usePageLayout } from "./page-loading";
+import {
+  BaseLoadingTitle,
+  PageLoadingContent,
+  PageLoadError,
+  usePageLayout,
+} from "./page-loading";
 const MemoizedFullEditor = React.memo(FullEditor);
 const MemoizedTitleEditor = React.memo(TitleEditor);
 const MemoizedPageHeader = React.memo(PageHeader);
@@ -168,6 +173,11 @@ function PageContent({ pageSlug }: { pageSlug: string | undefined }) {
                     editable={hasBases && canEdit}
                     isBase
                   />
+                </div>
+              }
+              loadingTitleSlot={
+                <div style={{ paddingTop: 2 }}>
+                  <BaseLoadingTitle title={page.title} />
                 </div>
               }
             />

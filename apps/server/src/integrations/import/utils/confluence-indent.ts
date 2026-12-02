@@ -3,8 +3,9 @@ import { Cheerio, CheerioAPI } from 'cheerio';
 // Maximum indent level supported by the Indent editor extension (see
 // packages/editor-ext/src/lib/indent.ts). Values above this clamp down.
 const MAX_INDENT_LEVEL = 8;
-const MARGIN_LEFT_RE = /margin-left\s*:\s*(-?\d*\.?\d+)\s*px/i;
-const MARGIN_LEFT_STRIP_RE = /margin-left\s*:\s*-?\d*\.?\d+\s*px\s*;?/i;
+const MARGIN_LEFT_RE = /margin-left\s*:\s*(-?(?:\d+(?:\.\d+)?|\.\d+))\s*px/i;
+const MARGIN_LEFT_STRIP_RE =
+  /margin-left\s*:\s*-?(?:\d+(?:\.\d+)?|\.\d+)\s*px\s*;?/i;
 
 /**
  * Confluence encodes paragraph indent as inline `style="margin-left: Npx"`.

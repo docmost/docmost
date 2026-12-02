@@ -1,4 +1,4 @@
-import { SegmentedControl, Text } from "@mantine/core";
+import { Select, Text } from "@mantine/core";
 import { useAtom } from "jotai";
 import { workspaceAtom } from "@/features/user/atoms/current-user-atom.ts";
 import { useState, useEffect } from "react";
@@ -65,14 +65,17 @@ function DefaultPageEditModeControl() {
   }, [defaultPageEditMode, value]);
 
   return (
-    <SegmentedControl
+    <Select
       aria-label={t("Default page edit mode")}
+      data={[
+        { label: t("Editing"), value: PageEditMode.Edit },
+        { label: t("Viewing"), value: PageEditMode.Read },
+      ]}
       value={value}
       onChange={handleChange}
-      data={[
-        { label: t("Edit"), value: PageEditMode.Edit },
-        { label: t("Read"), value: PageEditMode.Read },
-      ]}
+      allowDeselect={false}
+      checkIconPosition="right"
+      w={220}
     />
   );
 }

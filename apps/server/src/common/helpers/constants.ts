@@ -1,5 +1,7 @@
 import * as path from 'path';
 
+export const DEFAULT_TRASH_RETENTION_DAYS = 30;
+
 export const APP_DATA_PATH = 'data';
 const LOCAL_STORAGE_DIR = `${APP_DATA_PATH}/storage`;
 

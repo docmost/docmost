@@ -49,6 +49,40 @@ export class LicenseCheckService {
     }
   }
 
+  getHardSeatLimit(licenseKey: string): number | null {
+    if (this.environmentService.isCloud()) {
+      return null;
+    }
+
+    try {
+      // eslint-disable-next-line @typescript-eslint/no-require-imports
+      const LicenseModule = require('../../ee/licence/license.service');
+      const licenseService = this.moduleRef.get(LicenseModule.LicenseService, {
+        strict: false,
+      });
+      return licenseService.getHardSeatLimit(licenseKey);
+    } catch {
+      return null;
+    }
+  }
+
+  async refreshSeatUsage(licenseKey: string): Promise<void> {
+    if (this.environmentService.isCloud()) {
+      return;
+    }
+
+    try {
+      // eslint-disable-next-line @typescript-eslint/no-require-imports
+      const LicenseModule = require('../../ee/licence/license.service');
+      const licenseService = this.moduleRef.get(LicenseModule.LicenseService, {
+        strict: false,
+      });
+      await licenseService.refreshSeatUsage(licenseKey);
+    } catch {
+      return;
+    }
+  }
+
   getFeatures(licenseKey: string): string[] {
     try {
       // eslint-disable-next-line @typescript-eslint/no-require-imports

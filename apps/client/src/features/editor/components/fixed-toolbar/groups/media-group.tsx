@@ -1,5 +1,6 @@
 import { FC } from "react";
 import type { Editor } from "@tiptap/react";
+import { useEditorState } from "@tiptap/react";
 import { ActionIcon, Menu, Tooltip } from "@mantine/core";
 import {
   IconFileTypePdf,
@@ -17,6 +18,7 @@ import { uploadPdfAction } from "@/features/editor/components/pdf/upload-pdf-act
 
 import type { UploadTarget } from "@docmost/editor-ext";
 import { getEditorUploadTarget } from "@/features/editor/utils/upload-target";
+import { canInsertAtSelection } from "../fixed-toolbar.utils";
 
 interface Props {
   editor: Editor | null;
@@ -64,6 +66,22 @@ function pickFile(
 
 export const MediaGroup: FC<Props> = ({ editor }) => {
   const { t } = useTranslation();
+  const canInsert = useEditorState({
+    editor,
+    selector: (ctx) => {
+      if (!ctx.editor || ctx.editor.isDestroyed) return null;
+      const state = ctx.editor.state;
+      return {
+        image: canInsertAtSelection(state, "image"),
+        video: canInsertAtSelection(state, "video"),
+        audio: canInsertAtSelection(state, "audio"),
+        pdf: canInsertAtSelection(state, "pdf"),
+        attachment: canInsertAtSelection(state, "attachment"),
+      };
+    },
+  });
+  const noMediaFits =
+    !!canInsert && !Object.values(canInsert).some(Boolean);
 
   const trigger = (
     <Tooltip label={t("Insert media")} withArrow>
@@ -72,6 +90,7 @@ export const MediaGroup: FC<Props> = ({ editor }) => {
         color="dark"
         size="md"
         aria-label={t("Insert media")}
+        disabled={noMediaFits}
       >
         <IconPhoto size={16} />
       </ActionIcon>
@@ -85,24 +104,28 @@ export const MediaGroup: FC<Props> = ({ editor }) => {
       <Menu.Dropdown>
         <Menu.Item
           leftSection={<IconPhoto size={16} />}
+          disabled={!canInsert?.image}
           onClick={() => pickFile(editor, "image/*", true, uploadImageAction)}
         >
           {t("Image")}
         </Menu.Item>
         <Menu.Item
           leftSection={<IconMovie size={16} />}
+          disabled={!canInsert?.video}
           onClick={() => pickFile(editor, "video/*", true, uploadVideoAction)}
         >
           {t("Video")}
         </Menu.Item>
         <Menu.Item
           leftSection={<IconMusic size={16} />}
+          disabled={!canInsert?.audio}
           onClick={() => pickFile(editor, "audio/*", true, uploadAudioAction)}
         >
           {t("Audio")}
         </Menu.Item>
         <Menu.Item
           leftSection={<IconFileTypePdf size={16} />}
+          disabled={!canInsert?.pdf}
           onClick={() =>
             pickFile(editor, "application/pdf", false, uploadPdfAction)
           }
@@ -111,6 +134,7 @@ export const MediaGroup: FC<Props> = ({ editor }) => {
         </Menu.Item>
         <Menu.Item
           leftSection={<IconPaperclip size={16} />}
+          disabled={!canInsert?.attachment}
           onClick={() =>
             pickFile(editor, "", true, uploadAttachmentAction, true)
           }

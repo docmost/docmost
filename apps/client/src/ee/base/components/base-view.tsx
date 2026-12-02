@@ -39,6 +39,7 @@ import { BaseToolbar } from "@/ee/base/components/base-toolbar";
 import { BaseViewDraftBanner } from "@/ee/base/components/base-view-draft-banner";
 import { BaseEmbedTitle } from "@/ee/base/components/base-embed-title";
 import { BaseTableSkeleton } from "@/ee/base/components/base-table-skeleton";
+import { TimelineSkeleton } from "@/ee/base/components/timeline/timeline-skeleton";
 import { ViewRenderer } from "@/ee/base/components/views/view-renderer";
 import { RowDetailModal } from "@/ee/base/components/row-detail-modal/row-detail-modal";
 import { useRowDetailModal } from "@/ee/base/hooks/use-row-detail-modal";
@@ -49,6 +50,9 @@ import type { IPage } from "@/features/page/types/page.types";
 import { DeletedPageBanner } from "@/features/page/trash/components/deleted-page-banner";
 import { buildPageUrl } from "@/features/page/page.utils";
 import { getAppUrl, isBetaBaseForms } from "@/lib/config.ts";
+import { Feature } from "@/ee/features";
+import { useHasFeature } from "@/ee/hooks/use-feature";
+import { UpgradeAlert } from "@/ee/components/upgrade-alert";
 import { useNavigate } from "react-router-dom";
 import classes from "@/ee/base/styles/grid.module.css";
 import viewClasses from "@/ee/base/styles/base-view.module.css";
@@ -62,6 +66,8 @@ type BaseViewProps = {
    *  embedded ANDs that with the host editor's editability. */
   editable?: boolean;
   titleSlot?: React.ReactNode;
+  /** Static stand-in while the base loads, so the live titleSlot mounts only once. */
+  loadingTitleSlot?: React.ReactNode;
 };
 
 const CsvImportModal = lazy(
@@ -72,7 +78,8 @@ export function BasePageView({
   page,
   editable,
   titleSlot,
-}: Pick<BaseViewProps, "editable" | "titleSlot"> & { page: IPage }) {
+  loadingTitleSlot,
+}: Pick<BaseViewProps, "editable" | "titleSlot" | "loadingTitleSlot"> & { page: IPage }) {
   if (page.deletedAt) {
     return (
       <>
@@ -82,7 +89,14 @@ export function BasePageView({
     );
   }
 
-  return <BaseView pageId={page.id} editable={editable} titleSlot={titleSlot} />;
+  return (
+    <BaseView
+      pageId={page.id}
+      editable={editable}
+      titleSlot={titleSlot}
+      loadingTitleSlot={loadingTitleSlot}
+    />
+  );
 }
 
 export function BaseView(props: BaseViewProps) {
@@ -110,7 +124,13 @@ function BaseCsvImport({ pageId }: { pageId: string }) {
   );
 }
 
-function BaseViewContent({ pageId, embedded, editable = true, titleSlot }: BaseViewProps) {
+function BaseViewContent({
+  pageId,
+  embedded,
+  editable = true,
+  titleSlot,
+  loadingTitleSlot,
+}: BaseViewProps) {
   const { t } = useTranslation();
   // Subscribe so other clients' edits, schema changes, and async-job completions reconcile into cache.
   useBaseSocket(pageId);
@@ -204,6 +224,7 @@ function BaseViewContent({ pageId, embedded, editable = true, titleSlot }: BaseV
   const isKanban = activeView?.type === "kanban";
   const isForm = activeView?.type === "form";
   const isCalendar = activeView?.type === "calendar";
+  const isTimeline = activeView?.type === "timeline";
   const loadsRows = !isKanban && !isForm && !isCalendar;
 
   const {
@@ -213,6 +234,10 @@ function BaseViewContent({ pageId, embedded, editable = true, titleSlot }: BaseV
     hasNextPage,
     isFetchingNextPage,
   } = useBaseRowsQuery(base && loadsRows ? pageId : undefined, activeFilter, activeSorts);
+
+  const hasTimelineFeature = useHasFeature(Feature.BASE_TIMELINE);
+  const timelineLocked = isTimeline && !hasTimelineFeature;
+  const viewEditable = editable && !timelineLocked;
 
   const updateRowMutation = useUpdateRowMutation();
   const createRowMutation = useCreateRowMutation();
@@ -428,8 +453,14 @@ function BaseViewContent({ pageId, embedded, editable = true, titleSlot }: BaseV
     [editable, pageId, reorderRow],
   );
 
-  if (baseLoading || (loadsRows && rowsLoading)) {
-    return <BaseTableSkeleton />;
+  if (baseLoading || (loadsRows && rowsLoading && !isTimeline)) {
+    if (embedded) return <BaseTableSkeleton />;
+    return (
+      <div className={kanbanClasses.standalone}>
+        <div className={kanbanClasses.bandWrap}>{loadingTitleSlot}</div>
+        <BaseTableSkeleton />
+      </div>
+    );
   }
   if (baseError) {
     return (
@@ -476,6 +507,13 @@ function BaseViewContent({ pageId, embedded, editable = true, titleSlot }: BaseV
       {banner}
       {toolbar}
       {embedded ? <BaseEmbedTitle pageId={pageId} /> : null}
+      {timelineLocked && (
+        <UpgradeAlert
+          compact
+          message={t("Timeline is available in the Docmost paid editions.")}
+          mb="xs"
+        />
+      )}
     </div>
   );
 
@@ -487,7 +525,7 @@ function BaseViewContent({ pageId, embedded, editable = true, titleSlot }: BaseV
       table={table}
       pageId={pageId}
       embedded={embedded}
-      editable={editable}
+      editable={viewEditable}
       isFiltered={isFiltered}
       hasNextPage={!!hasNextPage}
       isFetchingNextPage={isFetchingNextPage}
@@ -545,6 +583,38 @@ function BaseViewContent({ pageId, embedded, editable = true, titleSlot }: BaseV
             {viewRenderer(null)}
           </div>
         )}
+      </BaseEditableProvider>
+    );
+  }
+
+  if (isTimeline) {
+    const timeline = rowsLoading ? (
+      <TimelineSkeleton embedded={embedded} />
+    ) : (
+      <BaseEditableProvider editable={viewEditable}>{viewRenderer(null)}</BaseEditableProvider>
+    );
+    return (
+      <BaseEditableProvider editable={editable}>
+        <RowExpandProvider value={handleExpandRow}>
+          {embedded ? (
+            <>
+              {band}
+              {timeline}
+            </>
+          ) : (
+            <div className={kanbanClasses.standalone}>
+              {band}
+              {timeline}
+            </div>
+          )}
+        </RowExpandProvider>
+        <RowDetailModal
+          base={base}
+          rows={rows}
+          openRowId={openRowId}
+          onClose={closeRow}
+          onNavigate={handleRowNavigate}
+        />
       </BaseEditableProvider>
     );
   }

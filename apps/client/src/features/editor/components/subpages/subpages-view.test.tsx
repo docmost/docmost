@@ -13,6 +13,7 @@ import { createStore, Provider } from "jotai";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import { pageEditorBindingAtom } from "@/features/editor/atoms/editor-atoms";
+import { SpaceHomeContext } from "./space-home-context";
 import SubpagesView from "./subpages-view";
 
 vi.mock("react-i18next", async (importOriginal) => ({
@@ -35,7 +36,13 @@ const settingsButton = () =>
 
 function show(
   content: string,
-  { editable = true, rootSpaceId = "", path = "/" } = {},
+  {
+    editable = true,
+    rootSpaceId = "",
+    path = "/",
+    pageId = undefined as string | undefined,
+    spaceHome = null as { pageId: string; spaceId: string } | null,
+  } = {},
 ) {
   const editor = new Editor({
     extensions: [
@@ -45,13 +52,17 @@ function show(
     content,
     editable,
   });
+  // @ts-ignore
+  editor.storage.pageId = pageId;
   editors.push(editor);
   const store = createStore();
   const { unmount } = render(
     <Provider store={store}>
       <MemoryRouter initialEntries={[path]}>
         <MantineProvider env="test">
-          <EditorContent editor={editor} />
+          <SpaceHomeContext.Provider value={spaceHome}>
+            <EditorContent editor={editor} />
+          </SpaceHomeContext.Provider>
         </MantineProvider>
       </MemoryRouter>
     </Provider>,
@@ -60,6 +71,11 @@ function show(
 }
 
 beforeAll(() => {
+  globalThis.ResizeObserver ??= class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  };
   window.matchMedia ??= (media) => ({
     media,
     matches: false,
@@ -114,6 +130,28 @@ it("refreshes the current page and only its expanded branches", async () => {
   expect(refreshChild).toHaveBeenCalledTimes(1);
 });
 
+it("lists the space's root pages only for the home page on the space home", () => {
+  const spaceHome = { pageId: "home", spaceId: "space-1" };
+  show(legacyBlock, { path: "/s/team", pageId: "home", spaceHome });
+  expect(querySubpages).toHaveBeenLastCalledWith({ spaceId: "space-1" }, "recent");
+  cleanup();
+
+  show(legacyBlock, {
+    path: "/s/team",
+    pageId: "synced-source",
+    rootSpaceId: "space-1",
+    spaceHome,
+  });
+  expect(querySubpages).toHaveBeenLastCalledWith(
+    { pageId: "synced-source" },
+    "recent",
+  );
+  cleanup();
+
+  show(legacyBlock, { path: "/s/team/p/home", pageId: "home" });
+  expect(querySubpages).toHaveBeenLastCalledWith({ pageId: "home" }, "recent");
+});
+
 it("nests report headings under the current section and follows heading edits", async () => {
   const { editor } = show(
     legacyBlock +
@@ -139,10 +177,10 @@ it("preserves the block's name and heading visibility on a space home", async ()
   const { editor, unmount } = show(legacyBlock);
   expect(screen.getByRole("heading", { name: "Subpages" })).toBeTruthy();
   fireEvent.click(settingsButton());
-  fireEvent.change(screen.getByRole("textbox", { name: "Heading text" }), {
+  fireEvent.change(screen.getByRole("textbox", { name: "Heading" }), {
     target: { value: "  Project guide  " },
   });
-  fireEvent.click(screen.getByLabelText("Show block heading"));
+  fireEvent.click(screen.getByLabelText("Show heading"));
   fireEvent.click(screen.getByRole("button", { name: "Save" }));
   await screen.findByRole("list", { name: "Project guide" });
   expect(screen.queryByRole("heading")).toBeNull();
@@ -155,9 +193,9 @@ it("preserves the block's name and heading visibility on a space home", async ()
 
   fireEvent.click(settingsButton());
   expect(
-    (screen.getByLabelText("Heading text") as HTMLInputElement).value,
+    (screen.getByRole("textbox", { name: "Heading" }) as HTMLInputElement).value,
   ).toBe("Project guide");
-  fireEvent.click(screen.getByLabelText("Show block heading"));
+  fireEvent.click(screen.getByLabelText("Show heading"));
   fireEvent.click(screen.getByRole("button", { name: "Save" }));
   await screen.findByRole("heading", { name: "Project guide" });
   const visible = editor.getHTML();
@@ -179,18 +217,38 @@ it("preserves the block's name and heading visibility on a space home", async ()
   await screen.findByRole("heading", { name: "Pages" });
 });
 
+it("sorts from the settings and deletes the block from its header", () => {
+  const { editor } = show(legacyBlock);
+  fireEvent.click(settingsButton());
+  fireEvent.click(screen.getByRole("combobox", { name: "Sort by" }));
+  expect(
+    screen.getAllByRole("option").map((option) => option.textContent),
+  ).toEqual(["Manual", "Title", "Last updated"]);
+  fireEvent.click(screen.getByRole("option", { name: "Title" }));
+  fireEvent.click(screen.getByRole("button", { name: "Save" }));
+  expect(editor.state.doc.firstChild.attrs.sortBy).toBe("title-asc");
+
+  fireEvent.click(
+    screen.getByRole("button", { name: "Delete subpages block" }),
+  );
+  expect(editor.state.doc.firstChild.type.name).toBe("paragraph");
+  expect(
+    screen.queryByRole("button", { name: "Subpages settings" }),
+  ).toBeNull();
+});
+
 it("discards drafts on cancellation and on a switch to read mode", () => {
   const { editor, store } = show(legacyBlock);
   fireEvent.click(settingsButton());
-  fireEvent.change(screen.getByLabelText("Heading text"), {
+  fireEvent.change(screen.getByRole("textbox", { name: "Heading" }), {
     target: { value: "Draft" },
   });
   fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
   fireEvent.click(settingsButton());
   expect(
-    (screen.getByLabelText("Heading text") as HTMLInputElement).value,
+    (screen.getByRole("textbox", { name: "Heading" }) as HTMLInputElement).value,
   ).toBe("");
-  fireEvent.click(screen.getByLabelText("Show block heading"));
+  fireEvent.click(screen.getByLabelText("Show heading"));
   function setEditable(editable: boolean) {
     editor.setEditable(editable, false);
     store.set(pageEditorBindingAtom, { editor, pageId: "host", editable });
@@ -220,6 +278,9 @@ it.each(["/share/link/p/host", "/docs/team/host"])(
     expect(screen.queryByRole("heading")).toBeNull();
     expect(
       screen.queryByRole("button", { name: "Subpages settings" }),
+    ).toBeNull();
+    expect(
+      screen.queryByRole("button", { name: "Delete subpages block" }),
     ).toBeNull();
   },
 );

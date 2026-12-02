@@ -1,72 +1,83 @@
-import { Button, Group, Modal, Stack, Switch, TextInput } from "@mantine/core";
-import type { SubpagesAttributes } from "@docmost/editor-ext";
+import { Checkbox, Group, Select, Text, TextInput } from "@mantine/core";
+import type { SubpagesAttributes, SubpagesSortBy } from "@docmost/editor-ext";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import {
+  getPageListSettingsChanges,
+  PageListSettingsModal,
+} from "../common/page-list-settings";
 
-type HeadingSettings = Pick<SubpagesAttributes, "heading" | "hideHeading">;
-
-interface SubpagesSettingsProps {
-  heading: string;
-  hideHeading: boolean;
-  defaultHeading: string;
-  onClose: () => void;
-  onSave: (changes: HeadingSettings) => void;
-}
+type SubpagesSettingsValues = Required<SubpagesAttributes>;
 
 export function SubpagesSettings({
-  heading,
-  hideHeading,
+  initial,
   defaultHeading,
-  onClose,
   onSave,
-}: SubpagesSettingsProps) {
+  onClose,
+}: {
+  initial: SubpagesSettingsValues;
+  defaultHeading: string;
+  onSave: (changes: Partial<SubpagesSettingsValues>) => void;
+  onClose: () => void;
+}) {
   const { t } = useTranslation();
-  const [draft, setDraft] = useState<HeadingSettings>({});
-  const name = draft.heading ?? heading;
-  const hidden = draft.hideHeading ?? hideHeading;
+  const [draft, setDraft] = useState(initial);
 
   return (
-    <Modal
-      opened
+    <PageListSettingsModal
+      title={t("Subpages")}
+      description={t("List the pages nested under this page.")}
+      canSave
       onClose={onClose}
-      title={t("Subpages settings")}
-      closeButtonProps={{ "aria-label": t("Close") }}
-      size="sm"
-    >
-      <form
-        onSubmit={(event) => {
-          event.preventDefault();
-          const changes: HeadingSettings = {};
-          if (name.trim() !== heading) changes.heading = name.trim();
-          if (hidden !== hideHeading) changes.hideHeading = hidden;
-          onSave(changes);
-        }}
-      >
-        <Stack>
+      onSave={() =>
+        onSave(
+          getPageListSettingsChanges(initial, {
+            ...draft,
+            heading: draft.heading.trim(),
+          }),
+        )
+      }
+      display={
+        <>
+          <Select
+            label={t("Sort by")}
+            allowDeselect={false}
+            value={draft.sortBy}
+            data={[
+              { value: "default", label: t("Manual") },
+              { value: "title-asc", label: t("Title") },
+              { value: "recent", label: t("Last updated") },
+            ]}
+            onChange={(value) => {
+              if (value) setDraft({ ...draft, sortBy: value as SubpagesSortBy });
+            }}
+            comboboxProps={{ withinPortal: false }}
+          />
           <TextInput
-            label={t("Heading text")}
+            label={
+              <Group component="span" justify="space-between" gap="xs">
+                {t("Heading")}
+                <Text component="span" size="sm" c="dimmed" aria-hidden>
+                  {t("Optional")}
+                </Text>
+              </Group>
+            }
+            labelProps={{ w: "100%" }}
             placeholder={defaultHeading}
-            value={name}
+            value={draft.heading}
             onChange={(event) =>
               setDraft({ ...draft, heading: event.currentTarget.value })
             }
-            data-autofocus
           />
-          <Switch
-            label={t("Show block heading")}
-            checked={!hidden}
+          <Checkbox
+            label={t("Show heading")}
+            checked={!draft.hideHeading}
             onChange={(event) =>
               setDraft({ ...draft, hideHeading: !event.currentTarget.checked })
             }
           />
-          <Group justify="flex-end" gap="xs" mt="xs">
-            <Button type="button" variant="default" onClick={onClose}>
-              {t("Cancel")}
-            </Button>
-            <Button type="submit">{t("Save")}</Button>
-          </Group>
-        </Stack>
-      </form>
-    </Modal>
+        </>
+      }
+    />
   );
 }

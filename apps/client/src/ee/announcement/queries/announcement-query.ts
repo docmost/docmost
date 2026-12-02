@@ -10,8 +10,6 @@ import { notifications } from "@mantine/notifications";
 import { useTranslation } from "react-i18next";
 import { getApiErrorMessage } from "@/lib/api-error";
 import { IPagination } from "@/lib/types";
-import { Feature } from "@/ee/features";
-import { useHasFeature } from "@/ee/hooks/use-feature";
 import { AnnouncementConflictSummary } from "@/ee/announcement/components/announcement-conflict-summary";
 import {
   archiveAnnouncement,
@@ -103,7 +101,6 @@ export function useAnnouncementsQuery(
 export function useVisibleAnnouncementsQuery(
   surface: AnnouncementSurface,
 ): UseQueryResult<IVisibleBanners, Error> {
-  const hasFeature = useHasFeature(Feature.ANNOUNCEMENTS);
   return useQuery({
     queryKey: [...ANNOUNCEMENTS_KEY, "visible", surface],
     queryFn: async () => {
@@ -112,7 +109,6 @@ export function useVisibleAnnouncementsQuery(
         : getPublicAnnouncements());
       return { items, offsetMs: Date.parse(now) - Date.now() };
     },
-    enabled: surface === "public" || hasFeature,
     staleTime: 60_000,
     // The app default (false) would keep an invalidated list until the next poll
     refetchOnMount: true,

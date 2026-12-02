@@ -1,6 +1,6 @@
 import { atom } from "jotai";
 import { atomFamily } from "jotai/utils";
-import { EditingCell, FocusedCell } from "@/ee/base/types/base.types";
+import { EditingCell, FocusedCell, TimelineZoom } from "@/ee/base/types/base.types";
 import {
   BaseImportProgress,
   BaseImportResult,
@@ -72,4 +72,14 @@ export const pendingTypeInsertAtom = atom<PendingTypeInsert>(null);
 
 export const formPreviewAtomFamily = atomFamily((_viewId: string) =>
   atom<boolean>(false),
+);
+
+export type TimelineLocalSettings = {
+  zoom?: TimelineZoom;
+  showTable?: boolean;
+  tableWidth?: number;
+};
+
+export const timelineLocalSettingsAtomFamily = atomFamily((_viewId: string) =>
+  atom<TimelineLocalSettings>({}),
 );

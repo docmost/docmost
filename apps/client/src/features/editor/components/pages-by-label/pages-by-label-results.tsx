@@ -37,11 +37,11 @@ type PageResult = {
 export function PagesByLabelResults({
   heading,
   options,
-  settings,
+  editActions,
 }: {
   heading: ReactNode;
   options: ItemsByLabelAttributes;
-  settings: ReactNode;
+  editActions: ReactNode;
 }) {
   const { t } = useTranslation();
   const viewer = useAtomValue(userAtom);
@@ -133,7 +133,7 @@ export function PagesByLabelResults({
     <PageListLayout
       heading={heading}
       actions={
-        (enabled || settings) && (
+        (enabled || editActions) && (
           <>
             {enabled && (
               <PageListRefreshButton
@@ -142,7 +142,7 @@ export function PagesByLabelResults({
                 onClick={() => void query.refetch()}
               />
             )}
-            {settings}
+            {editActions}
           </>
         )
       }

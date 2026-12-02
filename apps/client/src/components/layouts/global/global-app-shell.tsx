@@ -21,9 +21,10 @@ import Aside from "@/components/layouts/global/aside.tsx";
 import classes from "./app-shell.module.css";
 import { useTrialEndAction } from "@/ee/hooks/use-trial-end-action.tsx";
 import AnnouncementBanners from "@/ee/announcement/components/announcement-banners.tsx";
-import { useToggleSidebar } from "@/components/layouts/global/hooks/hooks/use-toggle-sidebar.ts";
 import GlobalSidebar from "@/components/layouts/global/global-sidebar.tsx";
 import { ASIDE_PANEL_ID } from "@/hooks/use-toggle-aside.tsx";
+import { LicenseBar } from "@/ee/licence/components/license-bar.tsx";
+import { useLicenseReminder } from "@/ee/licence/hooks/use-license-reminder.ts";
 import { MAIN_CONTENT_ID, SkipToMain } from "@/components/ui/skip-to-main.tsx";
 
 export default function GlobalAppShell({
@@ -35,13 +36,14 @@ export default function GlobalAppShell({
 }) {
   const { t } = useTranslation();
   useTrialEndAction(!sessionPending);
-  const [mobileOpened] = useAtom(mobileSidebarAtom);
-  const toggleMobile = useToggleSidebar(mobileSidebarAtom);
+  const [mobileOpened, setMobileOpened] = useAtom(mobileSidebarAtom);
   const [desktopOpened] = useAtom(desktopSidebarAtom);
-  const [{ isAsideOpen, tab: asideTab }] = useAtom(asideStateAtom);
+  const [{ isAsideOpen, tab: asideTab }, setAsideState] =
+    useAtom(asideStateAtom);
   const [sidebarWidth, setSidebarWidth] = useAtom(sidebarWidthAtom);
   const [isResizing, setIsResizing] = useState(false);
   const [announcementsHeight, setAnnouncementsHeight] = useState(0);
+  const licenseReminder = useLicenseReminder();
   const sidebarRef = useRef(null);
 
   const startResizing = React.useCallback((mouseDownEvent) => {
@@ -89,6 +91,21 @@ export default function GlobalAppShell({
   const isAiRoute = location.pathname.startsWith("/ai");
   const isPageRoute = location.pathname.includes("/p/");
   const showGlobalSidebar = !isSpaceRoute && !isSettingsRoute && !isAiRoute;
+  const isMobileOverlayOpened = mobileOpened || (isPageRoute && isAsideOpen);
+
+  const closeMobilePanels = () => {
+    setMobileOpened(false);
+    setAsideState((s) => ({ ...s, isAsideOpen: false }));
+  };
+
+  // On mobile only one panel fits; whichever opened last wins
+  useEffect(() => {
+    if (isAsideOpen) setMobileOpened(false);
+  }, [isAsideOpen]);
+
+  useEffect(() => {
+    if (mobileOpened) setAsideState((s) => ({ ...s, isAsideOpen: false }));
+  }, [mobileOpened]);
 
   return (
     <>
@@ -116,7 +133,24 @@ export default function GlobalAppShell({
       <AppShell.Header className={classes.header}>
         {!sessionPending && (
           <>
-            <AnnouncementBanners surface="app" onHeightChange={setAnnouncementsHeight} />
+            <AnnouncementBanners
+              surface="app"
+              onHeightChange={setAnnouncementsHeight}
+              leading={
+                licenseReminder && (
+                  <LicenseBar
+                    license={licenseReminder.license}
+                    reminder={licenseReminder.reminder}
+                    onDismiss={licenseReminder.dismiss}
+                  />
+                )
+              }
+              leadingKey={
+                licenseReminder
+                  ? `${licenseReminder.reminder.state}:${licenseReminder.reminder.step ?? ""}`
+                  : undefined
+              }
+            />
             <Box px="md" h={45}>
               <AppHeader />
             </Box>
@@ -157,9 +191,9 @@ export default function GlobalAppShell({
       </AppShell.Navbar>
       <Box
         hiddenFrom="sm"
-        className={classes.navbarOverlay}
-        mod={{ opened: mobileOpened }}
-        onClick={toggleMobile}
+        className={classes.mobileOverlay}
+        mod={{ opened: isMobileOverlayOpened }}
+        onClick={closeMobilePanels}
       />
       <AppShell.Main
         id={MAIN_CONTENT_ID}

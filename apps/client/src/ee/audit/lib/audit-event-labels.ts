@@ -18,6 +18,7 @@ export const auditEventLabels: Record<string, string> = {
   "user.created": "Created user",
   "user.deleted": "Deleted user",
   "user.login": "Logged in",
+  "user.login_failed": "Failed to log in",
   "user.logout": "Logged out",
   "user.role_changed": "Changed user role",
   "user.password_changed": "Changed password",
@@ -46,6 +47,8 @@ export const auditEventLabels: Record<string, string> = {
   "space.created": "Created space",
   "space.updated": "Updated space",
   "space.deleted": "Deleted space",
+  "space.trashed": "Trashed space",
+  "space.restored": "Restored space",
   "space.member_added": "Added space member",
   "space.member_removed": "Removed space member",
   "space.member_role_changed": "Changed space member role",
@@ -59,6 +62,7 @@ export const auditEventLabels: Record<string, string> = {
   "group.member_added": "Added group member",
   "group.member_removed": "Removed group member",
 
+  "comment.created": "Created comment",
   "comment.updated": "Updated comment",
   "comment.resolved": "Resolved comment",
   "comment.reopened": "Reopened comment",
@@ -132,6 +136,7 @@ export const eventFilterOptions: EventGroup[] = [
     group: "User",
     items: [
       { value: "user.login", label: "Logged in" },
+      { value: "user.login_failed", label: "Failed to log in" },
       { value: "user.logout", label: "Logged out" },
       { value: "user.created", label: "Created user" },
       { value: "user.deleted", label: "Deleted user" },
@@ -153,6 +158,8 @@ export const eventFilterOptions: EventGroup[] = [
       { value: "space.created", label: "Created space" },
       { value: "space.updated", label: "Updated space" },
       { value: "space.deleted", label: "Deleted space" },
+      { value: "space.trashed", label: "Trashed space" },
+      { value: "space.restored", label: "Restored space" },
       { value: "space.member_added", label: "Added space member" },
       { value: "space.member_removed", label: "Removed space member" },
       { value: "space.exported", label: "Exported space" },
@@ -173,6 +180,7 @@ export const eventFilterOptions: EventGroup[] = [
   {
     group: "Comment",
     items: [
+      { value: "comment.created", label: "Created comment" },
       { value: "comment.updated", label: "Updated comment" },
       { value: "comment.resolved", label: "Resolved comment" },
       { value: "comment.reopened", label: "Reopened comment" },

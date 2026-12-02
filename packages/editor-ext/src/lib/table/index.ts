@@ -6,6 +6,8 @@ export * from "./dnd";
 export * from "./table-view";
 export * from "./header-pin";
 export * from "./table-readonly-sort";
+export * from "./yjs-column-order";
+export { withTableLayoutRead } from "./yjs-table-layout-read";
 export { moveColumn } from "./utils/move-column";
 export type { MoveColumnParams } from "./utils/move-column";
 export { moveRow } from "./utils/move-row";

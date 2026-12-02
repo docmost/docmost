@@ -159,6 +159,33 @@ describe("useSubpages", () => {
     },
   );
 
+  it("loads the space's root pages from the sidebar API", async () => {
+    vi.mocked(getSidebarPages).mockResolvedValue({
+      items: [
+        sidebarPage("r2", "Roadmap", "a1", "2026-10-05T00:00:00.000Z", false),
+        sidebarPage("r1", "Home", "a0", "2026-10-02T00:00:00.000Z", true),
+      ],
+      meta: {
+        limit: 100,
+        hasNextPage: false,
+        hasPrevPage: false,
+        nextCursor: null,
+        prevCursor: null,
+      },
+    } as never);
+
+    const { result } = renderSubpages("/s/general", { spaceId: "space-1" }, "default");
+
+    await waitFor(() => expect(ids(result.current.subpages)).toEqual(["r1", "r2"]));
+    expect(getSidebarPages).toHaveBeenCalledTimes(1);
+    expect(getSidebarPages).toHaveBeenCalledWith({
+      spaceId: "space-1",
+      cursor: undefined,
+      limit: 100,
+    });
+    expect(result.current.refetch).toBeDefined();
+  });
+
   it("does not request children until enabled", () => {
     const { result } = renderSubpages("/s/general/p/parent-p1", { pageId: "p1" }, "default", {
       enabled: false,

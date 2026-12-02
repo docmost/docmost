@@ -70,15 +70,15 @@ function ToolbarControls({
       <div className={classes.divider} />
       <InlineMarksGroup editor={editor} state={state} />
       <div className={classes.divider} />
-      <ColorGroup editor={editor} />
+      <ColorGroup editor={editor} state={state} />
       <div className={classes.divider} />
       <ListsGroup editor={editor} state={state} />
       <div className={classes.divider} />
-      <AlignmentGroup editor={editor} />
+      <AlignmentGroup editor={editor} state={state} />
       <div className={classes.divider} />
       <MediaGroup editor={editor} />
       <div className={classes.divider} />
-      <QuickInsertsGroup editor={editor} />
+      <QuickInsertsGroup editor={editor} state={state} />
       <MoreInsertsGroup editor={editor} templateMode={templateMode} />
       <div className={classes.divider} />
       <HistoryGroup editor={editor} state={state} />

@@ -10,11 +10,16 @@ import { useTranslation } from "react-i18next";
 import { useAtom } from "jotai";
 import { workspaceAtom } from "@/features/user/atoms/current-user-atom.ts";
 import { DocumentTitle } from "@/components/ui/document-title.tsx";
+import { useWorkspaceInvitationsQuery } from "@/features/workspace/queries/workspace-query.ts";
 
 export default function WorkspaceMembers() {
   const { t } = useTranslation();
   const [segmentValue, setSegmentValue] = useState("members");
   const [workspace] = useAtom(workspaceAtom);
+  const { data: invitations } = useWorkspaceInvitationsQuery({ limit: 100 });
+  const pendingCount = invitations?.meta?.hasNextPage
+    ? `${invitations.items.length}+`
+    : invitations?.items.length;
   const [searchParams] = useSearchParams();
   const { isAdmin } = useUserRole();
   const navigate = useNavigate();
@@ -52,7 +57,13 @@ export default function WorkspaceMembers() {
               label: t("Members") + ` (${workspace?.memberCount})`,
               value: "members",
             },
-            { label: t("Pending"), value: "invites" },
+            {
+              label:
+                pendingCount === undefined
+                  ? t("Pending")
+                  : t("Pending") + ` (${pendingCount})`,
+              value: "invites",
+            },
           ]}
           withItemsBorders={false}
         />

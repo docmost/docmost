@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useState } from "react";
-import { Button } from "@mantine/core";
+import { Button, Menu, Tooltip } from "@mantine/core";
 import { useDisclosure } from "@mantine/hooks";
 import { notifications } from "@mantine/notifications";
 import {
@@ -8,17 +8,23 @@ import {
   IconCalendar,
   IconForms,
   IconTemplate,
+  IconChevronDown,
+  type TablerIcon,
 } from "@tabler/icons-react";
+import { IconChartGantt } from "@/components/icons/icon-chart-gantt";
 import { useTranslation } from "react-i18next";
 import { useAtomValue } from "jotai";
 import { ErrorBoundary } from "react-error-boundary";
 import { useConvertPageToBaseMutation } from "@/ee/base/queries/base-query";
+import type { BaseTemplate } from "@/ee/base/types/base.types";
 import {
   pageEditorAtom,
   titleEditorAtom,
   yjsSyncedAtom,
 } from "@/features/editor/atoms/editor-atoms";
 import { useHasFeature } from "@/ee/hooks/use-feature";
+import { useUpgradeLabel } from "@/ee/hooks/use-upgrade-label";
+import { UpgradeBadge } from "@/ee/components/upgrade-badge";
 import { Feature } from "@/ee/features";
 import { ITemplate, type TemplateVariableValues } from "@/ee/template/types/template.types";
 import { applyTemplate } from "@/ee/template/services/template-service.ts";
@@ -46,7 +52,9 @@ export function EmptyPageGetStarted({
   const titleEditor = useAtomValue(titleEditorAtom);
   const isSynced = useAtomValue(yjsSyncedAtom);
   const hasBases = useHasFeature(Feature.BASES);
+  const hasTimeline = useHasFeature(Feature.BASE_TIMELINE);
   const hasTemplates = useHasFeature(Feature.TEMPLATES);
+  const upgradeLabel = useUpgradeLabel();
   const convertMutation = useConvertPageToBaseMutation();
   const [
     templatePickerOpened,
@@ -106,66 +114,32 @@ export function EmptyPageGetStarted({
     return true;
   };
 
-  const chips = [
-    ...(hasBases
-      ? [
-          {
-            key: "base",
-            label: t("Base"),
-            icon: IconTable,
-            color: "blue",
-            onClick: () => convertMutation.mutate({ pageId }),
-            disabled: convertMutation.isPending,
-          },
-          {
-            key: "kanban",
-            label: t("Kanban"),
-            icon: IconLayoutKanban,
-            color: "violet",
-            onClick: () =>
-              convertMutation.mutate({ pageId, template: "kanban" }),
-            disabled: convertMutation.isPending,
-          },
-          {
-            key: "calendar",
-            label: t("Calendar"),
-            icon: IconCalendar,
-            color: "orange",
-            onClick: () =>
-              convertMutation.mutate({ pageId, template: "calendar" }),
-            disabled: convertMutation.isPending,
-          },
-          ...(isBetaBaseForms()
-            ? [
-                {
-                  key: "form",
-                  label: t("Form"),
-                  icon: IconForms,
-                  color: "green",
-                  onClick: () =>
-                    convertMutation.mutate({ pageId, template: "form" }),
-                  disabled: convertMutation.isPending,
-                },
-              ]
-            : []),
-        ]
-      : []),
-    ...(hasTemplates
-      ? [
-          {
-            key: "template",
-            label: t("Template"),
-            icon: IconTemplate,
-            color: "pink",
-            onClick: openTemplatePicker,
-            disabled: false,
-          },
-        ]
+  const baseItems: {
+    key: string;
+    label: string;
+    icon: TablerIcon;
+    color: string;
+    template?: BaseTemplate;
+    locked?: boolean;
+  }[] = [
+    { key: "table", label: t("Table"), icon: IconTable, color: "blue" },
+    { key: "kanban", label: t("Kanban"), icon: IconLayoutKanban, color: "violet", template: "kanban" },
+    { key: "calendar", label: t("Calendar"), icon: IconCalendar, color: "orange", template: "calendar" },
+    {
+      key: "timeline",
+      label: t("Timeline"),
+      icon: IconChartGantt,
+      color: "teal",
+      template: "timeline",
+      locked: !hasTimeline,
+    },
+    ...(isBetaBaseForms()
+      ? [{ key: "form", label: t("Form"), icon: IconForms, color: "green", template: "form" as const }]
       : []),
   ];
 
   const showChips =
-    editable && !!editor && isSynced && isEmpty && chips.length > 0;
+    editable && !!editor && isSynced && isEmpty && (hasBases || hasTemplates);
 
   return (
     <>
@@ -173,26 +147,63 @@ export function EmptyPageGetStarted({
         <div className={classes.wrapper} contentEditable={false}>
           <span className={classes.label}>{t("Get started with")}</span>
           <div className={classes.chipRow}>
-            {chips.map((chip) => (
+            {hasBases && (
+              <Menu position="bottom-start" width={200}>
+                <Menu.Target>
+                  <Button
+                    variant="subtle"
+                    color="gray"
+                    size="sm"
+                    radius="md"
+                    className={classes.chip}
+                    leftSection={<IconTable size={18} color="var(--mantine-color-blue-6)" />}
+                    rightSection={<IconChevronDown size={14} color="var(--mantine-color-dimmed)" />}
+                    disabled={convertMutation.isPending}
+                  >
+                    {t("Base")}
+                  </Button>
+                </Menu.Target>
+                <Menu.Dropdown>
+                  {baseItems.map((item) => (
+                    <Tooltip
+                      key={item.key}
+                      label={upgradeLabel}
+                      disabled={!item.locked}
+                      position="right"
+                    >
+                      <Menu.Item
+                        leftSection={
+                          <item.icon size={18} color={`var(--mantine-color-${item.color}-6)`} />
+                        }
+                        rightSection={item.locked && <UpgradeBadge />}
+                        aria-disabled={item.locked}
+                        closeMenuOnClick={!item.locked}
+                        style={{ opacity: item.locked ? 0.7 : undefined }}
+                        onClick={() => {
+                          if (!item.locked)
+                            convertMutation.mutate({ pageId, template: item.template });
+                        }}
+                      >
+                        {item.label}
+                      </Menu.Item>
+                    </Tooltip>
+                  ))}
+                </Menu.Dropdown>
+              </Menu>
+            )}
+            {hasTemplates && (
               <Button
-                key={chip.key}
                 variant="subtle"
                 color="gray"
                 size="sm"
                 radius="md"
                 className={classes.chip}
-                leftSection={
-                  <chip.icon
-                    size={18}
-                    color={`var(--mantine-color-${chip.color}-6)`}
-                  />
-                }
-                onClick={chip.onClick}
-                disabled={chip.disabled}
+                leftSection={<IconTemplate size={18} color="var(--mantine-color-pink-6)" />}
+                onClick={openTemplatePicker}
               >
-                {chip.label}
+                {t("Template")}
               </Button>
-            ))}
+            )}
           </div>
         </div>
       )}

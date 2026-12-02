@@ -1,17 +1,25 @@
-.bubbleMenu {
-  display: flex;
-  flex-wrap: nowrap;
-  overflow-x: auto;
-  max-width: 100vw;
-  width: fit-content;
-  box-shadow: 0 4px 12px light-dark(#cfcfcf, #0f0f0f);
-  border-radius: 6px;
+.bubbleMenu,
+.menuDropdown {
+  box-shadow: 0 4px 16px
+    light-dark(rgba(15, 23, 42, 0.08), rgba(0, 0, 0, 0.5));
+  border-radius: 8px;
   border: 1px solid
-    light-dark(var(--mantine-color-gray-3), var(--mantine-color-gray-8));
+    light-dark(var(--mantine-color-gray-2), var(--mantine-color-dark-4));
   background-color: light-dark(
     var(--mantine-color-white),
     var(--mantine-color-dark-6)
   );
+}
+
+.bubbleMenu {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  max-width: 100vw;
+  width: fit-content;
 
   > * {
     flex-shrink: 0;
@@ -22,30 +30,176 @@
   &::-webkit-scrollbar {
     display: none;
   }
+}
 
-  .active {
-    color: light-dark(var(--mantine-color-blue-8), var(--mantine-color-gray-5));
+.menuDropdown {
+  padding: 4px;
+  min-width: rem(200px);
+}
+
+.bubbleMenu .control,
+[data-fixed-toolbar] .control,
+.menuItem {
+  border: none;
+  border-radius: 5px;
+  background-color: transparent;
+  color: light-dark(#37352f, var(--mantine-color-dark-0));
+
+  @mixin hover {
+    &:where(:not(:disabled, [data-disabled])) {
+      background-color: light-dark(
+        var(--mantine-color-gray-1),
+        var(--mantine-color-dark-5)
+      );
+      color: light-dark(var(--mantine-color-gray-9), var(--mantine-color-white));
+    }
+  }
+
+  &:disabled,
+  &[data-disabled] {
+    background-color: transparent;
+    color: var(--mantine-color-disabled-color);
   }
 }
 
-.colorSwatch:focus-visible {
-  outline: none;
-  box-shadow: 0 0 0 2px var(--mantine-color-blue-6);
-  position: relative;
-  z-index: 1;
+.bubbleMenu .control,
+[data-fixed-toolbar] .control {
+  height: 28px;
+  min-width: 28px;
 }
 
-.removeColor:focus-visible {
-  outline: none;
-  box-shadow: inset 0 0 0 2px var(--mantine-color-blue-6);
+.menuItem {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  height: 30px;
+  padding: 0 8px;
+  font-size: var(--mantine-font-size-sm);
+
+  &:is(:focus, [data-menu-active], [data-selected]) {
+    background-color: light-dark(
+      var(--mantine-color-gray-1),
+      var(--mantine-color-dark-5)
+    );
+    color: light-dark(var(--mantine-color-gray-9), var(--mantine-color-white));
+  }
+
+  > [data-position] {
+    margin: 0;
+  }
+}
+
+.menuItemLabel {
+  flex: 1;
+  white-space: nowrap;
+}
+
+.bubbleMenu .control[data-highlight-color]:not([data-highlight-color=""]) {
+  @mixin dark {
+    color: var(--mantine-color-white);
+  }
+}
+
+.bubbleMenu .active,
+.bubbleMenu .active:hover {
+  color: light-dark(var(--mantine-color-blue-8), var(--mantine-color-blue-3));
+}
+
+.menuLabel {
+  padding: rem(6px) rem(8px) rem(4px);
+  font-size: var(--mantine-font-size-xs);
+  font-weight: 500;
+  color: light-dark(#76756f, #9b9b9b);
+}
+
+.menuDivider {
+  height: 1px;
+  margin: rem(2px) rem(-4px) rem(4px);
+  background-color: light-dark(
+    var(--mantine-color-gray-2),
+    var(--mantine-color-dark-4)
+  );
+}
+
+.colorGrid {
+  display: grid;
+  grid-template-columns: repeat(5, rem(28px));
+  justify-content: space-between;
+  gap: rem(6px);
+  padding: rem(2px) rem(8px) rem(8px);
+}
+
+/* Ring colours live in variables so light-dark() can't outrank :focus-visible. */
+.colorSwatch {
+  --swatch-gap: light-dark(
+    var(--mantine-color-white),
+    var(--mantine-color-dark-6)
+  );
+  --swatch-ring: light-dark(#37352f, var(--mantine-color-dark-0));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: rem(28px);
+  height: rem(28px);
+  border: 1px solid
+    light-dark(var(--mantine-color-gray-2), var(--mantine-color-dark-4));
+  border-radius: rem(6px);
+  font-size: rem(15px);
+  font-weight: 500;
+  color: #37352f;
+  cursor: pointer;
+
+  &[data-default] {
+    color: light-dark(#37352f, var(--mantine-color-dark-0));
+  }
+
+  &[aria-pressed="true"] {
+    box-shadow:
+      0 0 0 2px var(--swatch-gap),
+      0 0 0 3.5px var(--swatch-ring);
+  }
+
+  &:focus-visible {
+    outline: none;
+    box-shadow:
+      0 0 0 2px var(--swatch-gap),
+      0 0 0 4px var(--mantine-color-blue-6);
+  }
+}
+
+.highlightSwatch[data-default] {
+  background-color: light-dark(
+    var(--mantine-color-gray-1),
+    var(--mantine-color-dark-5)
+  );
 }
 
 .buttonRoot {
-  height: 34px;
   padding-left: rem(8);
   padding-right: rem(4);
-  border: none;
-  border-radius: 6px;
+}
+
+.textColorIcon {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  line-height: 1;
+}
+
+.textColorBar {
+  width: rem(14px);
+  height: rem(3px);
+  border-radius: rem(1px);
+  background-color: var(--text-color, currentColor);
+}
+
+.importedTextColor {
+  @mixin dark {
+    background-color: oklch(
+      from var(--text-color) max(l, 0.72) min(c, 0.16) h
+    );
+  }
 }
 
 .buttonSeparator {

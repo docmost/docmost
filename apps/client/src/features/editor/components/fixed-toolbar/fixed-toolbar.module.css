@@ -67,6 +67,12 @@
   );
 }
 
+/* Dimmed icon only, without Mantine's filled disabled box. */
+.inner button:disabled {
+  background-color: transparent;
+  border-color: transparent;
+}
+
 .active,
 .active:hover {
   color: var(--mantine-color-blue-6);

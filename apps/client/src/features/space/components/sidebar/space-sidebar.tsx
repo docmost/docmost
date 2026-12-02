@@ -82,7 +82,9 @@ export function SpaceSidebar() {
     return <></>;
   }
 
-  function handleCreatePage() {
+  function handleCreatePage(event: React.MouseEvent<HTMLElement>) {
+    // Let the new page's title take focus, not this control.
+    event.currentTarget.blur();
     handleCreate(null);
   }
 
@@ -166,8 +168,8 @@ export function SpaceSidebar() {
             ) && (
               <UnstyledButton
                 className={classes.menu}
-                onClick={() => {
-                  handleCreatePage();
+                onClick={(event) => {
+                  handleCreatePage(event);
                   if (mobileSidebarOpened) {
                     toggleMobileSidebar();
                   }
