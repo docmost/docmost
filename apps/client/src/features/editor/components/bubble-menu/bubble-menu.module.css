@@ -48,6 +48,28 @@
   border-radius: 6px;
 }
 
+.textColorIcon {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  line-height: 1;
+}
+
+.textColorBar {
+  width: rem(14px);
+  height: rem(3px);
+  border-radius: rem(1px);
+  background-color: var(--text-color, currentColor);
+}
+
+.importedTextColor {
+  @mixin dark {
+    background-color: oklch(
+      from var(--text-color) max(l, 0.72) min(c, 0.16) h
+    );
+  }
+}
+
 .buttonSeparator {
   border-right: 1px solid
     light-dark(var(--mantine-color-gray-3), var(--mantine-color-dark-4)) !important;
