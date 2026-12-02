@@ -1377,7 +1377,7 @@
   "Delete record": "删除记录",
   "Delete record?": "删除记录？",
   "This action cannot be undone.": "此操作无法撤销。",
-  "to navigate": "用于导航",
+  "to switch records": "to switch records",
   "to close": "用于关闭",
   "Expand row {{number}}": "展开第 {{number}} 行",
   "Saving…": "正在保存…",
