@@ -1377,7 +1377,7 @@
   "Delete record": "레코드 삭제",
   "Delete record?": "레코드를 삭제할까요?",
   "This action cannot be undone.": "이 작업은 되돌릴 수 없습니다.",
-  "to navigate": "탐색하려면",
+  "to switch records": "to switch records",
   "to close": "닫으려면",
   "Expand row {{number}}": "행 {{number}} 펼치기",
   "Saving…": "저장 중…",
