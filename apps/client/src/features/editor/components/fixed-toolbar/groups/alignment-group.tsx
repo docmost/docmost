@@ -26,6 +26,7 @@ export const AlignmentGroup: FC<Props> = ({ editor, state }) => {
       isOpen={isOpen}
       setIsOpen={setIsOpen}
       disabled={state?.canAlign === false}
+      tooltipWithinPortal
     />
   );
 };

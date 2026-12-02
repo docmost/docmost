@@ -26,6 +26,7 @@ export const ColorGroup: FC<Props> = ({ editor, state }) => {
       isOpen={isOpen}
       setIsOpen={setIsOpen}
       disabled={state?.canColor === false}
+      tooltipWithinPortal
     />
   );
 };

@@ -19,6 +19,7 @@ interface TextAlignmentProps {
   isOpen: boolean;
   setIsOpen: Dispatch<SetStateAction<boolean>>;
   disabled?: boolean;
+  tooltipWithinPortal?: boolean;
 }
 
 export interface BubbleMenuItem {
@@ -33,6 +34,7 @@ export const TextAlignmentSelector: FC<TextAlignmentProps> = ({
   isOpen,
   setIsOpen,
   disabled,
+  tooltipWithinPortal = false,
 }) => {
   const { t } = useTranslation();
 
@@ -86,7 +88,7 @@ export const TextAlignmentSelector: FC<TextAlignmentProps> = ({
       label={t("Text align")}
       withArrow
       disabled={isOpen}
-      withinPortal={false}
+      withinPortal={tooltipWithinPortal}
     >
       <Button
         variant="default"

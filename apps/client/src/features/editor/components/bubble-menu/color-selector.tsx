@@ -26,6 +26,7 @@ interface ColorSelectorProps {
   isOpen: boolean;
   setIsOpen: Dispatch<SetStateAction<boolean>>;
   disabled?: boolean;
+  tooltipWithinPortal?: boolean;
 }
 
 const TEXT_COLORS: BubbleColorMenuItem[] = [
@@ -174,6 +175,7 @@ export const ColorSelector: FC<ColorSelectorProps> = ({
   isOpen,
   setIsOpen,
   disabled,
+  tooltipWithinPortal = false,
 }) => {
   const { t } = useTranslation();
   const [openedFromKeyboard, setOpenedFromKeyboard] = useState(false);
@@ -227,7 +229,11 @@ export const ColorSelector: FC<ColorSelectorProps> = ({
   );
 
   const trigger = (
-    <Tooltip label={t("Text color")} withArrow withinPortal={false}>
+    <Tooltip
+      label={t("Text color")}
+      withArrow
+      withinPortal={tooltipWithinPortal}
+    >
       <Button
         variant="default"
         rightSection={<IconChevronDown size={16} />}
