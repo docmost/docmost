@@ -117,7 +117,7 @@ export default function PageHeaderMenu({ readOnly }: PageHeaderMenuProps) {
       <ConnectionWarning />
 
       {!readOnly && !page?.isBase && (
-        <PageEditModeToggle size="xs" pageId={page?.id} />
+        <PageEditModeToggle pageId={page?.id} />
       )}
 
       <PageShareModal readOnly={readOnly} />

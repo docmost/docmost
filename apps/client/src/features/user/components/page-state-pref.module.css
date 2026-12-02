@@ -1,0 +1,16 @@
+.modeButton {
+  height: 28px;
+  padding-inline: 10px;
+  border-radius: var(--mantine-radius-md);
+  border-color: light-dark(
+    var(--mantine-color-gray-3),
+    var(--mantine-color-dark-4)
+  );
+
+  @mixin hover {
+    border-color: light-dark(
+      var(--mantine-color-gray-4),
+      var(--mantine-color-dark-3)
+    );
+  }
+}
