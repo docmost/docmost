@@ -20,6 +20,7 @@ import type { Editor } from "@tiptap/react";
 import { useEditorState } from "@tiptap/react";
 import { useTranslation } from "react-i18next";
 import { isEditorReady } from "@docmost/editor-ext";
+import clsx from "clsx";
 import classes from "./bubble-menu.module.css";
 
 interface NodeSelectorProps {
@@ -165,10 +166,8 @@ export const NodeSelector: FC<NodeSelectorProps> = ({
           disabled={isOpen}
         >
           <Button
-            className={classes.buttonRoot}
+            className={clsx(classes.control, classes.buttonRoot)}
             variant="default"
-            style={{ border: "none", height: "34px" }}
-            radius="0"
             rightSection={<IconChevronDown size={16} />}
             onClick={() => setIsOpen(!isOpen)}
             aria-label={t("Turn into")}

@@ -1,13 +1,17 @@
 .bubbleMenu {
   display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
   flex-wrap: nowrap;
   overflow-x: auto;
   max-width: 100vw;
   width: fit-content;
-  box-shadow: 0 4px 12px light-dark(#cfcfcf, #0f0f0f);
-  border-radius: 6px;
+  box-shadow: 0 4px 16px
+    light-dark(rgba(15, 23, 42, 0.08), rgba(0, 0, 0, 0.5));
+  border-radius: 8px;
   border: 1px solid
-    light-dark(var(--mantine-color-gray-3), var(--mantine-color-gray-8));
+    light-dark(var(--mantine-color-gray-2), var(--mantine-color-dark-4));
   background-color: light-dark(
     var(--mantine-color-white),
     var(--mantine-color-dark-6)
@@ -23,8 +27,37 @@
     display: none;
   }
 
-  .active {
-    color: light-dark(var(--mantine-color-blue-8), var(--mantine-color-gray-5));
+  .control {
+    height: 28px;
+    min-width: 28px;
+    border: none;
+    border-radius: 5px;
+    background-color: transparent;
+    color: light-dark(var(--mantine-color-gray-7), var(--mantine-color-dark-0));
+
+    @mixin hover {
+      &:where(:not(:disabled, [data-disabled])) {
+        background-color: light-dark(
+          var(--mantine-color-gray-1),
+          var(--mantine-color-dark-5)
+        );
+        color: light-dark(
+          var(--mantine-color-gray-9),
+          var(--mantine-color-white)
+        );
+      }
+    }
+
+    &:disabled,
+    &[data-disabled] {
+      background-color: transparent;
+      color: var(--mantine-color-disabled-color);
+    }
+  }
+
+  .active,
+  .active:hover {
+    color: light-dark(var(--mantine-color-blue-8), var(--mantine-color-blue-4));
   }
 }
 
@@ -41,11 +74,8 @@
 }
 
 .buttonRoot {
-  height: 34px;
   padding-left: rem(8);
   padding-right: rem(4);
-  border: none;
-  border-radius: 6px;
 }
 
 .textColorIcon {

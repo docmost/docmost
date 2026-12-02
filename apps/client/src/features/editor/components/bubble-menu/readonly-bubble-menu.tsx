@@ -143,10 +143,9 @@ export const ReadonlyBubbleMenu: FC<ReadonlyBubbleMenuProps> = ({ editor }) => {
         <Tooltip label={t("Comment")} withArrow withinPortal={false}>
           <ActionIcon
             variant="default"
-            size="lg"
-            radius="6px"
+            size="md"
             aria-label={t("Comment")}
-            style={{ border: "none" }}
+            className={classes.control}
             onMouseDown={(e) => {
               e.preventDefault();
               e.stopPropagation();

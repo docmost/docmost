@@ -4,6 +4,7 @@ import { ActionIcon, Tooltip } from "@mantine/core";
 import { useSetAtom } from "jotai";
 import { useTranslation } from "react-i18next";
 import { showLinkMenuAtom } from "@/features/editor/atoms/editor-atoms";
+import classes from "./bubble-menu.module.css";
 
 export const LinkSelector: FC = () => {
   const { t } = useTranslation();
@@ -13,9 +14,8 @@ export const LinkSelector: FC = () => {
     <Tooltip label={t("Add link")} withArrow withinPortal={false}>
       <ActionIcon
         variant="default"
-        size="lg"
-        radius="0"
-        style={{ border: "none" }}
+        size="md"
+        className={classes.control}
         onClick={() => setShowLinkMenu(true)}
       >
         <IconLink size={16} />
