@@ -1,7 +1,8 @@
-import React, { Dispatch, FC, SetStateAction } from "react";
+import React, { Dispatch, FC, SetStateAction, useState } from "react";
 import { IconCheck, IconChevronDown } from "@tabler/icons-react";
 import {
   Button,
+  FocusTrap,
   Popover,
   rem,
   Text,
@@ -177,6 +178,7 @@ export const ColorSelector: FC<ColorSelectorProps> = ({
   disabled,
 }) => {
   const { t } = useTranslation();
+  const [openedFromKeyboard, setOpenedFromKeyboard] = useState(false);
 
   const editorState = useEditorState({
     editor,
@@ -233,7 +235,11 @@ export const ColorSelector: FC<ColorSelectorProps> = ({
         radius="0"
         rightSection={<IconChevronDown size={16} />}
         onMouseDown={(e) => e.preventDefault()}
-        onClick={() => editor && setIsOpen(!isOpen)}
+        onClick={(e) => {
+          // A keyboard press clicks with detail 0.
+          setOpenedFromKeyboard(e.detail === 0);
+          if (editor) setIsOpen(!isOpen);
+        }}
         disabled={disabled}
         data-highlight-color={activeHighlightItem?.color || ""}
         className={clsx(["color-selector-trigger", classes.buttonRoot])}
@@ -275,6 +281,8 @@ export const ColorSelector: FC<ColorSelectorProps> = ({
       <Popover.Target>{trigger}</Popover.Target>
 
       <Popover.Dropdown onMouseDown={(e) => e.preventDefault()}>
+        {/* After a mouse click, keep focus off the swatches. */}
+        {!openedFromKeyboard && <FocusTrap.InitialFocus />}
         <Stack gap="md" p="2px">
           <Box>
             <Text size="sm" fw={600} mb="xs">
@@ -300,7 +308,9 @@ export const ColorSelector: FC<ColorSelectorProps> = ({
                     <Box
                       role="button"
                       tabIndex={0}
-                      data-autofocus={index === 0 ? true : undefined}
+                      data-autofocus={
+                        openedFromKeyboard && index === 0 ? true : undefined
+                      }
                       data-color-grid="text"
                       data-color-index={index}
                       className={classes.colorSwatch}

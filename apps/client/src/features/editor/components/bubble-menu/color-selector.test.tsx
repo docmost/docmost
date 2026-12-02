@@ -1,9 +1,16 @@
+import { useState } from "react";
 import { MantineProvider } from "@mantine/core";
 import { Editor } from "@tiptap/core";
 import { StarterKit } from "@tiptap/starter-kit";
 import { TextStyle } from "@tiptap/extension-text-style";
 import { Color } from "@docmost/editor-ext";
-import { cleanup, render, screen } from "@testing-library/react";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { ColorSelector } from "./color-selector";
 
@@ -57,5 +64,44 @@ it.each([
       .getByRole("button", { name: "Text color" })
       .querySelector("[data-text-color]");
     expect(bar?.getAttribute("data-text-color") ?? null).toBe(expected);
+  },
+);
+
+function OpenableColorSelector({ editor }: { editor: Editor }) {
+  const [isOpen, setIsOpen] = useState(false);
+  return (
+    <ColorSelector editor={editor} isOpen={isOpen} setIsOpen={setIsOpen} />
+  );
+}
+
+// A keyboard press clicks with detail 0, a mouse click with detail 1.
+it.each([
+  ["a mouse click", 1, null],
+  ["the keyboard", 0, "0"],
+])(
+  "focuses the first swatch only when opened from %s",
+  async (_how, detail, focusedSwatch) => {
+    const editor = new Editor({
+      extensions: [StarterKit, TextStyle, Color],
+      content: "<p>Text</p>",
+    });
+    editors.push(editor);
+    render(
+      <MantineProvider env="test">
+        <OpenableColorSelector editor={editor} />
+      </MantineProvider>,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Text color" }), {
+      detail,
+    });
+
+    const popover = await screen.findByRole("dialog");
+    await waitFor(() =>
+      expect(popover.contains(document.activeElement)).toBe(true),
+    );
+    expect(
+      (document.activeElement as HTMLElement).dataset.colorIndex ?? null,
+    ).toBe(focusedSwatch);
   },
 );
