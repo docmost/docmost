@@ -279,7 +279,7 @@ export default function AuditLogsTable({
                           <Text fz="sm" c="dimmed" fs="italic">
                             {entry.actorType === "system"
                               ? t("System")
-                              : t("System")}
+                              : t("Unknown")}
                           </Text>
                         )}
                       </Group>

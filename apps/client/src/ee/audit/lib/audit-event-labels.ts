@@ -18,6 +18,7 @@ export const auditEventLabels: Record<string, string> = {
   "user.created": "Created user",
   "user.deleted": "Deleted user",
   "user.login": "Logged in",
+  "user.login_failed": "Failed to log in",
   "user.logout": "Logged out",
   "user.role_changed": "Changed user role",
   "user.password_changed": "Changed password",
@@ -134,6 +135,7 @@ export const eventFilterOptions: EventGroup[] = [
     group: "User",
     items: [
       { value: "user.login", label: "Logged in" },
+      { value: "user.login_failed", label: "Failed to log in" },
       { value: "user.logout", label: "Logged out" },
       { value: "user.created", label: "Created user" },
       { value: "user.deleted", label: "Deleted user" },
