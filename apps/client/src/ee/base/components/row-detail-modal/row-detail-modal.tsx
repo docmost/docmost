@@ -368,7 +368,7 @@ export function RowDetailModal({
                 <>
                   <kbd className={classes.kbd}>↑</kbd>
                   <kbd className={classes.kbd}>↓</kbd>
-                  <span>{t("to navigate")}</span>
+                  <span>{t("to switch records")}</span>
                   <span className={classes.kbdSeparator} />
                 </>
               )}
