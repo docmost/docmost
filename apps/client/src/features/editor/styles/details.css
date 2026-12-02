@@ -1,59 +1,75 @@
 .ProseMirror {
   [data-type="details"] {
     display: flex;
-    padding: 0.5em;
+    gap: 0.25em;
+    padding: 1px 0;
     border-radius: 4px;
-    border: 1px solid transparent;
-    transition: border 0.3s;
     width: 100%;
 
-    &:hover {
-      border: 1px solid
-        light-dark(var(--mantine-color-gray-3), var(--mantine-color-gray-7));
-
-      [data-type="detailsSummary"] {}
-    }
-
     [data-type="detailsButton"] {
+      flex: none;
       display: flex;
-      cursor: pointer;
-      border: none;
+      align-items: center;
+      justify-content: center;
+      /* buttons default to a 13.3px font; inherit it so the em sizes follow the text */
+      font: inherit;
+      width: 1.5em;
+      height: 1.5em;
+      margin-top: calc((1lh - 1.5em) / 2);
       padding: 0;
+      border: none;
+      border-radius: 6px;
       background: transparent;
+      color: light-dark(var(--mantine-color-gray-6), var(--mantine-color-dark-2));
+      cursor: pointer;
+      transition:
+        background-color 0.12s,
+        color 0.12s;
 
-      .ProseMirror-icon {
-        width: 2em;
-        height: 2em;
-        transform: rotateZ(0deg);
-        transition: transform 0.3s;
+      &:hover {
+        color: light-dark(
+          var(--mantine-color-gray-8),
+          var(--mantine-color-gray-0)
+        );
+        background-color: light-dark(
+          var(--mantine-color-gray-1),
+          var(--mantine-color-dark-5)
+        );
       }
 
       > div {
         display: flex;
-        align-items: center;
-        justify-content: center;
-        border-radius: 4px;
+      }
 
-        &:hover,
-        &.active {
-          color: light-dark(
-            var(--mantine-color-gray-8),
-            var(--mantine-color-gray-0)
-          );
-          background: light-dark(
-            var(--mantine-color-gray-1),
-            var(--mantine-color-gray-8)
-          );
-        }
+      .ProseMirror-icon {
+        width: 1.25em;
+        height: 1.25em;
+        transition: transform 0.15s ease;
       }
     }
 
     [data-type="detailsContainer"] {
       flex: 1;
-      padding: 4px;
+      min-width: 0;
       word-break: break-word;
       overflow-wrap: break-word;
     }
+  }
+
+  [data-type="details"] + [data-type="details"] {
+    margin-top: 0.125em;
+  }
+
+  [data-type="details"]:has(> [data-type="detailsContainer"] > [data-type="detailsSummary"]:hover) > [data-type="detailsButton"] {
+    color: light-dark(var(--mantine-color-gray-8), var(--mantine-color-gray-0));
+  }
+
+  [data-type="detailsContent"] > :first-child {
+    margin-top: 0.125em;
+  }
+
+  [data-type="detailsContent"] > :last-child {
+    margin-bottom: 0.375em;
   }
 
   [data-type="details"] > [data-type="detailsContainer"] > [data-type="detailsContent"]{
@@ -64,14 +80,10 @@
     display: block;
   }
 
-  [data-type="details"][open] > [data-type="detailsButton"] {
-    align-items: start;
-  }
-
   [data-type="details"][open] > [data-type="detailsButton"] .ProseMirror-icon{
     transform: rotateZ(90deg);
   }
-  
+
   [data-type="details"]:has(.search-result) > [data-type="detailsContainer"] > [data-type="detailsContent"]{
     display: block;
   }
