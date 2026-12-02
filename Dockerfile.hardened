@@ -4,6 +4,8 @@ RUN npm install -g --allow-scripts=pnpm pnpm@12.21.0
 
 FROM base AS builder
 
+ENV BETA_CONFLUENCE_IMPORTER=true
+
 WORKDIR /app
 
 COPY . .
@@ -50,6 +52,7 @@ WORKDIR /app/apps/server
 
 ENV NODE_ENV=production
 ENV NODE_OPTIONS=--no-webstorage
+ENV BETA_CONFLUENCE_IMPORTER=true
 
 USER 1000
 
