@@ -48,7 +48,7 @@ export default function SubpageItem({
     subpages: children,
     isLoading,
     refetch,
-  } = useSubpages(page.id, sortBy, opened && page.hasChildren);
+  } = useSubpages({ pageId: page.id }, sortBy, opened && page.hasChildren);
   useEffect(() => {
     if (!refetch) return;
     expandedBranches.add(refetch);

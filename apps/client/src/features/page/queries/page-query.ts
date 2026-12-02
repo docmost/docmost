@@ -293,9 +293,13 @@ export function useGetSidebarPagesQuery(
   });
 }
 
-export function useGetRootSidebarPagesQuery(data: SidebarPagesParams) {
+export function useGetRootSidebarPagesQuery(
+  data: SidebarPagesParams,
+  enabled = true,
+) {
   return useInfiniteQuery({
     queryKey: ["root-sidebar-pages", data.spaceId],
+    enabled,
     queryFn: async ({ pageParam }) => {
       return getSidebarPages({ spaceId: data.spaceId, cursor: pageParam, limit: 100 });
     },
