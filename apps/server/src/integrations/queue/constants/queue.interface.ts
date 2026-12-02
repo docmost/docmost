@@ -153,6 +153,13 @@ export interface IBaseCellGcJob {
   workspaceId: string;
 }
 
+export interface IBaseDefaultBackfillJob {
+  pageId: string;
+  propertyId: string;
+  workspaceId: string;
+  actorId?: string;
+}
+
 export interface IBaseFormulaRecomputeJob {
   pageId: string;
   workspaceId: string;
@@ -161,6 +168,7 @@ export interface IBaseFormulaRecomputeJob {
     | 'formula_created'
     | 'formula_edited'
     | 'dep_type_changed'
+    | 'dep_backfilled'
     | 'dep_deleted'
     | 'refresh'
     | 'bulk_import'

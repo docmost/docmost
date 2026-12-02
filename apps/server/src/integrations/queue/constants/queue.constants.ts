@@ -107,6 +107,7 @@ export enum QueueJob {
 
   BASE_TYPE_CONVERSION = 'base-type-conversion',
   BASE_CELL_GC = 'base-cell-gc',
+  BASE_DEFAULT_BACKFILL = 'base-default-backfill',
   BASE_FORMULA_RECOMPUTE = 'base-formula-recompute',
   BASE_FORMULA_REFRESH = 'base-formula-refresh',
   BASE_CSV_IMPORT = 'base-csv-import',
