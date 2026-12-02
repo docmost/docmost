@@ -59,6 +59,7 @@ export function PageShareModal({ readOnly }: PageShareModalProps) {
       <Button
         style={{ border: "none" }}
         size="compact-sm"
+        c="var(--mantine-color-dark-light-color)"
         leftSection={
           isRestricted ? (
             <Indicator color="red" offset={5} withBorder>
