@@ -1,15 +1,13 @@
 import React, { Dispatch, FC, SetStateAction, useState } from "react";
-import { IconCheck, IconChevronDown } from "@tabler/icons-react";
+import { IconChevronDown, IconEraser } from "@tabler/icons-react";
 import {
+  Box,
   Button,
   FocusTrap,
   Popover,
   rem,
-  Text,
   Tooltip,
-  SimpleGrid,
-  Box,
-  Stack,
+  UnstyledButton,
 } from "@mantine/core";
 import type { Editor } from "@tiptap/react";
 import { useEditorState } from "@tiptap/react";
@@ -274,182 +272,135 @@ export const ColorSelector: FC<ColorSelectorProps> = ({
   if (!editor || !editorState) return trigger;
 
   return (
-    <Popover
-      width={220}
-      opened={isOpen}
-      onChange={setIsOpen}
-      trapFocus
-      withArrow
-    >
+    <Popover opened={isOpen} onChange={setIsOpen} trapFocus>
       <Popover.Target>{trigger}</Popover.Target>
 
-      <Popover.Dropdown onMouseDown={(e) => e.preventDefault()}>
+      <Popover.Dropdown
+        className={classes.menuDropdown}
+        onMouseDown={(e) => e.preventDefault()}
+      >
         {/* After a mouse click, keep focus off the swatches. */}
         {!openedFromKeyboard && <FocusTrap.InitialFocus />}
-        <Stack gap="md" p="2px">
-          <Box>
-            <Text size="sm" fw={600} mb="xs">
-              {t("Text color")}
-            </Text>
-            <SimpleGrid cols={5} spacing="xs">
-              {TEXT_COLORS.map(({ name, color }, index) => {
-                const applyTextColor = () => {
-                  if (!isEditorReady(editor)) return;
-                  if (name === "Default") {
-                    editor.commands.unsetColor();
-                  } else {
-                    editor
-                      .chain()
-                      .focus()
-                      .setColor(color || "")
-                      .run();
-                  }
-                  setIsOpen(false);
-                };
-                return (
-                  <Tooltip key={index} label={t(name)} withArrow>
-                    <Box
-                      role="button"
-                      tabIndex={0}
-                      data-autofocus={
-                        openedFromKeyboard && index === 0 ? true : undefined
-                      }
-                      data-color-grid="text"
-                      data-color-index={index}
-                      className={classes.colorSwatch}
-                      aria-label={t(name)}
-                      aria-pressed={!!editorState[`text_${color}`]}
-                      onClick={applyTextColor}
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter" || e.key === " ") {
-                          e.preventDefault();
-                          applyTextColor();
-                          return;
-                        }
-                        handleColorKeyNav(e, index, "text");
-                      }}
-                      style={{
-                        width: rem(28),
-                        height: rem(28),
-                        borderRadius: rem(6),
-                        border: editorState[`text_${color}`]
-                          ? "2px solid var(--mantine-color-gray-8)"
-                          : "1px solid var(--mantine-color-gray-4)",
-                        cursor: "pointer",
-                        position: "relative",
-                        display: "flex",
-                        alignItems: "center",
-                        justifyContent: "center",
-                        fontSize: rem(16),
-                        fontWeight: 600,
-                        color: color || "var(--mantine-color-gray-8)",
-                      }}
-                    >
-                      A
-                    </Box>
-                  </Tooltip>
-                );
-              })}
-            </SimpleGrid>
-          </Box>
-
-          <Box>
-            <Text size="sm" fw={600} mb="xs">
-              {t("Highlight color")}
-            </Text>
-            <SimpleGrid cols={5} spacing="xs">
-              {HIGHLIGHT_COLORS.map(({ name, color }, index) => {
-                const applyHighlight = () => {
-                  if (!isEditorReady(editor)) return;
-                  if (name === "Default") {
-                    editor.commands.unsetHighlight();
-                  } else {
-                    editor
-                      .chain()
-                      .focus()
-                      .toggleMark("highlight", {
-                        color: color || "",
-                        colorName: name.toLowerCase() || "",
-                      })
-                      .run();
-                  }
-                  setIsOpen(false);
-                };
-                return (
-                  <Tooltip key={index} label={t(name)} withArrow>
-                    <Box
-                      role="button"
-                      tabIndex={0}
-                      data-color-grid="highlight"
-                      data-color-index={index}
-                      className={classes.colorSwatch}
-                      aria-label={t(name)}
-                      aria-pressed={!!editorState[`highlight_${color}`]}
-                      onClick={applyHighlight}
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter" || e.key === " ") {
-                          e.preventDefault();
-                          applyHighlight();
-                          return;
-                        }
-                        handleColorKeyNav(e, index, "highlight");
-                      }}
-                      style={{
-                        width: rem(28),
-                        height: rem(28),
-                        borderRadius: rem(4),
-                        backgroundColor: color || "var(--mantine-color-gray-2)",
-                        border: "1px solid var(--mantine-color-gray-4)",
-                        cursor: "pointer",
-                        position: "relative",
-                        display: "flex",
-                        alignItems: "center",
-                        justifyContent: "center",
-                        fontSize: rem(16),
-                        fontWeight: 600,
-                        color: "var(--mantine-color-gray-8)",
-                      }}
-                    >
-                      {editorState[`highlight_${color}`] ? (
-                        <IconCheck
-                          size={16}
-                          color="var(--mantine-color-green-7)"
-                        />
-                      ) : (
-                        "A"
-                      )}
-                    </Box>
-                  </Tooltip>
-                );
-              })}
-            </SimpleGrid>
-          </Box>
-
-          <Button
-            variant="default"
-            fullWidth
-            data-color-grid="remove"
-            className={classes.removeColor}
-            onClick={() => {
-              if (isEditorReady(editor)) {
+        <div className={classes.menuLabel}>{t("Text color")}</div>
+        <div className={classes.colorGrid}>
+          {TEXT_COLORS.map(({ name, color }, index) => {
+            const applyTextColor = () => {
+              if (!isEditorReady(editor)) return;
+              if (name === "Default") {
                 editor.commands.unsetColor();
-                editor.commands.unsetHighlight();
+              } else {
+                editor
+                  .chain()
+                  .focus()
+                  .setColor(color || "")
+                  .run();
               }
               setIsOpen(false);
-            }}
-            onKeyDown={(e) => {
-              if (e.key === "ArrowUp") {
-                e.preventDefault();
-                const lastRowStart =
-                  Math.floor((HIGHLIGHT_COLORS.length - 1) / COLOR_GRID_COLS) *
-                  COLOR_GRID_COLS;
-                focusSwatch("highlight", lastRowStart);
+            };
+            return (
+              <Tooltip key={index} label={t(name)} withArrow>
+                <Box
+                  role="button"
+                  tabIndex={0}
+                  data-autofocus={
+                    openedFromKeyboard && index === 0 ? true : undefined
+                  }
+                  data-color-grid="text"
+                  data-color-index={index}
+                  data-default={!color || undefined}
+                  className={classes.colorSwatch}
+                  aria-label={t(name)}
+                  aria-pressed={!!editorState[`text_${color}`]}
+                  onClick={applyTextColor}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      applyTextColor();
+                      return;
+                    }
+                    handleColorKeyNav(e, index, "text");
+                  }}
+                  style={color ? { color } : undefined}
+                >
+                  A
+                </Box>
+              </Tooltip>
+            );
+          })}
+        </div>
+
+        <div className={classes.menuLabel}>{t("Highlight color")}</div>
+        <div className={classes.colorGrid}>
+          {HIGHLIGHT_COLORS.map(({ name, color }, index) => {
+            const applyHighlight = () => {
+              if (!isEditorReady(editor)) return;
+              if (name === "Default") {
+                editor.commands.unsetHighlight();
+              } else {
+                editor
+                  .chain()
+                  .focus()
+                  .toggleMark("highlight", {
+                    color: color || "",
+                    colorName: name.toLowerCase() || "",
+                  })
+                  .run();
               }
-            }}
-          >
-            {t("Remove color")}
-          </Button>
-        </Stack>
+              setIsOpen(false);
+            };
+            return (
+              <Tooltip key={index} label={t(name)} withArrow>
+                <Box
+                  role="button"
+                  tabIndex={0}
+                  data-color-grid="highlight"
+                  data-color-index={index}
+                  data-default={!color || undefined}
+                  className={clsx(classes.colorSwatch, classes.highlightSwatch)}
+                  aria-label={t(name)}
+                  aria-pressed={!!editorState[`highlight_${color}`]}
+                  onClick={applyHighlight}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      applyHighlight();
+                      return;
+                    }
+                    handleColorKeyNav(e, index, "highlight");
+                  }}
+                  style={color ? { backgroundColor: color } : undefined}
+                >
+                  A
+                </Box>
+              </Tooltip>
+            );
+          })}
+        </div>
+
+        <div className={classes.menuDivider} />
+        <UnstyledButton
+          data-color-grid="remove"
+          className={classes.menuItem}
+          onClick={() => {
+            if (isEditorReady(editor)) {
+              editor.commands.unsetColor();
+              editor.commands.unsetHighlight();
+            }
+            setIsOpen(false);
+          }}
+          onKeyDown={(e) => {
+            if (e.key === "ArrowUp") {
+              e.preventDefault();
+              const lastRowStart =
+                Math.floor((HIGHLIGHT_COLORS.length - 1) / COLOR_GRID_COLS) *
+                COLOR_GRID_COLS;
+              focusSwatch("highlight", lastRowStart);
+            }
+          }}
+        >
+          <IconEraser size={16} />
+          <span className={classes.menuItemLabel}>{t("Remove color")}</span>
+        </UnstyledButton>
       </Popover.Dropdown>
     </Popover>
   );
