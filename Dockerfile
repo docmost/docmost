@@ -4,6 +4,8 @@ RUN npm install -g pnpm@12.21.0 && npm cache clean --force
 
 FROM base AS builder
 
+ENV BETA_CONFLUENCE_IMPORTER=true
+
 WORKDIR /app
 
 COPY . .
@@ -63,6 +65,7 @@ WORKDIR /app/apps/server
 
 ENV NODE_ENV=production
 ENV NODE_OPTIONS=--no-webstorage
+ENV BETA_CONFLUENCE_IMPORTER=true
 
 USER node
 
