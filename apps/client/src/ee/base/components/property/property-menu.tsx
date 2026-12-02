@@ -31,6 +31,7 @@ import {
   useUpdatePropertyMutation,
   useDeletePropertyMutation,
 } from "@/ee/base/queries/base-property-query";
+import { cellValuesEqual } from "@/ee/base/components/cells/cell-value-equal";
 import { PropertyTypePicker } from "./property-type-picker";
 import { PropertyOptions } from "./property-options";
 import {
@@ -70,7 +71,8 @@ type MenuPanel =
   | "changeType"
   | "confirmTypeChange"
   | "confirmDelete"
-  | "confirmDiscard";
+  | "confirmDiscard"
+  | "confirmDefault";
 
 const CHOICE_TYPES = new Set<BasePropertyType>([
   "select",
@@ -97,6 +99,21 @@ function typeOptionsForConversion(
   return carried;
 }
 
+// The server fills rows without a value with a new default; checkboxes are left alone.
+function setsNewDefault(
+  property: IBaseProperty,
+  typeOptions: Record<string, unknown>,
+): boolean {
+  if (property.type === "checkbox") return false;
+  const next = typeOptions.defaultValue;
+  if (next == null || next === "" || (Array.isArray(next) && next.length === 0)) {
+    return false;
+  }
+  const current = (property.typeOptions as { defaultValue?: unknown } | undefined)
+    ?.defaultValue;
+  return !cellValuesEqual(next, current);
+}
+
 export function PropertyMenuContent({
   property,
   opened,
@@ -117,6 +134,8 @@ export function PropertyMenuContent({
   const [targetDateFormat, setTargetDateFormat] = useState<DateFormat | null>(null);
   const pendingActionRef = useRef<"back" | "close" | null>(null);
   const sourcePanelRef = useRef<"rename" | "options" | null>(null);
+  const pendingDefaultRef = useRef<Record<string, unknown> | null>(null);
+  const confirmDefaultCancelRef = useRef<HTMLButtonElement>(null);
   const [closeRequest] = useAtom(propertyMenuCloseRequestAtomFamily(pageId)) as unknown as [number];
   const closeRequestRef = useRef(closeRequest);
 
@@ -132,12 +151,16 @@ export function PropertyMenuContent({
       setOptionsDirty(false);
       setPendingTargetType(null);
       setTargetDateFormat(null);
+      pendingDefaultRef.current = null;
     }
   }, [opened, property.name, initialPanel]);
 
   useEffect(() => {
     if (panel === "rename") {
       setTimeout(() => renameInputRef.current?.select(), 0);
+    }
+    if (panel === "confirmDefault") {
+      confirmDefaultCancelRef.current?.focus();
     }
   }, [panel]);
 
@@ -148,7 +171,7 @@ export function PropertyMenuContent({
   useEffect(() => {
     const dirty =
       (panel === "rename" && renameDirty) ||
-      (panel === "options" && optionsDirty);
+      ((panel === "options" || panel === "confirmDefault") && optionsDirty);
     onDirtyChange?.(dirty);
   }, [panel, renameDirty, optionsDirty, onDirtyChange]);
 
@@ -173,7 +196,8 @@ export function PropertyMenuContent({
       sourcePanelRef.current = "rename";
       pendingActionRef.current = "close";
       setPanel("confirmDiscard");
-    } else if (panel === "options" && optionsDirty) {
+    } else if ((panel === "options" || panel === "confirmDefault") && optionsDirty) {
+      pendingDefaultRef.current = null;
       sourcePanelRef.current = "options";
       pendingActionRef.current = "close";
       setPanel("confirmDiscard");
@@ -197,7 +221,7 @@ export function PropertyMenuContent({
     [handleRenameAndClose, requestClose],
   );
 
-  const handleOptionsUpdate = useCallback(
+  const saveOptions = useCallback(
     (typeOptions: Record<string, unknown>) => {
       updatePropertyMutation.mutate({
         propertyId: property.id,
@@ -208,6 +232,36 @@ export function PropertyMenuContent({
     },
     [property, updatePropertyMutation],
   );
+
+  const handleOptionsUpdate = useCallback(
+    (typeOptions: Record<string, unknown>) => {
+      if (setsNewDefault(property, typeOptions)) {
+        pendingDefaultRef.current = typeOptions;
+        setPanel("confirmDefault");
+        return;
+      }
+      saveOptions(typeOptions);
+    },
+    [property, saveOptions],
+  );
+
+  // The editors close the menu right after saving; hold it open while the default is confirmed.
+  const handleOptionsClose = useCallback(() => {
+    if (pendingDefaultRef.current) return;
+    onClose();
+  }, [onClose]);
+
+  const handleConfirmDefault = useCallback(() => {
+    const typeOptions = pendingDefaultRef.current;
+    pendingDefaultRef.current = null;
+    if (typeOptions) saveOptions(typeOptions);
+    onClose();
+  }, [saveOptions, onClose]);
+
+  const handleCancelDefault = useCallback(() => {
+    pendingDefaultRef.current = null;
+    setPanel("options");
+  }, []);
 
   const handleTypeSelect = useCallback(
     (type: BasePropertyType) => {
@@ -402,12 +456,14 @@ export function PropertyMenuContent({
           </Group>
         </Stack>
       )}
-      {(panel === "options" || panel === "confirmDiscard") && (
+      {(panel === "options" ||
+        panel === "confirmDiscard" ||
+        panel === "confirmDefault") && (
         <Stack
           ref={setOptionsAnchor}
           gap="xs"
           p="sm"
-          style={panel === "confirmDiscard" ? { display: "none" } : undefined}
+          style={panel !== "options" ? { display: "none" } : undefined}
         >
           <Group gap="xs">
             <ActionIcon
@@ -429,7 +485,7 @@ export function PropertyMenuContent({
             <PropertyOptions
               property={property}
               onUpdate={handleOptionsUpdate}
-              onClose={onClose}
+              onClose={handleOptionsClose}
               onDirtyChange={handleOptionsDirtyChange}
               dropdownPortalTarget={optionsAnchor}
             />
@@ -485,6 +541,31 @@ export function PropertyMenuContent({
               onClick={handleConfirmDiscard}
             >
               {t("Discard")}
+            </Button>
+          </Group>
+        </Stack>
+      )}
+      {panel === "confirmDefault" && (
+        <Stack gap="xs" p="sm">
+          <Text size="sm" fw={600}>
+            {t("Change default value?")}
+          </Text>
+          <Text size="xs" c="dimmed">
+            {t(
+              "Rows without a value will get the new default. Rows that already have one won't change.",
+            )}
+          </Text>
+          <Group gap="xs" justify="flex-end">
+            <Button
+              ref={confirmDefaultCancelRef}
+              variant="default"
+              size="xs"
+              onClick={handleCancelDefault}
+            >
+              {t("Cancel")}
+            </Button>
+            <Button size="xs" onClick={handleConfirmDefault}>
+              {t("Change default")}
             </Button>
           </Group>
         </Stack>
