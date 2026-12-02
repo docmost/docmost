@@ -99,10 +99,24 @@ export const Details = Node.create<DetailsOptions>({
           } else {
             dom.removeAttribute("open");
           }
-          return;
+        } else {
+          setAttributes(editor, getPos, { ...node.attrs, open });
         }
 
-        setAttributes(editor, getPos, { ...node.attrs, open });
+        if (
+          open &&
+          !window.matchMedia("(prefers-reduced-motion: reduce)").matches
+        ) {
+          div
+            .querySelector(':scope > [data-type="detailsContent"]')
+            ?.animate(
+              [
+                { opacity: 0, transform: "translateY(-4px)" },
+                { opacity: 1, transform: "none" },
+              ],
+              { duration: 180, easing: "ease-out" },
+            );
+        }
       });
 
       btn.append(ico);
