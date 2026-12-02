@@ -38,6 +38,7 @@
 }
 
 .bubbleMenu .control,
+[data-fixed-toolbar] .control,
 .menuItem {
   border: none;
   border-radius: 5px;
@@ -61,7 +62,8 @@
   }
 }
 
-.bubbleMenu .control {
+.bubbleMenu .control,
+[data-fixed-toolbar] .control {
   height: 28px;
   min-width: 28px;
 }
