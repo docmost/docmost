@@ -1,4 +1,4 @@
-import { Menu, Modal, Skeleton, Text, Tooltip } from "@mantine/core";
+import { Button, Menu, Modal, Skeleton, Text, Tooltip } from "@mantine/core";
 import { useWindowEvent } from "@mantine/hooks";
 import { notifications } from "@mantine/notifications";
 import { modals } from "@mantine/modals";
@@ -363,19 +363,6 @@ export function RowDetailModal({
           </div>
 
           <footer className={classes.footer}>
-            <div className={classes.footerStatus}>
-              {!canEdit ? (
-                <span className={classes.lockedHint}>
-                  <IconLock size={12} />
-                  {t("Read-only")}
-                </span>
-              ) : isSaving ? (
-                <>
-                  <span className={classes.savingDot} />
-                  <span>{t("Saving…")}</span>
-                </>
-              ) : null}
-            </div>
             <div className={classes.kbdHint}>
               {editingField ? (
                 <>
@@ -407,6 +394,26 @@ export function RowDetailModal({
                     <kbd className={classes.kbd}>Esc</kbd>
                     <span>{t("to close")}</span>
                   </>
+                </>
+              )}
+            </div>
+            <div className={classes.footerStatus}>
+              {!canEdit ? (
+                <span className={classes.lockedHint}>
+                  <IconLock size={12} />
+                  {t("Read-only")}
+                </span>
+              ) : (
+                <>
+                  {isSaving && (
+                    <>
+                      <span className={classes.savingDot} />
+                      <span>{t("Saving…")}</span>
+                    </>
+                  )}
+                  <Button size="xs" ml={4} onClick={onClose}>
+                    {t("Done")}
+                  </Button>
                 </>
               )}
             </div>

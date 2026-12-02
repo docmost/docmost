@@ -30,6 +30,7 @@ type DateCellPickerProps = {
   kind: DateKind;
   value: DateCell | null;
   onChange: (next: DateCell | null) => void;
+  onClose?: () => void;
 };
 
 export function DateCellPicker({
@@ -37,6 +38,7 @@ export function DateCellPicker({
   kind,
   value,
   onChange,
+  onClose,
 }: DateCellPickerProps) {
   const editable = useBaseEditable();
   const updatePropertyMutation = useUpdatePropertyMutation();
@@ -73,6 +75,7 @@ export function DateCellPicker({
             }
           : undefined
       }
+      onClose={onClose}
     />
   );
 }
@@ -131,6 +134,7 @@ export function CellDate({
             kind={kind}
             value={cell}
             onChange={onValueChange}
+            onClose={onCancel}
           />
         </Popover.Dropdown>
       </Popover>
