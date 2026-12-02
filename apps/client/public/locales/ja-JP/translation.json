@@ -2561,5 +2561,8 @@
   "Search members": "Search members",
   "No members": "No members",
   "This group has no space access.": "This group has no space access.",
-  "This group has no members.": "This group has no members."
+  "This group has no members.": "This group has no members.",
+  "Change default value?": "Change default value?",
+  "Rows without a value will get the new default. Rows that already have one won't change.": "Rows without a value will get the new default. Rows that already have one won't change.",
+  "Change default": "Change default"
 }
