@@ -24,6 +24,7 @@ export const ListsGroup: FC<Props> = ({ editor, state }) => {
           size="md"
           aria-label={t("Bullet List")}
           aria-pressed={state?.isBulletList}
+          disabled={state?.canBulletList === false}
           className={clsx({ [classes.active]: state?.isBulletList })}
           onClick={() => editor?.chain().focus().toggleBulletList().run()}
         >
@@ -37,6 +38,7 @@ export const ListsGroup: FC<Props> = ({ editor, state }) => {
           size="md"
           aria-label={t("Numbered List")}
           aria-pressed={state?.isOrderedList}
+          disabled={state?.canOrderedList === false}
           className={clsx({ [classes.active]: state?.isOrderedList })}
           onClick={() => editor?.chain().focus().toggleOrderedList().run()}
         >
@@ -50,6 +52,7 @@ export const ListsGroup: FC<Props> = ({ editor, state }) => {
           size="md"
           aria-label={t("To-do List")}
           aria-pressed={state?.isTaskList}
+          disabled={state?.canTaskList === false}
           className={clsx({ [classes.active]: state?.isTaskList })}
           onClick={() => editor?.chain().focus().toggleTaskList().run()}
         >
