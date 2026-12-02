@@ -1377,7 +1377,7 @@
   "Delete record": "レコードを削除",
   "Delete record?": "レコードを削除しますか？",
   "This action cannot be undone.": "この操作は元に戻せません。",
-  "to navigate": "移動するには",
+  "to switch records": "to switch records",
   "to close": "閉じるには",
   "Expand row {{number}}": "行 {{number}} を展開",
   "Saving…": "保存中…",
