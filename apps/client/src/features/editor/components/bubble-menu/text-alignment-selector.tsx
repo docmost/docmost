@@ -17,6 +17,7 @@ interface TextAlignmentProps {
   editor: Editor | null;
   isOpen: boolean;
   setIsOpen: Dispatch<SetStateAction<boolean>>;
+  disabled?: boolean;
 }
 
 export interface BubbleMenuItem {
@@ -30,6 +31,7 @@ export const TextAlignmentSelector: FC<TextAlignmentProps> = ({
   editor,
   isOpen,
   setIsOpen,
+  disabled,
 }) => {
   const { t } = useTranslation();
 
@@ -93,6 +95,7 @@ export const TextAlignmentSelector: FC<TextAlignmentProps> = ({
         rightSection={<IconChevronDown size={16} />}
         onMouseDown={(e) => e.preventDefault()}
         onClick={() => editor && setIsOpen(!isOpen)}
+        disabled={disabled}
         aria-label={t("Text align")}
         aria-haspopup="menu"
         aria-expanded={isOpen}

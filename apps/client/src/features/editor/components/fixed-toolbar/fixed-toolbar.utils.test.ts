@@ -1,9 +1,20 @@
 import { Indent } from "@docmost/editor-ext";
 import { Editor, type JSONContent } from "@tiptap/core";
 import { TaskItem, TaskList } from "@tiptap/extension-list";
+import { NodeSelection } from "@tiptap/pm/state";
 import { StarterKit } from "@tiptap/starter-kit";
-import { afterEach, describe, expect, it } from "vitest";
-import { decreaseIndent, increaseIndent } from "./fixed-toolbar.utils";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { mainExtensions } from "@/features/editor/extensions/extensions";
+import {
+  canInsertAtSelection,
+  decreaseIndent,
+  increaseIndent,
+} from "./fixed-toolbar.utils";
+
+vi.mock("@/main.tsx", async () => {
+  const { QueryClient } = await import("@tanstack/react-query");
+  return { queryClient: new QueryClient() };
+});
 
 const paragraph = (text: string): JSONContent => ({
   type: "paragraph",
@@ -82,6 +93,15 @@ describe("increaseIndent", () => {
     increaseIndent(editor);
     expect(firstBlock().attrs.indent).toBe(1);
   });
+
+  it("checks without changing the document when given a dry-run chain", () => {
+    editWith(bulletList(listItem("A"), listItem("B")), "A");
+    expect(increaseIndent(editor, editor.can().chain())).toBe(false);
+    editor.destroy();
+    editWith(bulletList(listItem("A"), listItem("B")), "B");
+    expect(increaseIndent(editor, editor.can().chain())).toBe(true);
+    expect(outline(firstBlock())).toEqual(["A", "B"]);
+  });
 });
 
 describe("decreaseIndent", () => {
@@ -98,5 +118,112 @@ describe("decreaseIndent", () => {
     );
     decreaseIndent(editor);
     expect(outline(firstBlock())).toEqual(["Y", ["T1", "T2"]]);
+  });
+});
+
+describe("canInsertAtSelection", () => {
+  const cell = (...content: JSONContent[]): JSONContent => ({
+    type: "tableCell",
+    content,
+  });
+  const table = (...cells: JSONContent[]): JSONContent => ({
+    type: "table",
+    content: [{ type: "tableRow", content: cells }],
+  });
+  const image: JSONContent = { type: "image", attrs: { src: "/a.png" } };
+
+  function editAt(content: JSONContent[], cursorText: string) {
+    editor = new Editor({
+      element: document.body.appendChild(document.createElement("div")),
+      extensions: mainExtensions,
+      content: { type: "doc", content },
+    });
+    let cursor = 0;
+    editor.state.doc.descendants((node, pos) => {
+      if (node.text === cursorText) cursor = pos + 1;
+    });
+    editor.commands.setTextSelection(cursor);
+  }
+
+  function selectImage(content: JSONContent[]) {
+    editor = new Editor({
+      element: document.body.appendChild(document.createElement("div")),
+      extensions: mainExtensions,
+      content: { type: "doc", content },
+    });
+    let imagePos = 0;
+    editor.state.doc.descendants((node, pos) => {
+      if (node.type.name === "image") imagePos = pos;
+    });
+    editor.view.dispatch(
+      editor.state.tr.setSelection(
+        NodeSelection.create(editor.state.doc, imagePos),
+      ),
+    );
+  }
+
+  const fits = (typeName: string) =>
+    canInsertAtSelection(editor.state, typeName);
+
+  it("allows blocks and inline nodes in a paragraph", () => {
+    editAt([paragraph("Text")], "Text");
+    expect(fits("table")).toBe(true);
+    expect(fits("status")).toBe(true);
+  });
+
+  it("keeps blocks a table cell can't hold out of it, instead of splitting the table", () => {
+    editAt([table(cell(paragraph("Cell")))], "Cell");
+    expect(fits("table")).toBe(false);
+    expect(fits("columns")).toBe(false);
+    expect(fits("pdf")).toBe(false);
+    expect(fits("image")).toBe(true);
+    expect(fits("callout")).toBe(true);
+    expect(fits("status")).toBe(true);
+  });
+
+  it("allows nothing inside a code block", () => {
+    editAt([{ type: "codeBlock", content: [{ type: "text", text: "Code" }] }], "Code");
+    expect(fits("table")).toBe(false);
+    expect(fits("status")).toBe(false);
+  });
+
+  it("allows only inline nodes in a toggle title", () => {
+    editAt(
+      [
+        {
+          type: "details",
+          content: [
+            { type: "detailsSummary", content: [{ type: "text", text: "Title" }] },
+            { type: "detailsContent", content: [paragraph("Body")] },
+          ],
+        },
+      ],
+      "Title",
+    );
+    expect(fits("status")).toBe(true);
+    expect(fits("table")).toBe(false);
+  });
+
+  it("allows blocks inside callouts and list items", () => {
+    editAt([{ type: "callout", content: [paragraph("Note")] }], "Note");
+    expect(fits("table")).toBe(true);
+    editor.destroy();
+    editAt([bulletList(listItem("Item"))], "Item");
+    expect(fits("table")).toBe(true);
+  });
+
+  it("checks a selected block against the place it would be replaced in", () => {
+    selectImage([paragraph("Before"), image]);
+    expect(fits("table")).toBe(true);
+    expect(fits("status")).toBe(false);
+    editor.destroy();
+    selectImage([table(cell(paragraph("Before"), image))]);
+    expect(fits("table")).toBe(false);
+    expect(fits("video")).toBe(true);
+  });
+
+  it("rejects node types the editor doesn't have", () => {
+    editAt([paragraph("Text")], "Text");
+    expect(fits("unknownNode")).toBe(false);
   });
 });

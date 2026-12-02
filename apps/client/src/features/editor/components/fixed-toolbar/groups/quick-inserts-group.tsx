@@ -11,12 +11,14 @@ import {
 import { IconColumns4 } from "@/components/icons/icon-columns-4";
 import { IconColumns5 } from "@/components/icons/icon-columns-5";
 import { useTranslation } from "react-i18next";
+import type { ToolbarState } from "../use-toolbar-state";
 
 interface Props {
   editor: Editor | null;
+  state: ToolbarState | null;
 }
 
-export const QuickInsertsGroup: FC<Props> = ({ editor }) => {
+export const QuickInsertsGroup: FC<Props> = ({ editor, state }) => {
   const { t } = useTranslation();
 
   return (
@@ -27,6 +29,7 @@ export const QuickInsertsGroup: FC<Props> = ({ editor }) => {
           color="dark"
           size="md"
           aria-label={t("Mention")}
+          disabled={state?.canMention === false}
           onClick={() => editor?.chain().focus().insertContent("@").run()}
         >
           <IconAt size={16} />
@@ -38,6 +41,7 @@ export const QuickInsertsGroup: FC<Props> = ({ editor }) => {
           color="dark"
           size="md"
           aria-label={t("Emoji")}
+          disabled={state?.canEmoji === false}
           onClick={() => editor?.chain().focus().insertContent(":").run()}
         >
           <IconMoodSmile size={16} />
@@ -51,6 +55,7 @@ export const QuickInsertsGroup: FC<Props> = ({ editor }) => {
               color="dark"
               size="md"
               aria-label={t("Columns")}
+              disabled={state?.canColumns === false}
             >
               <IconColumns2 size={16} />
             </ActionIcon>
@@ -113,6 +118,7 @@ export const QuickInsertsGroup: FC<Props> = ({ editor }) => {
           color="dark"
           size="md"
           aria-label={t("Table")}
+          disabled={state?.canTable === false}
           onClick={() =>
             editor
               ?.chain()

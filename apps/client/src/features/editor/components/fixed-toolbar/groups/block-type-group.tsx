@@ -14,6 +14,7 @@ import {
   IconTypography,
 } from "@tabler/icons-react";
 import { useTranslation } from "react-i18next";
+import { canInsertAtSelection } from "../fixed-toolbar.utils";
 import classes from "../fixed-toolbar.module.css";
 
 const blockLabels = [
@@ -72,63 +73,82 @@ export const BlockTypeGroup: FC<Props> = ({ editor }) => {
     <Menu shadow="md" position="bottom-start" withArrow={false}>
       <Menu.Target>{trigger}</Menu.Target>
       <Menu.Dropdown>
-        <Menu.Item
-          leftSection={<IconTypography size={16} />}
-          onClick={() =>
-            editor.chain().focus().toggleNode("paragraph", "paragraph").run()
-          }
-        >
-          {t("Text")}
-        </Menu.Item>
-        <Menu.Item
-          leftSection={<IconH1 size={16} />}
-          onClick={() =>
-            editor.chain().focus().toggleHeading({ level: 1 }).run()
-          }
-        >
-          {t("Heading 1")}
-        </Menu.Item>
-        <Menu.Item
-          leftSection={<IconH2 size={16} />}
-          onClick={() =>
-            editor.chain().focus().toggleHeading({ level: 2 }).run()
-          }
-        >
-          {t("Heading 2")}
-        </Menu.Item>
-        <Menu.Item
-          leftSection={<IconH3 size={16} />}
-          onClick={() =>
-            editor.chain().focus().toggleHeading({ level: 3 }).run()
-          }
-        >
-          {t("Heading 3")}
-        </Menu.Item>
-        <Menu.Item
-          leftSection={<IconBlockquote size={16} />}
-          onClick={() => editor.chain().focus().toggleBlockquote().run()}
-        >
-          {t("Quote")}
-        </Menu.Item>
-        <Menu.Item
-          leftSection={<IconBraces size={16} />}
-          onClick={() => editor.chain().focus().toggleCodeBlock().run()}
-        >
-          {t("Code block")}
-        </Menu.Item>
-        <Menu.Item
-          leftSection={<IconMenu4 size={16} />}
-          onClick={() => editor.chain().focus().setHorizontalRule().run()}
-        >
-          {t("Divider")}
-        </Menu.Item>
-        <Menu.Item
-          leftSection={<IconPageBreak size={16} />}
-          onClick={() => editor.chain().focus().setPageBreak().run()}
-        >
-          {t("Page break")}
-        </Menu.Item>
+        <BlockTypeMenuItems editor={editor} />
       </Menu.Dropdown>
     </Menu>
   );
 };
+
+// Rendered only while the menu is open, so the checks see the current selection.
+function BlockTypeMenuItems({ editor }: { editor: Editor }) {
+  const { t } = useTranslation();
+
+  return (
+    <>
+      <Menu.Item
+        leftSection={<IconTypography size={16} />}
+        disabled={!editor.can().toggleNode("paragraph", "paragraph")}
+        onClick={() =>
+          editor.chain().focus().toggleNode("paragraph", "paragraph").run()
+        }
+      >
+        {t("Text")}
+      </Menu.Item>
+      <Menu.Item
+        leftSection={<IconH1 size={16} />}
+        disabled={!editor.can().toggleHeading({ level: 1 })}
+        onClick={() =>
+          editor.chain().focus().toggleHeading({ level: 1 }).run()
+        }
+      >
+        {t("Heading 1")}
+      </Menu.Item>
+      <Menu.Item
+        leftSection={<IconH2 size={16} />}
+        disabled={!editor.can().toggleHeading({ level: 2 })}
+        onClick={() =>
+          editor.chain().focus().toggleHeading({ level: 2 }).run()
+        }
+      >
+        {t("Heading 2")}
+      </Menu.Item>
+      <Menu.Item
+        leftSection={<IconH3 size={16} />}
+        disabled={!editor.can().toggleHeading({ level: 3 })}
+        onClick={() =>
+          editor.chain().focus().toggleHeading({ level: 3 }).run()
+        }
+      >
+        {t("Heading 3")}
+      </Menu.Item>
+      <Menu.Item
+        leftSection={<IconBlockquote size={16} />}
+        disabled={!editor.can().toggleBlockquote()}
+        onClick={() => editor.chain().focus().toggleBlockquote().run()}
+      >
+        {t("Quote")}
+      </Menu.Item>
+      <Menu.Item
+        leftSection={<IconBraces size={16} />}
+        disabled={!editor.can().toggleCodeBlock()}
+        onClick={() => editor.chain().focus().toggleCodeBlock().run()}
+      >
+        {t("Code block")}
+      </Menu.Item>
+      <Menu.Item
+        leftSection={<IconMenu4 size={16} />}
+        disabled={!canInsertAtSelection(editor.state, "horizontalRule")}
+        onClick={() => editor.chain().focus().setHorizontalRule().run()}
+      >
+        {t("Divider")}
+      </Menu.Item>
+      <Menu.Item
+        leftSection={<IconPageBreak size={16} />}
+        disabled={!canInsertAtSelection(editor.state, "pageBreak")}
+        onClick={() => editor.chain().focus().setPageBreak().run()}
+      >
+        {t("Page break")}
+      </Menu.Item>
+    </>
+  );
+}

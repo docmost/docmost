@@ -26,6 +26,7 @@ interface ColorSelectorProps {
   editor: Editor | null;
   isOpen: boolean;
   setIsOpen: Dispatch<SetStateAction<boolean>>;
+  disabled?: boolean;
 }
 
 const TEXT_COLORS: BubbleColorMenuItem[] = [
@@ -173,6 +174,7 @@ export const ColorSelector: FC<ColorSelectorProps> = ({
   editor,
   isOpen,
   setIsOpen,
+  disabled,
 }) => {
   const { t } = useTranslation();
 
@@ -232,6 +234,7 @@ export const ColorSelector: FC<ColorSelectorProps> = ({
         rightSection={<IconChevronDown size={16} />}
         onMouseDown={(e) => e.preventDefault()}
         onClick={() => editor && setIsOpen(!isOpen)}
+        disabled={disabled}
         data-highlight-color={activeHighlightItem?.color || ""}
         className={clsx(["color-selector-trigger", classes.buttonRoot])}
         style={{
