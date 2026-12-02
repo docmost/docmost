@@ -98,6 +98,15 @@ export default function GlobalAppShell({
     setAsideState((s) => ({ ...s, isAsideOpen: false }));
   };
 
+  // On mobile only one panel fits; whichever opened last wins
+  useEffect(() => {
+    if (isAsideOpen) setMobileOpened(false);
+  }, [isAsideOpen]);
+
+  useEffect(() => {
+    if (mobileOpened) setAsideState((s) => ({ ...s, isAsideOpen: false }));
+  }, [mobileOpened]);
+
   return (
     <>
       <SkipToMain />
