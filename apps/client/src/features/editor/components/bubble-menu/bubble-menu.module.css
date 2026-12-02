@@ -42,7 +42,7 @@
   border: none;
   border-radius: 5px;
   background-color: transparent;
-  color: light-dark(var(--mantine-color-gray-7), var(--mantine-color-dark-0));
+  color: light-dark(#37352f, var(--mantine-color-dark-0));
 
   @mixin hover {
     &:where(:not(:disabled, [data-disabled])) {
