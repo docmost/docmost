@@ -29,6 +29,12 @@ interface CommandItem {
 
 type CommandSet = "main" | "tone" | "translate" | "result";
 
+type OpenSubmenu = {
+  commandSet: CommandSet;
+  // -1 when opened by hover, so no option is highlighted
+  selectedIndex: number;
+};
+
 const mainItems: CommandItem[] = [
   {
     id: "improve-writing",
@@ -215,5 +221,8 @@ const commandItems: Record<CommandSet, CommandItem[]> = {
   result: resultItems,
 };
 
-export type { CommandItem, CommandSet };
-export { commandItems };
+const getSubmenuItems = (commandSet: CommandSet): CommandItem[] =>
+  commandItems[commandSet].filter((item) => item.id !== "back");
+
+export type { CommandItem, CommandSet, OpenSubmenu };
+export { commandItems, getSubmenuItems };

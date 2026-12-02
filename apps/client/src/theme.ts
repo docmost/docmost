@@ -3,6 +3,7 @@ import {
   createTheme,
   CSSVariablesResolver,
   MantineColorsTuple,
+  MenuSub,
   Portal,
   Tabs,
   Tooltip,
@@ -56,6 +57,10 @@ export const theme = createTheme({
       defaultProps: {
         events: { hover: true, focus: true, touch: false },
       },
+    }),
+    // Lets a diagonal move to a submenu's lower options cross the next submenu row without opening it.
+    MenuSub: MenuSub.extend({
+      defaultProps: { openDelay: 120 },
     }),
     // Size badges to their content; fit-content collapses inside table cells.
     Badge: Badge.extend({
