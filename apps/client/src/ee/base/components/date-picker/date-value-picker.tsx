@@ -396,19 +396,18 @@ export function DateValuePicker({
         </div>
       )}
 
-      {(current || value) && (
-        <div className={classes.section}>
-          <UnstyledButton className={classes.row} onClick={clear}>
-            {t("Clear")}
-          </UnstyledButton>
-        </div>
-      )}
-
-      {onClose && (
+      {(current || value || onClose) && (
         <div className={clsx(classes.section, classes.footer)}>
-          <Button size="xs" onClick={onClose}>
-            {t("Done")}
-          </Button>
+          {(current || value) && (
+            <Button size="xs" variant="subtle" color="gray" onClick={clear}>
+              {t("Clear")}
+            </Button>
+          )}
+          {onClose && (
+            <Button size="xs" className={classes.done} onClick={onClose}>
+              {t("Done")}
+            </Button>
+          )}
         </div>
       )}
     </div>

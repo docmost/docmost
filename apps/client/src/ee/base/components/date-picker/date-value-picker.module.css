@@ -100,8 +100,12 @@
 
 .footer {
   display: flex;
-  justify-content: flex-end;
+  align-items: center;
   padding: 8px;
+}
+
+.done {
+  margin-inline-start: auto;
 }
 
 .toggle {
