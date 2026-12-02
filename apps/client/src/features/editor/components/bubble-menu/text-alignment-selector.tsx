@@ -105,11 +105,11 @@ export const TextAlignmentSelector: FC<TextAlignmentProps> = ({
 
   return (
     <Menu
-      shadow="md"
       position="bottom-start"
       withArrow={false}
       opened={isOpen}
       onChange={setIsOpen}
+      classNames={{ dropdown: classes.menuDropdown, item: classes.menuItem }}
     >
       <Menu.Target>{trigger}</Menu.Target>
 

@@ -74,6 +74,18 @@
   height: 30px;
   padding: 0 8px;
   font-size: var(--mantine-font-size-sm);
+
+  &:is(:focus, [data-menu-active]) {
+    background-color: light-dark(
+      var(--mantine-color-gray-1),
+      var(--mantine-color-dark-5)
+    );
+    color: light-dark(var(--mantine-color-gray-9), var(--mantine-color-white));
+  }
+
+  > [data-position] {
+    margin: 0;
+  }
 }
 
 .menuItemLabel {
@@ -81,9 +93,15 @@
   white-space: nowrap;
 }
 
+.bubbleMenu .control[data-highlight-color]:not([data-highlight-color=""]) {
+  @mixin dark {
+    color: var(--mantine-color-white);
+  }
+}
+
 .bubbleMenu .active,
 .bubbleMenu .active:hover {
-  color: light-dark(var(--mantine-color-blue-8), var(--mantine-color-blue-4));
+  color: light-dark(var(--mantine-color-blue-8), var(--mantine-color-blue-3));
 }
 
 .colorSwatch:focus-visible {
