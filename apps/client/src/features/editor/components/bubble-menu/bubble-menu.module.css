@@ -75,7 +75,7 @@
   padding: 0 8px;
   font-size: var(--mantine-font-size-sm);
 
-  &:is(:focus, [data-menu-active]) {
+  &:is(:focus, [data-menu-active], [data-selected]) {
     background-color: light-dark(
       var(--mantine-color-gray-1),
       var(--mantine-color-dark-5)
