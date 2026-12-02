@@ -11,7 +11,7 @@
   }
 }
 
-.navbarOverlay {
+.mobileOverlay {
   position: fixed;
   inset: var(--app-shell-header-offset, 0rem) 0 0;
   z-index: var(--mantine-z-index-app);
