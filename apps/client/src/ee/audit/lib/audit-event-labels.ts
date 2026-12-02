@@ -62,6 +62,7 @@ export const auditEventLabels: Record<string, string> = {
   "group.member_added": "Added group member",
   "group.member_removed": "Removed group member",
 
+  "comment.created": "Created comment",
   "comment.updated": "Updated comment",
   "comment.resolved": "Resolved comment",
   "comment.reopened": "Reopened comment",
@@ -179,6 +180,7 @@ export const eventFilterOptions: EventGroup[] = [
   {
     group: "Comment",
     items: [
+      { value: "comment.created", label: "Created comment" },
       { value: "comment.updated", label: "Updated comment" },
       { value: "comment.resolved", label: "Resolved comment" },
       { value: "comment.reopened", label: "Reopened comment" },

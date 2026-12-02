@@ -158,6 +158,14 @@ function TableSkeleton() {
 
 function ResourceCell({ entry }: { entry: IAuditLog }) {
   if (!entry.resource?.name) {
+    if (entry.contextPage?.name) {
+      return (
+        <Text fz="sm" lineClamp={1}>
+          {entry.contextPage.name}
+        </Text>
+      );
+    }
+
     return (
       <Text fz="sm" c="dimmed">
         —
