@@ -7,7 +7,7 @@ import {
   getSubmenuItems,
   OpenSubmenu,
 } from "./command-items.ts";
-import classes from "./ai-menu.module.css";
+import menuClasses from "@/features/editor/components/bubble-menu/bubble-menu.module.css";
 
 interface CommandSelectorProps {
   selectedIndex: number;
@@ -41,7 +41,10 @@ const CommandSelector = ({
       offset={4}
       width={250}
       trapFocus={false}
-      shadow="lg"
+      classNames={{
+        dropdown: menuClasses.menuDropdown,
+        item: menuClasses.menuItem,
+      }}
     >
       <Menu.Target>{children}</Menu.Target>
       <Menu.Dropdown>
@@ -52,8 +55,7 @@ const CommandSelector = ({
           mah={320}
         >
           {currentItems.map((item, index) => {
-            const className =
-              selectedIndex === index ? classes.menuItemSelected : undefined;
+            const selected = selectedIndex === index || undefined;
             const showLoader =
               isLoading && output === "" && !item.subCommandSet;
             const leftSection = showLoader ? (
@@ -81,7 +83,7 @@ const CommandSelector = ({
                 >
                   <Menu.Sub.Target>
                     <Menu.Sub.Item
-                      className={className}
+                      data-selected={selected}
                       leftSection={leftSection}
                       rightSection={rightSection}
                       onClick={() => onSubmenuChange(submenuSet, true)}
@@ -94,11 +96,7 @@ const CommandSelector = ({
                     {getSubmenuItems(submenuSet).map((subItem, subIndex) => (
                       <Menu.Item
                         key={subItem.id}
-                        className={
-                          highlightedIndex === subIndex
-                            ? classes.menuItemSelected
-                            : undefined
-                        }
+                        data-selected={highlightedIndex === subIndex || undefined}
                         leftSection={
                           subItem.icon ? <subItem.icon size={16} /> : undefined
                         }
@@ -115,7 +113,7 @@ const CommandSelector = ({
             return (
               <Menu.Item
                 key={item.id}
-                className={className}
+                data-selected={selected}
                 leftSection={leftSection}
                 rightSection={rightSection}
                 onClick={() => handleCommand(item)}

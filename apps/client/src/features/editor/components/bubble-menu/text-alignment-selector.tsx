@@ -12,6 +12,7 @@ import type { Editor } from "@tiptap/react";
 import { useEditorState } from "@tiptap/react";
 import { useTranslation } from "react-i18next";
 import { isEditorReady } from "@docmost/editor-ext";
+import classes from "./bubble-menu.module.css";
 
 interface TextAlignmentProps {
   editor: Editor | null;
@@ -87,9 +88,8 @@ export const TextAlignmentSelector: FC<TextAlignmentProps> = ({
     >
       <Button
         variant="default"
-        style={{ border: "none", height: "34px" }}
+        className={classes.control}
         px="5"
-        radius="0"
         rightSection={<IconChevronDown size={16} />}
         onMouseDown={(e) => e.preventDefault()}
         onClick={() => editor && setIsOpen(!isOpen)}
@@ -105,11 +105,11 @@ export const TextAlignmentSelector: FC<TextAlignmentProps> = ({
 
   return (
     <Menu
-      shadow="md"
       position="bottom-start"
       withArrow={false}
       opened={isOpen}
       onChange={setIsOpen}
+      classNames={{ dropdown: classes.menuDropdown, item: classes.menuItem }}
     >
       <Menu.Target>{trigger}</Menu.Target>
 

@@ -228,12 +228,15 @@ export const ColorSelector: FC<ColorSelectorProps> = ({
     <Tooltip label={t("Text color")} withArrow withinPortal={false}>
       <Button
         variant="default"
-        radius="0"
         rightSection={<IconChevronDown size={16} />}
         onMouseDown={(e) => e.preventDefault()}
         onClick={() => editor && setIsOpen(!isOpen)}
         data-highlight-color={activeHighlightItem?.color || ""}
-        className={clsx(["color-selector-trigger", classes.buttonRoot])}
+        className={clsx([
+          "color-selector-trigger",
+          classes.control,
+          classes.buttonRoot,
+        ])}
         style={{
           fontWeight: 500,
           fontSize: rem(16),
