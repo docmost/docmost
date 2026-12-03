@@ -446,6 +446,10 @@ export function describeIntegrationLink(
   const repo = () => `${match[1]}/${match[2]}`;
 
   switch (type) {
+    case "box-item":
+      return describe("Box link", hostOf(url));
+    case "dropbox-item":
+      return describe("Dropbox link", hostOf(url));
     case "jira-issue":
       return describe(match[1], hostOf(url));
 

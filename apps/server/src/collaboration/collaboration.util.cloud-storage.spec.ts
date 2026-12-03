@@ -8,6 +8,12 @@ const doc = (type: string, attrs: Record<string, unknown>): JSONContent => ({
 });
 
 describe('cloud storage editor blocks', () => {
+  it('falls back safely for malformed dimensions from collaborative JSON', () => {
+    const html = jsonToHtml(doc('cloudFile', { provider: 'box', items: [boxFile], width: { toString: false }, height: [] }));
+    expect(html).toContain('width="800"');
+    expect(html).toContain('height="600"');
+  });
+
   it.each([['box', boxFile], ['dropbox', dropboxFile]] as const)(
     'preserves %s references through HTML without persisting provider response fields',
     (provider, item) => {

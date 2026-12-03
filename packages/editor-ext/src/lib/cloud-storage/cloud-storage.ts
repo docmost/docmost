@@ -67,6 +67,7 @@ export const cloudProviderAttribute = {
 };
 
 export function cloudDimension(value: unknown, fallback: number): number {
+  if (typeof value !== "number" && typeof value !== "string") return fallback;
   const number = typeof value === "number" ? value : Number(value);
   return Number.isFinite(number) && number >= 160 ? Math.min(number, 2000) : fallback;
 }
