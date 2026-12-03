@@ -1,6 +1,6 @@
 import { isAxiosError } from "axios";
 import api from "@/lib/api-client";
-import type { CloudFileItem, CloudStorageProvider } from "@docmost/editor-ext";
+import { sanitizeCloudFileItems, sanitizeCloudItemId, sanitizeCloudStorageUrl, type CloudFileItem, type CloudStorageProvider } from "@docmost/editor-ext";
 
 export type StorageItem = CloudFileItem & {
   provider: CloudStorageProvider;
@@ -15,6 +15,30 @@ export type StoragePage = { items: StorageItem[]; nextCursor?: string };
 type Preview = { type: "embed"; url: string } | { type: "content"; contentType: string } | { type: "unsupported" };
 export const providerNames = { box: "Box", dropbox: "Dropbox" };
 export type StorageProblem = { code: string; integrationId?: string };
+
+function dropboxReferenceUrl(itemId: string) {
+  return "https://www.dropbox.com/home?docmost_item_id=" + encodeURIComponent(itemId);
+}
+
+export function storageLinkReferenceUrl(value: unknown, provider: CloudStorageProvider) {
+  const safe = sanitizeCloudStorageUrl(value, provider);
+  if (!safe || provider !== "dropbox") return safe;
+  const url = new URL(safe);
+  if (!/^\/home(?:\/|$)/.test(url.pathname)) return safe;
+  const ids = url.searchParams.getAll("docmost_item_id");
+  const id = ids.length === 1 && sanitizeCloudItemId(ids[0], provider);
+  return id ? dropboxReferenceUrl(id) : safe;
+}
+
+export function storageReferences(items: unknown, provider: CloudStorageProvider): CloudFileItem[] {
+  const references = sanitizeCloudFileItems(items, provider);
+  if (provider !== "dropbox") return references;
+  // A Dropbox path belongs to the viewer's mount. Persist only its stable ID.
+  return references.map(item => ({
+    ...item,
+    webUrl: dropboxReferenceUrl(item.itemId),
+  }));
+}
 
 export function storageProblem(error: unknown): StorageProblem {
   const body = isAxiosError<StorageProblem>(error) && error.response?.data;

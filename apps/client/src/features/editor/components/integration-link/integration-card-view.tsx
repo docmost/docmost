@@ -15,6 +15,7 @@ import { useTranslation } from "react-i18next";
 import { notifications } from "@mantine/notifications";
 import { describeIntegrationLink, isHttpUrl, isCloudStorageProvider, sanitizeCloudStorageUrl } from "@docmost/editor-ext";
 import { withStorageLinkAccess } from "@/features/cloud-storage/storage-link-access";
+import { storageLinkReferenceUrl } from "@/features/cloud-storage/storage-service";
 import { getIntegrationIcon } from "@/features/integration/components/integration-icons";
 import { getOAuthAuthorizeUrl } from "@/features/integration/services/integration-service";
 import { fileTypeIcon } from "@/features/microsoft/utils/file-type-icon";
@@ -391,7 +392,7 @@ function StorageFileCard({
 function IntegrationCardView(props: any) {
   const { editor, getPos, node } = props;
   const { url, provider } = node.attrs;
-  const safeUrl = isCloudStorageProvider(provider) ? sanitizeCloudStorageUrl(url,provider) : isHttpUrl(url) ? url : "";
+  const safeUrl = isCloudStorageProvider(provider) ? storageLinkReferenceUrl(url,provider) : isHttpUrl(url) ? url : "";
   const { t } = useTranslation();
 
   const unfurl = useUnfurl(safeUrl, props.storageAccess, provider);

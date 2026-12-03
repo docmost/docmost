@@ -1,9 +1,9 @@
-import { isCloudStorageProvider, sanitizeCloudFileItems, sanitizeCloudStorageUrl, type CloudStorageProvider } from "@docmost/editor-ext";
+import { isCloudStorageProvider, sanitizeCloudStorageUrl, type CloudStorageProvider } from "@docmost/editor-ext";
 import type { Editor, JSONContent } from "@tiptap/core";
 import { notifications } from "@mantine/notifications";
 import { v4 as uuid } from "uuid";
 import i18n from "@/i18n";
-import { providerNames, storageApi, storageProblem, type StorageItem } from "./storage-service";
+import { providerNames, storageApi, storageProblem, storageReferences, type StorageItem } from "./storage-service";
 
 export type StorageInsertMode = "embed" | "mention";
 
@@ -11,7 +11,7 @@ function selectionContent(provider: CloudStorageProvider, items: StorageItem[], 
   const blocks: JSONContent[] = [];
   for (const item of items) {
     const name = providerNames[provider] + " " + item.kind;
-    const [reference] = sanitizeCloudFileItems([{ itemId: item.itemId, webUrl: item.webUrl, name }], provider);
+    const [reference] = storageReferences([{ itemId: item.itemId, webUrl: item.webUrl, name }], provider);
     if (!reference || item.provider !== provider) return [];
     if (mode === "mention") {
       blocks.push({ type: "paragraph", content: [

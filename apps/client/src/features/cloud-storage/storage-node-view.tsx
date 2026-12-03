@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { ActionIcon, Anchor, Group, Menu, Stack, Text, UnstyledButton } from "@mantine/core";
 import { IconAt, IconChevronLeft, IconChevronRight, IconDots, IconExternalLink, IconLayoutGrid, IconList, IconReplace, IconTrash } from "@tabler/icons-react";
 import { NodeViewWrapper, useEditorState, type NodeViewProps } from "@tiptap/react";
-import { isCloudStorageProvider, sanitizeCloudFileItems, sanitizeCloudStorageUrl, type CloudFileItem, type CloudStorageProvider } from "@docmost/editor-ext";
+import { isCloudStorageProvider, sanitizeCloudStorageUrl, type CloudFileItem, type CloudStorageProvider } from "@docmost/editor-ext";
 import { useTranslation } from "react-i18next";
 import { ResizableWrapper } from "@/features/editor/components/common/resizable-wrapper";
 import { getIntegrationIcon } from "@/features/integration/components/integration-icons";
@@ -11,7 +11,7 @@ import { StorageBrowser } from "./storage-browser";
 import { StoragePicker } from "./storage-picker";
 import { consumeStoragePicker, replaceStorageSelection, type StorageInsertMode } from "./storage-editor";
 import { StorageFrame, StoragePreviewDialog, useStorageItem } from "./storage-frame";
-import { providerNames, storageProblem, type StorageItem } from "./storage-service";
+import { providerNames, storageProblem, storageReferences, type StorageItem } from "./storage-service";
 import { StorageSkeleton, StorageState } from "./storage-state";
 import classes from "./storage.module.css";
 
@@ -126,7 +126,7 @@ function StorageNode(props: NodeViewProps & { provider: CloudStorageProvider }) 
   const access = useStorageAccess(provider);
   const editable = !!useEditorState({editor, selector: ({editor}) => editor.isEditable});
   const folder = node.type.name === "cloudFolder";
-  const references = sanitizeCloudFileItems(folder ? [node.attrs] : node.attrs.items,provider);
+  const references = storageReferences(folder ? [node.attrs] : node.attrs.items, provider);
   if (access.state === "loading") return <StorageSkeleton/>;
   if (access.state === "static" || access.state === "not_installed") return <Stack className={classes.placeholder} gap={4}>
     {references.map(item => <Anchor key={item.itemId} href={item.webUrl} target="_blank" rel="noopener noreferrer" size="sm">

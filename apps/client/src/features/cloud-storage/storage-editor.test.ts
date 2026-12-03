@@ -1,6 +1,6 @@
 import { Editor } from "@tiptap/core";
 import { StarterKit } from "@tiptap/starter-kit";
-import { CloudFile, CloudFolder, IntegrationCard, IntegrationMention } from "@docmost/editor-ext";
+import { CloudFile, CloudFolder, IntegrationCard, IntegrationMention, htmlToMarkdown } from "@docmost/editor-ext";
 import { afterEach, expect, it, vi } from "vitest";
 import { convertStorageCard, replaceStorageSelection } from "./storage-editor";
 import { storageApi } from "./storage-service";
@@ -27,13 +27,28 @@ it("inserts mixed file and folder selections as typed blocks, stripping fetched 
   expect(editor.state.doc.child(1).attrs.name).toBe("Box folder");
   expect(editor.state.doc.child(1).type.name).toBe("cloudFolder");
 });
-it("retains the Dropbox destination and stable ID while using a generic label", () => {
+it.each([
+  { kind: "file", mode: "embed" }, { kind: "folder", mode: "embed" }, { kind: "file", mode: "mention" },
+] as const)("exports a selected Dropbox $kind as $mode using only its ID", ({kind, mode}) => {
   make("cloudFile");
-  editor.commands.updateAttributes("cloudFile", { provider: "dropbox" });
-  const webUrl = "https://www.dropbox.com/home/Plans?preview=Budget.xlsx&docmost_item_id=id%3Aabc";
-  const entry = { provider: "dropbox", itemId: "id:abc", name: "Budget.xlsx", kind: "file", webUrl } as const;
-  expect(replaceStorageSelection(editor, 0, "dropbox", [entry], "embed")).toBe(true);
-  expect(editor.state.doc.firstChild?.attrs.items).toEqual([{ itemId: entry.itemId, name: "Dropbox file", webUrl }]);
+  editor.commands.updateAttributes("cloudFile", {provider:"dropbox"});
+  const entry = { provider:"dropbox", kind, itemId:"id:abc", name:"Budget.xlsx", webUrl:"https://www.dropbox.com/home/SecretPlans?preview=Budget.xlsx" } as const;
+  expect(replaceStorageSelection(editor, 0, "dropbox", [entry], mode)).toBe(true);
+  const canonical = "https://www.dropbox.com/home?docmost_item_id=id%3Aabc";
+  const html = editor.getHTML();
+  for (const serialized of [JSON.stringify(editor.getJSON()), html, htmlToMarkdown(html)]) {
+    expect(serialized).toContain(canonical);
+    expect(serialized).not.toMatch(/SecretPlans|Budget\.xlsx/);
+  }
+});
+it("drops the viewer's Dropbox mount path when resolving a pasted link", async () => {
+  make("integrationCard");
+  editor.commands.updateAttributes("integrationCard", { provider:"dropbox", url:"https://www.dropbox.com/scl/fi/key/Original" });
+  vi.mocked(storageApi.resolve).mockResolvedValueOnce({
+    provider:"dropbox", kind:"folder", itemId:"id:123", name:"Strategy", webUrl:"https://www.dropbox.com/home/Private/Strategy",
+  });
+  expect(await convertStorageCard(editor, 0)).toBe(true);
+  expect(editor.state.doc.firstChild?.attrs.webUrl).toBe("https://www.dropbox.com/home?docmost_item_id=id%3A123");
 });
 it("creates real mentions for valid links and rejects mismatched provider URLs", () => {
   make("cloudFile");
