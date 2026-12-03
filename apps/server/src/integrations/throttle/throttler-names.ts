@@ -9,6 +9,7 @@ export const CLOUD_EMAIL_THROTTLER = 'cloud-email';
 export const BASE_FORM_SUBMIT_THROTTLER = 'base-form-submit';
 export const BASE_FORM_INFO_THROTTLER = 'base-form-info';
 export const MICROSOFT_GRAPH_THROTTLER = 'microsoft-graph';
+export const CLOUD_STORAGE_THROTTLER = 'cloud-storage';
 export const UNSPLASH_THROTTLER = 'unsplash';
 export const TEMPLATE_USE_THROTTLER = 'template-use';
 export const LINK_PREVIEW_THROTTLER = 'link-preview';
@@ -26,6 +27,7 @@ export const ALL_NAMED_THROTTLERS_SKIPPED: Record<string, boolean> = {
   [BASE_FORM_SUBMIT_THROTTLER]: true,
   [BASE_FORM_INFO_THROTTLER]: true,
   [MICROSOFT_GRAPH_THROTTLER]: true,
+  [CLOUD_STORAGE_THROTTLER]: true,
   [UNSPLASH_THROTTLER]: true,
   [TEMPLATE_USE_THROTTLER]: true,
   [LINK_PREVIEW_THROTTLER]: true,
