@@ -1,4 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
+import { WorkspaceRepo } from '../../../database/repos/workspace/workspace.repo';
+import { LicenseCheckService } from '../../../integrations/environment/license-check.service';
 import { IntegrationRegistry } from '../registry/integration-registry';
 import { IntegrationConnectionRepo } from '../repos/integration-connection.repo';
 import { IntegrationRepo } from '../repos/integration.repo';
@@ -34,6 +36,8 @@ export class UnfurlService {
     private readonly connectionRepo: IntegrationConnectionRepo,
     private readonly oauthService: OAuthService,
     private readonly redisService: RedisService,
+    private readonly workspaceRepo: WorkspaceRepo,
+    private readonly licenseCheckService: LicenseCheckService,
   ) {
     this.redis = this.redisService.getOrThrow();
   }
@@ -53,6 +57,14 @@ export class UnfurlService {
 
     if (!provider.unfurl) {
       return null;
+    }
+
+    const requiredFeature = provider.definition.requiresFeature;
+    if (requiredFeature) {
+      const workspace = await this.workspaceRepo.findById(workspaceId, { withLicenseKey: true });
+      if (!workspace || !this.licenseCheckService.hasFeature(workspace.licenseKey, requiredFeature, workspace.plan)) {
+        return null;
+      }
     }
 
     // Workspace-scoped providers (Slack) unfurl through one shared bot connection.
@@ -91,14 +103,11 @@ export class UnfurlService {
     }
 
     const cacheKey = this.buildCacheKey(workspaceId, userId, connection, url);
-    const cached = await this.redis.get(cacheKey);
-    if (cached) {
-      return JSON.parse(cached);
-    }
-
     try {
-      const accessToken =
-        await this.oauthService.getValidAccessToken(connection);
+      // A cached card must not outlive a revoked or unrefreshable connection.
+      const accessToken = await this.oauthService.getValidAccessToken(connection);
+      const cached = await this.redis.get(cacheKey);
+      if (cached) return JSON.parse(cached);
 
       const unfurlResult = await provider.unfurl({
         url,
