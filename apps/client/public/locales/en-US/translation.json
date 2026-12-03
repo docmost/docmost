@@ -2665,6 +2665,7 @@
   "Search {{name}}": "Search {{name}}",
   "Sort files": "Sort files",
   "This item was moved or deleted": "This item was moved or deleted",
+  "These results have expired. Refresh to continue.": "These results have expired. Refresh to continue.",
   "You do not have access to this item in {{app}}": "You do not have access to this item in {{app}}",
   "{{app}} file": "{{app}} file",
   "{{app}} folder": "{{app}} folder",

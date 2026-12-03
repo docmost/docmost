@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { ActionIcon, Button, Checkbox, Group, Menu, Stack, Text, TextInput, UnstyledButton } from "@mantine/core";
 import { useDebouncedValue, useIntersection } from "@mantine/hooks";
-import { useInfiniteQuery } from "@tanstack/react-query";
+import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
 import { IconArrowsSort, IconCheck, IconChevronRight, IconDots, IconFolder, IconSearch, IconX } from "@tabler/icons-react";
 import { useTranslation } from "react-i18next";
 import { fileTypeIcon } from "@/features/microsoft/utils/file-type-icon";
@@ -46,8 +46,10 @@ function FolderContents({ session, folderId, query, view, choice, open }: Browse
 }) {
   const { t } = useTranslation();
   const [sort, setSort] = useState<"provider" | "name" | "modified">("provider");
+  const client = useQueryClient();
+  const queryKey = ["cloud-storage", session.key, "listing", folderId ?? null, query];
   const listing = useInfiniteQuery({
-    queryKey: ["cloud-storage", session.key, "listing", folderId ?? null, query],
+    queryKey,
     initialPageParam: undefined as string | undefined,
     queryFn: ({ pageParam, signal }) => storageApi.page(session.provider, folderId, query, pageParam, signal),
     getNextPageParam: page => page.nextCursor || undefined,
@@ -56,6 +58,16 @@ function FolderContents({ session, folderId, query, view, choice, open }: Browse
   if (listing.isPending) return <StorageSkeleton/>;
   if (listing.isError) {
     const problem = storageProblem(listing.error);
+    if (listing.isFetchNextPageError && problem.code === "bad_request") {
+      return (
+        <Stack align="center" gap="xs" py="lg" role="status">
+          <Text size="sm" c="dimmed">{t("These results have expired. Refresh to continue.")}</Text>
+          <Button size="compact-xs" variant="default" onClick={() => void client.resetQueries({queryKey, exact:true})}>
+            {t("Refresh")}
+          </Button>
+        </Stack>
+      );
+    }
     if (!listing.isFetchNextPageError || ["needs_connection","forbidden","not_found","not_installed"].includes(problem.code))
       return <StorageState provider={session.provider} problem={problem} retry={() => void listing.refetch()}/>;
   }

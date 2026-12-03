@@ -11,7 +11,7 @@ vi.mock("react-i18next", () => ({useTranslation:()=>({t:(s:string,p?:Record<stri
 Object.defineProperty(window, "matchMedia", {configurable:true,value:(media:string)=>({
   media, matches:false, addEventListener:vi.fn(),removeEventListener:vi.fn(),addListener:vi.fn(),removeListener:vi.fn(),
 })});
-afterEach(cleanup);
+afterEach(() => { cleanup(); vi.mocked(storageApi.page).mockReset(); });
 const folder:StorageItem={provider:"box",kind:"folder",itemId:"1",name:"Reports",webUrl:"https://app.box.com/folder/1"};
 const file:StorageItem={...folder,kind:"file",itemId:"2",name:"Plan.pdf",webUrl:"https://app.box.com/file/2"};
 function mount() {
@@ -29,6 +29,35 @@ it("loads additional pages within an embedded folder and bounds navigation to th
   await waitFor(()=>expect(storageApi.page).toHaveBeenCalledWith("box","3","",undefined,expect.anything()));
   expect(screen.getByRole("button",{name:"Reports"})).toBeTruthy();
   expect(screen.queryByRole("button",{name:"Box"})).toBeNull();
+});
+it("refreshes an expired continuation from page one, then uses the new cursor", async () => {
+  const archive = {...folder, itemId:"3", name:"Old contents"};
+  const page = vi.mocked(storageApi.page);
+  page.mockClear()
+    .mockResolvedValueOnce({items:[archive], nextCursor:"expired"})
+    .mockRejectedValueOnce({isAxiosError:true, response:{data:{code:"bad_request"}}})
+    .mockResolvedValueOnce({items:[{...archive,name:"New contents"}], nextCursor:"fresh"})
+    .mockResolvedValueOnce({items:[file]});
+  mount();
+  fireEvent.click(await screen.findByRole("button", {name:"Load more"}));
+  fireEvent.click(await screen.findByRole("button", {name:"Refresh"}));
+  await screen.findByText("New contents");
+  expect(screen.queryByText("Old contents")).toBeNull();
+  fireEvent.click(await screen.findByRole("button", {name:"Load more"}));
+  await screen.findByText(file.name);
+  expect(page.mock.calls.map(([, , , cursor]) => cursor)).toEqual([undefined, "expired", undefined, "fresh"]);
+});
+it("retries a transient continuation error with the same cursor", async () => {
+  const page = vi.mocked(storageApi.page);
+  page.mockClear()
+    .mockResolvedValueOnce({items:[folder], nextCursor:"next"})
+    .mockRejectedValueOnce({isAxiosError:true, response:{data:{code:"provider_error"}}})
+    .mockResolvedValueOnce({items:[file]});
+  mount();
+  fireEvent.click(await screen.findByRole("button", {name:"Load more"}));
+  fireEvent.click(await screen.findByRole("button", {name:"Retry"}));
+  await screen.findByText(file.name);
+  expect(page.mock.calls.map(([, , , cursor]) => cursor)).toEqual([undefined, "next", "next"]);
 });
 it("discards a pending search when navigating out of its folder", async () => {
   let finishSearch!: (page: {items: StorageItem[]}) => void;
