@@ -10,7 +10,8 @@ export type StorageInsertMode = "embed" | "mention";
 function selectionContent(provider: CloudStorageProvider, items: StorageItem[], mode: StorageInsertMode): JSONContent[] {
   const blocks: JSONContent[] = [];
   for (const item of items) {
-    const [reference] = sanitizeCloudFileItems([item], provider);
+    const name = providerNames[provider] + " " + item.kind;
+    const [reference] = sanitizeCloudFileItems([{ itemId: item.itemId, webUrl: item.webUrl, name }], provider);
     if (!reference || item.provider !== provider) return [];
     if (mode === "mention") {
       blocks.push({ type: "paragraph", content: [

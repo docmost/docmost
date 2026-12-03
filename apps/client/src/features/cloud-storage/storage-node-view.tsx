@@ -130,7 +130,7 @@ function StorageNode(props: NodeViewProps & { provider: CloudStorageProvider }) 
   if (access.state === "loading") return <StorageSkeleton/>;
   if (access.state === "static" || access.state === "not_installed") return <Stack className={classes.placeholder} gap={4}>
     {references.map(item => <Anchor key={item.itemId} href={item.webUrl} target="_blank" rel="noopener noreferrer" size="sm">
-      {item.name || providerNames[provider]}</Anchor>)}
+      {t(folder ? "{{app}} folder" : "{{app}} file", {app:providerNames[provider]})}</Anchor>)}
     {access.state === "not_installed" ? <Text size="xs" c="dimmed">{t("{{app}} is unavailable in this workspace",{app:providerNames[provider]})}</Text>
       : !references.length && <Text size="sm" c="dimmed">{providerNames[provider]}</Text>}
   </Stack>;

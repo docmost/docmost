@@ -2666,6 +2666,7 @@
   "Sort files": "Sort files",
   "This item was moved or deleted": "This item was moved or deleted",
   "You do not have access to this item in {{app}}": "You do not have access to this item in {{app}}",
+  "{{app}} file": "{{app}} file",
   "{{app}} folder": "{{app}} folder",
   "{{app}} is receiving too many requests. Try again shortly.": "{{app}} is receiving too many requests. Try again shortly.",
   "{{app}} is unavailable in this workspace": "{{app}} is unavailable in this workspace"

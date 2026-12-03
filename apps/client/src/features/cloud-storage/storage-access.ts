@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { useAtomValue } from "jotai";
+import { matchRoutes, useLocation } from "react-router-dom";
 import type { CloudStorageProvider } from "@docmost/editor-ext";
 import { currentUserAtom } from "@/features/user/atoms/current-user-atom";
 import { getMyConnections } from "@/features/integration/services/integration-service";
@@ -15,14 +16,14 @@ export type StorageAccess =
   | { state: "needs_connection"; integrationId: string }
   | { state: "ready"; session: StorageSession };
 
-export function isPublicStoragePage() {
-  return /^\/(?:share|docs|forms)(?:\/|$)/.test(window.location.pathname);
-}
+const publicStorageRoutes = [{ path: "/share/*" }, { path: "/docs/*" }, { path: "/forms/*" }];
 
 export function useStorageAccess(provider?: CloudStorageProvider): StorageAccess {
   const current = useAtomValue(currentUserAtom);
   const licensed = useHasFeature(Feature.INTEGRATIONS_ADVANCED);
-  const privatePage = Boolean(provider && current?.user?.id && !isPublicStoragePage());
+  const location = useLocation();
+  const publicPage = matchRoutes(publicStorageRoutes, location) !== null;
+  const privatePage = Boolean(provider && current?.user?.id && !publicPage);
   const enabled = privatePage && licensed && !isCloud();
   const installed = useInstalledIntegrations(enabled);
   const installation = installed.data?.find(item => item.type === provider && item.workspaceId === current?.workspace?.id);

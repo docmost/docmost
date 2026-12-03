@@ -2,6 +2,7 @@ import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Provider, createStore } from "jotai";
 import type { ReactNode } from "react";
+import { MemoryRouter } from "react-router-dom";
 import { afterEach, expect, it, vi } from "vitest";
 import { currentUserAtom } from "@/features/user/atoms/current-user-atom";
 import { entitlementAtom } from "@/ee/entitlement/entitlement-atom";
@@ -19,7 +20,7 @@ function setup() {
   viewer("user-1");
   store.set(entitlementAtom,{features:[Feature.INTEGRATIONS_ADVANCED]} as any);
   vi.mocked(service.getInstalledIntegrations).mockResolvedValue([{id:"install",type:"box",workspaceId:"workspace"}] as any);
-  const wrapper=({children}:{children:ReactNode}) => <Provider store={store}><QueryClientProvider client={qc}>{children}</QueryClientProvider></Provider>;
+  const wrapper=({children}:{children:ReactNode}) => <MemoryRouter initialEntries={[window.location.pathname]}><Provider store={store}><QueryClientProvider client={qc}>{children}</QueryClientProvider></Provider></MemoryRouter>;
   const hook=renderHook(() => useStorageAccess("box"),{wrapper});
   return {...hook, viewer, qc};
 }
@@ -33,8 +34,9 @@ it("changes the cache identity after reconnecting the same integration", async (
   await waitFor(() => expect(result.current).not.toEqual(original));
   expect(result.current.state).toBe("ready");
 });
-it("skips private discovery on shared pages, including signed-in viewers", () => {
-  history.pushState({}, "", "/share/example");
+it.each(["/share/example", "/SHARE/example/p/page", "/%73hare/example/p/page", "/d%6Fcs/space/page", "/FoRMs/public"])(
+  "skips signed-in private discovery on public route %s", route => {
+  history.pushState({}, "", route);
   const {result}=setup();
   expect(result.current.state).toBe("static");
   expect(service.getMyConnections).not.toHaveBeenCalled();
