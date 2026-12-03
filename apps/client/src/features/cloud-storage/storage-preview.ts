@@ -3,7 +3,7 @@ import type { CloudStorageProvider } from "@docmost/editor-ext";
 import { storageApi, type StorageProblem, storageProblem } from "./storage-service";
 
 type PreviewState =
-  | { type: "idle" | "loading" | "unsupported" }
+  | { type: "idle" | "loading" | "unsupported" | "pending" }
   | { type: "error"; problem: StorageProblem }
   | { type: "html"; srcDoc: string }
   | { type: "pdf"; file: Blob }
@@ -79,7 +79,10 @@ export function useStoragePreview(provider: CloudStorageProvider, itemId: string
     load().then(value => {
       if (!signal.aborted) setResult({ key, value });
     }).catch(error => {
-      if (!signal.aborted) setResult({ key, value: { type: "error", problem: storageProblem(error) } });
+      const problem = storageProblem(error);
+      const value: PreviewState = problem.code === "preview_unsupported" ? { type: "unsupported" }
+        : problem.code === "preview_pending" ? { type: "pending" } : { type: "error", problem };
+      if (!signal.aborted) setResult({ key, value });
     });
     return () => {
       controller.abort();

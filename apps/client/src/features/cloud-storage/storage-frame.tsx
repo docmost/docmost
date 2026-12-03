@@ -38,10 +38,10 @@ export function StorageFrame({ session, itemId, modal, onExpand, paused = false 
   let body;
   if (metadata.isError) body = <StorageState provider={session.provider} problem={storageProblem(metadata.error)} retry={() => void metadata.refetch()}/>;
   else if (preview.type === "error") body = <StorageState provider={session.provider} problem={preview.problem} retry={() => setAttempt(n => n+1)}/>;
-  else if (failed || preview.type === "unsupported") body = <Stack align="center" gap="xs">
-    {fileTypeIcon({...metadata.data, size:34})}<Text size="sm" c="dimmed">{t("Preview not available")}</Text>
+  else if (failed || preview.type === "unsupported" || preview.type === "pending") body = <Stack align="center" gap="xs">
+    {fileTypeIcon({...metadata.data, size:34})}<Text size="sm" c="dimmed">{preview.type === "pending" ? t("Preview is being prepared") : t("Preview not available")}</Text>
     {href && <Button size="xs" variant="default" component="a" href={href} target="_blank" rel="noopener noreferrer">{openLabel}</Button>}
-    {failed && <Button size="compact-xs" variant="subtle" onClick={() => {setFailed(false);setAttempt(n => n+1);}}>{t("Retry")}</Button>}
+    {(failed || preview.type === "pending") && <Button size="compact-xs" variant="subtle" onClick={() => {setFailed(false);setAttempt(n => n+1);}}>{t("Retry")}</Button>}
   </Stack>;
   else if (preview.type === "html") body = <iframe title={name} srcDoc={preview.srcDoc} sandbox="" referrerPolicy="no-referrer"/>;
   else if (preview.type === "image") body = <img src={preview.url} alt={name} onError={() => setFailed(true)}/>;
