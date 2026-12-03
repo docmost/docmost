@@ -68,12 +68,16 @@ To get started with Docmost, please refer to our [documentation](https://docmost
 
 <p align="center">
 <img alt="home" src="https://docmost.com/screenshots/home.png" width="70%">
+    
 #### Bases
 <img alt="base" src="https://docmost.com/screenshots/base_table.png" width="70%">
+    
 #### Timeline
 <img alt="timeline" src="https://docmost.com/screenshots/features/timeline.png" width="70%">
+    
 #### Kanban
 <img alt="kanban" src="https://docmost.com/screenshots/base_kanban.png" width="70%">
+    
 #### Calendar
 <img alt="calendar" src="https://github.com/user-attachments/assets/a08d23e0-fea6-418d-ba21-69648f3ee95b" width="70%">
 </p>
