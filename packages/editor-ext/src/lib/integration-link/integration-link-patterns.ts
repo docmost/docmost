@@ -7,6 +7,16 @@ export type IntegrationLinkPattern = {
 };
 
 export const integrationLinkPatterns: IntegrationLinkPattern[] = [
+  {
+    provider: "box",
+    type: "box-item",
+    regex: /^https:\/\/(?:[a-z0-9-]+\.)?(?:app\.)?box\.com\/(?:file\/\d+|folder\/\d+|s\/[a-zA-Z0-9_-]+)(?=[/?#]|$)/,
+  },
+  {
+    provider: "dropbox",
+    type: "dropbox-item",
+    regex: /^https:\/\/(?:www\.)?dropbox\.com\/(?:home(?:[/?#]|$)|scl\/(?:fi|fo)\/|s\/|sh\/)/,
+  },
   // Slack message permalink (must precede the host-agnostic GitHub repo pattern)
   {
     provider: "slack",
