@@ -168,6 +168,7 @@ export class IntegrationConnectionRepo {
         'integrationConnections.providerUserId',
         'integrationConnections.metadata',
         'integrationConnections.createdAt',
+        'integrationConnections.updatedAt',
         'integrationConnections.invalidatedAt',
       ])
       .where('integrationConnections.userId', '=', userId)

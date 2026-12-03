@@ -102,10 +102,11 @@ export class UnfurlService {
       );
     }
 
-    const cacheKey = this.buildCacheKey(workspaceId, userId, connection, url);
+    let cacheKey: string | undefined;
     try {
       // A cached card must not outlive a revoked or unrefreshable connection.
       const accessToken = await this.oauthService.getValidAccessToken(connection);
+      cacheKey = this.buildCacheKey(workspaceId, userId, connection, url, accessToken);
       const cached = await this.redis.get(cacheKey);
       if (cached) return JSON.parse(cached);
 
@@ -142,7 +143,7 @@ export class UnfurlService {
         this.logger.debug(
           `Unfurl not authorized for ${url}: ${(err as Error).message}`,
         );
-        await this.cacheNull(cacheKey, UNFURL_ERROR_CACHE_TTL);
+        if (cacheKey) await this.cacheNull(cacheKey, UNFURL_ERROR_CACHE_TTL);
         return null;
       }
       // Not cached, so the card loads once the refresh job renews the token.
@@ -170,7 +171,7 @@ export class UnfurlService {
         );
       }
       this.logger.error(`Unfurl failed for ${url}: ${(err as Error).message}`);
-      await this.cacheNull(cacheKey, UNFURL_ERROR_CACHE_TTL);
+      if (cacheKey) await this.cacheNull(cacheKey, UNFURL_ERROR_CACHE_TTL);
       return null;
     }
   }
@@ -296,14 +297,15 @@ export class UnfurlService {
     return null;
   }
 
-  // updatedAt moves on reconnect and token refresh, so another account's cards never match.
+  // Bind to the returned credential too: refresh may return a newer token than this row snapshot.
   private buildCacheKey(
     workspaceId: string,
     userId: string,
     connection: Pick<IntegrationConnection, 'id' | 'updatedAt'>,
     url: string,
+    accessToken: string,
   ): string {
-    const hash = crypto.createHash('sha256').update(url).digest('hex');
+    const hash = crypto.createHash('sha256').update(url).update('\0').update(accessToken).digest('hex');
     return `${UNFURL_CACHE_PREFIX}${workspaceId}:${userId}:${connection.id}:${connection.updatedAt.getTime()}:${hash}`;
   }
 }
