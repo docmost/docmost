@@ -8,10 +8,11 @@ import {
   Stack,
   Text,
 } from "@mantine/core";
-import { memo, useCallback, useState } from "react";
+import { useCallback, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { notifications } from "@mantine/notifications";
-import { describeIntegrationLink, isHttpUrl } from "@docmost/editor-ext";
+import { describeIntegrationLink, isHttpUrl, isCloudStorageProvider, sanitizeCloudStorageUrl } from "@docmost/editor-ext";
+import { withStorageLinkAccess } from "@/features/cloud-storage/storage-link-access";
 import { getIntegrationIcon } from "@/features/integration/components/integration-icons";
 import { getOAuthAuthorizeUrl } from "@/features/integration/services/integration-service";
 import { fileTypeIcon } from "@/features/microsoft/utils/file-type-icon";
@@ -31,10 +32,10 @@ function shortUrl(url: string): string {
 function IntegrationMentionView(props: any) {
   const { editor, getPos, node } = props;
   const { url, provider } = node.attrs;
-  const safeUrl = isHttpUrl(url) ? url : "";
+  const safeUrl = isCloudStorageProvider(provider) ? sanitizeCloudStorageUrl(url,provider) : isHttpUrl(url) ? url : "";
   const { t } = useTranslation();
 
-  const unfurl = useUnfurl(safeUrl);
+  const unfurl = useUnfurl(safeUrl, props.storageAccess, provider);
   const data = unfurl.state === "loaded" ? unfurl.data : null;
   const needsConnection =
     unfurl.state === "needsConnection" ? unfurl.needsConnection : null;
@@ -191,7 +192,7 @@ function IntegrationMentionView(props: any) {
         {statusBadge}
       </>
     );
-  } else if (provider === "microsoft_365") {
+  } else if (provider === "microsoft_365" || isCloudStorageProvider(provider)) {
     content = (
       <>
         <span className={classes.mentionIcon} style={{ display: "flex" }}>
@@ -272,4 +273,4 @@ function IntegrationMentionView(props: any) {
   );
 }
 
-export default memo(IntegrationMentionView);
+export default withStorageLinkAccess(IntegrationMentionView);

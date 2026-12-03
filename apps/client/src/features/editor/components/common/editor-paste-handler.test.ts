@@ -12,6 +12,9 @@ import { Editor, Node, type JSONContent } from "@tiptap/core";
 import { StarterKit } from "@tiptap/starter-kit";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { queryClient } from "@/main.tsx";
+import { getDefaultStore } from "jotai";
+import { entitlementAtom } from "@/ee/entitlement/entitlement-atom";
+import { Feature } from "@/ee/features";
 import { TiptapDocument } from "@/features/editor/extensions/document";
 import {
   IntegrationPasteMenuExtension,
@@ -181,6 +184,23 @@ describe("handlePaste integration links", () => {
     queryClient.clear();
   });
 
+  it.each([
+    ["box", "https://app.box.com/file/109"],
+    ["dropbox", "https://www.dropbox.com/home/Design?preview=Notes.pdf"],
+  ])("offers the card and inline mention displays for a licensed %s link", (provider, url) => {
+    const store = getDefaultStore();
+    store.set(entitlementAtom, {tier:"enterprise",cloud:false,features:[Feature.INTEGRATIONS_ADVANCED]});
+    try {
+      queryClient.setQueryData(["installed-integrations"], [{type:provider}]);
+      createEditor([paragraph(text("Files"))], 6);
+      expect(paste(url).handled).toBe(true);
+      expect(hasIntegrationCard()).toBe(true);
+      expect(choosePasteOption("mention")).toBe(true);
+      expect(editor.getJSON().content[0].content).toContainEqual({type:"integrationMention",attrs:{url,provider}});
+    } finally {
+      store.set(entitlementAtom,null);
+    }
+  });
   it("inserts a card in a paragraph when the provider is installed", () => {
     createEditor([paragraph(text("Hello"))], 6);
 

@@ -74,6 +74,9 @@ import { insertBaseEmbedBlock } from "@/features/editor/components/base-embed/in
 import { notifications } from "@mantine/notifications";
 import { isIntegrationInstalled } from "@/features/integration/utils/installed-integrations";
 import { requestMicrosoftPicker } from "@/features/microsoft/atoms/microsoft-atoms";
+import { requestStoragePicker } from "@/features/cloud-storage/storage-editor";
+import { canInsertStorage } from "@/features/cloud-storage/storage-availability";
+import { BoxIcon, DropboxIcon } from "@/features/integration/components/integration-icons";
 import { isCloud } from "@/lib/config";
 import { Feature } from "@/ee/features";
 
@@ -867,6 +870,18 @@ const CommandGroups: SlashMenuGroupedItemsType = {
           .run();
       },
     },
+    ...(["box", "dropbox"] as const).map(provider => ({
+      title: provider === "box" ? "Box" : "Dropbox",
+      description: provider === "box" ? "Embed Box files and folders" : "Embed Dropbox files and folders",
+      icon: provider === "box" ? BoxIcon : DropboxIcon,
+      searchTerms: [provider, "file", "folder", "storage"],
+      disable: () => !canInsertStorage(provider),
+      command: ({ editor, range }: CommandProps) => {
+        if (!canInsertStorage(provider)) return;
+        editor.chain().focus().deleteRange(range)
+          .setCloudFile({ provider, items: [], pendingKey: requestStoragePicker() }).run();
+      },
+    })),
     {
       title: "SharePoint file",
       description: "Embed a SharePoint file",

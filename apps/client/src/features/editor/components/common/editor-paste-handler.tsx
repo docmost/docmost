@@ -9,12 +9,14 @@ import type { Node as ProseMirrorNode } from "@tiptap/pm/model";
 import { TextSelection } from "@tiptap/pm/state";
 import { find } from "linkifyjs";
 import {
+  isCloudStorageProvider,
   isHttpUrl,
   matchIntegrationLink,
   type UploadTarget,
 } from "@docmost/editor-ext";
 import { linkPasteMenuKey } from "@/features/editor/extensions/link-paste-menu";
 import { isLinkPreviewDisabled } from "@/lib/config";
+import { canInsertStorage } from "@/features/cloud-storage/storage-availability";
 import { pastedNodes } from "@/features/editor/utils/pasted-nodes";
 import {
   getEditorUploadTarget,
@@ -60,6 +62,7 @@ function matchInstalledIntegrationLink(url: string) {
       .map((integration) => [integration.type, integration.unfurlHosts]),
   );
   const match = matchIntegrationLink(url, unfurlHosts);
+  if (match && isCloudStorageProvider(match.provider) && !canInsertStorage(match.provider)) return null;
   return match && installed.some((i) => i.type === match.provider)
     ? match
     : null;

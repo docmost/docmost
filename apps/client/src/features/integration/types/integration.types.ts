@@ -36,6 +36,7 @@ export type UserConnection = {
   providerUserId: string | null;
   providerDisplayName: string | null;
   connectedAt: string;
+  updatedAt?: string;
   invalidatedAt: string | null;
 };
 

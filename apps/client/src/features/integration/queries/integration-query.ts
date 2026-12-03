@@ -2,6 +2,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { notifications } from "@mantine/notifications";
 import * as integrationService from "../services/integration-service";
+import type { Integration, UserConnection } from "../types/integration.types";
 
 export function useAvailableIntegrations() {
   return useQuery({
@@ -23,7 +24,9 @@ export function useUninstallIntegration() {
   const { t } = useTranslation();
   return useMutation({
     mutationFn: integrationService.uninstallIntegration,
-    onSuccess: () => {
+    onSuccess: (_, {integrationId}) => {
+      qc.setQueryData<Integration[]>(["installed-integrations"], items => items?.filter(item => item.id !== integrationId));
+      qc.removeQueries({queryKey:["cloud-storage"]});
       notifications.show({
         message: t("Integration uninstalled successfully"),
       });
@@ -51,7 +54,9 @@ export function useDisconnectIntegration() {
   const { t } = useTranslation();
   return useMutation({
     mutationFn: integrationService.disconnectIntegration,
-    onSuccess: () => {
+    onSuccess: (_, {integrationId}) => {
+      qc.setQueriesData<UserConnection[]>({queryKey:["my-connections"]}, items => items?.filter(item => item.integrationId !== integrationId));
+      qc.removeQueries({queryKey:["cloud-storage"]});
       notifications.show({ message: t("Integration disconnected") });
       qc.invalidateQueries({ queryKey: ["my-connections"] });
       // refetchOnMount is false, so invalidated inactive queries would stay stale.
