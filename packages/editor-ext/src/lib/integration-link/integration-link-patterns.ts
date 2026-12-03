@@ -10,7 +10,7 @@ export const integrationLinkPatterns: IntegrationLinkPattern[] = [
   {
     provider: "box",
     type: "box-item",
-    regex: /^https:\/\/(?:[a-z0-9-]+\.)?(?:app\.)?box\.com\/(?:file\/\d+|folder\/\d+|s\/[a-zA-Z0-9_-]+)(?=[/?#]|$)/,
+    regex: /^https:\/\/(?:[a-z0-9-]+\.)?(?:app\.)?box\.com\/(?:(?:file|folder|notes)\/\d+|s\/[a-zA-Z0-9_-]+)(?=[/?#]|$)/,
   },
   {
     provider: "dropbox",

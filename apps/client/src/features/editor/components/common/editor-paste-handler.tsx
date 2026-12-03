@@ -9,14 +9,12 @@ import type { Node as ProseMirrorNode } from "@tiptap/pm/model";
 import { TextSelection } from "@tiptap/pm/state";
 import { find } from "linkifyjs";
 import {
-  isCloudStorageProvider,
   isHttpUrl,
-  matchIntegrationLink,
   type UploadTarget,
 } from "@docmost/editor-ext";
 import { linkPasteMenuKey } from "@/features/editor/extensions/link-paste-menu";
 import { isLinkPreviewDisabled } from "@/lib/config";
-import { canInsertStorage } from "@/features/cloud-storage/storage-availability";
+import { matchInstalledIntegrationLink } from "@/features/editor/utils/match-installed-integration-link";
 import { pastedNodes } from "@/features/editor/utils/pasted-nodes";
 import {
   getEditorUploadTarget,
@@ -24,8 +22,6 @@ import {
 } from "@/features/editor/utils/upload-target";
 import { integrationPasteMenuKey } from "@/features/editor/extensions/integration-paste-menu";
 import { canPlaceIntegrationCard } from "@/features/editor/components/integration-link/integration-display";
-import { queryClient } from "@/main.tsx";
-import { Integration } from "@/features/integration/types/integration.types";
 import type {
   DiagramType,
   IAttachment,
@@ -51,22 +47,6 @@ const ATTACHMENT_URL_RE = /\/files\/[0-9a-f-]+\//;
 const INTEGRATION_NODE_HTML_RE = /data-type="integration(Card|Mention)"/;
 // any Docmost node HTML (cards, mentions, file nodes) pastes back as nodes
 const NODE_HTML_MARKER = 'data-type="';
-
-// Reads the cache the page editor prefetches; a cold cache pastes an ordinary link.
-function matchInstalledIntegrationLink(url: string) {
-  const installed =
-    queryClient.getQueryData<Integration[]>(["installed-integrations"]) ?? [];
-  const unfurlHosts = Object.fromEntries(
-    installed
-      .filter((integration) => integration.unfurlHosts)
-      .map((integration) => [integration.type, integration.unfurlHosts]),
-  );
-  const match = matchIntegrationLink(url, unfurlHosts);
-  if (match && isCloudStorageProvider(match.provider) && !canInsertStorage(match.provider)) return null;
-  return match && installed.some((i) => i.type === match.provider)
-    ? match
-    : null;
-}
 
 export const handlePaste = (
   editor: Editor,

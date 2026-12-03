@@ -186,6 +186,7 @@ describe("handlePaste integration links", () => {
 
   it.each([
     ["box", "https://app.box.com/file/109"],
+    ["box", "https://app.box.com/notes/109"],
     ["dropbox", "https://www.dropbox.com/home/Design?preview=Notes.pdf"],
   ])("offers the card and inline mention displays for a licensed %s link", (provider, url) => {
     const store = getDefaultStore();
