@@ -18,6 +18,8 @@ import { storageApi } from "./storage-service";
 vi.mock("@/features/integration/services/integration-service", () => ({
   getInstalledIntegrations: vi.fn(), getMyConnections: vi.fn(), unfurlUrl: vi.fn(),
 }));
+// Node views import editor actions; keep their translation backend off the network.
+vi.mock("@/i18n", () => ({ default: { t: (key: string) => key } }));
 vi.mock("./storage-service", async importActual => ({
   ...await importActual<typeof import("./storage-service")>(),
   storageApi: { item: vi.fn(), page: vi.fn(), preview: vi.fn(), bytes: vi.fn() },
