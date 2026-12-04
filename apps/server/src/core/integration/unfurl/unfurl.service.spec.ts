@@ -1,4 +1,5 @@
 import * as crypto from 'crypto';
+import { Feature } from '../../../common/features';
 import { Logger } from '@nestjs/common';
 import { UnfurlService } from './unfurl.service';
 import { IntegrationRegistry } from '../registry/integration-registry';
@@ -66,15 +67,21 @@ function build() {
     set: jest.fn().mockResolvedValue('OK'),
   };
 
+  const workspaceRepo = { findById: jest.fn().mockResolvedValue({ id: 'w1', licenseKey: 'license', plan: null }) };
+  const licenseCheckService = { hasFeature: jest.fn().mockReturnValue(true) };
   const service = new UnfurlService(
     registry,
     integrationRepo as any,
     connectionRepo as any,
     oauthService as any,
     { getOrThrow: () => redis } as any,
+    workspaceRepo as any,
+    licenseCheckService as any,
   );
   return {
     service,
+    workspaceRepo,
+    licenseCheckService,
     registry,
     unfurlPullRequest,
     integrationRepo,
@@ -205,7 +212,7 @@ describe('UnfurlService credential failures', () => {
 describe('UnfurlService cache', () => {
   const original = process.env.INTEGRATION_GITHUB_URL;
   const url = 'https://github.com/o/r/pull/1';
-  const urlDigest = crypto.createHash('sha256').update(url).digest('hex');
+  const urlDigest = crypto.createHash('sha256').update(url).update('\0token').digest('hex');
   const cachedCard = JSON.stringify({ title: 'Cached PR' });
 
   beforeEach(() => {
@@ -229,6 +236,35 @@ describe('UnfurlService cache', () => {
     expect(
       connectionRepo.findByIntegrationAndUser.mock.invocationCallOrder[0],
     ).toBeLessThan(redis.get.mock.invocationCallOrder[0]);
+  });
+
+  it('separates cached metadata when OAuth returns a replacement account token from an older snapshot', async () => {
+    const { service, oauthService, redis, unfurlPullRequest } = build();
+    const store = new Map<string, string>();
+    redis.get.mockImplementation(async (key: string) => store.get(key) ?? null);
+    redis.set.mockImplementation(async (key: string, value: string) => { store.set(key, value); return 'OK'; });
+    oauthService.getValidAccessToken.mockResolvedValueOnce('old-account-token').mockResolvedValueOnce('new-account-token');
+    unfurlPullRequest.mockResolvedValueOnce({ title: 'Old account secret' }).mockResolvedValueOnce({ title: 'New account document' });
+    await expect(service.unfurl(url, 'u1', 'w1')).resolves.toEqual({ title: 'Old account secret' });
+    await expect(service.unfurl(url, 'u1', 'w1')).resolves.toEqual({ title: 'New account document' });
+  });
+
+  it('does not serve a cached card when its credential can no longer refresh', async () => {
+    const { service, oauthService, redis } = build();
+    redis.get.mockResolvedValue(cachedCard);
+    oauthService.getValidAccessToken.mockRejectedValue(new TokenInvalidError());
+    await expect(service.unfurl(url, 'u1', 'w1')).resolves.toMatchObject({ needsConnection: true });
+    expect(redis.get).not.toHaveBeenCalled();
+  });
+
+  it('does not serve licensed provider metadata after the entitlement is removed', async () => {
+    const { service, registry, licenseCheckService, redis, unfurlPullRequest } = build();
+    registry.getProvider('github').definition.requiresFeature = Feature.INTEGRATIONS_ADVANCED;
+    licenseCheckService.hasFeature.mockReturnValue(false);
+    redis.get.mockResolvedValue(cachedCard);
+    await expect(service.unfurl(url, 'u1', 'w1')).resolves.toBeNull();
+    expect(redis.get).not.toHaveBeenCalled();
+    expect(unfurlPullRequest).not.toHaveBeenCalled();
   });
 
   it('asks a disconnected member to connect instead of serving their cached card', async () => {
@@ -357,7 +393,7 @@ describe('UnfurlService cache', () => {
 
       await service.unfurl(messageUrl, 'u1', 'w1');
 
-      const digest = crypto.createHash('sha256').update(messageUrl).digest('hex');
+      const digest = crypto.createHash('sha256').update(messageUrl).update('\0token').digest('hex');
       expect(redis.get).toHaveBeenCalledWith(
         `unfurl:w1:u1:wc1:${CONNECTED_AT.getTime()}:${digest}`,
       );

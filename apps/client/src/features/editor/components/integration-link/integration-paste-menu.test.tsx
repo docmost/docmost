@@ -47,6 +47,8 @@ vi.mock("@/main.tsx", async () => {
   return { queryClient: new QueryClient() };
 });
 
+vi.mock("@/features/cloud-storage/storage-editor", () => ({ convertStorageCard: vi.fn() }));
+
 vi.mock("@/features/microsoft/utils/convert-card", () => ({
   convertCardToMicrosoftEmbed: vi.fn(),
 }));

@@ -36,6 +36,7 @@ export class IntegrationConnectionService {
         providerUserId: isSlack ? (row.providerUserId ?? null) : null,
         providerDisplayName: isSlack ? (account?.displayName ?? null) : null,
         connectedAt: row.createdAt,
+        updatedAt: row.updatedAt,
         invalidatedAt: row.invalidatedAt ?? null,
       };
     });

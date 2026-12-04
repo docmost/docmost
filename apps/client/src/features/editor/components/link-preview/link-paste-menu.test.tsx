@@ -26,6 +26,8 @@ const mocks = vi.hoisted(() => ({
   convertEmbed: vi.fn(),
   markPending: vi.fn(),
   getLinkPreview: vi.fn(),
+  convertToIntegration: vi.fn(),
+  canInsertStorage: vi.fn(),
   showNotification: vi.fn(),
   isLinkPreviewDisabled: vi.fn(),
   hasFocus: true,
@@ -76,6 +78,14 @@ vi.mock("./link-preview-pending", async (importOriginal) => ({
 
 vi.mock("@/features/link-preview/services/link-preview-service", () => ({
   getLinkPreview: mocks.getLinkPreview,
+}));
+
+vi.mock("../integration-link/integration-display", () => ({
+  convertLinkPreviewToIntegration: mocks.convertToIntegration,
+}));
+
+vi.mock("@/features/cloud-storage/storage-availability", () => ({
+  canInsertStorage: mocks.canInsertStorage,
 }));
 
 vi.mock("@mantine/notifications", () => ({
@@ -192,6 +202,8 @@ describe("LinkPasteMenu", () => {
     mocks.convertEmbed.mockReset().mockReturnValue(true);
     mocks.markPending.mockReset();
     mocks.getLinkPreview.mockReset();
+    mocks.convertToIntegration.mockReset().mockReturnValue(true);
+    mocks.canInsertStorage.mockReset().mockReturnValue(false);
     mocks.showNotification.mockReset();
     mocks.isLinkPreviewDisabled.mockReset().mockReturnValue(false);
     mocks.hasFocus = true;
@@ -483,6 +495,34 @@ describe("LinkPasteMenu", () => {
         preview,
       );
       expect(refreshButton().getAttribute("aria-busy")).toBeNull();
+    });
+
+    it.each(["card", "mention"])("refreshing a Box Notes %s uses the installed integration", (current) => {
+      const noteUrl = "https://app.box.com/notes/123";
+      mocks.selectedDisplay = { current, source: nodeSource, url: noteUrl };
+      mocks.canInsertStorage.mockReturnValue(true);
+      queryClient.setQueryData(["installed-integrations"], [{ type: "box" }]);
+      const editor = renderMenu({ nodeAt: () => linkNode(current === "card" ? "linkCard" : "linkMention", { url: noteUrl }) });
+
+      fireEvent.click(refreshButton());
+
+      expect(mocks.convertToIntegration).toHaveBeenCalledWith(editor, nodeSource.pos, "box");
+      expect(mocks.getLinkPreview).not.toHaveBeenCalled();
+      expect(editor.state.tr.setNodeAttribute).not.toHaveBeenCalled();
+    });
+
+    it.each(["uninstalled", "unlicensed"])("keeps generic metadata for an %s Box integration", async (state) => {
+      const noteUrl = "https://app.box.com/notes/123";
+      mocks.selectedDisplay = { current: "mention", source: nodeSource, url: noteUrl };
+      if (state === "unlicensed") queryClient.setQueryData(["installed-integrations"], [{ type: "box" }]);
+      mocks.getLinkPreview.mockResolvedValue(null);
+      renderMenu({ nodeAt: () => linkNode("linkMention", { url: noteUrl }) });
+
+      fireEvent.click(refreshButton());
+
+      expect(mocks.convertToIntegration).not.toHaveBeenCalled();
+      expect(mocks.getLinkPreview).toHaveBeenCalledWith({ url: noteUrl, refresh: true });
+      await waitFor(() => expect(refreshButton().getAttribute("aria-busy")).toBeNull());
     });
 
     it("Refresh preview follows a node that moved during the fetch", async () => {

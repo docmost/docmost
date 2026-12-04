@@ -1,3 +1,4 @@
+import { sanitizeCloudFileItems, sanitizeCloudStorageUrl, sanitizeCloudItemId } from '../cloud-storage/cloud-storage';
 import {
   BuilderElement,
   CheckBoxUtil,
@@ -251,6 +252,19 @@ export const defaultAsyncNodes: NodeSerializerAsync = {
   linkMention: renderLinkMention,
   microsoftFolder: renderMicrosoftFolder,
   microsoftFile: renderMicrosoftFile,
+  cloudFile(state, node) {
+    for (const item of sanitizeCloudFileItems(node.attrs?.items, node.attrs?.provider)) {
+      state.current.push(new ExternalHyperlink({ link: item.webUrl, children: [new TextRun({ text: item.name || item.webUrl, style: 'Hyperlink' })] }));
+      state.closeBlock(node);
+    }
+  },
+  cloudFolder(state, node) {
+    const url = sanitizeCloudItemId(node.attrs?.itemId, node.attrs?.provider) && sanitizeCloudStorageUrl(node.attrs?.webUrl, node.attrs?.provider);
+    const name = typeof node.attrs?.name === 'string' ? node.attrs.name : '';
+    if (url) state.current.push(new ExternalHyperlink({ link: url, children: [new TextRun({ text: name || url, style: 'Hyperlink' })] }));
+    else state.text(name);
+    state.closeBlock(node);
+  },
   async callout(state, node) {
     await state.renderContent(node, { style: 'IntenseQuote' });
   },

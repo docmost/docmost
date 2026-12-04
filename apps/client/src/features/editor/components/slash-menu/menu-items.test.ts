@@ -1,5 +1,9 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Editor } from "@tiptap/core";
+import { getDefaultStore } from "jotai";
+import { entitlementAtom } from "@/ee/entitlement/entitlement-atom";
+import { Feature } from "@/ee/features";
+import { queryClient } from "@/main.tsx";
 import { StarterKit } from "@tiptap/starter-kit";
 import {
   RecentlyUpdated,
@@ -40,6 +44,21 @@ const titles = (query: string, editor?: Editor) =>
     .map((item) => item.title);
 
 describe("slash menu", () => {
+  it("shows each storage picker only for an installed, licensed provider", () => {
+    const store = getDefaultStore();
+    const editor = editorWhere(true);
+    queryClient.setQueryData(["installed-integrations"], [{type:"box"}]);
+    try {
+      store.set(entitlementAtom, {tier:"free",cloud:false,features:[]});
+      expect(titles("box",editor)).not.toContain("Box");
+      store.set(entitlementAtom, {tier:"enterprise",cloud:false,features:[Feature.INTEGRATIONS_ADVANCED]});
+      expect(titles("box",editor)).toContain("Box");
+      expect(titles("dropbox",editor)).not.toContain("Dropbox");
+    } finally {
+      store.set(entitlementAtom,null);
+      queryClient.clear();
+    }
+  });
   it("hides Tabs where tabs can't be inserted, such as inside a tab", () => {
     expect(titles("tabs", editorWhere(true))).toContain("Tabs");
     expect(titles("tabs", editorWhere(false))).not.toContain("Tabs");

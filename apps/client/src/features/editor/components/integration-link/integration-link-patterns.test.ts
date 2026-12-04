@@ -11,6 +11,8 @@ const JIRA_HOSTS = { jira: ["jira.acme.com"] };
 // Exercise matching through the public API; regex order and counts are implementation details.
 describe("integration link matching", () => {
   it.each([
+    ["https://app.box.com/notes/123", "box", "box-item"],
+    ["https://tenant.app.box.com/notes/123?view=read", "box", "box-item"],
     ["https://github.com/docmost/docmost", "github", "github-repo"],
     ["https://gitlab.com/docmost/docmost", "gitlab", "gitlab-project"],
     ["https://code.example.com/o/r/pull/1", "github", "github-pr"],
@@ -30,6 +32,8 @@ describe("integration link matching", () => {
   });
 
   it.each([
+    "https://app.box.com.evil.example/notes/123",
+    "https://app.box.com/notes/not-a-file-id",
     "https://example.com/foo/bar",
     "https://github.com/o/r/-/merge_requests/1",
     "https://gitlab.com/o/r/pull/1",

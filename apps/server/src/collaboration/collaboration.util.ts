@@ -65,6 +65,8 @@ import {
   TabPanel,
   MicrosoftFile,
   MicrosoftFolder,
+  CloudFile,
+  CloudFolder,
 } from '@docmost/editor-ext';
 import {
   extensions as coreExtensions,
@@ -168,6 +170,8 @@ export const tiptapExtensions = [
   LinkMention,
   MicrosoftFile,
   MicrosoftFolder,
+  CloudFile,
+  CloudFolder,
 ] as any;
 
 export const templateExtensions: Extensions = [
