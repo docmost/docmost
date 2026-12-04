@@ -46,7 +46,7 @@ export function storageProblem(error: unknown): StorageProblem {
 }
 
 async function request<T>(provider: CloudStorageProvider, action: string, body: object, signal?: AbortSignal): Promise<T> {
-  const result = await api.post<T>("/integrations/storage/" + provider + "/" + action, body, { signal });
+  const result = await api.post<T>("/integrations/" + provider + "/" + action, body, { signal });
   return result.data;
 }
 
@@ -60,5 +60,5 @@ export const storageApi = {
   preview: (provider: CloudStorageProvider, itemId: string, signal: AbortSignal) =>
     request<Preview>(provider, "preview", { itemId }, signal),
   bytes: (provider: CloudStorageProvider, action: "content" | "thumbnail", itemId: string, signal: AbortSignal) =>
-    api.post<Blob, Blob>("/integrations/storage/" + provider + "/" + action, { itemId }, { signal, responseType: "blob" }),
+    api.post<Blob, Blob>("/integrations/" + provider + "/" + action, { itemId }, { signal, responseType: "blob" }),
 };
