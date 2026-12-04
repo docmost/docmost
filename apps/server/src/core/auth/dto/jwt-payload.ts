@@ -40,6 +40,7 @@ export interface JwtMfaTokenPayload {
   sub: string;
   workspaceId: string;
   type: 'mfa_token';
+  ldapProviderId?: string;
 }
 
 export type JwtApiKeyPayload = {

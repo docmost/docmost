@@ -5,11 +5,15 @@ import {
 import { useNavigate, useParams } from "react-router-dom";
 import { Menu, ActionIcon, Text } from "@mantine/core";
 import React from "react";
-import { IconDots, IconTrash } from "@tabler/icons-react";
+import { IconDots, IconShieldSearch, IconTrash } from "@tabler/icons-react";
 import { useDisclosure } from "@mantine/hooks";
 import EditGroupModal from "@/features/group/components/edit-group-modal.tsx";
 import { modals } from "@mantine/modals";
 import { useTranslation } from "react-i18next";
+import useUserRole from "@/hooks/use-user-role.tsx";
+import { useHasFeature } from "@/ee/hooks/use-feature";
+import { Feature } from "@/ee/features";
+import { GroupAccessModal } from "@/ee/access-overview/components/group-access-modal";
 import { IGroup } from "@/features/group/types/group.types.ts";
 
 interface GroupActionMenuProps {
@@ -25,6 +29,10 @@ export default function GroupActionMenu(props: GroupActionMenuProps = {}) {
   const deleteGroupMutation = useDeleteGroupMutation();
   const navigate = useNavigate();
   const [opened, { open, close }] = useDisclosure(false);
+  const { isAdmin } = useUserRole();
+  const hasAccessOverview = useHasFeature(Feature.ACCESS_OVERVIEW);
+  const [accessOpened, { open: openAccess, close: closeAccess }] =
+    useDisclosure(false);
 
   const onDelete = async () => {
     await deleteGroupMutation.mutateAsync(groupId);
@@ -76,6 +84,15 @@ export default function GroupActionMenu(props: GroupActionMenuProps = {}) {
               <Menu.Item onClick={open} disabled={group.isDefault}>
                 {t("Edit group")}
               </Menu.Item>
+              {hasAccessOverview && (
+                <Menu.Item
+                  onClick={openAccess}
+                  disabled={!isAdmin}
+                  leftSection={<IconShieldSearch size={16} />}
+                >
+                  {t("View access")}
+                </Menu.Item>
+              )}
               <Menu.Divider />
               <Menu.Item
                 c="red"
@@ -88,6 +105,14 @@ export default function GroupActionMenu(props: GroupActionMenuProps = {}) {
             </Menu.Dropdown>
           </Menu>
         </>
+      )}
+
+      {group && hasAccessOverview && accessOpened && (
+        <GroupAccessModal
+          opened={accessOpened}
+          onClose={closeAccess}
+          group={group}
+        />
       )}
 
       <EditGroupModal opened={opened} onClose={close} group={group} />

@@ -152,3 +152,95 @@ describe('SpaceMemberRepo getSharedSpacesPaginated', () => {
     expect(boundAfter(query, '"user_id" = ')).toEqual(['target-1', 'target-1']);
   });
 });
+
+describe('SpaceMemberRepo trashed spaces', () => {
+  let repo: SpaceMemberRepo;
+  let queries: CompiledQuery[];
+
+  beforeEach(() => {
+    ({ repo, queries } = buildRepo());
+  });
+
+  it('drops trashed spaces from both membership branches, always', () => {
+    const { sql } = repo.getUserSpaceIdsQuery('user-1').compile();
+    expect(countOf(sql, '"spaces"."deleted_at" is null')).toBe(2);
+  });
+
+  it('finds no role in a trashed space', async () => {
+    await repo.getUserSpaceRoles('user-1', 'space-1', { skipCache: true });
+    expect(countOf(queries[queries.length - 1].sql, '"spaces"."deleted_at" is null')).toBe(2);
+  });
+
+  it('gives nobody access to a trashed space', async () => {
+    await repo.getUserIdsWithSpaceAccess(['user-1'], 'space-1');
+    expect(queries[queries.length - 1].sql).toContain('"spaces"."deleted_at" is null');
+  });
+});
+
+describe('SpaceMemberRepo access overview queries', () => {
+  const page = (query?: string) =>
+    Object.assign(new PaginationOptions(), { limit: 20, query });
+
+  it('pages a member\'s spaces from direct and group access, trashed ones dropped', async () => {
+    const { repo, queries } = buildRepo();
+    await repo.getUserSpaceAccessPaginated('user-1', 'ws-1', page());
+
+    const { sql, parameters } = queries[0];
+    expect(sql).toContain('"spaces"."deleted_at" is null');
+    expect(sql).not.toContain('archived_at" is');
+    expect(sql).toContain('union');
+    expect(sql).toContain('"group_users"."user_id" = $');
+    expect(sql).toContain('"is_personal"');
+    expect(sql).not.toContain('array_agg');
+    expect(sql).toMatch(/order by .*"name" asc, .*"id" asc/);
+    expect(parameters.filter((p) => p === 'user-1')).toHaveLength(2);
+    expect(parameters).toContain('ws-1');
+  });
+
+  it('skips the access lookup when the page is empty', async () => {
+    const { repo, queries } = buildRepo();
+    const result = await repo.getUserSpaceAccessPaginated(
+      'user-1',
+      'ws-1',
+      page(),
+    );
+
+    expect(result.items).toEqual([]);
+    expect(queries).toHaveLength(1);
+  });
+
+  it('searches member spaces by unaccented name', async () => {
+    const { repo, queries } = buildRepo();
+    await repo.getUserSpaceAccessPaginated('user-1', 'ws-1', page('eng'));
+
+    expect(queries[0].sql).toContain('f_unaccent(');
+    expect(queries[0].parameters).toContain('%eng%');
+  });
+
+  it('counts a member\'s spaces inside the workspace', async () => {
+    const { repo, queries } = buildRepo();
+    await repo.countUserSpaces('user-1', 'ws-1');
+
+    expect(queries[0].sql).toContain('count(');
+    expect(queries[0].sql).toContain('"spaces"."workspace_id" = $');
+  });
+
+  it('lists a group\'s spaces with its role, trashed ones dropped', async () => {
+    const { repo, queries } = buildRepo();
+    await repo.getGroupSpacesPaginated('group-1', 'ws-1', page());
+
+    const { sql, parameters } = queries[0];
+    expect(sql).toContain('"space_members"."group_id" = $');
+    expect(sql).toContain('"spaces"."deleted_at" is null');
+    expect(sql).not.toContain('archived_at" is');
+    expect(sql).toMatch(/order by .*"name" asc, .*"id" asc/);
+    expect(parameters).toEqual(expect.arrayContaining(['group-1', 'ws-1']));
+  });
+
+  it('counts a group\'s spaces', async () => {
+    const { repo, queries } = buildRepo();
+    await repo.countGroupSpaces('group-1', 'ws-1');
+
+    expect(queries[0].sql).toContain('count(');
+  });
+});

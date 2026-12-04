@@ -22,6 +22,7 @@ export const Feature = {
   PERSONAL_SPACES: 'spaces:personal',
   DOCX_EXPORT: 'export:docx',
   BASES: 'bases',
+  BASE_TIMELINE: 'bases:timeline',
   INTEGRATIONS: 'integrations',
   INTEGRATIONS_ADVANCED: 'integrations:advanced',
   OAUTH: 'oauth',
@@ -31,4 +32,5 @@ export const Feature = {
   PUBLIC_SPACE_APPEARANCE: 'public-space:appearance',
   SIEM: 'siem',
   ANNOUNCEMENTS: 'announcements',
+  ACCESS_OVERVIEW: 'access:overview',
 } as const;

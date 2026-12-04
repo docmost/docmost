@@ -166,7 +166,7 @@ export default function SpaceDetails({ spaceId, readOnly }: SpaceDetailsProps) {
                 <ResponsiveSettingsContent>
                   <Text size="md">{t("Delete space")}</Text>
                   <Text size="sm" c="dimmed">
-                    {t("Delete this space with all its pages and data.")}
+                    {t("Move this space and its pages to the trash.")}
                   </Text>
                 </ResponsiveSettingsContent>
                 <ResponsiveSettingsControl>

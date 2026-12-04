@@ -9,13 +9,12 @@ import {
 } from '@hocuspocus/server';
 import * as Y from 'yjs';
 import { Injectable, Logger } from '@nestjs/common';
-import { TiptapTransformer } from '@hocuspocus/transformer';
 import type { JSONContent } from '@tiptap/core';
+import { loadStoredPageYDoc, readPageYDoc } from '../yjs-page-content';
 import {
   getPageId,
   isRenderableObject,
   jsonToText,
-  tiptapExtensions,
 } from '../collaboration.util';
 import { PageRepo } from '@docmost/db/repos/page/page.repo';
 import { InjectKysely } from 'nestjs-kysely';
@@ -26,6 +25,7 @@ import { QueueJob, QueueName } from '../../integrations/queue/constants';
 import { Queue } from 'bullmq';
 import {
   extractMentions,
+  extractUserMentionIdsFromJson,
   extractUserMentions,
 } from '../../common/helpers/prosemirror/utils';
 import { isDeepStrictEqual } from 'node:util';
@@ -83,30 +83,12 @@ export class PersistenceExtension implements Extension {
 
     if (page.ydoc) {
       this.logger.debug(`ydoc loaded from db: ${pageId}`);
-
-      const doc = new Y.Doc();
-      const dbState = new Uint8Array(page.ydoc);
-
-      Y.applyUpdate(doc, dbState);
-      return doc;
-    }
-
-    // if no ydoc state in db convert json in page.content to Ydoc.
-    if (page.content) {
+    } else if (page.content) {
       this.logger.debug(`converting json to ydoc: ${pageId}`);
-
-      const ydoc = TiptapTransformer.toYdoc(
-        page.content,
-        'default',
-        tiptapExtensions,
-      );
-
-      Y.encodeStateAsUpdate(ydoc);
-      return ydoc;
+    } else {
+      this.logger.debug(`creating fresh ydoc: ${pageId}`);
     }
-
-    this.logger.debug(`creating fresh ydoc: ${pageId}`);
-    return new Y.Doc();
+    return loadStoredPageYDoc(page);
   }
 
   async afterLoadDocument(data: afterLoadDocumentPayload) {
@@ -132,7 +114,7 @@ export class PersistenceExtension implements Extension {
 
     try {
       try {
-        tiptapJson = TiptapTransformer.fromYdoc(document, 'default');
+        tiptapJson = readPageYDoc(document);
       } catch (err) {
         this.logger.error(
           { err, pageId },
@@ -271,10 +253,6 @@ export class PersistenceExtension implements Extension {
       const mentions = extractMentions(tiptapJson);
 
       const userMentions = extractUserMentions(mentions);
-      const oldMentions = page.content ? extractMentions(page.content) : [];
-      const oldMentionedUserIds = extractUserMentions(oldMentions).map(
-        (m) => m.entityId,
-      );
 
       if (userMentions.length > 0) {
         await this.notificationQueue.add(QueueJob.PAGE_MENTION_NOTIFICATION, {
@@ -283,7 +261,7 @@ export class PersistenceExtension implements Extension {
             mentionId: m.id,
             creatorId: m.creatorId,
           })),
-          oldMentionedUserIds,
+          oldMentionedUserIds: extractUserMentionIdsFromJson(page.content),
           pageId,
           spaceId: page.spaceId,
           workspaceId: page.workspaceId,

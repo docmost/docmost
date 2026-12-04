@@ -5,11 +5,11 @@ import { Superscript } from '@tiptap/extension-superscript';
 import SubScript from '@tiptap/extension-subscript';
 import { Typography } from '@tiptap/extension-typography';
 import { TextStyle } from '@tiptap/extension-text-style';
-import { Color } from '@tiptap/extension-color';
 import { Youtube } from '@tiptap/extension-youtube';
 import { TaskList, TaskItem } from '@tiptap/extension-list';
 import {
   Heading,
+  SectionAnchor,
   Callout,
   Comment,
   CustomCodeBlock,
@@ -35,7 +35,10 @@ import {
   Embed,
   Mention,
   Subpages,
+  RecentlyUpdated,
+  ItemsByLabel,
   Highlight,
+  Color,
   Indent,
   UniqueID,
   Columns,
@@ -54,6 +57,8 @@ import {
   FootnoteReference,
   IntegrationCard,
   IntegrationMention,
+  LinkCard,
+  LinkMention,
   Tabs,
   Tab,
   TabLabel,
@@ -91,8 +96,16 @@ export const tiptapExtensions = [
     content: 'block+ footnotes?',
   }),
   Heading,
+  SectionAnchor,
   UniqueID.configure({
-    types: ['heading', 'paragraph', 'transclusionSource'],
+    types: [
+      'heading',
+      'paragraph',
+      'transclusionSource',
+      'sectionAnchor',
+      'drawio',
+      'excalidraw',
+    ],
   }),
   Comment,
   TextAlign.configure({ types: ['heading', 'paragraph'] }),
@@ -136,6 +149,8 @@ export const tiptapExtensions = [
   Embed,
   Mention,
   Subpages,
+  RecentlyUpdated,
+  ItemsByLabel,
   Columns,
   Column,
   Status,
@@ -149,6 +164,8 @@ export const tiptapExtensions = [
   FootnoteReference,
   IntegrationCard,
   IntegrationMention,
+  LinkCard,
+  LinkMention,
   MicrosoftFile,
   MicrosoftFolder,
 ] as any;
@@ -177,8 +194,20 @@ export function htmlToJson(
   }
 }
 
+const linkPreviewText = ({ node }: { node: Node }) =>
+  [node.attrs.title, node.attrs.url].filter(Boolean).join(' ');
+
 export function jsonToText(tiptapJson: JSONContent) {
-  return collapseBlankLines(generateText(tiptapJson, templateExtensions));
+  // Public search snippets use this stored text before the page is rendered.
+  return collapseBlankLines(
+    generateText(tiptapJson, templateExtensions, {
+      textSerializers: {
+        itemsByLabel: () => '',
+        linkCard: linkPreviewText,
+        linkMention: linkPreviewText,
+      },
+    }),
+  );
 }
 
 export function parseDocumentJson(

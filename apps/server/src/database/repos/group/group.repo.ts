@@ -11,7 +11,11 @@ import { ExpressionBuilder, sql } from 'kysely';
 import { PaginationOptions } from '../../pagination/pagination-options';
 import { DB, Groups } from '@docmost/db/types/db';
 import { DefaultGroup } from '../../../core/group/dto/create-group.dto';
-import { executeWithCursorPagination } from '@docmost/db/pagination/cursor-pagination';
+import {
+  CursorPaginationResult,
+  executeWithCursorPagination,
+} from '@docmost/db/pagination/cursor-pagination';
+import { UserGroupRow } from './types';
 
 @Injectable()
 export class GroupRepo {
@@ -180,6 +184,67 @@ export class GroupRepo {
         id: cursor.id,
       }),
     });
+  }
+
+  async getUserGroupsPaginated(
+    userId: string,
+    workspaceId: string,
+    pagination: PaginationOptions,
+  ): Promise<CursorPaginationResult<UserGroupRow>> {
+    let baseQuery = this.db
+      .selectFrom('groups')
+      .innerJoin('groupUsers', 'groupUsers.groupId', 'groups.id')
+      .select(['groups.id', 'groups.name', 'groups.isDefault'])
+      .select((eb) => this.withMemberCount(eb, { adminView: true }))
+      .select((eb) =>
+        eb
+          .selectFrom('spaceMembers')
+          .innerJoin('spaces', 'spaces.id', 'spaceMembers.spaceId')
+          .select((eb) =>
+            eb.fn.count('spaceMembers.spaceId').distinct().as('count'),
+          )
+          .whereRef('spaceMembers.groupId', '=', 'groups.id')
+          .where('spaces.deletedAt', 'is', null)
+          .as('spaceCount'),
+      )
+      .where('groupUsers.userId', '=', userId)
+      .where('groups.workspaceId', '=', workspaceId);
+
+    if (pagination.query) {
+      baseQuery = baseQuery.where(
+        sql`f_unaccent(groups.name)`,
+        'ilike',
+        sql`f_unaccent(${'%' + pagination.query + '%'})`,
+      );
+    }
+
+    const query = this.db.selectFrom(baseQuery.as('sub')).selectAll('sub');
+
+    return executeWithCursorPagination(query, {
+      perPage: pagination.limit,
+      cursor: pagination.cursor,
+      beforeCursor: pagination.beforeCursor,
+      fields: [
+        { expression: 'sub.name', direction: 'asc', key: 'name' },
+        { expression: 'sub.id', direction: 'asc', key: 'id' },
+      ],
+      parseCursor: (cursor) => ({ name: cursor.name, id: cursor.id }),
+    }) as Promise<CursorPaginationResult<UserGroupRow>>;
+  }
+
+  async countUserGroups(
+    userId: string,
+    workspaceId: string,
+  ): Promise<number | string> {
+    const row = await this.db
+      .selectFrom('groups')
+      .innerJoin('groupUsers', 'groupUsers.groupId', 'groups.id')
+      .select((eb) => eb.fn.count('groups.id').as('count'))
+      .where('groupUsers.userId', '=', userId)
+      .where('groups.workspaceId', '=', workspaceId)
+      .executeTakeFirst();
+
+    return (row?.count ?? 0) as number | string;
   }
 
   withMemberCount(

@@ -1,4 +1,4 @@
-import { Menu, Modal, Skeleton, Text, Tooltip } from "@mantine/core";
+import { Button, Menu, Modal, Skeleton, Text, Tooltip } from "@mantine/core";
 import { useWindowEvent } from "@mantine/hooks";
 import { notifications } from "@mantine/notifications";
 import { modals } from "@mantine/modals";
@@ -363,50 +363,35 @@ export function RowDetailModal({
           </div>
 
           <footer className={classes.footer}>
+            <div className={classes.kbdHint}>
+              {!editingField && rowIndex >= 0 && rows.length > 1 && (
+                <>
+                  <kbd className={classes.kbd}>↑</kbd>
+                  <kbd className={classes.kbd}>↓</kbd>
+                  <span>{t("to switch records")}</span>
+                  <span className={classes.kbdSeparator} />
+                </>
+              )}
+              <kbd className={classes.kbd}>Esc</kbd>
+              <span>{t("to close")}</span>
+            </div>
             <div className={classes.footerStatus}>
               {!canEdit ? (
                 <span className={classes.lockedHint}>
                   <IconLock size={12} />
                   {t("Read-only")}
                 </span>
-              ) : isSaving ? (
-                <>
-                  <span className={classes.savingDot} />
-                  <span>{t("Saving…")}</span>
-                </>
-              ) : null}
-            </div>
-            <div className={classes.kbdHint}>
-              {editingField ? (
-                <>
-                  <span className={classes.kbdGroup}>
-                    <kbd className={classes.kbd}>Ctrl/Cmd</kbd>
-                    <span className={classes.kbdPlus} >+</span>
-                    <kbd className={classes.kbd}>Enter</kbd>
-                    <span>{t("to save")}</span>
-                  </span>
-
-                  <span className={classes.kbdSeparator} />
-
-                  <span className={classes.kbdGroup}>
-                    <kbd className={classes.kbd}>Esc</kbd>
-                    <span>{t("to close")}</span>
-                  </span>
-                </>
               ) : (
                 <>
-                  {rowIndex >= 0 && rows.length > 1 && (
+                  {isSaving && (
                     <>
-                      <kbd className={classes.kbd}>↑</kbd>
-                      <kbd className={classes.kbd}>↓</kbd>
-                      <span>{t("to navigate")}</span>
-                      <span className={classes.kbdSeparator} />
+                      <span className={classes.savingDot} />
+                      <span>{t("Saving…")}</span>
                     </>
                   )}
-                  <>
-                    <kbd className={classes.kbd}>Esc</kbd>
-                    <span>{t("to close")}</span>
-                  </>
+                  <Button size="xs" ml={4} onClick={onClose}>
+                    {t("Done")}
+                  </Button>
                 </>
               )}
             </div>

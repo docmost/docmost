@@ -1,6 +1,6 @@
 import { Ref, useCallback, useEffect, useRef, useState } from "react";
 import clsx from "clsx";
-import { Collapse, Menu, Switch, UnstyledButton } from "@mantine/core";
+import { Button, Collapse, Menu, Switch, UnstyledButton } from "@mantine/core";
 import { DatePicker, TimePicker } from "@mantine/dates";
 import { IconCheck, IconChevronDown } from "@tabler/icons-react";
 import { useTranslation } from "react-i18next";
@@ -52,6 +52,7 @@ type DateValuePickerProps = {
     propertyName: string;
     onChange: (includeTime: boolean) => void;
   };
+  onClose?: () => void;
 };
 
 const TIME_FORMATS: TimeFormat[] = ["12h", "24h"];
@@ -90,6 +91,7 @@ export function DateValuePicker({
   timeFormat,
   onPropertyFormatChange,
   includeTimeSwitch,
+  onClose,
 }: DateValuePickerProps) {
   const { t, i18n } = useTranslation();
   const locale = i18n.language;
@@ -394,11 +396,18 @@ export function DateValuePicker({
         </div>
       )}
 
-      {(current || value) && (
-        <div className={classes.section}>
-          <UnstyledButton className={classes.row} onClick={clear}>
-            {t("Clear")}
-          </UnstyledButton>
+      {(current || value || onClose) && (
+        <div className={clsx(classes.section, classes.footer)}>
+          {(current || value) && (
+            <Button size="xs" variant="subtle" color="gray" onClick={clear}>
+              {t("Clear")}
+            </Button>
+          )}
+          {onClose && (
+            <Button size="xs" className={classes.done} onClick={onClose}>
+              {t("Done")}
+            </Button>
+          )}
         </div>
       )}
     </div>

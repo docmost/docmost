@@ -161,6 +161,9 @@ export default function WorkspaceMembersTable() {
                         userId={user.id}
                         name={user.name}
                         deactivatedAt={user.deactivatedAt}
+                        email={user.email}
+                        avatarUrl={user.avatarUrl}
+                        role={user.role}
                       />
                     )}
                   </Table.Td>

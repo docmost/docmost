@@ -61,6 +61,7 @@ import {
 import { IntegrationConnectionRepo } from '../../integration/repos/integration-connection.repo';
 import { WsService } from '../../../ws/ws.service';
 import { CollabAccessService } from '../../../collaboration/services/collab-access.service';
+import { WorkspaceSeatService } from './workspace-seat.service';
 
 @Injectable()
 export class WorkspaceService {
@@ -89,6 +90,7 @@ export class WorkspaceService {
     private integrationConnectionRepo: IntegrationConnectionRepo,
     private wsService: WsService,
     private readonly collabAccessService: CollabAccessService,
+    private readonly workspaceSeatService: WorkspaceSeatService,
   ) {}
 
   async findById(workspaceId: string) {
@@ -461,7 +463,6 @@ export class WorkspaceService {
 
       if (
         typeof updateWorkspaceDto.disablePublicSharing !== 'undefined' ||
-        typeof updateWorkspaceDto.trashRetentionDays !== 'undefined' ||
         typeof updateWorkspaceDto.restrictApiToAdmins !== 'undefined' ||
         typeof updateWorkspaceDto.allowMemberTemplates !== 'undefined'
       ) {
@@ -469,6 +470,18 @@ export class WorkspaceService {
           throw new ForbiddenException(
             'This feature requires a valid license',
           );
+        }
+      }
+
+      if (typeof updateWorkspaceDto.trashRetentionDays !== 'undefined') {
+        if (
+          !this.licenseCheckService.hasFeature(
+            ws.licenseKey,
+            Feature.RETENTION,
+            ws.plan,
+          )
+        ) {
+          throw new ForbiddenException('This feature requires a valid license');
         }
       }
 
@@ -1007,6 +1020,8 @@ export class WorkspaceService {
         },
       },
     });
+
+    await this.workspaceSeatService.refreshSeatUsage(workspaceId);
   }
 
   async activateUser(
@@ -1029,6 +1044,8 @@ export class WorkspaceService {
         'You cannot activate a user with owner role',
       );
     }
+
+    await this.workspaceSeatService.assertSeatsAvailable(workspaceId);
 
     await this.userRepo.updateUser(
       { deactivatedAt: null },
@@ -1142,6 +1159,8 @@ export class WorkspaceService {
     } catch (err) {
       // empty
     }
+
+    await this.workspaceSeatService.refreshSeatUsage(workspaceId);
   }
 
   private async validateLastWorkspaceOwner(

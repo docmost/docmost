@@ -68,6 +68,10 @@ export interface Attachments {
   createdAt: Generated<Timestamp>;
   creatorId: string;
   deletedAt: Timestamp | null;
+  diagramId: string | null;
+  diagramPublishId: string | null;
+  diagramType: string | null;
+  diagramVersion: number | null;
   fileExt: string;
   fileName: string;
   filePath: string;
@@ -176,6 +180,14 @@ export interface BaseProperties {
   type: string;
   typeOptions: Json | null;
   updatedAt: Generated<Timestamp>;
+  workspaceId: string;
+}
+
+export interface BaseRowLinks {
+  createdAt: Generated<Timestamp>;
+  relationId: string;
+  sourceRowId: string;
+  targetRowId: string;
   workspaceId: string;
 }
 
@@ -455,6 +467,7 @@ export interface Spaces {
   creatorId: string | null;
   defaultRole: Generated<string>;
   deletedAt: Timestamp | null;
+  deletedById: string | null;
   description: string | null;
   homePageId: string | null;
   id: Generated<string>;
@@ -815,11 +828,36 @@ export interface OauthTokens {
   refreshExpiresAt: Timestamp | null;
   refreshTokenHash: string | null;
   revokedAt: Timestamp | null;
+  rotatedAt: Timestamp | null;
   scopes: Json;
   workspaceId: string;
 }
 
+export interface DiagramDrafts {
+  active: Generated<boolean>;
+  baseAttachmentId: string | null;
+  draftKey: string;
+  id: string;
+  publishId: string | null;
+  updatedAt: Generated<Timestamp>;
+}
+
+export interface DeletedDiagramRevisions {
+  attachmentId: string;
+  diagramId: string;
+}
+
+export interface DiagramVersionCounters {
+  diagramId: string;
+  lastVersion: number;
+  pageId: string | null;
+  templateId: string | null;
+}
+
 export interface DB {
+  deletedDiagramRevisions: DeletedDiagramRevisions;
+  diagramDrafts: DiagramDrafts;
+  diagramVersionCounters: DiagramVersionCounters;
   aiChats: AiChats;
   aiChatMessages: AiChatMessages;
   announcements: Announcements;
@@ -831,6 +869,7 @@ export interface DB {
   backlinks: Backlinks;
   basePendingConversions: BasePendingConversions;
   baseProperties: BaseProperties;
+  baseRowLinks: BaseRowLinks;
   baseRows: BaseRows;
   baseViewShares: BaseViewShares;
   baseViews: BaseViews;

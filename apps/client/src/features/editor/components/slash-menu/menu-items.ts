@@ -28,11 +28,13 @@ import {
   IconCalendar,
   IconCalendarMonth,
   IconClock,
+  IconClockHour3,
   IconAppWindow,
   IconSitemap,
   IconColumns3,
   IconColumns2,
   IconTag,
+  IconTags,
   IconVariable,
   IconMoodSmile,
   IconRotate2,
@@ -53,6 +55,7 @@ import IconMermaid from "@/components/icons/icon-mermaid";
 import IconDrawio from "@/components/icons/icon-drawio";
 import { IconColumns4 } from "@/components/icons/icon-columns-4";
 import { IconColumns5 } from "@/components/icons/icon-columns-5";
+import { IconChartGantt } from "@/components/icons/icon-chart-gantt";
 import i18n from "@/i18n.ts";
 import { isBetaBaseForms } from "@/lib/config.ts";
 import {
@@ -72,6 +75,7 @@ import { notifications } from "@mantine/notifications";
 import { isIntegrationInstalled } from "@/features/integration/utils/installed-integrations";
 import { requestMicrosoftPicker } from "@/features/microsoft/atoms/microsoft-atoms";
 import { isCloud } from "@/lib/config";
+import { Feature } from "@/ee/features";
 
 const CommandGroups: SlashMenuGroupedItemsType = {
   basic: [
@@ -430,6 +434,17 @@ const CommandGroups: SlashMenuGroupedItemsType = {
       },
     },
     {
+      title: "Timeline",
+      description: "Insert a timeline on this page",
+      searchTerms: ["timeline", "gantt", "roadmap", "schedule", "database"],
+      icon: IconChartGantt,
+      requiresFeature: Feature.BASE_TIMELINE,
+      requiresBases: true,
+      command: ({ editor, range }: CommandProps) => {
+        insertBaseEmbedBlock(editor, { range, template: "timeline" });
+      },
+    },
+    {
       title: "Form",
       description: "Insert a form that collects responses into a base",
       searchTerms: ["form", "survey", "questionnaire", "responses", "database"],
@@ -609,6 +624,24 @@ const CommandGroups: SlashMenuGroupedItemsType = {
       icon: IconSitemap,
       command: ({ editor, range }: CommandProps) => {
         editor.chain().focus().deleteRange(range).insertSubpages().run();
+      },
+    },
+    {
+      title: "Recently updated",
+      description: "List recently updated pages",
+      searchTerms: ["recent pages", "updates", "activity", "recently-updated"],
+      icon: IconClockHour3,
+      command: ({ editor, range }: CommandProps) => {
+        editor.chain().focus().deleteRange(range).insertRecentlyUpdated().run();
+      },
+    },
+    {
+      title: "Pages by label",
+      description: "List pages that match selected labels.",
+      searchTerms: ["tags", "labels", "pages", "content by label"],
+      icon: IconTags,
+      command: ({ editor, range }) => {
+        editor.chain().focus().deleteRange(range).insertItemsByLabel().run();
       },
     },
     {
@@ -879,6 +912,17 @@ export const getSuggestionItems = ({
     normalizeSearchText(value).includes(search);
   const filteredGroups: SlashMenuGroupedItemsType = {};
 
+  const titleMatchRank = (title: string) =>
+    Math.min(
+      ...[title, i18n.t(title)].map((value) => {
+        const normalized = normalizeSearchText(value);
+        if (normalized === search) return 0;
+        if (normalized.startsWith(search)) return 1;
+        if (normalized.includes(search)) return 2;
+        return 3;
+      }),
+    );
+
   const fuzzyMatch = (query: string, target: string) => {
     let queryIndex = 0;
     for (const char of normalizeSearchText(target)) {
@@ -908,13 +952,9 @@ export const getSuggestionItems = ({
     });
 
     if (filteredItems.length) {
-      filteredGroups[group] = filteredItems.sort((a, b) => {
-        const aTitle =
-          containsSearch(a.title) || containsSearch(i18n.t(a.title)) ? 0 : 1;
-        const bTitle =
-          containsSearch(b.title) || containsSearch(i18n.t(b.title)) ? 0 : 1;
-        return aTitle - bTitle;
-      });
+      filteredGroups[group] = filteredItems.sort(
+        (a, b) => titleMatchRank(a.title) - titleMatchRank(b.title),
+      );
     }
   }
 

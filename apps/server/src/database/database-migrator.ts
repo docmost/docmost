@@ -10,7 +10,7 @@ import { PostgresJSDialect } from 'kysely-postgres-js';
 import postgres = require('postgres');
 import { setTimeout as delay } from 'node:timers/promises';
 
-const pageProperties = '20261123T020303-page-properties';
+const pageProperties = '20261204T020515-page-properties';
 
 export class DatabaseMigrator extends Migrator {
   constructor(

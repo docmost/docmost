@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { renderHook, waitFor } from "@testing-library/react";
+import { act, renderHook, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createStore, Provider as JotaiProvider } from "jotai";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
@@ -69,7 +69,7 @@ const treePages = [
 
 function renderSubpages(
   path: string,
-  pageId: string,
+  parent: { pageId?: string; spaceId?: string },
   sortBy: SubpagesSortBy,
   { enabled = true, store = createStore() } = {},
 ) {
@@ -81,6 +81,7 @@ function renderSubpages(
       <JotaiProvider store={store}>
         <MemoryRouter initialEntries={[path]}>
           <Routes>
+            <Route path="/s/:spaceSlug" element={children} />
             <Route path="/s/:spaceSlug/p/:pageSlug" element={children} />
             <Route path="/share/:shareId/p/:pageSlug" element={children} />
             <Route path="/share/p/:pageSlug" element={children} />
@@ -91,7 +92,7 @@ function renderSubpages(
     </QueryClientProvider>
   );
 
-  return renderHook(() => useSubpages(pageId, sortBy, enabled), { wrapper });
+  return renderHook(() => useSubpages(parent, sortBy, enabled), { wrapper });
 }
 
 const ids = (items: { id: string }[]) => items.map((item) => item.id);
@@ -116,20 +117,53 @@ describe("useSubpages", () => {
       },
     } as never);
 
-    const { result } = renderSubpages("/s/general/p/parent-p1", "p1", "recent");
+    const { result } = renderSubpages("/s/general/p/parent-p1", { pageId: "p1" }, "recent");
 
     await waitFor(() => expect(ids(result.current.subpages)).toEqual(["c2", "c1"]));
     expect(getSidebarPages).toHaveBeenCalledWith(
       expect.objectContaining({ pageId: "p1" }),
     );
+    vi.mocked(getSidebarPages).mockResolvedValueOnce({ items: [] } as never);
+    await act(async () => {
+      await result.current.refetch();
+    });
+    await waitFor(() => expect(result.current.subpages).toEqual([]));
+  });
+
+  it("loads the space's root pages from the sidebar API", async () => {
+    vi.mocked(getSidebarPages).mockResolvedValue({
+      items: [
+        sidebarPage("r2", "Roadmap", "a1", "2026-10-05T00:00:00.000Z", false),
+        sidebarPage("r1", "Home", "a0", "2026-10-02T00:00:00.000Z", true),
+      ],
+      meta: {
+        limit: 100,
+        hasNextPage: false,
+        hasPrevPage: false,
+        nextCursor: null,
+        prevCursor: null,
+      },
+    } as never);
+
+    const { result } = renderSubpages("/s/general", { spaceId: "space-1" }, "default");
+
+    await waitFor(() => expect(ids(result.current.subpages)).toEqual(["r1", "r2"]));
+    expect(getSidebarPages).toHaveBeenCalledTimes(1);
+    expect(getSidebarPages).toHaveBeenCalledWith({
+      spaceId: "space-1",
+      cursor: undefined,
+      limit: 100,
+    });
+    expect(result.current.refetch).toBeDefined();
   });
 
   it("does not request children until enabled", () => {
-    const { result } = renderSubpages("/s/general/p/parent-p1", "p1", "default", {
+    const { result } = renderSubpages("/s/general/p/parent-p1", { pageId: "p1" }, "default", {
       enabled: false,
     });
 
     expect(result.current.subpages).toEqual([]);
+    expect(result.current.refetch).toBeUndefined();
     expect(getSidebarPages).not.toHaveBeenCalled();
   });
 
@@ -137,11 +171,12 @@ describe("useSubpages", () => {
     const store = createStore();
     store.set(sharedTreeDataAtom, buildSharedPageTree(treePages as never));
 
-    const { result } = renderSubpages("/share/abc/p/parent-slug-p1", "slug-p1", "recent", {
+    const { result } = renderSubpages("/share/abc/p/parent-slug-p1", { pageId: "slug-p1" }, "recent", {
       store,
     });
 
     expect(ids(result.current.subpages)).toEqual(["c2", "c1"]);
+    expect(result.current.refetch).toBeUndefined();
     expect(getSidebarPages).not.toHaveBeenCalled();
   });
 
@@ -149,11 +184,12 @@ describe("useSubpages", () => {
     const store = createStore();
     store.set(sharedTreeDataAtom, buildSharedPageTree(treePages as never));
 
-    const { result } = renderSubpages("/share/p/parent-slug-p1", "slug-p1", "default", {
+    const { result } = renderSubpages("/share/p/parent-slug-p1", { pageId: "slug-p1" }, "default", {
       store,
     });
 
     expect(ids(result.current.subpages)).toEqual(["c1", "c2"]);
+    expect(result.current.refetch).toBeUndefined();
     expect(getSidebarPages).not.toHaveBeenCalled();
   });
 
@@ -161,10 +197,11 @@ describe("useSubpages", () => {
     const store = createStore();
     store.set(publicSpaceTreeDataAtom, buildSharedPageTree(treePages as never));
 
-    const { result } = renderSubpages("/docs/handbook/parent-slug-p1", "p1", "default", {
+    const { result } = renderSubpages("/docs/handbook/parent-slug-p1", { pageId: "p1" }, "default", {
       store,
     });
 
+    expect(result.current.refetch).toBeUndefined();
     expect(
       result.current.subpages.map(({ id, slugId, title, hasChildren }) => ({
         id,

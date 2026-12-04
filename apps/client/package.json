@@ -1,7 +1,7 @@
 {
   "name": "client",
   "private": true,
-  "version": "0.98.0",
+  "version": "0.98.1",
   "scripts": {
     "dev": "vite",
     "build": "tsc && vite build",
@@ -17,7 +17,7 @@
     "@atlaskit/pragmatic-drag-and-drop-flourish": "2.0.15",
     "@atlaskit/pragmatic-drag-and-drop-hitbox": "1.1.0",
     "@atlaskit/pragmatic-drag-and-drop-live-region": "1.3.4",
-    "@casl/react": "5.0.1",
+    "@casl/react": "7.1.0",
     "@docmost/base-formula": "workspace:*",
     "@docmost/editor-ext": "workspace:*",
     "@excalidraw/excalidraw": "0.18.0-4ce8305",
@@ -66,7 +66,7 @@
     "react-error-boundary": "6.1.1",
     "react-helmet-async": "3.0.0",
     "react-i18next": "16.5.8",
-    "react-router-dom": "7.18.2",
+    "react-router-dom": "7.18.7",
     "semver": "7.7.4",
     "socket.io-client": "4.8.3",
     "y-protocols": "1.0.6",

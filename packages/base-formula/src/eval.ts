@@ -216,8 +216,8 @@ function evalProp(id: string, row: Record<string, unknown>, ctx: EvalContext, as
 
 function timestampValue(d: Date | null): Value {
   if (!d || isNaN(d.getTime())) return null;
-  const iso = d.toISOString();
-  return isCanonicalInstant(iso) ? { kind: "datetime", value: iso } : null;
+  const year = d.getUTCFullYear();
+  return year >= 1 && year <= 9999 ? { kind: "datetime", value: d.toISOString() } : null;
 }
 
 function normalize(v: unknown): Value {

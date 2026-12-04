@@ -58,7 +58,6 @@ import ImageMenu from "@/features/editor/components/image/image-menu.tsx";
 import CalloutMenu from "@/features/editor/components/callout/callout-menu.tsx";
 import VideoMenu from "@/features/editor/components/video/video-menu.tsx";
 import PdfMenu from "@/features/editor/components/pdf/pdf-menu.tsx";
-import SubpagesMenu from "@/features/editor/components/subpages/subpages-menu.tsx";
 import LightboxView, {
   getLightboxClickRequest,
 } from "@/features/editor/components/common/lightbox-view";
@@ -91,12 +90,14 @@ import { unlockedVerifiedPageIdAtom } from "@/ee/page-verification/atoms/page-ed
 import { EditorLinkMenu } from "@/features/editor/components/link/link-menu";
 import ColumnsMenu from "@/features/editor/components/columns/columns-menu.tsx";
 import { IntegrationPasteMenu } from "@/features/editor/components/integration-link/integration-paste-menu.tsx";
+import { LinkPasteMenu } from "@/features/editor/components/link-preview/link-paste-menu.tsx";
 import { BasePasteMenu } from "@/features/editor/components/base-embed/base-paste-menu.tsx";
 import MicrosoftFileMenu from "@/features/editor/components/microsoft/microsoft-file-menu.tsx";
 import MicrosoftFolderMenu from "@/features/editor/components/microsoft/microsoft-folder-menu.tsx";
 import { MicrosoftFullscreenModal } from "@/features/editor/components/microsoft/microsoft-fullscreen-modal.tsx";
 import { getInstalledIntegrations } from "@/features/integration/services/integration-service";
 import { TransclusionLookupProvider } from "@/features/editor/components/transclusion/transclusion-lookup-context";
+import { syncEditable } from "@/features/editor/page-editor.utils";
 import { useTranslation } from "react-i18next";
 import {
   acquireCollabSocket,
@@ -309,12 +310,7 @@ function CollabPageEditor({
 }: CollabPageEditorProps) {
   const { t } = useTranslation();
   const provider = useHocuspocusProvider();
-  const isComponentMounted = useRef(false);
   const editorRef = useRef<Editor | null>(null);
-
-  useEffect(() => {
-    isComponentMounted.current = true;
-  }, []);
 
   const setPageEditor = useSetAtom(pageEditorBindingAtom);
   const [, setAsideState] = useAtom(asideStateAtom);
@@ -344,11 +340,6 @@ function CollabPageEditor({
   const canType =
     !showStatic && editable && editMode === PageEditMode.Edit &&
     !isCheckingLock && (!requiresConnection || isRemoteSynced);
-  const canScroll = useCallback(
-    () => Boolean(isComponentMounted.current && editorRef.current),
-    [isComponentMounted],
-  );
-  const { handleScrollTo } = useEditorScroll({ canScroll });
 
   useHocuspocusEvent("synced", ({ state }) => setIsRemoteSynced(state));
   useHocuspocusEvent("status", ({ status }) => {
@@ -477,7 +468,6 @@ function CollabPageEditor({
         if (editor) {
           // @ts-ignore
           editor.storage.pageId = pageId;
-          handleScrollTo(editor);
           editorRef.current = editor;
         }
       },
@@ -489,6 +479,7 @@ function CollabPageEditor({
     },
     [pageId, extensions],
   );
+  useEditorScroll(editor, !showStatic);
 
   useEffect(() => {
     // Read by the paste handler with no observer, so it must not be garbage collected.
@@ -503,7 +494,7 @@ function CollabPageEditor({
 
   useLayoutEffect(() => {
     if (!editor || editor.isDestroyed) return;
-    if (editor.isEditable !== canType) editor.setEditable(canType, false);
+    syncEditable(editor, canType);
     if (showStatic) return;
 
     Object.assign(editor.storage, { pageId });
@@ -614,11 +605,11 @@ function CollabPageEditor({
             <VideoMenu editor={editor} />
             <PdfMenu editor={editor} />
             <CalloutMenu editor={editor} />
-            <SubpagesMenu editor={editor} />
             <ExcalidrawMenu editor={editor} />
             <DrawioMenu editor={editor} />
             <ColumnsMenu editor={editor} />
             <IntegrationPasteMenu editor={editor} />
+            <LinkPasteMenu editor={editor} />
             <BasePasteMenu editor={editor} />
             <MicrosoftFileMenu editor={editor} />
             <MicrosoftFolderMenu editor={editor} />
@@ -686,5 +677,6 @@ function StaticPageEditor({
     );
   }, [editor]);
 
+  useEditorScroll(editor);
   return <EditorContent editor={editor} />;
 }

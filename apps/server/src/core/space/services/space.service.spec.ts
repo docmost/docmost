@@ -1,31 +1,40 @@
 import { SpaceService } from './space.service';
+import { CollabAccessService } from '../../../collaboration/services/collab-access.service';
+import { COLLAB_ACCESS_RECHECK_CHANNEL } from '../../../collaboration/constants';
 
-describe('SpaceService deleteSpace', () => {
-  it('rechecks access for viewers of the deleted space', async () => {
-    const spaceRepo = {
-      findById: jest.fn().mockResolvedValue({ id: 'space-1' }),
-      deleteSpace: jest.fn(),
+describe('SpaceService trashSpace', () => {
+  it('rechecks open documents and invalidates reports for the whole space', async () => {
+    const space = { id: 'space-1', workspaceId: 'workspace-1' };
+    const publish = jest.fn().mockResolvedValue(1);
+    const ws = {
+      emitToSpace: jest.fn(),
+      notifyAccessChanged: jest.fn(),
+      removeSpaceBaseSubscribersWithoutAccess: jest.fn(),
     };
-    const ws = { notifyAccessChanged: jest.fn() };
+    const collab = new CollabAccessService(
+      { getOrThrow: () => ({ publish }) } as any,
+      ws as any,
+    );
     const service = new SpaceService(
-      spaceRepo as any,
+      { updateSpace: jest.fn().mockResolvedValue(space) } as any,
       undefined,
       undefined,
       undefined,
       undefined,
       undefined,
-      { add: jest.fn() } as any,
+      undefined,
       { log: jest.fn() } as any,
       ws as any,
       undefined,
       undefined,
+      collab,
     );
-    await service.deleteSpace('space-1', 'workspace-1');
-    expect(spaceRepo.deleteSpace).toHaveBeenCalledWith(
-      'space-1',
-      'workspace-1',
+    await service.trashSpace(space as any, { id: 'owner' } as any);
+    expect(publish).toHaveBeenCalledWith(
+      COLLAB_ACCESS_RECHECK_CHANNEL,
+      JSON.stringify({ spaceIds: [space.id] }),
     );
-    expect(ws.notifyAccessChanged).toHaveBeenCalledWith([], ['space-1']);
+    expect(ws.notifyAccessChanged).toHaveBeenCalledWith([], [space.id]);
   });
 });
 
@@ -50,6 +59,7 @@ describe('SpaceService updateSpace', () => {
       db as any,
       {} as any,
       auditService as any,
+      {} as any,
       {} as any,
       {} as any,
       {} as any,

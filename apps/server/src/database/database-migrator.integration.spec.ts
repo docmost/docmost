@@ -20,7 +20,7 @@ describeWithPostgres('online page properties migration', () => {
     const db = new Kysely<any>({
       dialect: new PostgresJSDialect({ postgres: pg }),
     });
-    const feature = '20261123T020303-page-properties';
+    const feature = '20261204T020515-page-properties';
     let onlineAttempts = 0;
     let failFollowing = true;
     const released = {
@@ -57,7 +57,7 @@ describeWithPostgres('online page properties migration', () => {
             });
           },
         },
-        '20261124-after': {
+        [feature + '-after']: {
           up: async (trx) => {
             expect(trx.isTransaction).toBe(true);
             await sql`CREATE TABLE later (id integer)`.execute(trx);

@@ -34,6 +34,12 @@ export default function SsoError() {
     feature_unavailable: t(
       "Single sign-on isn't available on this workspace's plan. Contact your workspace admin.",
     ),
+    license_expired: t(
+      "This workspace's license has expired. Contact your workspace admin.",
+    ),
+    seat_limit_reached: t(
+      "This workspace has no free seats. Contact your workspace admin.",
+    ),
     sso_failed: t(
       "Something went wrong while signing you in. Try again, or contact your workspace admin if it keeps happening.",
     ),

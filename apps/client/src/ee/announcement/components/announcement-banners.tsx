@@ -1,4 +1,5 @@
 import {
+  type ReactNode,
   useCallback,
   useLayoutEffect,
   useReducer,
@@ -28,11 +29,15 @@ import classes from "./announcement-banners.module.css";
 type AnnouncementBannersProps = {
   surface: AnnouncementSurface;
   onHeightChange?: (height: number) => void;
+  leading?: ReactNode;
+  leadingKey?: string;
 };
 
 export default function AnnouncementBanners({
   surface,
   onHeightChange,
+  leading,
+  leadingKey,
 }: AnnouncementBannersProps) {
   const { t } = useTranslation();
   const { data } = useVisibleAnnouncementsQuery(surface);
@@ -55,13 +60,13 @@ export default function AnnouncementBanners({
       (announcement) =>
         !(announcement.isDismissible && isAnnouncementDismissed(announcement)),
     );
-  const hasBanners = banners.length > 0;
-  const bannersKey = banners
+  const hasBanners = banners.length > 0 || Boolean(leading);
+  const bannersKey = `${leadingKey ?? ""}|${banners
     .map(
       (announcement) =>
         `${announcement.id}:${getAnnouncementFingerprint(announcement)}`,
     )
-    .join(",");
+    .join(",")}`;
 
   const publishHeight = useCallback(() => {
     const root = rootRef.current;
@@ -109,6 +114,7 @@ export default function AnnouncementBanners({
       role={hasBanners ? "region" : undefined}
       aria-label={hasBanners ? t("Announcements") : undefined}
     >
+      {leading}
       {banners.map((announcement) => (
         <AnnouncementBanner
           key={announcement.id}

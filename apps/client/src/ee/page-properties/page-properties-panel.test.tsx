@@ -97,13 +97,15 @@ function panel(
     <Provider store={store}>
       <QueryClientProvider client={client}>
         <MantineProvider env={env}>
-          <SocketSubscription />
-          <AddPagePropertyButton pageId={pageId} />
-          <PagePropertiesPanel
-            pageId={pageId}
-            spaceId="space"
-            editable={editable}
-          />
+          <MemoryRouter>
+            <SocketSubscription />
+            <AddPagePropertyButton pageId={pageId} />
+            <PagePropertiesPanel
+              pageId={pageId}
+              spaceId="space"
+              editable={editable}
+            />
+          </MemoryRouter>
         </MantineProvider>
       </QueryClientProvider>
     </Provider>
@@ -247,7 +249,7 @@ describe("page properties", () => {
     vi.mocked(api.post).mockImplementation(async (url) => ({
       data: url === read ? columns : { items: [], nextCursor: null },
     }));
-    render(<MemoryRouter>{panel()}</MemoryRouter>);
+    render(panel());
     fireEvent.click(
       await screen.findByRole("button", { name: "Property actions" }),
     );
@@ -437,7 +439,7 @@ describe("page properties", () => {
     vi.mocked(api.post).mockImplementation(async (url) =>
       url === read ? { data: [fields[3]] } : reports(),
     );
-    render(<MemoryRouter>{panel()}</MemoryRouter>);
+    render(panel());
     fireEvent.click(
       await screen.findByRole("button", { name: "Property actions" }),
     );

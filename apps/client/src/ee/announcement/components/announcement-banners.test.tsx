@@ -119,12 +119,17 @@ const resizeBanners = () =>
 function bannersTree(
   onHeightChange?: (height: number) => void,
   sibling?: ReactNode,
+  leadingProps: { leading?: ReactNode; leadingKey?: string } = {},
 ) {
   return (
     <Provider store={store}>
       <MantineProvider>
         <MemoryRouter>
-          <AnnouncementBanners surface="app" onHeightChange={onHeightChange} />
+          <AnnouncementBanners
+            surface="app"
+            onHeightChange={onHeightChange}
+            {...leadingProps}
+          />
           {sibling}
         </MemoryRouter>
       </MantineProvider>
@@ -455,5 +460,28 @@ describe("AnnouncementBanners", () => {
     expect(document.activeElement).toBe(
       document.getElementById(MAIN_CONTENT_ID),
     );
+  });
+
+  it("republishes the height when the leading key changes", () => {
+    const leading = <div>License</div>;
+    const { container, rerender } = render(
+      bannersTree(undefined, undefined, {
+        leading,
+        leadingKey: "expiring:45",
+      }),
+    );
+    expect(store.get(announcementBannersHeightAtom)).toBe(36);
+    expect(
+      container
+        .querySelector(`.${classes.root}`)
+        ?.hasAttribute("data-has-banners"),
+    ).toBe(true);
+
+    barHeight = 72;
+    rerender(
+      bannersTree(undefined, undefined, { leading, leadingKey: "grace:" }),
+    );
+
+    expect(store.get(announcementBannersHeightAtom)).toBe(72);
   });
 });

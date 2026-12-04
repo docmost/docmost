@@ -19,6 +19,7 @@ import {
   removeMarkTypeFromDoc,
 } from '../../common/helpers/prosemirror/utils';
 import { Node } from '@tiptap/pm/model';
+import { Transform } from '@tiptap/pm/transform';
 import { ShareRepo } from '@docmost/db/repos/share/share.repo';
 import { PagePermissionRepo } from '@docmost/db/repos/page/page-permission.repo';
 import { updateAttachmentAttr, updateAttachmentUrl } from './share.util';
@@ -413,6 +414,7 @@ export class ShareService {
       ])
       .where('workspaces.id', '=', workspaceId)
       .where('spaces.id', '=', spaceId)
+      .where('spaces.deletedAt', 'is', null)
       .executeTakeFirst();
 
     if (!result) return false;
@@ -431,7 +433,7 @@ export class ShareService {
       page.id,
       page.workspaceId,
     );
-    return doc?.toJSON() ?? page.content;
+    return doc.toJSON();
   }
 
   async updatePublicCoverPhoto(page: Page): Promise<string | null> {
@@ -462,7 +464,7 @@ export class ShareService {
           item.sourcePageId,
           workspaceId,
         );
-        return { ...item, content: doc?.toJSON() ?? item.content };
+        return { ...item, content: doc.toJSON() };
       }),
     );
 
@@ -480,7 +482,7 @@ export class ShareService {
 
   /**
    * Prepare a ProseMirror JSON doc for delivery to a public share viewer.
-   * Performs the two transforms required by the share threat model:
+   * Prepares attachments and removes private editor metadata.
    *
    * 1. Mint a per-attachment public token scoped to `attachmentOwnerPageId`
    *    and rewrite each attachment node's `src`/`url` to the public form
@@ -490,7 +492,7 @@ export class ShareService {
    *    content, the source page for transcluded source-block content
    *    (attachments in a sync block were uploaded onto the source page).
    *
-   * 2. Remove template instructions and strip `comment` marks from the
+   * 2. Remove private page queries, template instructions and `comment` marks from the
    *    surrounding page content.
    *
    * Both share-content paths — the host page (`updatePublicAttachments`) and
@@ -502,7 +504,7 @@ export class ShareService {
     content: unknown,
     attachmentOwnerPageId: string,
     workspaceId: string,
-  ): Promise<Node | null> {
+  ): Promise<Node> {
     const pmJson = getProsemirrorContent(content);
     const attachmentIds = getAttachmentIds(pmJson);
 
@@ -519,8 +521,16 @@ export class ShareService {
     );
 
     const doc = jsonToNode(pmJson);
-    if (!doc) return null;
-    doc.descendants((node: Node) => {
+    const tr = new Transform(doc);
+    doc.descendants((node: Node, pos: number) => {
+      if (
+        node.type.name === 'recentlyUpdated' ||
+        node.type.name === 'itemsByLabel'
+      ) {
+        const from = tr.mapping.map(pos);
+        tr.delete(from, from + node.nodeSize);
+        return false;
+      }
       if (!isAttachmentNode(node.type.name)) return;
       const token = tokenMap.get(node.attrs.attachmentId);
       if (!token) return;
@@ -528,7 +538,7 @@ export class ShareService {
       updateAttachmentAttr(node, 'url', token);
     });
 
-    const publicDoc = doc.copy(withoutTemplatePlaceholders(doc.content));
+    const publicDoc = tr.doc.copy(withoutTemplatePlaceholders(tr.doc.content));
     return removeMarkTypeFromDoc(publicDoc, 'comment');
   }
 }

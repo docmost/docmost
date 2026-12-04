@@ -195,8 +195,7 @@ export const EditorBubbleMenu: FC<EditorBubbleMenuProps> = (props) => {
           <>
             <Button
               variant="default"
-              className={clsx(classes.buttonRoot)}
-              radius="0"
+              className={clsx(classes.control, classes.buttonRoot)}
               leftSection={<IconSparkles size={16} />}
               onClick={() => {
                 setShowAiMenu(true);
@@ -229,31 +228,28 @@ export const EditorBubbleMenu: FC<EditorBubbleMenuProps> = (props) => {
               }}
             />
 
-            <ActionIcon.Group>
-              {items.map((item, index) => (
-                <Tooltip
-                  key={index}
-                  label={t(item.name)}
-                  withArrow
-                  withinPortal={false}
+            {items.map((item, index) => (
+              <Tooltip
+                key={index}
+                label={t(item.name)}
+                withArrow
+                withinPortal={false}
+              >
+                <ActionIcon
+                  variant="default"
+                  size="md"
+                  aria-label={t(item.name)}
+                  className={clsx(classes.control, {
+                    [classes.active]: item.isActive(),
+                  })}
+                  onClick={() =>
+                    isEditorReady(props.editor) && item.command()
+                  }
                 >
-                  <ActionIcon
-                    key={index}
-                    variant="default"
-                    size="lg"
-                    radius="0"
-                    aria-label={t(item.name)}
-                    className={clsx({ [classes.active]: item.isActive() })}
-                    style={{ border: "none" }}
-                    onClick={() =>
-                      isEditorReady(props.editor) && item.command()
-                    }
-                  >
-                    <item.icon style={{ width: rem(16) }} stroke={2} />
-                  </ActionIcon>
-                </Tooltip>
-              ))}
-            </ActionIcon.Group>
+                  <item.icon style={{ width: rem(16) }} stroke={2} />
+                </ActionIcon>
+              </Tooltip>
+            ))}
 
             <ColorSelector
               editor={props.editor}
@@ -272,10 +268,9 @@ export const EditorBubbleMenu: FC<EditorBubbleMenuProps> = (props) => {
         <Tooltip label={t(selectionAction)} withArrow withinPortal={false}>
           <ActionIcon
             variant="default"
-            size="lg"
-            radius="6px"
+            size="md"
             aria-label={t(selectionAction)}
-            style={{ border: "none" }}
+            className={classes.control}
             disabled={templateMode && !editorState?.canEditPlaceholder}
             onMouseDown={
               templateMode ? (event) => event.preventDefault() : undefined

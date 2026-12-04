@@ -28,6 +28,7 @@ const APP_ROUTE = {
       BILLING: "/settings/billing",
       SECURITY: "/settings/security",
       INTEGRATIONS: "/settings/integrations",
+      LICENSE: "/settings/license",
     },
   },
 };

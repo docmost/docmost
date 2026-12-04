@@ -1,12 +1,14 @@
 import { FC, useEffect, useState } from "react";
 import type { Editor } from "@tiptap/react";
 import { ColorSelector } from "@/features/editor/components/bubble-menu/color-selector";
+import type { ToolbarState } from "../use-toolbar-state";
 
 interface Props {
   editor: Editor | null;
+  state: ToolbarState | null;
 }
 
-export const ColorGroup: FC<Props> = ({ editor }) => {
+export const ColorGroup: FC<Props> = ({ editor, state }) => {
   const [isOpen, setIsOpen] = useState(false);
 
   useEffect(() => {
@@ -19,6 +21,12 @@ export const ColorGroup: FC<Props> = ({ editor }) => {
   }, [isOpen]);
 
   return (
-    <ColorSelector editor={editor} isOpen={isOpen} setIsOpen={setIsOpen} />
+    <ColorSelector
+      editor={editor}
+      isOpen={isOpen}
+      setIsOpen={setIsOpen}
+      disabled={state?.canColor === false}
+      tooltipWithinPortal
+    />
   );
 };

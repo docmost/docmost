@@ -15,6 +15,7 @@ import { AuthWorkspace } from '../../common/decorators/auth-workspace.decorator'
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { OAuthScope } from '../../common/decorators/oauth-scope.decorator';
 import { SpaceIdDto } from './dto/space-id.dto';
+import { DeleteSpaceDto } from './dto/delete-space.dto';
 import { PaginationOptions } from '@docmost/db/pagination/pagination-options';
 import { SpaceMemberService } from './services/space-member.service';
 import { User, Workspace } from '@docmost/db/types/entity.types';
@@ -188,18 +189,73 @@ export class SpaceController {
   @HttpCode(HttpStatus.OK)
   @Post('delete')
   async deleteSpace(
-    @Body() spaceIdDto: SpaceIdDto,
+    @Body() dto: DeleteSpaceDto,
     @AuthUser() user: User,
     @AuthWorkspace() workspace: Workspace,
   ) {
-    const ability = await this.spaceAbility.createForUser(
+    if (dto.permanentlyDelete) {
+      const ability = this.workspaceAbility.createForUser(user, workspace);
+      if (
+        ability.cannot(WorkspaceCaslAction.Manage, WorkspaceCaslSubject.Space)
+      ) {
+        throw new ForbiddenException(
+          'Only workspace admins can permanently delete spaces',
+        );
+      }
+      return this.spaceService.permanentlyDeleteSpace(
+        dto.spaceId,
+        workspace.id,
+      );
+    }
+
+    const space = await this.findManageableSpace(
+      dto.spaceId,
       user,
-      spaceIdDto.spaceId,
+      workspace.id,
     );
-    if (ability.cannot(SpaceCaslAction.Manage, SpaceCaslSubject.Settings)) {
+    return this.spaceService.trashSpace(space, user);
+  }
+
+  @HttpCode(HttpStatus.OK)
+  @Post('restore')
+  async restoreSpace(
+    @Body() dto: SpaceIdDto,
+    @AuthUser() user: User,
+    @AuthWorkspace() workspace: Workspace,
+  ) {
+    const ability = this.workspaceAbility.createForUser(user, workspace);
+    if (
+      ability.cannot(WorkspaceCaslAction.Manage, WorkspaceCaslSubject.Space)
+    ) {
       throw new ForbiddenException();
     }
-    return this.spaceService.deleteSpace(spaceIdDto.spaceId, workspace.id);
+    return this.spaceService.restoreSpace(dto.spaceId, workspace.id);
+  }
+
+  @ApiKeyScope('read')
+  @HttpCode(HttpStatus.OK)
+  @Post('trash')
+  async getTrashedSpaces(
+    @Body() pagination: PaginationOptions,
+    @AuthUser() user: User,
+    @AuthWorkspace() workspace: Workspace,
+  ) {
+    const ability = this.workspaceAbility.createForUser(user, workspace);
+    if (
+      ability.cannot(WorkspaceCaslAction.Manage, WorkspaceCaslSubject.Space)
+    ) {
+      throw new ForbiddenException();
+    }
+
+    const result = await this.spaceRepo.getTrashedSpaces(
+      workspace.id,
+      pagination,
+    );
+    const permissions = { canRestore: true, canPermanentlyDelete: true };
+    return {
+      ...result,
+      items: result.items.map((space) => ({ ...space, permissions })),
+    };
   }
 
   @HttpCode(HttpStatus.OK)

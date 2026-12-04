@@ -32,7 +32,9 @@ import { useDisclosure, useWindowEvent } from "@mantine/hooks";
 import { notifications } from "@mantine/notifications";
 import { Link, useParams } from "react-router-dom";
 import { useEditor, EditorContent, Editor } from "@tiptap/react";
+import { EditorSpaceContext } from "@/features/editor/components/recently-updated/editor-space-context";
 import { getTemplateExtensions } from "@/features/editor/extensions/extensions";
+import { PagesByLabelContext } from "@/features/editor/components/pages-by-label/pages-by-label-context";
 import { TemplatePlaceholderPopover } from "@/ee/template/components/template-placeholder-popover";
 import {
   useUpdateTemplateMutation,
@@ -67,6 +69,7 @@ import PdfMenu from "@/features/editor/components/pdf/pdf-menu.tsx";
 import ExcalidrawMenu from "@/features/editor/components/excalidraw/excalidraw-menu-lazy";
 import DrawioMenu from "@/features/editor/components/drawio/drawio-menu";
 import { IntegrationPasteMenu } from "@/features/editor/components/integration-link/integration-paste-menu.tsx";
+import { LinkPasteMenu } from "@/features/editor/components/link-preview/link-paste-menu.tsx";
 import LightboxView, {
   getLightboxClickRequest,
 } from "@/features/editor/components/common/lightbox-view";
@@ -496,10 +499,14 @@ export default function TemplateEditor() {
             <TemplateMeta template={existingTemplate} />
           )}
         </div>
-        <EditorContent
-          editor={editor}
-          data-editing-placeholder={placeholderOpened || undefined}
-        />
+        <PagesByLabelContext.Provider value={{ spaceId }}>
+          <EditorSpaceContext.Provider value={spaceId ?? undefined}>
+            <EditorContent
+              editor={editor}
+              data-editing-placeholder={placeholderOpened || undefined}
+            />
+          </EditorSpaceContext.Provider>
+        </PagesByLabelContext.Provider>
         {editor && (
           <>
             {placeholderOpened ? (
@@ -523,6 +530,7 @@ export default function TemplateEditor() {
             <ExcalidrawMenu editor={editor} />
             <DrawioMenu editor={editor} />
             <IntegrationPasteMenu editor={editor} />
+            <LinkPasteMenu editor={editor} />
             <LightboxView
               editor={editor}
               open={!!lightboxRequest}

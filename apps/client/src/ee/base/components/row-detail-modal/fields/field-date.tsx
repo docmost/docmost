@@ -62,6 +62,10 @@ export function FieldDate({ property, value, readOnly, onChange }: FieldProps) {
           kind={kind}
           value={cell}
           onChange={onChange}
+          onClose={() => {
+            setOpened(false);
+            shellRef.current?.focus();
+          }}
         />
       </Popover.Dropdown>
     </Popover>

@@ -6,6 +6,8 @@ import {
   QueryObserver,
 } from "@tanstack/react-query";
 import type { ReactNode } from "react";
+import type { ICurrentUser } from "@/features/user/types/user.types";
+import type { ILicenseInfo } from "@/ee/licence/types/license.types";
 import {
   activateWorkspaceMember,
   deactivateWorkspaceMember,
@@ -135,5 +137,99 @@ describe.each([
     } finally {
       unsubscribe();
     }
+  });
+});
+
+describe("workspace member count", () => {
+  function setup(memberCount: number, seatLimitExceeded?: boolean) {
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false, staleTime: Infinity } },
+    });
+    clients.push(client);
+    client.setQueryData(["currentUser"], {
+      user: { id: "user-1" },
+      workspace: { id: "workspace-1", memberCount },
+    });
+    if (seatLimitExceeded !== undefined) {
+      client.setQueryData(["license"], { seatCount: 5, seatLimitExceeded });
+    }
+    client.setQueryData(["entitlements"], { features: [] });
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    );
+    return { client, wrapper };
+  }
+
+  const countOf = (client: QueryClient) =>
+    client.getQueryData<ICurrentUser>(["currentUser"])?.workspace.memberCount;
+
+  it("clears the seat limit locally and refetches entitlements once back within seats", async () => {
+    const { client, wrapper } = setup(6, true);
+    vi.mocked(deactivateWorkspaceMember).mockResolvedValue(undefined);
+    const { result } = renderHook(useDeactivateWorkspaceMemberMutation, { wrapper });
+
+    await act(async () => {
+      await result.current.mutateAsync({ userId: "user-2" });
+    });
+
+    expect(countOf(client)).toBe(5);
+    expect(client.getQueryData<ILicenseInfo>(["license"])?.seatLimitExceeded).toBe(false);
+    expect(client.getQueryState(["license"])?.isInvalidated).toBe(false);
+    expect(client.getQueryState(["entitlements"])?.isInvalidated).toBe(true);
+  });
+
+  it("keeps the seat limit while the workspace is still over", async () => {
+    const { client, wrapper } = setup(7, true);
+    vi.mocked(deactivateWorkspaceMember).mockResolvedValue(undefined);
+    const { result } = renderHook(useDeactivateWorkspaceMemberMutation, { wrapper });
+
+    await act(async () => {
+      await result.current.mutateAsync({ userId: "user-2" });
+    });
+
+    expect(countOf(client)).toBe(6);
+    expect(client.getQueryData<ILicenseInfo>(["license"])?.seatLimitExceeded).toBe(true);
+    expect(client.getQueryState(["entitlements"])?.isInvalidated).toBe(false);
+  });
+
+  it("refetches nothing when the workspace is within its seats", async () => {
+    const { client, wrapper } = setup(4, false);
+    vi.mocked(deleteWorkspaceMember).mockResolvedValue(undefined);
+    const { result } = renderHook(useDeleteWorkspaceMemberMutation, { wrapper });
+
+    await act(async () => {
+      await result.current.mutateAsync({ userId: "user-2" });
+    });
+
+    expect(countOf(client)).toBe(3);
+    expect(client.getQueryState(["currentUser"])?.isInvalidated).toBe(false);
+    expect(client.getQueryState(["license"])?.isInvalidated).toBe(false);
+    expect(client.getQueryState(["entitlements"])?.isInvalidated).toBe(false);
+  });
+
+  it("leaves the count alone when deleting a deactivated member", async () => {
+    const { client, wrapper } = setup(5, true);
+    vi.mocked(deleteWorkspaceMember).mockResolvedValue(undefined);
+    const { result } = renderHook(useDeleteWorkspaceMemberMutation, { wrapper });
+
+    await act(async () => {
+      await result.current.mutateAsync({ userId: "user-2", isDeactivated: true });
+    });
+
+    expect(deleteWorkspaceMember).toHaveBeenCalledWith({ userId: "user-2" });
+    expect(countOf(client)).toBe(5);
+    expect(client.getQueryData<ILicenseInfo>(["license"])?.seatLimitExceeded).toBe(true);
+  });
+
+  it("raises the count when a member is reactivated", async () => {
+    const { client, wrapper } = setup(3);
+    vi.mocked(activateWorkspaceMember).mockResolvedValue(undefined);
+    const { result } = renderHook(useActivateWorkspaceMemberMutation, { wrapper });
+
+    await act(async () => {
+      await result.current.mutateAsync({ userId: "user-2" });
+    });
+
+    expect(countOf(client)).toBe(4);
   });
 });
