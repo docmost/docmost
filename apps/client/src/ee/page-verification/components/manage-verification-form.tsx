@@ -262,7 +262,7 @@ function ExpiringManageContent({ pageId, info, onClose }: ManageContentProps) {
       {info.verifiers && info.verifiers.length > 0 && (
         <>
           <div>
-            <Text size="sm" fw={600} tt="uppercase" c="dimmed" mb={4}>
+            <Text size="sm" fw={600} c="dimmed" mb={4}>
               {t("Verifiers")}
             </Text>
             <VerifierList
@@ -548,7 +548,7 @@ function QmsManageContent({ pageId, info, onClose }: ManageContentProps) {
       {info.verifiers && info.verifiers.length > 0 && (
         <>
           <div>
-            <Text size="sm" fw={600} tt="uppercase" c="dimmed" mb={4}>
+            <Text size="sm" fw={600} c="dimmed" mb={4}>
               {t("Verifiers")}
             </Text>
             <VerifierList

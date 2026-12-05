@@ -259,7 +259,7 @@ export function SetupVerificationForm({
       </div>
 
       <div>
-        <Text size="sm" fw={600} tt="uppercase" c="dimmed" mb={4}>
+        <Text size="sm" fw={600} c="dimmed" mb={4}>
           {t("Verifiers")}
         </Text>
         {selectedVerifiers.length > 0 && (

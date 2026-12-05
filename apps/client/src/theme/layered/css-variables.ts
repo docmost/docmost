@@ -6,9 +6,10 @@ import type {
 } from "@mantine/core";
 import {
   lyColors,
+  lyEditorFontFamily,
   lyFocus,
-  lyFontFamily,
   lyFontFeatures,
+  lyFontStack,
   lyIcon,
   lyMantineRemaps,
   lyRadius,
@@ -51,8 +52,11 @@ export function layeredCssVariables(theme: MantineTheme): ConvertCSSVariablesInp
 
   return {
     variables: {
-      "--ly-font-family": `"${lyFontFamily}", ${theme.fontFamily}`,
+      "--ly-font-family": lyFontStack,
+      "--ly-editor-font-family": lyEditorFontFamily,
       "--ly-font-features": lyFontFeatures,
+      // Body letter-spacing at the 14px body size, as a length so descendants inherit it unscaled.
+      "--ly-body-tracking": rem(lyType.body.size * parseFloat(lyType.body.letterSpacing ?? "0")),
       ...type,
       ...prefixed("radius-", lyRadius, rem),
       ...prefixed("space-", lySpacing, rem),

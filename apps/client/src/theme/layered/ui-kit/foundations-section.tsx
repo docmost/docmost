@@ -1,6 +1,5 @@
-import "@fontsource-variable/inter";
 import type { CSSProperties } from "react";
-import { Stack, Text } from "@mantine/core";
+import { Stack, Text, Title, type TitleOrder } from "@mantine/core";
 import {
   IconChevronDown,
   IconFileText,
@@ -26,6 +25,7 @@ import {
   type LyStatusColor,
   type LyTypeRole,
 } from "../tokens";
+import { titleLetterSpacing } from "../components/Title";
 import { KitGroup, KitSection, StateGrid } from "./kit-primitives";
 import { contrastRatio, describeContrast, kebab, lyVar } from "./kit-utils";
 import classes from "./ui-kit.module.css";
@@ -87,6 +87,9 @@ function typeStyle(role: LyTypeRole): CSSProperties {
 }
 
 const TYPE_ROLES = Object.keys(lyType) as LyTypeRole[];
+const TITLE_ORDERS: TitleOrder[] = [1, 2, 3, 4, 5, 6];
+const titleRole = (order: TitleOrder) =>
+  order === 1 ? "display text, Mantine's 34px / 700" : order <= 3 ? "page title" : "section title";
 const STATUS_COLORS = Object.keys(lyStatusColors) as LyStatusColor[];
 const ICONS = [IconSearch, IconPlus, IconSettings, IconTrash, IconLock, IconUser, IconFileText, IconChevronDown];
 const ICON_STROKES = [
@@ -157,6 +160,25 @@ export function FoundationsSection() {
               </div>
             );
           })}
+        </Stack>
+      </KitGroup>
+
+      <KitGroup
+        title="Titles"
+        description="Mantine Title by order, drawn as divs so the samples stay out of the page outline."
+      >
+        <Stack gap="md">
+          {TITLE_ORDERS.map((order) => (
+            <div key={order}>
+              <Text size="xs" c="dimmed">
+                Order {order}: {titleRole(order)}
+                {titleLetterSpacing({ order }) ? ` / ${titleLetterSpacing({ order })}` : ""}
+              </Text>
+              <Title order={order} component="div">
+                Quarterly planning notes
+              </Title>
+            </div>
+          ))}
         </Stack>
       </KitGroup>
 

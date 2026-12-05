@@ -1,6 +1,13 @@
 .titleArea {
     padding: 0 3rem;
 
+    /* The template title keeps the editor's typography. */
+    & > h1 {
+        font-family: var(--ly-editor-font-family);
+        font-feature-settings: normal;
+        letter-spacing: normal;
+    }
+
     @media (max-width: $mantine-breakpoint-sm) {
         padding: 0 1rem;
     }

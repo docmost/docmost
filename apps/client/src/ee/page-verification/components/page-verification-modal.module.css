@@ -269,8 +269,6 @@
 .configureEyebrow {
   font-size: 10px;
   font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.14em;
   color: light-dark(
     var(--mantine-color-gray-6),
     var(--mantine-color-dark-2)

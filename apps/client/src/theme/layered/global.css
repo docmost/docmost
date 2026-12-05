@@ -1,0 +1,20 @@
+/* App UI type: Inter's character variants and the body tracking, a length every descendant inherits. */
+body {
+  font-feature-settings: var(--ly-font-features);
+  letter-spacing: var(--ly-body-tracking);
+}
+
+/* Editor content keeps today's font stack and tracking in this phase; ProseMirror's own
+ * "liga" 0 already replaces the inherited features. Mantine components inside it read the
+ * font variables, so those point at the same stack. */
+.ProseMirror:not(.public-typography *) {
+  --mantine-font-family: var(--ly-editor-font-family);
+  --mantine-font-family-headings: var(--ly-editor-font-family);
+  font-family: var(--ly-editor-font-family);
+  letter-spacing: normal;
+}
+
+/* Public pages and share links keep their own Inter setup. */
+.public-typography {
+  font-feature-settings: normal;
+}

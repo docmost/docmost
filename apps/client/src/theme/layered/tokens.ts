@@ -1,4 +1,5 @@
 // Layered design tokens (light scheme). Values come from the Layered brief.
+import { DEFAULT_THEME } from "@mantine/core";
 
 export const lyColors = {
   canvas: "#f3f4f6",
@@ -89,6 +90,10 @@ export const lyType: Record<
 
 export const lyFontFamily = "Inter Variable";
 export const lyFontFeatures = "'cv11'";
+// App UI font: Inter, then today's system stack as the fallback.
+export const lyFontStack = `"${lyFontFamily}", ${DEFAULT_THEME.fontFamily}`;
+// Editor content keeps today's system stack in this phase.
+export const lyEditorFontFamily = DEFAULT_THEME.fontFamily;
 
 // Pixels, on a 4px grid.
 export const lySpacing = {
