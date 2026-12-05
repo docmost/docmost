@@ -90,6 +90,7 @@ export function KanbanColumnTitle({ column, property, pageId, canEdit }: KanbanC
       >
         <Group gap="xs" wrap="nowrap">
           <TextInput
+            aria-label={t("Rename")}
             size="xs"
             flex={1}
             value={draft}

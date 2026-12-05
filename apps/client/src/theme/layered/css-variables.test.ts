@@ -32,8 +32,10 @@ describe("withLayeredCssVariables", () => {
     expect(resolved.light["--mantine-color-error"]).toBe("#bc2727");
     expect(resolved.light["--mantine-primary-color-filled"]).toBe("#0b60d8");
     expect(resolved.light["--mantine-primary-color-filled-hover"]).toBe("#0a55c0");
-    expect(resolved.light["--mantine-color-placeholder"]).toBeUndefined();
-    expect(Object.keys(resolved.dark).filter((name) => name in lyMantineRemaps)).toEqual([]);
+    expect(resolved.light["--mantine-color-placeholder"]).toBe("#6b7280");
+    for (const name of Object.keys(lyMantineRemaps)) {
+      expect(resolved.dark[name]).toBe(base(theme).dark[name]);
+    }
     expect(resolved.dark["--mantine-color-placeholder"]).toBe("#9a9a9a");
   });
 
@@ -75,5 +77,14 @@ describe("withLayeredCssVariables", () => {
     expect(resolved.variables["--ly-editor-font-family"]).toBe(DEFAULT_THEME.fontFamily);
     expect(resolved.variables["--ly-font-features"]).toBe("'cv11'");
     expect(resolved.variables["--ly-body-tracking"]).toBe(rem(14 * -0.006));
+  });
+
+  it("adds the form field geometry variables", () => {
+    expect(resolved.variables["--ly-field-padding-x"]).toBe(rem(12));
+    expect(resolved.variables["--ly-field-font-size-xs"]).toBe(rem(13));
+    expect(resolved.variables["--ly-field-textarea-padding-y"]).toBe(rem(8));
+    expect(resolved.variables["--ly-field-textarea-line-height"]).toBe("1.55");
+    expect(resolved.variables["--ly-field-number-controls-width"]).toBe(rem(28));
+    expect(resolved.variables["--ly-field-number-chevron-size"]).toBe(rem(12));
   });
 });

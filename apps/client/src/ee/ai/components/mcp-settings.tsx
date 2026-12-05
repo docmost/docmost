@@ -86,7 +86,12 @@ export default function McpSettings() {
             {t("MCP Server URL")}
           </Text>
           <Group gap="xs">
-            <TextInput value={mcpUrl} readOnly style={{ flex: 1 }} />
+            <TextInput
+              value={mcpUrl}
+              readOnly
+              style={{ flex: 1 }}
+              aria-label={t("MCP Server URL")}
+            />
             <CopyButton value={mcpUrl} timeout={2000}>
               {({ copied, copy }) => (
                 <Tooltip

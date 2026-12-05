@@ -356,6 +356,7 @@ export function PropertyMenuContent({
             {t("Rename property")}
           </Text>
           <TextInput
+            aria-label={t("Rename property")}
             ref={renameInputRef}
             size="xs"
             value={renameValue}

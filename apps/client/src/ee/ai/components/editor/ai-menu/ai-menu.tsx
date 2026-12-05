@@ -410,6 +410,7 @@ const EditorAiMenu = ({ editor }: EditorAiMenuProps): JSX.Element | null => {
           onSubmenuChange={handleSubmenuChange}
         >
           <TextInput
+            aria-label={t("Ask AI")}
             ref={inputRef}
             className={classes.aiInput}
             placeholder="Ask AI..."

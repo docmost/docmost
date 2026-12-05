@@ -334,6 +334,7 @@ function EmbedLinkForm({
     <form onSubmit={form.onSubmit(({ url }) => onSubmit(url))}>
       <FocusTrap active={true}>
         <TextInput
+          aria-label={placeholder}
           placeholder={placeholder}
           key={form.key("url")}
           {...form.getInputProps("url")}

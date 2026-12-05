@@ -177,6 +177,7 @@ export default function AuditLogs() {
                 </Text>
                 <Group gap="xs" wrap="nowrap" mb="sm">
                   <NumberInput
+                    aria-label={t("Retention")}
                     value={retentionAmount}
                     onChange={(val) => setRetentionAmount(val)}
                     min={1}

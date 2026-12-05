@@ -64,6 +64,7 @@ export default function PermanentlyDeleteSpaceModal({
         />
       </Text>
       <TextInput
+        aria-label={t("Confirm space name")}
         {...confirmNameField.getInputProps()}
         variant="filled"
         placeholder={t("Confirm space name")}

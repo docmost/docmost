@@ -577,6 +577,7 @@ function QmsManageContent({ pageId, info, onClose }: ManageContentProps) {
                 {t("Rejection comment")}
               </Text>
               <Textarea
+                aria-label={t("Rejection comment")}
                 value={rejectComment}
                 onChange={(e) => setRejectComment(e.currentTarget.value)}
                 placeholder={t("Reason for returning this document...")}

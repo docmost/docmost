@@ -1,0 +1,24 @@
+/* Zero specificity throughout, so feature rules keep winning; type applies in both schemes, colors in light only. */
+
+/* Size props set these font sizes as inline variables, so font-size is set directly; the asterisk is --mantine-color-error. */
+:where(.label) {
+  font-size: var(--ly-label-size);
+  font-weight: var(--ly-label-weight);
+  line-height: var(--ly-label-line-height);
+  margin-bottom: var(--ly-space-label);
+}
+
+:where(.description) {
+  font-size: var(--ly-caption-size);
+  line-height: var(--ly-caption-line-height);
+
+  @mixin where-light {
+    color: var(--ly-text-tertiary);
+  }
+}
+
+/* The color is --mantine-color-error, the Layered error color in light. */
+:where(.error) {
+  font-size: var(--ly-caption-size);
+  line-height: var(--ly-caption-line-height);
+}

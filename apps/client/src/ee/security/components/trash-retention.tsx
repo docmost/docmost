@@ -110,6 +110,7 @@ export default function TrashRetention() {
       <Tooltip label={upgradeLabel} disabled={hasRetention}>
         <Group gap="xs" wrap="nowrap" maw={320}>
           <NumberInput
+            aria-label={t("Trash retention")}
             value={retentionAmount}
             onChange={(val) => setRetentionAmount(val)}
             min={1}

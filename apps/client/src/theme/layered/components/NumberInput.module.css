@@ -1,0 +1,37 @@
+/* Zero specificity throughout, so feature rules keep winning; geometry applies in both schemes, colors in light only. */
+
+/* A 28px controls column at sm and xs; other sizes keep Mantine's. */
+:where(.root) {
+  --ni-right-section-width-xs: var(--ly-field-number-controls-width);
+  --ni-right-section-width-sm: var(--ly-field-number-controls-width);
+}
+
+/* Stacked 12px chevrons filling the column, so the divider sits on its edge; corners already follow the field radius. */
+:where(.controls) {
+  --ni-chevron-size-xs: var(--ly-field-number-chevron-size);
+  --ni-chevron-size-sm: var(--ly-field-number-chevron-size);
+  max-width: none;
+}
+
+/* Error keeps the tertiary chevrons, like the field text. */
+:where(.control) {
+  @mixin where-light {
+    --control-border: rem(1px) solid var(--ly-line-section);
+    color: var(--ly-text-tertiary);
+  }
+}
+
+:where(.control:not(:disabled)) {
+  @mixin where-hover {
+    @mixin where-light {
+      background-color: var(--ly-hover-ghost);
+    }
+  }
+}
+
+:where(.control:disabled) {
+  @mixin where-light {
+    color: var(--ly-disabled-text);
+    opacity: 1;
+  }
+}

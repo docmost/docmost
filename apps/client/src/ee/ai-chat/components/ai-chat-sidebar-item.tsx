@@ -93,6 +93,7 @@ export default function AiChatSidebarItem({
     return (
       <div className={classes.chatItem} data-active={isActive || undefined}>
         <TextInput
+          aria-label={t("Chat name")}
           ref={inputRef}
           size="xs"
           variant="unstyled"

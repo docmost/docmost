@@ -1,0 +1,99 @@
+/* Zero specificity throughout, so feature rules keep winning; geometry applies in both schemes, colors in light only. */
+
+/* A radius prop sets --input-radius inline and wins. */
+:where(.wrapper) {
+  --input-radius: var(--ly-radius-control);
+}
+
+/* 36px at sm and 32px at xs with 12px side padding; other sizes and sidebar fields keep today's. */
+:where(.wrapper:not(:global(.mantine-AppShell-navbar) *)) {
+  --input-height-xs: var(--ly-control-height-xs);
+  --input-height-sm: var(--ly-control-height-sm);
+}
+
+:where(.wrapper:is([data-size='xs'], [data-size='sm']):not(:global(.mantine-AppShell-navbar) *)) {
+  --input-padding: var(--ly-field-padding-x);
+}
+
+/* The size prop sets --input-fz inline on the wrapper, so the xs text size sits on the field. */
+:where(.wrapper[data-size='xs']:not(:global(.mantine-AppShell-navbar) *)) > :where(.input) {
+  --input-fz: var(--ly-field-font-size-xs);
+}
+
+/* Textarea and JsonInput: 8px 12px padding and a 1.55 line height. */
+:where(.wrapper:is([data-size='xs'], [data-size='sm']):not(:global(.mantine-AppShell-navbar) *)) > :where(.textarea) {
+  --input-padding-y: var(--ly-field-textarea-padding-y);
+  --input-line-height: var(--ly-field-textarea-line-height);
+}
+
+/* Text, placeholder and section colors are set on every field, so an error only turns the border and message red. */
+:where(.wrapper) {
+  @mixin where-light {
+    --input-bd: var(--ly-field-border);
+    --input-bg: var(--ly-panel);
+    --input-bd-focus: var(--ly-accent);
+    --input-color: var(--ly-text);
+    --input-placeholder-color: var(--mantine-color-placeholder);
+    --input-section-color: var(--ly-text-secondary);
+    --input-disabled-bg: var(--ly-disabled-bg);
+    --input-disabled-color: var(--ly-disabled-text);
+  }
+}
+
+/* Focus still turns the border accent, so keyboard users see where they are. */
+:where(.readOnly) {
+  @mixin where-light {
+    --input-bd: var(--ly-readonly-border);
+    --input-bg: var(--ly-readonly-bg);
+    --input-color: var(--ly-readonly-text);
+  }
+}
+
+/* Mantine's error and success borders sit in its layer, below the rules above. */
+:where(.wrapper[data-error]) {
+  @mixin where-light {
+    --input-bd: var(--ly-error);
+  }
+}
+
+:where(.wrapper[data-success]) {
+  @mixin where-light {
+    --input-bd: var(--mantine-color-success);
+  }
+}
+
+:where(.wrapper[data-disabled]) {
+  @mixin where-light {
+    --input-section-color: var(--ly-disabled-text);
+  }
+}
+
+/* Spotlight's search keeps today's look until the search step. */
+:where(.input:not(:global(.mantine-Spotlight-search))) {
+  @mixin where-light {
+    box-shadow: var(--ly-shadow-input);
+  }
+}
+
+:where(.input:is(:focus, :focus-within):not(:global(.mantine-Spotlight-search))) {
+  @mixin where-light {
+    box-shadow:
+      0 0 0 var(--ly-focus-ring) var(--ly-accent-ring),
+      var(--ly-shadow-input);
+  }
+}
+
+/* No 0.6 opacity; the text fill keeps Safari from fading the value further. */
+:where(.input:is(:disabled, [data-disabled], :has(input:disabled))) {
+  @mixin where-light {
+    opacity: 1;
+    -webkit-text-fill-color: var(--ly-disabled-text);
+  }
+}
+
+/* Mantine gives Input.Placeholder the field text color in an error. */
+:where(.placeholder) {
+  @mixin where-light {
+    --input-placeholder-color: var(--mantine-color-placeholder);
+  }
+}

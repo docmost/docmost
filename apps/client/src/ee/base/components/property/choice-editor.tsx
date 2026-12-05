@@ -597,6 +597,7 @@ function SortableChoiceRow({
       />
       <TextInput
         ref={inputRef}
+        aria-label={t("Name")}
         size="xs"
         value={choice.name}
         onChange={(e) => onRename(choice.id, e.currentTarget.value)}

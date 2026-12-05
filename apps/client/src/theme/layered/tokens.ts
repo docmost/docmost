@@ -32,11 +32,12 @@ export const lyColors = {
   decorative: "#9aa0aa",
 } as const;
 
-// Mantine semantic variables the light scheme takes from Layered colors. The placeholder remap
-// (#6b7280) waits for the inputs step: on today's gray filled inputs it is 4.35:1.
+// Mantine semantic variables the light scheme takes from Layered colors. The placeholder is
+// 4.83:1 on white fields; filled fields are white from the inputs step on.
 export const lyMantineRemaps = {
   "--mantine-color-text": "text",
   "--mantine-color-dimmed": "textSecondary",
+  "--mantine-color-placeholder": "textTertiary",
   "--mantine-color-default-border": "buttonBorder",
   "--mantine-color-default-hover": "hoverSecondary",
   "--mantine-color-error": "error",
@@ -101,6 +102,16 @@ export const lyEditorFontFamily = DEFAULT_THEME.fontFamily;
 export const lyControlHeight = {
   xs: 32,
   sm: 36,
+} as const;
+
+// Pixels, except the unitless line height: form field parts the shared tokens do not cover.
+export const lyField = {
+  paddingX: 12,
+  fontSizeXs: 13,
+  textareaPaddingY: 8,
+  textareaLineHeight: 1.55,
+  numberControlsWidth: 28,
+  numberChevronSize: 12,
 } as const;
 
 // Pixels, on a 4px grid.

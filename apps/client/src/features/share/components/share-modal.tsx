@@ -120,6 +120,7 @@ export default function ShareModal({ readOnly }: ShareModalProps) {
         <TextInput
           variant="filled"
           value={publicLink}
+          aria-label={t("Link")}
           readOnly
           rightSection={<CopyTextButton text={publicLink} />}
           style={{ width: "100%" }}
@@ -136,7 +137,7 @@ export default function ShareModal({ readOnly }: ShareModalProps) {
         </ActionIcon>
       </Group>
     ),
-    [publicLink],
+    [publicLink, t],
   );
 
   return (

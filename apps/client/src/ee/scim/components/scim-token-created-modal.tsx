@@ -52,6 +52,7 @@ export function ScimTokenCreatedModal({
           </Text>
           <Group gap="xs" wrap="nowrap">
             <TextInput
+              aria-label={t("SCIM token")}
               variant="filled"
               style={{ flex: 1 }}
               value={scimToken.token}

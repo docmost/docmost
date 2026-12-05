@@ -186,6 +186,7 @@ export function ExpirationFields({
             style={{ flex: "1 1 220px", minWidth: 220 }}
           >
             <NumberInput
+              aria-label={t("Period")}
               value={periodAmount}
               onChange={(val) => {
                 const n =
@@ -212,6 +213,7 @@ export function ExpirationFields({
 
         {mode === "fixed" && (
           <DateInput
+            aria-label={t("Fixed date")}
             value={fixedDate || undefined}
             onChange={(val) => onFixedDateChange(val ?? "")}
             placeholder={t("Pick a date")}

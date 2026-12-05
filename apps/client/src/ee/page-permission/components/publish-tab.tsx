@@ -98,6 +98,7 @@ export function PublishTab({ pageId, readOnly, isRestricted, workspaceSharingDis
         <TextInput
           variant="filled"
           value={publicLink}
+          aria-label={t("Link")}
           readOnly
           rightSection={<CopyTextButton text={publicLink} />}
           style={{ width: "100%" }}
@@ -114,7 +115,7 @@ export function PublishTab({ pageId, readOnly, isRestricted, workspaceSharingDis
         </ActionIcon>
       </Group>
     ),
-    [publicLink],
+    [publicLink, t],
   );
 
   if (isCloud() && isTrial) {

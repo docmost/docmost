@@ -18,6 +18,7 @@ export function ScimUrlPanel() {
       </Text>
       <Group gap="xs" wrap="nowrap">
         <TextInput
+          aria-label={t("SCIM endpoint URL")}
           variant="filled"
           style={{ flex: 1 }}
           value={scimUrl}

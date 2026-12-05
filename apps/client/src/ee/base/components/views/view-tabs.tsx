@@ -294,6 +294,7 @@ function ViewTab({
         }}
       >
         <TextInput
+          aria-label={t("Rename")}
           variant="unstyled"
           size="xs"
           value={editingName}

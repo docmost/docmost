@@ -95,6 +95,7 @@ function FilterValueInput({
   if (!property) {
     return (
       <TextInput
+        aria-label={t("Value")}
         size="xs"
         placeholder={t("Value")}
         value={textValue}
@@ -189,6 +190,7 @@ function FilterValueInput({
   if (kind === "number") {
     return (
       <TextInput
+        aria-label={t("Value")}
         size="xs"
         type="number"
         placeholder={t("Value")}
@@ -217,6 +219,7 @@ function FilterValueInput({
 
   return (
     <TextInput
+      aria-label={t("Value")}
       size="xs"
       placeholder={t("Value")}
       value={textValue}
