@@ -1,5 +1,6 @@
 import { NodeViewContent, NodeViewProps, NodeViewWrapper, useEditorState } from "@tiptap/react";
-import { ActionIcon, Group, Select, Tooltip } from "@mantine/core";
+import { ActionIcon, Group, Select, Text, Tooltip } from "@mantine/core";
+import clsx from "clsx";
 import { CopyButton } from "@/components/common/copy-button";
 import { useLayoutEffect, useRef, useState } from "react";
 import { IconCheck, IconCopy } from "@tabler/icons-react";
@@ -64,13 +65,20 @@ export default function CodeBlockView(props: NodeViewProps) {
     });
   }
 
-  return (
-    <NodeViewWrapper className="codeBlock">
-      <Group
-        justify="flex-end"
-        contentEditable={false}
-        className={classes.menuGroup}
-      >
+  const isSourceHidden =
+    isMermaid && (!isEditable || !isSelected) && node.textContent.length > 0;
+
+  const menu = (
+    <Group
+      gap={2}
+      justify="flex-end"
+      contentEditable={false}
+      className={clsx(
+        classes.menuGroup,
+        isSourceHidden ? classes.menuRow : classes.menuFloat,
+      )}
+    >
+      {isEditable ? (
         <Select
           aria-label={t("Language")}
           placeholder="auto"
@@ -79,41 +87,53 @@ export default function CodeBlockView(props: NodeViewProps) {
           value={languageValue}
           onChange={changeLanguage}
           searchable
-          style={{ maxWidth: "130px" }}
-          classNames={{ input: classes.selectInput }}
-          disabled={!isEditable}
+          size="xs"
+          w={120}
+          classNames={{ wrapper: classes.languageSelect }}
           // closed dropdowns stay mounted by default: one hidden list of every language per code block
           comboboxProps={{ keepMounted: false }}
         />
+      ) : (
+        language && (
+          <Text
+            span
+            fz="xs"
+            px={6}
+            c="var(--ly-text-tertiary, var(--mantine-color-dimmed))"
+          >
+            {language}
+          </Text>
+        )
+      )}
 
-        <CopyButton value={node?.textContent} timeout={2000}>
-          {({ copied, copy }) => (
-            <Tooltip
-              label={copied ? t("Copied") : t("Copy")}
-              withArrow
-              position="right"
+      <CopyButton value={node?.textContent} timeout={2000}>
+        {({ copied, copy }) => (
+          <Tooltip
+            label={copied ? t("Copied") : t("Copy")}
+            withArrow
+            position="right"
+          >
+            <ActionIcon
+              size={24}
+              color={copied ? "teal" : "gray"}
+              variant="subtle"
+              onClick={copy}
+              aria-label={copied ? t("Copied") : t("Copy")}
             >
-              <ActionIcon
-                color={copied ? "teal" : "gray"}
-                variant="subtle"
-                onClick={copy}
-                aria-label={copied ? t("Copied") : t("Copy")}
-              >
-                {copied ? <IconCheck size={16} /> : <IconCopy size={16} />}
-              </ActionIcon>
-            </Tooltip>
-          )}
-        </CopyButton>
-      </Group>
+              {copied ? <IconCheck size={16} /> : <IconCopy size={16} />}
+            </ActionIcon>
+          </Tooltip>
+        )}
+      </CopyButton>
+    </Group>
+  );
 
-      <pre
-        spellCheck="false"
-        hidden={
-          ((language === "mermaid" && !isEditable) ||
-            (language === "mermaid" && !isSelected)) &&
-          node.textContent.length > 0
-        }
-      >
+  return (
+    <NodeViewWrapper className="codeBlock">
+      {isSourceHidden && menu}
+
+      <pre spellCheck="false" hidden={isSourceHidden}>
+        {!isSourceHidden && menu}
         {/* @ts-ignore */}
         <NodeViewContent as="code" className={`language-${language}`} />
       </pre>

@@ -1,6 +1,5 @@
-.selectInput {
-    height: 25px;
-    min-height: 25px;
+.languageSelect {
+    --input-height-xs: 24px;
 }
 
 .error {
@@ -48,7 +47,20 @@
 }
 
 .menuGroup {
+    font-family: var(--mantine-font-family);
+    user-select: none;
+
     @media print {
         display: none;
     }
+}
+
+/* 6px from the block's corner: the pre's 12px 16px padding, less 6px */
+.menuFloat {
+    float: right;
+    margin: -6px -10px 0 8px;
+}
+
+.menuRow {
+    padding: 6px 6px 0;
 }
