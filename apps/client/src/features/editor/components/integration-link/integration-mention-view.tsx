@@ -252,7 +252,6 @@ function IntegrationMentionView(props: any) {
               <Button
                 size="xs"
                 variant="filled"
-                color="dark"
                 leftSection={getIntegrationIcon(provider, 16)}
                 loading={connecting}
                 onClick={handleConnect}

@@ -349,7 +349,6 @@ export function MicrosoftPickerModal({
             {t("Cancel")}
           </Button>
           <Button
-            color="dark"
             disabled={selected.size === 0}
             onClick={() => onSelect(Array.from(selected.values()), mode)}
           >

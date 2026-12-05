@@ -42,7 +42,7 @@ export function FileStateCard({ item, description, needsConnection, kind, onRetr
         </Text>
         <Group gap="xs">
           {needsConnection && (
-            <Button size="xs" color="dark" loading={connecting} onClick={connect}>
+            <Button size="xs" loading={connecting} onClick={connect}>
               {t("Connect to {{name}} to preview", {
                 name: needsConnection.integrationName ?? "Microsoft 365",
               })}

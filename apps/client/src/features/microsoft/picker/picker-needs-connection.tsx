@@ -42,7 +42,7 @@ export function PickerNeedsConnection({ needsConnection }: { needsConnection: M3
       <Text size="sm" c="dimmed" ta="center">
         {t("Connect your Microsoft 365 account to browse SharePoint")}
       </Text>
-      <Button color="dark" loading={connecting} onClick={connect}>
+      <Button loading={connecting} onClick={connect}>
         {t("Connect to {{name}} to preview", { name: needsConnection.integrationName ?? "Microsoft 365" })}
       </Button>
     </Stack>
