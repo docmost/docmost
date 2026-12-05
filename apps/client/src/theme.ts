@@ -3,9 +3,11 @@ import {
   createTheme,
   CSSVariablesResolver,
   MantineColorsTuple,
+  Menu,
   MenuSub,
   mergeThemeOverrides,
   Portal,
+  ScrollArea,
   Tabs,
   Tooltip,
   v8CssVariablesResolver,
@@ -64,6 +66,10 @@ const docmostTheme = createTheme({
     MenuSub: MenuSub.extend({
       defaultProps: { openDelay: 120 },
     }),
+    // Lets long names in a menu row truncate inside the row instead of pushing past the menu edge.
+    Menu: Menu.extend({
+      styles: { itemLabel: { minWidth: 0 } },
+    }),
     // Size badges to their content; fit-content collapses inside table cells.
     Badge: Badge.extend({
       styles: (_theme, props) => ({
@@ -71,6 +77,15 @@ const docmostTheme = createTheme({
           props.fullWidth || props.circle
             ? {}
             : { width: "max-content", maxWidth: "100%" },
+      }),
+    }),
+    // Keep vertical-only lists at their own width; Autosize widens content to its longest unbroken word.
+    ScrollArea: ScrollArea.extend({
+      styles: (_theme, props) => ({
+        content:
+          props.scrollbars === "y"
+            ? { minWidth: "100%", overflowWrap: "anywhere" }
+            : {},
       }),
     }),
     Tabs: Tabs.extend({

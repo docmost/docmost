@@ -82,7 +82,7 @@ export function LabelFilterMenu({
           styles={{ input: { marginBottom: 8 } }}
         />
 
-        <ScrollArea.Autosize mah={280}>
+        <ScrollArea.Autosize mah={280} scrollbars="y">
           {labels.length === 0 && (
             <Text size="xs" c="dimmed" px="xs" py="sm">
               {isLoading ? t("Loading...") : t("No labels found")}

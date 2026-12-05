@@ -186,8 +186,6 @@ export default function SpaceHomePageSelect({
               scrollbars="y"
               scrollbarSize="var(--combobox-padding)"
               offsetScrollbars="y"
-              // Autosize content grows to its widest line; cap it so long titles truncate.
-              styles={{ content: { minWidth: 0 } }}
             >
               {options.length > 0 ? (
                 options.map((option) => (

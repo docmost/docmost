@@ -132,7 +132,6 @@ export const LinkEditorPanel = ({
             scrollbars="y"
             scrollbarSize={6}
             mt={state.url.length > 0 ? 8 : 0}
-            styles={{ content: { minWidth: 0 } }}
             id="link-editor-results"
             role="listbox"
             aria-label={t("Link suggestions")}

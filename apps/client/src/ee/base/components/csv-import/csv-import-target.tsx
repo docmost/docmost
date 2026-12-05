@@ -175,7 +175,7 @@ export function CsvImportTarget({
 
       <Combobox.Dropdown>
         <Combobox.Options>
-          <ScrollArea.Autosize mah={250} type="scroll">
+          <ScrollArea.Autosize mah={250} type="scroll" scrollbars="y">
             <Combobox.Group label={t("New property")}>
               <Combobox.Option value={NEW_PROPERTY} active={isNew}>
                 <OptionLabel

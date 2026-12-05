@@ -179,6 +179,7 @@ export function NotificationPopover() {
         <ScrollArea.Autosize
           mah={500}
           type="auto"
+          scrollbars="y"
           offsetScrollbars
           scrollbarSize={6}
           style={{ overscrollBehavior: "contain" }}

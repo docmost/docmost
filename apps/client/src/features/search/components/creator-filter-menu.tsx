@@ -88,7 +88,7 @@ export function CreatorFilterMenu({
           styles={{ input: { marginBottom: 8 } }}
         />
 
-        <ScrollArea.Autosize mah={280}>
+        <ScrollArea.Autosize mah={280} scrollbars="y">
           <Menu.Item
             component={RadioMenuItem}
             aria-checked={!value}
