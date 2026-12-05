@@ -21,6 +21,7 @@ import { layeredHoverCard, layeredPopover } from "./Popover";
 import { layeredSegmentedControl } from "./SegmentedControl";
 import { layeredSwitch } from "./Switch";
 import { layeredTable } from "./Table";
+import { layeredTabs } from "./Tabs";
 import { layeredTitle } from "./Title";
 
 // One Component.extend per migrated component, each with its own CSS module.
@@ -47,6 +48,7 @@ export const layeredComponents: NonNullable<MantineThemeOverride["components"]> 
   Select: layeredSelect,
   Switch: layeredSwitch,
   Table: layeredTable,
+  Tabs: layeredTabs,
   TagsInput: layeredTagsInput,
   Title: layeredTitle,
 };

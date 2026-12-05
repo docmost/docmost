@@ -1,0 +1,40 @@
+/* Default-variant tabs. Zero specificity throughout, so feature rules keep winning; the label weight and the 1px list
+   line apply in both schemes, colors in light only. */
+
+/* The list line in the section line color, also under a hovered tab. */
+:where(.list) {
+  @mixin where-light {
+    --tab-border-color: var(--ly-line-section);
+  }
+}
+
+/* A 1px line under the list; the selected tab's 2px underline sits over it. */
+:where(.list[data-orientation='horizontal'])::before {
+  border-width: 0 0 1px;
+}
+
+/* Medium labels in secondary text and no hover background; hovered and selected tabs take the text color. */
+:where(.tab) {
+  font-weight: var(--ly-label-weight);
+
+  @mixin where-light {
+    --tab-hover-color: transparent;
+    color: var(--ly-text-secondary);
+  }
+}
+
+:where(.tab:not([data-active], [data-disabled], :disabled)) {
+  @mixin where-hover {
+    @mixin where-light {
+      color: var(--ly-text);
+    }
+  }
+}
+
+/* The selected tab is underlined in the accent, whatever color the feature passes. */
+:where(.tab[data-active]) {
+  @mixin where-light {
+    color: var(--ly-text);
+    border-color: var(--ly-accent);
+  }
+}
