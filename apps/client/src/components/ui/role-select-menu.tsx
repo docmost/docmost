@@ -15,6 +15,7 @@ const RoleButton = forwardRef<HTMLButtonElement, RoleButtonProps>(
       ref={ref}
       style={{
         border: "none",
+        boxShadow: "none",
       }}
       rightSection={<IconChevronDown size="1rem" />}
       {...others}

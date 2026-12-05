@@ -113,7 +113,7 @@ export const TableTextAlignment: FC<TableTextAlignmentProps> = ({ editor }) => {
                   item.command();
                   setOpened(false);
                 }}
-                style={{ border: "none" }}
+                style={{ border: "none", boxShadow: "none" }}
               >
                 {t(item.name)}
               </Button>

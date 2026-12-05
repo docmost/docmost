@@ -1,0 +1,28 @@
+/* Zero specificity throughout, so feature rules keep winning; colors come from the theme vars. */
+
+/* No size prop; a size prop sets --ai-size inline instead. */
+/* Sidebars keep today's size so navigation rows keep their height (navigation is out of scope). */
+:where(.defaultSize:not(:global(.mantine-AppShell-navbar) *)) {
+  --ai-size: var(--ly-icon-button-size);
+}
+
+:where(.primary) {
+  @mixin where-light {
+    box-shadow: var(--ly-shadow-button-primary);
+  }
+}
+
+:where(.secondary) {
+  @mixin where-light {
+    box-shadow: var(--ly-shadow-button-secondary);
+  }
+}
+
+/* Disabled, any variant; Mantine's transparent border stays and loading keeps the variant. */
+:where(.root:disabled:not([data-loading]), .root[data-disabled]:not([data-loading])) {
+  @mixin where-light {
+    background: var(--ly-disabled-bg);
+    color: var(--ly-disabled-text);
+    box-shadow: none;
+  }
+}

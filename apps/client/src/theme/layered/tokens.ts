@@ -25,6 +25,8 @@ export const lyColors = {
   readonlyBorder: "#eaecf0",
   readonlyText: "#5b616e",
   error: "#bc2727",
+  // Destructive ghost button hover: error at 6%.
+  destructiveHover: "rgba(188, 39, 39, 0.06)",
   switchOff: "#c4c8cf",
   // Drag handles and separators only, never text.
   decorative: "#9aa0aa",
@@ -95,6 +97,12 @@ export const lyFontStack = `"${lyFontFamily}", ${DEFAULT_THEME.fontFamily}`;
 // Editor content keeps today's system stack in this phase.
 export const lyEditorFontFamily = DEFAULT_THEME.fontFamily;
 
+// Pixels, by Mantine size: xs for toolbars, sm (the default) for forms.
+export const lyControlHeight = {
+  xs: 32,
+  sm: 36,
+} as const;
+
 // Pixels, on a 4px grid.
 export const lySpacing = {
   label: 6,
@@ -117,4 +125,6 @@ export const lyIcon = {
   stroke: 1.75,
   strokeEmpty: 1.5,
   size: 16,
+  // Icon-only buttons (ActionIcon, CloseButton) at their default size.
+  buttonSize: 32,
 } as const;

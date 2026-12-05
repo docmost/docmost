@@ -210,6 +210,7 @@ export function MfaSetupModal({
                               <ActionIcon
                                 color={copied ? "green" : "gray"}
                                 onClick={copy}
+                                aria-label={copied ? t("Copied") : t("Copy")}
                               >
                                 {copied ? (
                                   <IconCheck size={16} />

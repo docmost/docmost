@@ -58,7 +58,7 @@ function CommentMenu({
       <Menu.Target>
         <ActionIcon
           variant="default"
-          style={{ border: "none" }}
+          style={{ border: "none", boxShadow: "none" }}
           aria-label={t("Comment menu")}
         >
           <IconDots size={20} stroke={2} />

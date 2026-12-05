@@ -1,0 +1,33 @@
+/* Zero specificity throughout, so feature rules keep winning; colors come from the theme vars. */
+
+:where(.root) {
+  font-weight: var(--ly-label-weight);
+}
+
+:where(.primary) {
+  @mixin where-light {
+    box-shadow: var(--ly-shadow-button-primary);
+  }
+}
+
+:where(.secondary) {
+  @mixin where-light {
+    box-shadow: var(--ly-shadow-button-secondary);
+  }
+}
+
+/* Neutral ghost: section icons one step quieter than the label. */
+:where(.ghost:not(:disabled, [data-disabled])) :where(.section) {
+  @mixin where-light {
+    color: var(--ly-text-secondary);
+  }
+}
+
+/* Disabled, any variant; Mantine's transparent border stays and loading keeps the variant. */
+:where(.root:disabled:not([data-loading]), .root[data-disabled]:not([data-loading])) {
+  @mixin where-light {
+    background: var(--ly-disabled-bg);
+    color: var(--ly-disabled-text);
+    box-shadow: none;
+  }
+}

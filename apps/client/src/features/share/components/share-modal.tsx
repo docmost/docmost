@@ -130,6 +130,7 @@ export default function ShareModal({ readOnly }: ShareModalProps) {
           target="_blank"
           href={publicLink}
           size="sm"
+          aria-label={t("Open link")}
         >
           <IconExternalLink size={16} />
         </ActionIcon>

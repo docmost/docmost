@@ -50,13 +50,14 @@ describe("withLayeredCssVariables", () => {
     expect(resolved.light["--ly-shadow-button-primary"]).toBe(
       "0 1px 2px rgba(11, 96, 216, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.12)",
     );
+    expect(resolved.light["--ly-destructive-hover"]).toBe("rgba(188, 39, 39, 0.06)");
   });
 
   it("adds no Layered variable to the dark scheme", () => {
     expect(Object.keys(resolved.dark).filter((name) => name.startsWith("--ly-"))).toEqual([]);
   });
 
-  it("adds scheme-independent radius, type, spacing, focus and icon variables", () => {
+  it("adds scheme-independent radius, type, spacing, focus, icon and control height variables", () => {
     expect(resolved.variables["--ly-radius-card"]).toBe(rem(10));
     expect(resolved.variables["--ly-radius-panel"]).toBe(rem(12));
     expect(resolved.variables["--ly-page-title-size"]).toBe(rem(20));
@@ -67,6 +68,9 @@ describe("withLayeredCssVariables", () => {
     expect(resolved.variables["--ly-space-cell-edge"]).toBe(rem(20));
     expect(resolved.variables["--ly-focus-ring"]).toBe(rem(3));
     expect(resolved.variables["--ly-icon-stroke"]).toBe("1.75");
+    expect(resolved.variables["--ly-icon-button-size"]).toBe(rem(32));
+    expect(resolved.variables["--ly-control-height-xs"]).toBe(rem(32));
+    expect(resolved.variables["--ly-control-height-sm"]).toBe(rem(36));
     expect(resolved.variables["--ly-font-family"]).toBe(`"Inter Variable", ${DEFAULT_THEME.fontFamily}`);
     expect(resolved.variables["--ly-editor-font-family"]).toBe(DEFAULT_THEME.fontFamily);
     expect(resolved.variables["--ly-font-features"]).toBe("'cv11'");

@@ -125,7 +125,12 @@ export function SearchResultItem({
             zIndex={getDefaultZIndex("max")}
             withArrow
           >
-            <ActionIcon variant="subtle" color="gray" onClick={handleDownload}>
+            <ActionIcon
+              variant="subtle"
+              color="gray"
+              aria-label={t("Download attachment")}
+              onClick={handleDownload}
+            >
               <IconDownload size={18} />
             </ActionIcon>
           </Tooltip>

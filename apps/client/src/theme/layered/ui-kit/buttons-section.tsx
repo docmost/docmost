@@ -1,6 +1,7 @@
 import { ActionIcon, Button, CloseButton, Text } from "@mantine/core";
-import type { ActionIconProps, ButtonProps, MantineColor } from "@mantine/core";
+import type { ButtonProps, MantineColor, MantineSize } from "@mantine/core";
 import { IconDots, IconPlus } from "@tabler/icons-react";
+import { lyIcon } from "../tokens";
 import { KitGroup, KitMatrix, KitSection, type KitColumn } from "./kit-primitives";
 
 const INTERACTIVE_STATES: KitColumn[] = [
@@ -11,70 +12,61 @@ const INTERACTIVE_STATES: KitColumn[] = [
   { label: "Loading" },
 ];
 
-interface VariantRow<V> {
+interface VariantRow {
   key: string;
-  variant: V;
+  variant: string;
   color?: MantineColor;
-  // Who uses it today, from the inventory.
-  note?: string;
+  // The Layered role, or what stays Mantine's.
+  note: string;
 }
 
-const variantLabel = ({ variant, color, note }: VariantRow<unknown>) => (
+const variantLabel = ({ variant, color, note }: VariantRow) => (
   <>
     <Text size="sm" ff="monospace">
-      {String(variant)}
+      {variant}
       {color ? `, ${color}` : ""}
     </Text>
-    {note && (
-      <Text size="xs" c="dimmed">
-        {note}
-      </Text>
-    )}
+    <Text size="xs" c="dimmed">
+      {note}
+    </Text>
   </>
 );
 
-const BUTTON_ROWS: (VariantRow<ButtonProps["variant"]> & { text: string })[] = [
+const BUTTON_ROWS: (VariantRow & { text: string })[] = [
   { key: "filled", variant: "filled", note: "Primary", text: "Save" },
-  { key: "filled-red", variant: "filled", color: "red", note: "Filled, other colors", text: "Delete" },
+  { key: "filled-red", variant: "filled", color: "red", note: "Filled, other colors: Mantine's colors", text: "Delete" },
   { key: "default", variant: "default", note: "Secondary", text: "Cancel" },
-  { key: "subtle", variant: "subtle", note: "Ghost", text: "Add filter" },
-  { key: "subtle-gray", variant: "subtle", color: "gray", note: "Ghost, common in rows", text: "Show more" },
+  { key: "subtle-gray", variant: "subtle", color: "gray", note: "Ghost, neutral (gray or dark)", text: "Show more" },
+  { key: "subtle", variant: "subtle", note: "Ghost, accent: add actions", text: "Add filter" },
   { key: "subtle-red", variant: "subtle", color: "red", note: "Destructive ghost", text: "Remove" },
-  { key: "light", variant: "light", note: "Banners, integrations", text: "Connect" },
-  { key: "outline", variant: "outline", note: "Sessions list", text: "Sign out" },
-  { key: "transparent", variant: "transparent", note: "ActionIcon only today", text: "Learn more" },
-  { key: "white", variant: "white", note: "Not used today", text: "Upgrade" },
-  { key: "gradient", variant: "gradient", note: "Not used today", text: "Try it" },
+  { key: "light", variant: "light", note: "Mantine's colors", text: "Connect" },
+  { key: "outline", variant: "outline", note: "Mantine's colors", text: "Sign out" },
 ];
 
-const SIZE_ROWS = BUTTON_ROWS.filter(({ key }) => ["filled", "default", "subtle"].includes(key));
+const SIZE_ROWS = BUTTON_ROWS.filter(({ key }) => ["filled", "default", "subtle-gray"].includes(key));
 
 const BUTTON_SIZES: { label: string; size: ButtonProps["size"] }[] = [
-  { label: "xs", size: "xs" },
-  { label: "sm (default)", size: "sm" },
-  { label: "compact-sm", size: "compact-sm" },
-  { label: "compact-xs", size: "compact-xs" },
-  { label: "md", size: "md" },
+  { label: "xs: 32px, 13px", size: "xs" },
+  { label: "sm (default): 36px, 14px", size: "sm" },
+  { label: "compact-sm: Mantine's 26px", size: "compact-sm" },
 ];
 
-const ACTION_ICON_ROWS: VariantRow<ActionIconProps["variant"]>[] = [
-  { key: "subtle-gray", variant: "subtle", color: "gray", note: "Most icon buttons" },
-  { key: "subtle-dark", variant: "subtle", color: "dark", note: "Toolbars, headers" },
+const ACTION_ICON_ROWS: VariantRow[] = [
+  { key: "subtle-gray", variant: "subtle", color: "gray", note: "Neutral (gray or dark): tertiary icon" },
+  { key: "subtle", variant: "subtle", note: "Primary color: tertiary icon" },
   { key: "subtle-red", variant: "subtle", color: "red", note: "Destructive" },
-  { key: "default", variant: "default" },
-  { key: "filled", variant: "filled" },
-  { key: "light", variant: "light" },
-  { key: "transparent", variant: "transparent", color: "gray" },
+  { key: "default", variant: "default", note: "Secondary: tertiary icon" },
+  { key: "filled", variant: "filled", note: "Primary" },
 ];
 
-const ACTION_ICON_SIZES: { label: string; size: ActionIconProps["size"] }[] = [
-  { label: "xs", size: "xs" },
-  { label: "sm", size: "sm" },
-  { label: "md (default)", size: "md" },
-  { label: "lg", size: "lg" },
+// Shared by ActionIcon and CloseButton; only the default size is Layered.
+const ICON_BUTTON_SIZES: { label: string; size?: MantineSize }[] = [
+  { label: "Default: 32px" },
+  { label: "sm: Mantine's 22px", size: "sm" },
+  { label: "lg: Mantine's 34px", size: "lg" },
 ];
 
-const icon = <IconDots size={16} aria-hidden />;
+const icon = <IconDots size={lyIcon.size} aria-hidden />;
 
 export function ButtonsSection() {
   return (
@@ -99,7 +91,7 @@ export function ButtonsSection() {
                 <Button {...props} loading>
                   {row.text}
                 </Button>,
-                <Button {...props} leftSection={<IconPlus size={16} aria-hidden />}>
+                <Button {...props} leftSection={<IconPlus size={lyIcon.size} aria-hidden />}>
                   {row.text}
                 </Button>,
               ],
@@ -108,7 +100,7 @@ export function ButtonsSection() {
         />
       </KitGroup>
 
-      <KitGroup title="Button sizes" description="Sizes the app uses, most often xs and compact-sm.">
+      <KitGroup title="Button sizes" description="xs for toolbars, sm for forms; other sizes keep Mantine's dimensions.">
         <KitMatrix
           label="Button sizes"
           rowHeader="Variant"
@@ -125,7 +117,7 @@ export function ButtonsSection() {
         />
       </KitGroup>
 
-      <KitGroup title="ActionIcon" description="Default size (md) with a 16px icon. Every instance has an aria-label.">
+      <KitGroup title="ActionIcon" description="16px icon. Every instance has an aria-label.">
         <KitMatrix
           label="ActionIcon variants by state"
           rowHeader="Variant"
@@ -152,11 +144,11 @@ export function ButtonsSection() {
         <KitMatrix
           label="ActionIcon sizes"
           rowHeader="Variant"
-          columns={ACTION_ICON_SIZES.map(({ label }) => ({ label }))}
-          rows={ACTION_ICON_ROWS.slice(0, 2).map((row) => ({
+          columns={ICON_BUTTON_SIZES.map(({ label }) => ({ label }))}
+          rows={ACTION_ICON_ROWS.map((row) => ({
             key: row.key,
             label: variantLabel(row),
-            cells: ACTION_ICON_SIZES.map(({ size }) => (
+            cells: ICON_BUTTON_SIZES.map(({ size }) => (
               <ActionIcon variant={row.variant} color={row.color} size={size} aria-label="More actions">
                 {icon}
               </ActionIcon>
@@ -165,16 +157,13 @@ export function ButtonsSection() {
         />
       </KitGroup>
 
-      <KitGroup title="CloseButton">
+      <KitGroup title="CloseButton" description="Subtle, the default variant. The default size has a 16px icon.">
         <KitMatrix
-          label="CloseButton by state"
+          label="CloseButton sizes by state"
           rowHeader="Size"
           columns={INTERACTIVE_STATES.filter(({ label }) => label !== "Loading")}
-          rows={[
-            { key: "sm", label: "sm", size: "sm" },
-            { key: "md", label: "md (default)", size: "md" },
-          ].map(({ key, label, size }) => ({
-            key,
+          rows={ICON_BUTTON_SIZES.map(({ label, size }) => ({
+            key: label,
             label,
             cells: [
               <CloseButton size={size} aria-label="Close" />,

@@ -6,6 +6,7 @@ import type {
 } from "@mantine/core";
 import {
   lyColors,
+  lyControlHeight,
   lyEditorFontFamily,
   lyFocus,
   lyFontFeatures,
@@ -22,6 +23,10 @@ import {
 type CSSVariables = Record<`--${string}`, string>;
 
 const kebab = (key: string) => key.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`);
+
+// A Layered color with the value used where it is undefined: the dark scheme keeps today's.
+export const lyColorVar = (token: keyof typeof lyColors, fallback: string) =>
+  `var(--ly-${kebab(token)}, ${fallback})`;
 
 function prefixed(
   prefix: string,
@@ -61,9 +66,11 @@ export function layeredCssVariables(theme: MantineTheme): ConvertCSSVariablesInp
       ...prefixed("radius-", lyRadius, rem),
       ...prefixed("space-", lySpacing, rem),
       ...prefixed("focus-", lyFocus, rem),
+      ...prefixed("control-height-", lyControlHeight, rem),
       "--ly-icon-stroke": String(lyIcon.stroke),
       "--ly-icon-stroke-empty": String(lyIcon.strokeEmpty),
       "--ly-icon-size": rem(lyIcon.size),
+      "--ly-icon-button-size": rem(lyIcon.buttonSize),
     },
     light: {
       ...prefixed("", lyColors),

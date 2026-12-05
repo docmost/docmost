@@ -234,6 +234,7 @@ export function NotificationItem({
               <ActionIcon
                 variant="subtle"
                 size="sm"
+                aria-label={t("Mark as read")}
                 onClick={handleMarkRead}
               >
                 <IconCheck size={14} />

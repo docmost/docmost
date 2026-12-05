@@ -41,6 +41,7 @@
 [data-fixed-toolbar] .control,
 .menuItem {
   border: none;
+  box-shadow: none;
   border-radius: 5px;
   background-color: transparent;
   color: light-dark(#37352f, var(--mantine-color-dark-0));

@@ -512,6 +512,7 @@ function SortableChoiceRow({
   onReorder: (activeId: string, targetId: string, edge: Edge) => void;
   dropdownPortalTarget?: HTMLElement | null;
 }) {
+  const { t } = useTranslation();
   const inputRef = useRef<HTMLInputElement>(null);
   const rowRef = useRef<HTMLDivElement>(null);
   const handleRef = useRef<HTMLDivElement>(null);
@@ -603,7 +604,11 @@ function SortableChoiceRow({
         error={hasError}
         styles={hasError ? { input: { borderColor: "var(--mantine-color-red-6)" } } : undefined}
       />
-      <CloseButton size="sm" onClick={() => onRemove(choice.id)} />
+      <CloseButton
+        size="sm"
+        aria-label={t("Remove {{name}}", { name: choice.name })}
+        onClick={() => onRemove(choice.id)}
+      />
       {closestEdge && <BaseDropEdgeIndicator edge={closestEdge} />}
     </Group>
   );

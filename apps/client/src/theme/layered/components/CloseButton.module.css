@@ -1,0 +1,37 @@
+/* Zero specificity throughout, so feature rules keep winning. Transparent close buttons (pills, alerts) keep their parent's color. */
+
+/* 32px with a 16px icon; modal, drawer, dialog and notification close buttons keep Mantine's size. */
+:where(
+    .defaultSize:not(
+        :global(.mantine-Modal-close),
+        :global(.mantine-Drawer-close),
+        :global(.mantine-Dialog-closeButton),
+        :global(.mantine-Notification-closeButton)
+      )
+  ) {
+  --cb-size: var(--ly-icon-button-size);
+  --cb-icon-size: var(--ly-icon-size);
+}
+
+:where(.root[data-variant='subtle']) {
+  @mixin where-light {
+    color: var(--ly-text-tertiary);
+  }
+}
+
+:where(.root[data-variant='subtle']:not([data-disabled], :disabled)) {
+  @mixin where-hover {
+    @mixin where-light {
+      background-color: var(--ly-hover-ghost);
+    }
+  }
+}
+
+/* Disabled like every button; dark keeps Mantine's 0.6 opacity. */
+:where(.root[data-variant='subtle']:is(:disabled, [data-disabled])) {
+  @mixin where-light {
+    background-color: var(--ly-disabled-bg);
+    color: var(--ly-disabled-text);
+    opacity: 1;
+  }
+}
