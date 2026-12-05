@@ -21,12 +21,7 @@ export default function LicenseDetails() {
 
   return (
     <Table.ScrollContainer minWidth={500} py="md">
-      <Table
-        variant="vertical"
-        verticalSpacing="sm"
-        layout="fixed"
-        withTableBorder
-      >
+      <Table variant="vertical" layout="fixed">
         <Table.Caption>
           Renew or manage your license at{" "}
           <a

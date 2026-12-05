@@ -249,7 +249,7 @@ const MEMBERS = [
 
 function InlineSelectTable() {
   return (
-    <Table verticalSpacing="xs">
+    <Table>
       <Table.Thead>
         <Table.Tr>
           <Table.Th>Member</Table.Th>

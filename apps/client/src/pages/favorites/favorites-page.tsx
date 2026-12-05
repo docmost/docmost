@@ -56,7 +56,7 @@ export default function FavoritesPage() {
       {favorites.length > 0 ? (
         <>
           <Table.ScrollContainer minWidth={500}>
-            <Table highlightOnHover verticalSpacing="sm">
+            <Table highlightOnHover>
               <Table.Tbody>
                 {favorites.map((fav) =>
                   fav.page ? (
@@ -81,7 +81,7 @@ export default function FavoritesPage() {
                                 <IconFileDescription size={18} />
                               </ThemeIcon>
                             )}
-                            <Text fw={500} size="md" lineClamp={1}>
+                            <Text fw={500} size="sm" lineClamp={1}>
                               {getPageTitle(fav.page.title, undefined, t)}
                             </Text>
                           </Group>
@@ -112,7 +112,6 @@ export default function FavoritesPage() {
                           c="dimmed"
                           style={{ whiteSpace: "nowrap" }}
                           size="xs"
-                          fw={500}
                         >
                           {formattedDate(new Date(fav.createdAt))}
                         </Text>

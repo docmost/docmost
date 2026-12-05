@@ -71,7 +71,7 @@ export default function SpaceList() {
       ) : (
         <>
       <Table.ScrollContainer minWidth={500}>
-        <Table highlightOnHover verticalSpacing="sm" layout="fixed">
+        <Table highlightOnHover layout="fixed">
           <Table.Thead>
             <Table.Tr>
               <Table.Th>{t("Space")}</Table.Th>
@@ -128,7 +128,7 @@ export default function SpaceList() {
                   </Group>
                 </Table.Td>
                 <Table.Td>
-                  <Text size="sm" style={{ whiteSpace: "nowrap" }}>
+                  <Text size="sm" c="var(--ly-text-secondary)" style={{ whiteSpace: "nowrap" }}>
                     {formatMemberCount(space.memberCount, t)}
                   </Text>
                 </Table.Td>

@@ -100,7 +100,7 @@ export default function VerificationListTable({
 
   return (
     <Table.ScrollContainer minWidth={600}>
-      <Table highlightOnHover verticalSpacing="xs">
+      <Table highlightOnHover>
         <Table.Thead>
           <Table.Tr>
             <Table.Th>{t("Page")}</Table.Th>
@@ -198,7 +198,7 @@ export default function VerificationListTable({
                   </Table.Td>
 
                   <Table.Td>
-                    <Text fz="sm" style={{ whiteSpace: "nowrap" }}>
+                    <Text fz="sm" c="var(--ly-text-secondary)" style={{ whiteSpace: "nowrap" }}>
                       {verifiedUntilText(item, t, locale)}
                     </Text>
                   </Table.Td>

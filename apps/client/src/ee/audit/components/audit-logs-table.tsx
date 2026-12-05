@@ -224,7 +224,7 @@ export default function AuditLogsTable({
 
   return (
     <Table.ScrollContainer minWidth={700}>
-      <Table highlightOnHover verticalSpacing="xs" className={classes.table}>
+      <Table highlightOnHover className={classes.table}>
         <Table.Thead>
           <Table.Tr>
             <Table.Th>{t("Actor")}</Table.Th>
@@ -302,7 +302,7 @@ export default function AuditLogsTable({
                     </Table.Td>
 
                     <Table.Td>
-                      <Text fz="sm" style={{ whiteSpace: "nowrap" }}>
+                      <Text fz="sm" c="var(--ly-text-secondary)" style={{ whiteSpace: "nowrap" }}>
                         {formattedDate(new Date(entry.createdAt))}
                       </Text>
                     </Table.Td>

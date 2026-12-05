@@ -33,38 +33,40 @@ export default function SessionList() {
 
   if (isLoading) {
     return (
-      <Table verticalSpacing="md">
-        <Table.Caption>
-          <VisuallyHidden>{t("Active sessions")}</VisuallyHidden>
-        </Table.Caption>
-        <Table.Thead>
-          <Table.Tr>
-            <Table.Th>{t("Device Name")}</Table.Th>
-            <Table.Th>{t("Last Active")}</Table.Th>
-            <Table.Th>
-              <VisuallyHidden>{t("Action")}</VisuallyHidden>
-            </Table.Th>
-          </Table.Tr>
-        </Table.Thead>
-        <Table.Tbody>
-          {[1, 2, 3].map((i) => (
-            <Table.Tr key={i}>
-              <Table.Td>
-                <Group gap="xs">
-                  <Skeleton height={18} width={18} radius="sm" />
-                  <Skeleton height={14} width={140} radius="xs" />
-                </Group>
-              </Table.Td>
-              <Table.Td>
-                <Skeleton height={14} width={120} radius="xs" />
-              </Table.Td>
-              <Table.Td>
-                <Skeleton height={30} width={70} radius="sm" />
-              </Table.Td>
+      <Table.ScrollContainer minWidth={500}>
+        <Table>
+          <Table.Caption>
+            <VisuallyHidden>{t("Active sessions")}</VisuallyHidden>
+          </Table.Caption>
+          <Table.Thead>
+            <Table.Tr>
+              <Table.Th>{t("Device Name")}</Table.Th>
+              <Table.Th>{t("Last Active")}</Table.Th>
+              <Table.Th>
+                <VisuallyHidden>{t("Action")}</VisuallyHidden>
+              </Table.Th>
             </Table.Tr>
-          ))}
-        </Table.Tbody>
-      </Table>
+          </Table.Thead>
+          <Table.Tbody>
+            {[1, 2, 3].map((i) => (
+              <Table.Tr key={i}>
+                <Table.Td>
+                  <Group gap="xs">
+                    <Skeleton height={18} width={18} radius="sm" />
+                    <Skeleton height={14} width={140} radius="xs" />
+                  </Group>
+                </Table.Td>
+                <Table.Td>
+                  <Skeleton height={14} width={120} radius="xs" />
+                </Table.Td>
+                <Table.Td>
+                  <Skeleton height={30} width={70} radius="sm" />
+                </Table.Td>
+              </Table.Tr>
+            ))}
+          </Table.Tbody>
+        </Table>
+      </Table.ScrollContainer>
     );
   }
 
@@ -95,68 +97,70 @@ export default function SessionList() {
         </>
       )}
 
-      <Table verticalSpacing="md">
-        <Table.Caption>
-          <VisuallyHidden>{t("Active sessions")}</VisuallyHidden>
-        </Table.Caption>
-        <Table.Thead>
-          <Table.Tr>
-            <Table.Th>{t("Device Name")}</Table.Th>
-            <Table.Th>{t("Last Active")}</Table.Th>
-            {otherSessions.length > 0 && (
-              <Table.Th>
-                <VisuallyHidden>{t("Action")}</VisuallyHidden>
-              </Table.Th>
-            )}
-          </Table.Tr>
-        </Table.Thead>
-        <Table.Tbody>
-          {visibleSessions.map((session) => (
-            <Table.Tr key={session.id}>
-              <Table.Td>
-                <Group gap="xs">
-                  <IconDevices size={18} stroke={1.5} />
-                  <div>
-                    <Text size="sm">
-                      {session.deviceName || t("Unknown device")}
-                    </Text>
-                    {session?.isCurrentDevice && (
-                      <Text size="xs" c="blue">
-                        {t("This Device")}
-                      </Text>
-                    )}
-                  </div>
-                </Group>
-              </Table.Td>
-              <Table.Td>
-                <Text size="sm">
-                  {session?.isCurrentDevice
-                    ? t("Now")
-                    : formattedDate(new Date(session.lastActiveAt))}
-                </Text>
-              </Table.Td>
+      <Table.ScrollContainer minWidth={500}>
+        <Table>
+          <Table.Caption>
+            <VisuallyHidden>{t("Active sessions")}</VisuallyHidden>
+          </Table.Caption>
+          <Table.Thead>
+            <Table.Tr>
+              <Table.Th>{t("Device Name")}</Table.Th>
+              <Table.Th>{t("Last Active")}</Table.Th>
               {otherSessions.length > 0 && (
-                <Table.Td>
-                  {!session?.isCurrentDevice && (
-                    <Button
-                      variant="outline"
-                      size="xs"
-                      loading={revokeSessionMutation.isPending}
-                      onClick={() =>
-                        revokeSessionMutation.mutate({
-                          sessionId: session.id,
-                        })
-                      }
-                    >
-                      {t("Log out")}
-                    </Button>
-                  )}
-                </Table.Td>
+                <Table.Th>
+                  <VisuallyHidden>{t("Action")}</VisuallyHidden>
+                </Table.Th>
               )}
             </Table.Tr>
-          ))}
-        </Table.Tbody>
-      </Table>
+          </Table.Thead>
+          <Table.Tbody>
+            {visibleSessions.map((session) => (
+              <Table.Tr key={session.id}>
+                <Table.Td>
+                  <Group gap="xs">
+                    <IconDevices size={18} stroke={1.5} />
+                    <div>
+                      <Text size="sm" fw={500}>
+                        {session.deviceName || t("Unknown device")}
+                      </Text>
+                      {session?.isCurrentDevice && (
+                        <Text size="xs" c="blue">
+                          {t("This Device")}
+                        </Text>
+                      )}
+                    </div>
+                  </Group>
+                </Table.Td>
+                <Table.Td>
+                  <Text size="sm" c="var(--ly-text-secondary)">
+                    {session?.isCurrentDevice
+                      ? t("Now")
+                      : formattedDate(new Date(session.lastActiveAt))}
+                  </Text>
+                </Table.Td>
+                {otherSessions.length > 0 && (
+                  <Table.Td>
+                    {!session?.isCurrentDevice && (
+                      <Button
+                        variant="outline"
+                        size="xs"
+                        loading={revokeSessionMutation.isPending}
+                        onClick={() =>
+                          revokeSessionMutation.mutate({
+                            sessionId: session.id,
+                          })
+                        }
+                      >
+                        {t("Log out")}
+                      </Button>
+                    )}
+                  </Table.Td>
+                )}
+              </Table.Tr>
+            ))}
+          </Table.Tbody>
+        </Table>
+      </Table.ScrollContainer>
 
       {hasMore && (
         <Button

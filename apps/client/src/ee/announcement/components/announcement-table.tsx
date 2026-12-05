@@ -99,7 +99,7 @@ export function AnnouncementTable({
 
   return (
     <Table.ScrollContainer minWidth={760}>
-      <Table highlightOnHover verticalSpacing="sm" aria-busy={isLoading}>
+      <Table highlightOnHover aria-busy={isLoading}>
         <Table.Thead>
           <Table.Tr>
             <Table.Th>{t("Title")}</Table.Th>
@@ -167,13 +167,13 @@ export function AnnouncementTable({
                     </Text>
                   </Table.Td>
                   <Table.Td>
-                    <Text fz="sm" style={{ whiteSpace: "nowrap" }}>
+                    <Text fz="sm" c="var(--ly-text-secondary)" style={{ whiteSpace: "nowrap" }}>
                       {formatAnnouncementTime(
                         announcement.startsAt,
                         i18n.language,
                       )}
                     </Text>
-                    <Text fz="sm" style={{ whiteSpace: "nowrap" }}>
+                    <Text fz="sm" c="var(--ly-text-secondary)" style={{ whiteSpace: "nowrap" }}>
                       {announcement.endsAt
                         ? formatAnnouncementTime(
                             announcement.endsAt,

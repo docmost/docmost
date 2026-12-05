@@ -138,7 +138,7 @@ export default function SpaceMembersList({
       <SearchInput onSearch={handleSearch} />
       <ScrollArea h={450} viewportRef={viewportRef}>
         <Table.ScrollContainer minWidth={500}>
-          <Table highlightOnHover verticalSpacing={8}>
+          <Table highlightOnHover>
             <Table.Thead>
               <Table.Tr>
                 <Table.Th>{t("Member")}</Table.Th>

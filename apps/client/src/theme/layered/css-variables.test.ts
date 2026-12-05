@@ -139,4 +139,9 @@ describe("withLayeredCssVariables", () => {
     expect(resolved.light["--ly-overlay"]).toBe("rgba(17, 19, 24, 0.36)");
     expect(resolved.dark["--ly-overlay"]).toBeUndefined();
   });
+
+  it("adds the table header padding variable next to the cell spacing", () => {
+    expect(resolved.variables["--ly-table-header-padding-y"]).toBe(rem(8));
+    expect(resolved.variables["--ly-space-cell"]).toBe(rem(12));
+  });
 });

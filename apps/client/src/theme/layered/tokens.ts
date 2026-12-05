@@ -177,6 +177,11 @@ export const lyModal = {
   overlayBlur: 2,
 } as const;
 
+// Pixels: the table header row's block padding; its inline padding is the cell spacing.
+export const lyTable = {
+  headerPaddingY: 8,
+} as const;
+
 // Pixels, on a 4px grid.
 export const lySpacing = {
   label: 6,

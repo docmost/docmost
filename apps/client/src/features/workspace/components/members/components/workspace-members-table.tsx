@@ -75,7 +75,7 @@ export default function WorkspaceMembersTable() {
         )}
       </Group>
       <Table.ScrollContainer minWidth={600}>
-        <Table highlightOnHover verticalSpacing="sm">
+        <Table highlightOnHover>
           <Table.Thead>
             <Table.Tr>
               <Table.Th>{t("User")}</Table.Th>

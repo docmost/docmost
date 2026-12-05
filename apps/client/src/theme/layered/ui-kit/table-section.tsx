@@ -1,6 +1,10 @@
-import { Badge, Group, Table, Text } from "@mantine/core";
+import { Anchor, Badge, Group, rem, Table, Text } from "@mantine/core";
 import type { MantineColor } from "@mantine/core";
+import NoTableResults from "@/components/common/no-table-results";
+import rowClasses from "@/components/ui/clickable-table-row.module.css";
 import { KitGroup, KitSection } from "./kit-primitives";
+import type { ForcedState } from "./kit-primitives";
+import classes from "./ui-kit.module.css";
 
 interface SpaceRow {
   key: string;
@@ -9,8 +13,7 @@ interface SpaceRow {
   updated: string;
   pages: number;
   status: { label: string; color: MantineColor };
-  hovered?: boolean;
-  selected?: boolean;
+  force?: ForcedState;
 }
 
 const ROWS: SpaceRow[] = [
@@ -29,16 +32,7 @@ const ROWS: SpaceRow[] = [
     updated: "Nov 28, 2026",
     pages: 96,
     status: { label: "Active", color: "green" },
-    hovered: true,
-  },
-  {
-    key: "design",
-    name: "Design",
-    caption: "Selected look, background only",
-    updated: "Nov 20, 2026",
-    pages: 131,
-    status: { label: "In review", color: "orange" },
-    selected: true,
+    force: "hover",
   },
   {
     key: "support",
@@ -58,49 +52,109 @@ const ROWS: SpaceRow[] = [
   },
 ];
 
+const LINK_ROWS: SpaceRow[] = [
+  { ...ROWS[0], caption: "Rest" },
+  { ...ROWS[2], caption: "Hover, forced", force: "hover" },
+  { ...ROWS[3], caption: "Keyboard focus on the title, forced", force: "focus" },
+];
+
+function SpaceTableHead() {
+  return (
+    <Table.Thead>
+      <Table.Tr>
+        <Table.Th>Space</Table.Th>
+        <Table.Th>Last updated</Table.Th>
+        <Table.Th>Pages</Table.Th>
+        <Table.Th>Status</Table.Th>
+      </Table.Tr>
+    </Table.Thead>
+  );
+}
+
+// The cells after the first: a date, a number and a status, as feature tables map them.
+function SpaceCells({ row }: { row: SpaceRow }) {
+  return (
+    <>
+      <Table.Td>
+        <Text size="sm" c="var(--ly-text-secondary)" style={{ whiteSpace: "nowrap" }}>
+          {row.updated}
+        </Text>
+      </Table.Td>
+      <Table.Td>
+        <Text size="sm" c="var(--ly-text-secondary)">
+          {row.pages.toLocaleString("en-US")}
+        </Text>
+      </Table.Td>
+      <Table.Td>
+        <Badge variant="light" color={row.status.color}>
+          {row.status.label}
+        </Badge>
+      </Table.Td>
+    </>
+  );
+}
+
+function SpaceTable({ rows }: { rows: SpaceRow[] }) {
+  return (
+    <Table.ScrollContainer minWidth={560}>
+      <Table>
+        <SpaceTableHead />
+        <Table.Tbody>
+          {rows.map((row) => (
+            <Table.Tr key={row.key} data-ly-force={row.force}>
+              <Table.Td>
+                <Text size="sm" fw={500}>
+                  {row.name}
+                </Text>
+                <Text size="xs" c="dimmed">
+                  {row.caption}
+                </Text>
+              </Table.Td>
+              <SpaceCells row={row} />
+            </Table.Tr>
+          ))}
+        </Table.Tbody>
+      </Table>
+    </Table.ScrollContainer>
+  );
+}
+
 export function TableSection() {
   return (
     <KitSection id="tables" title="Tables" step="Rollout step 9">
       <KitGroup
         title="List table"
-        description="The common list setup: highlightOnHover, verticalSpacing sm, in a ScrollContainer that scrolls below 560px."
+        description="Theme defaults: row hover and lines, no outer border, tabular numerals, 12px cells with 20px outer edges. Title sm / 500 with an xs dimmed caption; dates and numbers sm dimmed, since the brief's 13px has no Mantine size."
+      >
+        <SpaceTable rows={ROWS} />
+      </KitGroup>
+
+      <KitGroup
+        title="Rows with a linked title"
+        description="Recent changes, favorites, groups and members: only the title is a link and takes Tab; the row tints while it holds focus."
       >
         <Table.ScrollContainer minWidth={560}>
-          <Table highlightOnHover verticalSpacing="sm">
-            <Table.Thead>
-              <Table.Tr>
-                <Table.Th>Space</Table.Th>
-                <Table.Th>Last updated</Table.Th>
-                <Table.Th>Pages</Table.Th>
-                <Table.Th>Status</Table.Th>
-              </Table.Tr>
-            </Table.Thead>
+          <Table>
+            <SpaceTableHead />
             <Table.Tbody>
-              {ROWS.map((row) => (
-                <Table.Tr
-                  key={row.key}
-                  data-ly-force={row.hovered ? "hover" : undefined}
-                  bg={row.selected ? "var(--mantine-primary-color-light)" : undefined}
-                >
+              {LINK_ROWS.map((row) => (
+                <Table.Tr key={row.key} className={rowClasses.row} data-ly-force={row.force}>
                   <Table.Td>
-                    <Text size="sm" fw={500}>
+                    <Anchor
+                      href="#tables"
+                      size="sm"
+                      fw={500}
+                      underline="never"
+                      className={rowClasses.link}
+                      style={{ color: "var(--mantine-color-text)" }}
+                    >
                       {row.name}
-                    </Text>
+                    </Anchor>
                     <Text size="xs" c="dimmed">
                       {row.caption}
                     </Text>
                   </Table.Td>
-                  <Table.Td>
-                    <Text size="sm">{row.updated}</Text>
-                  </Table.Td>
-                  <Table.Td>
-                    <Text size="sm">{row.pages.toLocaleString("en-US")}</Text>
-                  </Table.Td>
-                  <Table.Td>
-                    <Badge variant="light" color={row.status.color}>
-                      {row.status.label}
-                    </Badge>
-                  </Table.Td>
+                  <SpaceCells row={row} />
                 </Table.Tr>
               ))}
             </Table.Tbody>
@@ -108,12 +162,35 @@ export function TableSection() {
         </Table.ScrollContainer>
       </KitGroup>
 
+      <KitGroup title="Empty state" description="NoTableResults, the shared empty row.">
+        <Table.ScrollContainer minWidth={560}>
+          <Table>
+            <SpaceTableHead />
+            <Table.Tbody>
+              <NoTableResults colSpan={4} />
+            </Table.Tbody>
+          </Table>
+        </Table.ScrollContainer>
+      </KitGroup>
+
       <KitGroup
-        title="Bordered details table"
-        description="License details today: variant vertical, withTableBorder, fixed layout."
+        title="Narrow screen"
+        description="A 360px frame: the table keeps its columns and scrolls sideways below its minWidth."
+      >
+        <figure className={classes.frame}>
+          <div className={classes.frameBody} style={{ width: rem(360) }}>
+            <SpaceTable rows={ROWS.slice(0, 2)} />
+          </div>
+          <figcaption className={classes.caption}>360px wide, minWidth 560</figcaption>
+        </figure>
+      </KitGroup>
+
+      <KitGroup
+        title="Details table"
+        description="License details: variant vertical with fixed layout, no outer border. The row headers take the header type and background."
       >
         <Table.ScrollContainer minWidth={500}>
-          <Table variant="vertical" verticalSpacing="sm" layout="fixed" withTableBorder>
+          <Table variant="vertical" layout="fixed">
             <Table.Tbody>
               <Table.Tr>
                 <Table.Th w={160}>Edition</Table.Th>

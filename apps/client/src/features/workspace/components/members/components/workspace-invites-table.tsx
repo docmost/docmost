@@ -28,7 +28,7 @@ export default function WorkspaceInvitesTable() {
       </Alert>
 
       <Table.ScrollContainer minWidth={600}>
-        <Table highlightOnHover verticalSpacing="sm">
+        <Table highlightOnHover>
           <Table.Thead>
             <Table.Tr>
               <Table.Th>{t("Email")}</Table.Th>

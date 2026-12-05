@@ -68,7 +68,7 @@ export default function TrashedSpaceList({
       </Alert>
 
       <Table.ScrollContainer minWidth={500}>
-        <Table highlightOnHover verticalSpacing="sm" layout="fixed">
+        <Table highlightOnHover layout="fixed">
           <Table.Thead>
             <Table.Tr>
               <Table.Th w="40%">{t("Space")}</Table.Th>
@@ -162,7 +162,6 @@ export default function TrashedSpaceList({
                       c="dimmed"
                       style={{ whiteSpace: "nowrap" }}
                       size="xs"
-                      fw={500}
                     >
                       {formattedDate(space.deletedAt)}
                     </Text>

@@ -40,7 +40,7 @@ export function DestinationTable({
 
   return (
     <Table.ScrollContainer minWidth={760}>
-      <Table highlightOnHover verticalSpacing="sm">
+      <Table highlightOnHover>
         <Table.Thead>
           <Table.Tr>
             <Table.Th>{t("Name")}</Table.Th>
@@ -90,7 +90,7 @@ export function DestinationTable({
                     )}
                 </Table.Td>
                 <Table.Td>
-                  <Text fz="sm" style={{ whiteSpace: "nowrap" }}>
+                  <Text fz="sm" c="var(--ly-text-secondary)" style={{ whiteSpace: "nowrap" }}>
                     {destination.lastDeliveredAt
                       ? timeAgo(new Date(destination.lastDeliveredAt))
                       : t("Never")}

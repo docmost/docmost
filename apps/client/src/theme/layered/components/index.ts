@@ -16,6 +16,7 @@ import { layeredInputWrapper } from "./InputWrapper";
 import { layeredModal } from "./Modal";
 import { layeredNumberInput } from "./NumberInput";
 import { layeredSwitch } from "./Switch";
+import { layeredTable } from "./Table";
 import { layeredTitle } from "./Title";
 
 // One Component.extend per migrated component, each with its own CSS module.
@@ -36,6 +37,7 @@ export const layeredComponents: NonNullable<MantineThemeOverride["components"]> 
   NumberInput: layeredNumberInput,
   Select: layeredSelect,
   Switch: layeredSwitch,
+  Table: layeredTable,
   TagsInput: layeredTagsInput,
   Title: layeredTitle,
 };

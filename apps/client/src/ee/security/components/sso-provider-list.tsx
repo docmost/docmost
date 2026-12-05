@@ -70,7 +70,7 @@ export default function SsoProviderList() {
     <>
       <Card shadow="sm" radius="sm">
         <Table.ScrollContainer minWidth={600} maxHeight={400}>
-          <Table verticalSpacing="sm" stickyHeader>
+          <Table stickyHeader>
             <Table.Thead>
               <Table.Tr>
                 <Table.Th>{t("Name")}</Table.Th>

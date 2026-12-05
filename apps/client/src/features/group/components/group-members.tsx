@@ -66,7 +66,7 @@ export default function GroupMembersList() {
     <>
       <SearchInput onSearch={handleSearch} />
       <Table.ScrollContainer minWidth={500}>
-        <Table highlightOnHover verticalSpacing="sm">
+        <Table highlightOnHover>
           <Table.Thead>
             <Table.Tr>
               <Table.Th>{t("User")}</Table.Th>

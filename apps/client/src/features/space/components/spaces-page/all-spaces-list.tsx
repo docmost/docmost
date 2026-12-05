@@ -121,7 +121,7 @@ export default function AllSpacesList({
       <Space h="md" />
 
       <Table.ScrollContainer minWidth={500}>
-        <Table highlightOnHover verticalSpacing="sm" layout="fixed">
+        <Table highlightOnHover layout="fixed">
           <Table.Caption>
             <VisuallyHidden>
               {t("List of spaces in this workspace")}
@@ -193,7 +193,7 @@ export default function AllSpacesList({
                     </Anchor>
                   </Table.Td>
                   <Table.Td>
-                    <Text size="sm" style={{ whiteSpace: "nowrap" }}>
+                    <Text size="sm" c="var(--ly-text-secondary)" style={{ whiteSpace: "nowrap" }}>
                       {formatMemberCount(space.memberCount, t)}
                     </Text>
                   </Table.Td>
