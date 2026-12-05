@@ -59,7 +59,12 @@ export default function TrashedSpaceList({
 
   return (
     <>
-      <Alert icon={<IconInfoCircle size={16} />} variant="light" color="red">
+      <Alert
+        icon={<IconInfoCircle size={16} />}
+        variant="light"
+        color="red"
+        mb="md"
+      >
         <Text size="sm" lh={1.35}>
           {t("Spaces in trash are permanently deleted after {{count}} days.", {
             count: retentionDays,

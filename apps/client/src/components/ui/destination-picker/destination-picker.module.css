@@ -35,7 +35,6 @@
             var(--mantine-color-blue-0),
             var(--mantine-color-dark-5)
     );
-    border-left: 2px solid var(--mantine-primary-color-filled);
 }
 
 .spaceRow {

@@ -322,7 +322,7 @@ function ReviewChangesContent({
             <Button variant="default" onClick={onClose}>
               {t("Close")}
             </Button>
-            <Button color="dark" onClick={handleOpenVerification}>
+            <Button onClick={handleOpenVerification}>
               {t("Verify page")}
             </Button>
           </Group>

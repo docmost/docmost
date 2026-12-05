@@ -315,7 +315,6 @@ export function SetupVerificationForm({
                 label={t("I've reviewed this page for accuracy")}
                 checked={confirmed}
                 onChange={(event) => setConfirmed(event.currentTarget.checked)}
-                color="dark"
               />
             </div>
           </>
@@ -326,7 +325,6 @@ export function SetupVerificationForm({
           onClick={handleSetup}
           disabled={!canSubmit}
           loading={setupMutation.isPending}
-          color="dark"
         >
           {isQms ? t("Set up") : t("Verify")}
         </Button>

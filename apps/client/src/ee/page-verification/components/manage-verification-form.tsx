@@ -311,7 +311,6 @@ function ExpiringManageContent({ pageId, info, onClose }: ManageContentProps) {
                 <Button
                   size="compact-sm"
                   mt="xs"
-                  color="dark"
                   onClick={handleSaveExpiration}
                   loading={updateMutation.isPending}
                   disabled={!canSaveExpiration}
@@ -333,7 +332,6 @@ function ExpiringManageContent({ pageId, info, onClose }: ManageContentProps) {
               label={t("I've reviewed this page for accuracy")}
               checked={confirmed}
               onChange={(event) => setConfirmed(event.currentTarget.checked)}
-              color="dark"
             />
             {storedFixedExpired && (
               <Text size="xs" c="red" mt={6}>
@@ -364,7 +362,7 @@ function ExpiringManageContent({ pageId, info, onClose }: ManageContentProps) {
             onClick={handleVerify}
             disabled={!confirmed || storedFixedExpired}
             loading={verifyMutation.isPending}
-            color={status === "expired" ? "red" : "dark"}
+            color={status === "expired" ? "red" : undefined}
             ml="auto"
           >
             {t("Verify")}
@@ -618,7 +616,6 @@ function QmsManageContent({ pageId, info, onClose }: ManageContentProps) {
                   label={t("I've reviewed this page for accuracy")}
                   checked={confirmed}
                   onChange={(event) => setConfirmed(event.currentTarget.checked)}
-                  color="dark"
                 />
               </div>
             )}
@@ -645,7 +642,6 @@ function QmsManageContent({ pageId, info, onClose }: ManageContentProps) {
             <Button
               onClick={handleSubmitForApproval}
               loading={submitMutation.isPending}
-              color="dark"
             >
               {t("Submit for approval")}
             </Button>
@@ -666,7 +662,6 @@ function QmsManageContent({ pageId, info, onClose }: ManageContentProps) {
                   onClick={handleVerify}
                   disabled={!confirmed}
                   loading={verifyMutation.isPending}
-                  color="dark"
                 >
                   {t("Approve")}
                 </Button>

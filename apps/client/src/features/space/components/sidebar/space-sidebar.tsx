@@ -212,6 +212,7 @@ export function SpaceSidebar() {
                   <ActionIcon
                     variant="default"
                     size={18}
+                    radius={4}
                     onClick={handleCreatePage}
                     aria-label={t("Create page")}
                   >
@@ -302,6 +303,7 @@ function SpaceMenu({
             <ActionIcon
               variant="default"
               size={18}
+              radius={4}
               aria-label={t("Space menu")}
             >
               <IconDots />

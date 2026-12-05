@@ -73,6 +73,13 @@
   border-color: transparent;
 }
 
+/* Enabled icons in the text color, so only disabled ones look dimmed. */
+.inner :global(.mantine-ActionIcon-root[data-variant="subtle"]):not(:disabled, .active) {
+  @mixin light {
+    color: var(--ly-text);
+  }
+}
+
 .active,
 .active:hover {
   color: var(--mantine-color-blue-6);

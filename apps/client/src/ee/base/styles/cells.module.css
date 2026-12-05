@@ -339,11 +339,13 @@
   cursor: default;
 }
 
+/* Same as the theme's select group labels. */
 .selectCategoryLabel {
-  font-size: 11px;
-  font-weight: 600;
-  color: light-dark(var(--mantine-color-gray-5), var(--mantine-color-dark-3));
-  padding: 8px 8px 4px;
+  font-size: var(--ly-caption-size);
+  font-weight: var(--ly-label-weight);
+  color: light-dark(var(--ly-text-tertiary), var(--mantine-color-dark-3));
+  padding: var(--ly-select-group-label-padding-top) var(--ly-select-option-padding-x)
+    var(--ly-select-group-label-padding-bottom);
 }
 
 .menuItem {

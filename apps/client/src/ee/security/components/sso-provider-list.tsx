@@ -30,6 +30,7 @@ import { GoogleIcon } from "@/components/icons/google-icon.tsx";
 import { CustomAvatar } from "@/components/ui/custom-avatar.tsx";
 import { StatusPill } from "@/components/ui/status-pill";
 import { Tag } from "@/components/ui/tag";
+import { EmptyState } from "@/components/ui/empty-state";
 import RoleSelectMenu from "@/components/ui/role-select-menu.tsx";
 import { getUserRoleLabel } from "@/features/workspace/types/user-role-data.ts";
 
@@ -45,7 +46,7 @@ export default function SsoProviderList() {
   }
 
   if (data?.items.length === 0) {
-    return <Text c="dimmed">{t("No SSO providers found.")}</Text>;
+    return <EmptyState icon={IconLock} title={t("No SSO providers found.")} />;
   }
 
   const handleEdit = (provider: IAuthProvider) => {
