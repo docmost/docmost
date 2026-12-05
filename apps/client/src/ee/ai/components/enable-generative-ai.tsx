@@ -43,6 +43,7 @@ export default function EnableGenerativeAi() {
 
       <Tooltip label={upgradeLabel} disabled={hasAccess} refProp="rootRef">
         <Switch
+          aria-label={t("Generative AI (Ask AI)")}
           defaultChecked={checked}
           onChange={handleChange}
           disabled={!hasAccess}

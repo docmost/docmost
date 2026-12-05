@@ -122,6 +122,7 @@ export default function ExportModal({
                   <Text size="md">{t("Include subpages")}</Text>
                 </div>
                 <Switch
+                  aria-label={t("Include subpages")}
                   onChange={(event) =>
                     setIncludeChildren(event.currentTarget.checked)
                   }
@@ -134,6 +135,7 @@ export default function ExportModal({
                   <Text size="md">{t("Include attachments")}</Text>
                 </div>
                 <Switch
+                  aria-label={t("Include attachments")}
                   onChange={(event) =>
                     setIncludeAttachments(event.currentTarget.checked)
                   }
@@ -152,6 +154,7 @@ export default function ExportModal({
                   <Text size="md">{t("Include attachments")}</Text>
                 </div>
                 <Switch
+                  aria-label={t("Include attachments")}
                   onChange={(event) =>
                     setIncludeAttachments(event.currentTarget.checked)
                   }

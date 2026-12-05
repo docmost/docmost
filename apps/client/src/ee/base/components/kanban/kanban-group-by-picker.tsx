@@ -97,6 +97,7 @@ export function KanbanGroupByPicker({ base, view, pageId, children }: KanbanGrou
                         </Text>
                       </Group>
                       <Switch
+                        aria-label={g.isNoValue ? t("No value") : g.name}
                         size="xs"
                         checked={!g.hidden}
                         onChange={() => {}}

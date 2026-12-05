@@ -135,6 +135,7 @@ export function KanbanCardProperties({
                   </Text>
                 </Group>
                 <Switch
+                  aria-label={primaryProperty.name}
                   size="xs"
                   checked
                   disabled
@@ -245,6 +246,7 @@ function SortablePropertyRow({
           </Text>
         </Group>
         <Switch
+          aria-label={property.name}
           size="xs"
           checked={isVisible}
           onChange={() => {}}

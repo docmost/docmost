@@ -240,6 +240,7 @@ export default function ShareModal({ readOnly }: ShareModalProps) {
                 </Text>
               </div>
               <Switch
+                aria-label={isPagePublic ? t("Shared to web") : t("Share to web")}
                 onChange={handleChange}
                 defaultChecked={isPagePublic}
                 disabled={readOnly}
@@ -259,6 +260,7 @@ export default function ShareModal({ readOnly }: ShareModalProps) {
                   </div>
 
                   <Switch
+                    aria-label={t("Include sub-pages")}
                     onChange={handleSubPagesChange}
                     checked={share.includeSubPages}
                     size="xs"
@@ -273,6 +275,7 @@ export default function ShareModal({ readOnly }: ShareModalProps) {
                     </Text>
                   </div>
                   <Switch
+                    aria-label={t("Search engine indexing")}
                     onChange={handleIndexSearchChange}
                     checked={share.searchIndexing}
                     size="xs"

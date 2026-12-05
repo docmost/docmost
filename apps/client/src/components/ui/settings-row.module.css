@@ -1,0 +1,90 @@
+/* The shared settings row. Geometry applies in both schemes and colors in light; dark uses Mantine's own description,
+   disabled and border colors, as the brief gives none. */
+
+.root {
+  min-width: 0;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: var(--ly-settings-row-gap);
+}
+
+/* Label and description; the cursor matches Mantine's switch labels. */
+.text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--ly-settings-row-text-gap);
+  min-width: 0;
+  cursor: var(--mantine-cursor-type);
+}
+
+.root[data-disabled] .text {
+  cursor: not-allowed;
+}
+
+.label {
+  font-size: var(--ly-label-size);
+  font-weight: var(--ly-label-weight);
+  line-height: var(--ly-label-line-height);
+
+  @mixin where-light {
+    color: var(--ly-text);
+  }
+}
+
+.root[data-disabled] .label {
+  @mixin where-light {
+    color: var(--ly-disabled-text);
+  }
+
+  @mixin where-dark {
+    color: var(--mantine-color-disabled-color);
+  }
+}
+
+.description {
+  font-size: var(--ly-caption-size);
+  line-height: var(--ly-caption-line-height);
+
+  @mixin where-light {
+    color: var(--ly-text-tertiary);
+  }
+
+  @mixin where-dark {
+    color: var(--mantine-color-dimmed);
+  }
+}
+
+/* With dependent fields. The 1px margin keeps the ring of the card shadow inside scroll areas that clip. */
+.card {
+  margin: rem(1px);
+  padding: var(--ly-settings-row-card-padding-y) var(--ly-settings-row-card-padding-x);
+  border-radius: var(--ly-radius-card);
+
+  @mixin where-light {
+    background-color: var(--ly-panel);
+    box-shadow: var(--ly-shadow-card);
+  }
+
+  @mixin where-dark {
+    box-shadow: 0 0 0 rem(1px) var(--mantine-color-default-border);
+  }
+}
+
+/* The dependent fields sit below a divider, spaced like the card padding. */
+.dependent {
+  margin-top: var(--ly-settings-row-card-padding-y);
+  padding-top: var(--ly-settings-row-card-padding-y);
+  border-top: rem(1px) solid transparent;
+
+  @mixin where-light {
+    border-top-color: var(--ly-line-row);
+  }
+
+  @mixin where-dark {
+    border-top-color: var(--mantine-color-default-border);
+  }
+}

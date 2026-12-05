@@ -73,6 +73,7 @@ export default function McpSettings() {
 
         <Tooltip label={upgradeLabel} disabled={hasAccess} refProp="rootRef">
           <Switch
+            aria-label={t("Model Context Protocol (MCP)")}
             defaultChecked={checked}
             onChange={handleChange}
             disabled={!hasAccess}

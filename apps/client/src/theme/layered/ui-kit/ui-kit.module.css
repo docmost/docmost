@@ -337,6 +337,11 @@
   max-width: rem(640px);
 }
 
+/* The property popover's content width: 320px less its 12px padding on each side. */
+.settingsRowSample {
+  width: rem(296px);
+}
+
 .surface {
   width: rem(200px);
 }

@@ -3,7 +3,6 @@ import {
   Stack,
   NumberInput,
   Select,
-  Switch,
   Text,
   Group,
   TextInput,
@@ -39,6 +38,7 @@ import {
 import { useViewerDateContext } from "@/ee/base/hooks/use-viewer-date-context";
 import { IconCheck } from "@tabler/icons-react";
 import { useTranslation } from "react-i18next";
+import { SettingsRow } from "@/components/ui/settings-row";
 
 type PropertyOptionsProps = {
   property: IBaseProperty;
@@ -452,32 +452,31 @@ function DateOptions({
           </Group>
         )}
       />
-      <Switch
+      <SettingsRow
         ref={includeTimeRef}
-        size="xs"
         label={t("Include time")}
-        aria-label={t("Include time")}
         description={t("Applies to every date in this property")}
         checked={includeTime}
         onChange={(e) => update({ includeTime: e.currentTarget.checked })}
-      />
-      {includeTime && (
-        <Select
-          size="xs"
-          label={t("Time format")}
-          allowDeselect={false}
-          checkIconPosition="right"
-          comboboxProps={comboboxProps}
-          data={(["12h", "24h"] as const).map((format) => ({
-            value: format,
-            label: t(TIME_FORMAT_LABELS[format]),
-          }))}
-          value={timeFormat}
-          onChange={(val) => {
-            if (val && val !== timeFormat) update({ timeFormat: val });
-          }}
-        />
-      )}
+      >
+        {includeTime && (
+          <Select
+            size="xs"
+            label={t("Time format")}
+            allowDeselect={false}
+            checkIconPosition="right"
+            comboboxProps={comboboxProps}
+            data={(["12h", "24h"] as const).map((format) => ({
+              value: format,
+              label: t(TIME_FORMAT_LABELS[format]),
+            }))}
+            value={timeFormat}
+            onChange={(val) => {
+              if (val && val !== timeFormat) update({ timeFormat: val });
+            }}
+          />
+        )}
+      </SettingsRow>
       {!hideButtons && (
         <OptionsFooter isDirty={isDirty} onCancel={cancel} onSave={handleSave} />
       )}
@@ -512,8 +511,7 @@ function PersonOptions({
 
   return (
     <Stack gap="xs">
-      <Switch
-        size="xs"
+      <SettingsRow
         label={t("Allow multiple people")}
         checked={allowMultiple}
         onChange={(e) => handleAllowMultipleChange(e.currentTarget.checked)}
@@ -629,8 +627,7 @@ function CheckboxOptions({
 
   return (
     <Stack gap="xs">
-      <Switch
-        size="xs"
+      <SettingsRow
         label={t("Checked by default")}
         checked={draft.defaultValue === true}
         onChange={(e) =>

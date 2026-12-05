@@ -5,6 +5,7 @@ import type {
   MantineTheme,
 } from "@mantine/core";
 import {
+  lyCheckbox,
   lyColors,
   lyControlHeight,
   lyEditorFontFamily,
@@ -17,9 +18,11 @@ import {
   lyRadius,
   lySearch,
   lySelect,
+  lySettingsRow,
   lyShadows,
   lySpacing,
   lyStatusColors,
+  lySwitch,
   lyType,
 } from "./tokens";
 
@@ -82,6 +85,10 @@ export function layeredCssVariables(theme: MantineTheme): ConvertCSSVariablesInp
       "--ly-field-number-chevron-size": rem(lyField.numberChevronSize),
       ...prefixed("select-", lySelect, rem),
       ...prefixed("search-", lySearch, rem),
+      ...prefixed("checkbox-", lyCheckbox, rem),
+      ...prefixed("switch-", lySwitch, rem),
+      "--ly-switch-thumb-inset": rem((lySwitch.height - lySwitch.thumbSize) / 2),
+      ...prefixed("settings-row-", lySettingsRow, rem),
     },
     light: {
       ...prefixed("", lyColors),

@@ -68,11 +68,13 @@ export const lyShadows = {
   buttonPrimary: "0 1px 2px rgba(11, 96, 216, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.12)",
   buttonSecondary: "0 1px 1px rgba(17, 19, 24, 0.04)",
   input: "0 1px 2px rgba(17, 19, 24, 0.04)",
+  switchThumb: "0 1px 2px rgba(17, 19, 24, 0.2)",
 } as const;
 
 // Pixels. Avatars stay fully round (Mantine's default).
 export const lyRadius = {
   keyHint: 4,
+  checkbox: 4,
   pill: 6,
   control: 8,
   track: 9,
@@ -141,6 +143,27 @@ export const lySearch = {
   iconSize: 15,
   keyHintSize: 18,
   keyHintFontSize: 11,
+} as const;
+
+// Pixels: the checkbox box and its gap to the label at xs, sm and unsized.
+export const lyCheckbox = {
+  size: 16,
+  labelGap: 10,
+} as const;
+
+// Pixels: the switch track and thumb at xs, sm and unsized; the thumb is inset evenly on the track.
+export const lySwitch = {
+  width: 34,
+  height: 20,
+  thumbSize: 16,
+} as const;
+
+// Pixels: the shared SettingsRow. The card padding is the brief's; the two gaps are not in the brief.
+export const lySettingsRow = {
+  gap: 12,
+  textGap: 2,
+  cardPaddingY: 12,
+  cardPaddingX: 14,
 } as const;
 
 // Pixels, on a 4px grid.

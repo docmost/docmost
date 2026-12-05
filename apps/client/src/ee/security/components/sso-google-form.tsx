@@ -65,6 +65,7 @@ export function SsoGoogleForm({ provider, onClose }: SsoFormProps) {
           <Group justify="space-between">
             <div>{t("Allow signup")}</div>
             <Switch
+              aria-label={t("Allow signup")}
               className={classes.switch}
               checked={form.values.allowSignup}
               {...form.getInputProps("allowSignup")}
@@ -74,6 +75,7 @@ export function SsoGoogleForm({ provider, onClose }: SsoFormProps) {
           <Group justify="space-between">
             <div>{t("Enabled")}</div>
             <Switch
+              aria-label={t("Enabled")}
               className={classes.switch}
               checked={form.values.isEnabled}
               {...form.getInputProps("isEnabled")}

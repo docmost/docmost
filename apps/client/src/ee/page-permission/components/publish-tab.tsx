@@ -211,6 +211,7 @@ export function PublishTab({ pageId, readOnly, isRestricted, workspaceSharingDis
           </Text>
         </div>
         <Switch
+          aria-label={isPagePublic ? t("Shared to web") : t("Share to web")}
           onChange={handleChange}
           checked={isPagePublic}
           disabled={readOnly}
@@ -229,6 +230,7 @@ export function PublishTab({ pageId, readOnly, isRestricted, workspaceSharingDis
               </Text>
             </div>
             <Switch
+              aria-label={t("Include sub-pages")}
               onChange={handleSubPagesChange}
               checked={share.includeSubPages}
               size="xs"
@@ -243,6 +245,7 @@ export function PublishTab({ pageId, readOnly, isRestricted, workspaceSharingDis
               </Text>
             </div>
             <Switch
+              aria-label={t("Search engine indexing")}
               onChange={handleIndexSearchChange}
               checked={share.searchIndexing}
               size="xs"

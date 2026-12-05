@@ -167,6 +167,7 @@ export function SsoLDAPForm({ provider, onClose }: SsoFormProps) {
                       </Text>
                     </div>
                     <Switch
+                      aria-label={t("Enable TLS/SSL")}
                       className={classes.switch}
                       checked={form.values.ldapTlsEnabled}
                       {...form.getInputProps("ldapTlsEnabled")}
@@ -192,6 +193,7 @@ export function SsoLDAPForm({ provider, onClose }: SsoFormProps) {
           <Group justify="space-between">
             <div>{t("Group sync")}</div>
             <Switch
+              aria-label={t("Group sync")}
               className={classes.switch}
               checked={form.values.groupSync}
               {...form.getInputProps("groupSync")}
@@ -201,6 +203,7 @@ export function SsoLDAPForm({ provider, onClose }: SsoFormProps) {
           <Group justify="space-between">
             <div>{t("Allow signup")}</div>
             <Switch
+              aria-label={t("Allow signup")}
               className={classes.switch}
               checked={form.values.allowSignup}
               {...form.getInputProps("allowSignup")}
@@ -210,6 +213,7 @@ export function SsoLDAPForm({ provider, onClose }: SsoFormProps) {
           <Group justify="space-between">
             <div>{t("Enabled")}</div>
             <Switch
+              aria-label={t("Enabled")}
               className={classes.switch}
               checked={form.values.isEnabled}
               {...form.getInputProps("isEnabled")}
