@@ -68,7 +68,7 @@
   }
 }
 
-/* Spotlight's search keeps today's look until the search step. */
+/* Spotlight's search keeps today's look. */
 :where(.input:not(:global(.mantine-Spotlight-search))) {
   @mixin where-light {
     box-shadow: var(--ly-shadow-input);

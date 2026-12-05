@@ -6,11 +6,10 @@ import {
   Menu,
   ScrollArea,
   Text,
-  TextInput,
   getDefaultZIndex,
 } from "@mantine/core";
 import { useDebouncedValue } from "@mantine/hooks";
-import { IconCheck, IconSearch } from "@tabler/icons-react";
+import { IconCheck } from "@tabler/icons-react";
 import { useTranslation } from "react-i18next";
 import {
   useGetSpacesQuery,
@@ -18,6 +17,7 @@ import {
 } from "@/features/space/queries/space-query";
 import { includeSpace } from "@/features/space/space.utils";
 import { RadioMenuItem } from "@/components/ui/radio-menu-item";
+import { SearchInput } from "@/components/ui/search-input";
 import { SpaceAvatar } from "./space-avatar";
 
 type SpaceFilterMenuProps = {
@@ -79,16 +79,14 @@ export function SpaceFilterMenu({
     <Menu shadow="md" width={width} position={position} zIndex={zIndex}>
       <Menu.Target>{children}</Menu.Target>
       <Menu.Dropdown>
-        <TextInput
+        <SearchInput
           placeholder={t("Find a space")}
+          aria-label={t("Find a space")}
           data-autofocus
           autoFocus
-          leftSection={<IconSearch size={16} />}
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
-          size="sm"
           variant="filled"
-          radius="sm"
           styles={{ input: { marginBottom: 8 } }}
         />
 

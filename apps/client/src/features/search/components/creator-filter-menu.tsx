@@ -1,10 +1,11 @@
 import { ReactNode, useMemo, useState } from "react";
-import { Divider, Group, Menu, ScrollArea, Text, TextInput } from "@mantine/core";
+import { Divider, Group, Menu, ScrollArea, Text } from "@mantine/core";
 import { useDebouncedValue } from "@mantine/hooks";
-import { IconCheck, IconSearch } from "@tabler/icons-react";
+import { IconCheck } from "@tabler/icons-react";
 import { useTranslation } from "react-i18next";
 import { useSearchSuggestionsQuery } from "@/features/search/queries/search-query";
 import { RadioMenuItem } from "@/components/ui/radio-menu-item";
+import { SearchInput } from "@/components/ui/search-input";
 import { CustomAvatar } from "@/components/ui/custom-avatar.tsx";
 import { IUser } from "@/features/user/types/user.types.ts";
 import { useAtomValue } from "jotai";
@@ -76,16 +77,14 @@ export function CreatorFilterMenu({
     >
       <Menu.Target>{children}</Menu.Target>
       <Menu.Dropdown>
-        <TextInput
+        <SearchInput
           placeholder={t("Find a user")}
+          aria-label={t("Find a user")}
           data-autofocus
           autoFocus
-          leftSection={<IconSearch size={16} />}
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
-          size="sm"
           variant="filled"
-          radius="sm"
           styles={{ input: { marginBottom: 8 } }}
         />
 

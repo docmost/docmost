@@ -10,7 +10,7 @@ declare module "@mantine/core" {
   }
 }
 
-// Search inputs in Combobox and Menu dropdowns wait for the search step; Spotlight's is excluded in the module.
+// Combobox.Search is styled in Combobox.module.css and Menu.Search keeps Mantine's; Spotlight is excluded in the module.
 const SEARCH_SELECTORS = new Set(["Combobox", "Menu"]);
 const TEXTAREA_SELECTORS = new Set(["Textarea", "JsonInput"]);
 

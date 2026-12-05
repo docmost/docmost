@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect, useCallback, useMemo } from "react";
-import { Popover, TextInput } from "@mantine/core";
+import { Popover } from "@mantine/core";
+import { useTranslation } from "react-i18next";
 import { IconCheck } from "@tabler/icons-react";
 import clsx from "clsx";
 import {
@@ -11,6 +12,7 @@ import { choiceColor } from "@/ee/base/components/cells/choice-color";
 import { ChoiceBadge } from "@/ee/base/components/cells/choice-badge";
 import { useUpdatePropertyMutation } from "@/ee/base/queries/base-property-query";
 import { generateBaseChoiceId } from "@/ee/base/utils/generate-base-id";
+import { SearchInput } from "@/components/ui/search-input";
 import cellClasses from "@/ee/base/styles/cells.module.css";
 import { useListKeyboardNav } from "@/ee/base/hooks/use-list-keyboard-nav";
 
@@ -44,6 +46,7 @@ export function CellSelect({
   const selectedId = typeof value === "string" ? value : null;
   const selectedChoice = choices.find((c) => c.id === selectedId);
 
+  const { t } = useTranslation();
   const [search, setSearch] = useState("");
   const searchRef = useRef<HTMLInputElement>(null);
 
@@ -174,10 +177,10 @@ export function CellSelect({
           </div>
         </Popover.Target>
         <Popover.Dropdown p={4}>
-          <TextInput
+          <SearchInput
             ref={searchRef}
-            size="xs"
             placeholder="Search..."
+            aria-label={t("Search...")}
             value={search}
             onChange={(e) => setSearch(e.currentTarget.value)}
             onKeyDown={handleKeyDown}

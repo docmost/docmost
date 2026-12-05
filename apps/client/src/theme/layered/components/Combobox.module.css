@@ -13,10 +13,55 @@
   }
 }
 
-/* A search box at the top of a custom combobox follows the dropdown's rounded corners. */
+/* Combobox.Search gets the search field look inside the dropdown padding, full width, instead of Mantine's
+   edge-to-edge strip. The class sits on the input, so wrapper variables are set through :has(). */
 :where(.search) {
-  border-start-start-radius: calc(var(--popover-radius) - rem(1px));
-  border-start-end-radius: calc(var(--popover-radius) - rem(1px));
+  margin: 0 0 var(--combobox-padding);
+  width: 100%;
+  border-width: rem(1px);
+  border-radius: var(--ly-radius-control);
+
+  @mixin where-light {
+    --input-placeholder-color: var(--ly-text-secondary);
+    border-color: transparent;
+    background-color: var(--ly-canvas);
+  }
+}
+
+/* 32px, 13px text, 12px end padding and a 32px start padding for the icon at xs and sm; larger sizes keep Mantine's. */
+:where(:global(.mantine-Input-wrapper):is([data-size='xs'], [data-size='sm']):has(> .search)) {
+  --input-height-xs: var(--ly-control-height-xs);
+  --input-height-sm: var(--ly-control-height-xs);
+  --input-padding: var(--ly-field-padding-x);
+  --input-left-section-width: var(--ly-search-padding-start);
+}
+
+:where(:global(.mantine-Input-wrapper):is([data-size='xs'], [data-size='sm'])) > :where(.search) {
+  --input-fz: var(--ly-field-font-size-xs);
+}
+
+:where(:global(.mantine-Input-wrapper):is([data-size='xs'], [data-size='sm']):has(> .search))
+  :where([data-position='left'] :global(.tabler-icon-search)) {
+  width: var(--ly-search-icon-size);
+  height: var(--ly-search-icon-size);
+  stroke-width: var(--ly-icon-stroke);
+}
+
+:where(:global(.mantine-Input-wrapper):has(> .search)) :where([data-position='left'] :global(.tabler-icon-search)) {
+  @mixin where-light {
+    color: var(--ly-text-tertiary);
+  }
+}
+
+/* Mantine keeps the border gray on focus; the field turns it accent and adds the ring, as other fields do. */
+:where(.search:focus) {
+  @mixin where-light {
+    border-color: var(--ly-accent);
+    background-color: var(--ly-panel);
+    box-shadow:
+      0 0 0 var(--ly-focus-ring) var(--ly-accent-ring),
+      var(--ly-shadow-input);
+  }
 }
 
 :where(.option) {

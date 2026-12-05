@@ -8,11 +8,9 @@ import {
   Stack,
   Tabs,
   Text,
-  TextInput,
 } from "@mantine/core";
 import { useDebouncedValue, useMediaQuery } from "@mantine/hooks";
 import { notifications } from "@mantine/notifications";
-import { IconSearch } from "@tabler/icons-react";
 import clsx from "clsx";
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -31,6 +29,7 @@ import {
 import { listMicrosoftChildren } from "@/features/microsoft/services/microsoft-service";
 import { M365RequestState } from "@/features/microsoft/hooks/use-m365-request";
 import { getApiErrorMessage } from "@/lib/api-error";
+import { SearchInput } from "@/components/ui/search-input";
 import { PickerItemList, itemKey } from "./picker-item-list";
 import { PickerBreadcrumbs, PickerCrumb } from "./picker-breadcrumbs";
 import { PickerNeedsConnection } from "./picker-needs-connection";
@@ -219,11 +218,11 @@ export function MicrosoftPickerModal({
   ) : (
     <Stack gap="sm">
       {showSearchBox && (
-        <TextInput
+        <SearchInput
           value={query}
           onChange={(event) => setQuery(event.currentTarget.value)}
           placeholder={tab === "sites" ? t("Search sites") : t("Search files")}
-          leftSection={<IconSearch size={16} />}
+          aria-label={tab === "sites" ? t("Search sites") : t("Search files")}
           data-autofocus
         />
       )}

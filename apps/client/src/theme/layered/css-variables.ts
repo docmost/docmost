@@ -15,6 +15,7 @@ import {
   lyIcon,
   lyMantineRemaps,
   lyRadius,
+  lySearch,
   lySelect,
   lyShadows,
   lySpacing,
@@ -80,6 +81,7 @@ export function layeredCssVariables(theme: MantineTheme): ConvertCSSVariablesInp
       "--ly-field-number-controls-width": rem(lyField.numberControlsWidth),
       "--ly-field-number-chevron-size": rem(lyField.numberChevronSize),
       ...prefixed("select-", lySelect, rem),
+      ...prefixed("search-", lySearch, rem),
     },
     light: {
       ...prefixed("", lyColors),

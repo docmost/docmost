@@ -1,8 +1,7 @@
 import { useState, useMemo } from "react";
-import { Group, MultiSelect, Select, Space, TextInput } from "@mantine/core";
+import { Group, MultiSelect, Select, Space } from "@mantine/core";
 import { useDebouncedValue } from "@mantine/hooks";
 import { useTranslation } from "react-i18next";
-import { IconSearch } from "@tabler/icons-react";
 import SettingsTitle from "@/components/settings/settings-title";
 import Paginate from "@/components/common/paginate";
 import { useCursorPaginate } from "@/hooks/use-cursor-paginate";
@@ -11,6 +10,7 @@ import { IVerificationListParams } from "@/ee/page-verification/types/page-verif
 import VerificationListTable from "@/ee/page-verification/components/verification-list-table";
 import { useGetSpacesQuery } from "@/features/space/queries/space-query";
 import { DocumentTitle } from "@/components/ui/document-title.tsx";
+import { SearchInput } from "@/components/ui/search-input";
 
 export default function VerifiedPages() {
   const { t } = useTranslation();
@@ -72,12 +72,11 @@ export default function VerifiedPages() {
       <SettingsTitle title={t("Verified pages")} />
 
       <Group mb="md" gap="sm">
-        <TextInput
+        <SearchInput
           placeholder={t("Search by title")}
-          leftSection={<IconSearch size={16} />}
+          aria-label={t("Search by title")}
           value={searchValue}
           onChange={handleSearchChange}
-          size="sm"
           w={220}
         />
 

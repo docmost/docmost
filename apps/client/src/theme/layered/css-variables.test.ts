@@ -101,4 +101,14 @@ describe("withLayeredCssVariables", () => {
     expect(resolved.variables["--ly-select-pill-remove-icon-size"]).toBe(rem(12));
     expect(resolved.variables["--ly-select-inline-height"]).toBe(rem(30));
   });
+
+  it("adds the search field variables, with the key hint ring in the light scheme only", () => {
+    expect(resolved.variables["--ly-search-padding-start"]).toBe(rem(32));
+    expect(resolved.variables["--ly-search-icon-size"]).toBe(rem(15));
+    expect(resolved.variables["--ly-search-key-hint-size"]).toBe(rem(18));
+    expect(resolved.variables["--ly-search-key-hint-font-size"]).toBe(rem(11));
+    expect(resolved.variables["--ly-radius-key-hint"]).toBe(rem(4));
+    expect(resolved.light["--ly-key-hint-ring"]).toBe("rgba(17, 19, 24, 0.08)");
+    expect(resolved.dark["--ly-key-hint-ring"]).toBeUndefined();
+  });
 });

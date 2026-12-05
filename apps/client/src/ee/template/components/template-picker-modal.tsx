@@ -2,7 +2,6 @@ import { useMemo, useState } from "react";
 import {
   Button,
   Modal,
-  TextInput,
   ScrollArea,
   Loader,
   Text,
@@ -13,7 +12,6 @@ import {
 import { useDebouncedValue } from "@mantine/hooks";
 import {
   IconArrowRight,
-  IconSearch,
   IconFileText,
 } from "@tabler/icons-react";
 import { Link, useNavigate } from "react-router-dom";
@@ -32,6 +30,7 @@ import { useTemplateVariables } from "./template-variables-form";
 import UseTemplateModal from "@/ee/template/components/use-template-modal";
 import TemplatePreviewModal from "@/ee/template/components/template-preview-modal";
 import { buildPageUrl } from "@/features/page/page.utils";
+import { SearchInput } from "@/components/ui/search-input";
 import classes from "./template-picker-modal.module.css";
 
 type TemplatePickerModalProps = {
@@ -155,9 +154,9 @@ export default function TemplatePickerModal({
         yOffset="10vh"
         title={<Text fw={500}>{t("Use a template")}</Text>}
       >
-        <TextInput
-          leftSection={<IconSearch size={16} />}
+        <SearchInput
           placeholder={t("Search templates...")}
+          aria-label={t("Search templates...")}
           variant="filled"
           value={query}
           onChange={(e) => setQuery(e.currentTarget.value)}

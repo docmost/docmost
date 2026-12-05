@@ -186,7 +186,7 @@ export function FoundationsSection() {
         <StateGrid
           cells={Object.entries(lyRadius).map(([key, px]) => ({
             label: `${key}: ${px}px`,
-            node: <div className={classes.radiusBox} style={{ borderRadius: `var(--ly-radius-${key})` }} />,
+            node: <div className={classes.radiusBox} style={{ borderRadius: `var(--ly-radius-${kebab(key)})` }} />,
           }))}
         />
       </KitGroup>

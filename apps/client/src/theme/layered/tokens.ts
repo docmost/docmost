@@ -30,6 +30,8 @@ export const lyColors = {
   switchOff: "#c4c8cf",
   // Drag handles and separators only, never text.
   decorative: "#9aa0aa",
+  // 1px ring around the search field's key hint.
+  keyHintRing: "rgba(17, 19, 24, 0.08)",
 } as const;
 
 // Mantine semantic variables the light scheme takes from Layered colors. The placeholder is
@@ -70,6 +72,7 @@ export const lyShadows = {
 
 // Pixels. Avatars stay fully round (Mantine's default).
 export const lyRadius = {
+  keyHint: 4,
   pill: 6,
   control: 8,
   track: 9,
@@ -131,6 +134,14 @@ export const lySelect = {
 
 // Pixels between a select-like trigger and its dropdown.
 export const lySelectDropdownOffset = 6;
+
+// Pixels: search fields (SearchInput, Combobox.Search) beyond the 32px height and 13px text of an xs field.
+export const lySearch = {
+  paddingStart: 32,
+  iconSize: 15,
+  keyHintSize: 18,
+  keyHintFontSize: 11,
+} as const;
 
 // Pixels, on a 4px grid.
 export const lySpacing = {

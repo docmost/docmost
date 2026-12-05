@@ -1,0 +1,79 @@
+/* The Layered search field. Single classes, so these beat the theme's zero-specificity field rules; geometry applies in
+   both schemes, colors in light only (dark keeps the caller's variant). */
+
+/* 32px at every size, 12px end padding and a 32px start padding that holds the icon. Mantine sets --input-height inline
+   from the size, so each size's height is overridden; a leftSectionWidth prop still wins. */
+.wrapper {
+  --input-height-xs: var(--ly-control-height-xs);
+  --input-height-sm: var(--ly-control-height-xs);
+  --input-height-md: var(--ly-control-height-xs);
+  --input-height-lg: var(--ly-control-height-xs);
+  --input-height-xl: var(--ly-control-height-xs);
+  --input-padding: var(--ly-field-padding-x);
+  --input-left-section-width: var(--ly-search-padding-start);
+
+  @mixin where-light {
+    --input-bg: var(--ly-canvas);
+    --input-placeholder-color: var(--ly-text-secondary);
+  }
+}
+
+/* No visible border; it stays 1px wide so focus doesn't move the text. Error and success keep their border. */
+.wrapper:where(:not([data-error], [data-success])) {
+  @mixin where-light {
+    --input-bd: transparent;
+  }
+}
+
+/* The size prop sets --input-fz inline on the wrapper, so the 13px text sits on the field. Flat at rest. */
+.input {
+  --input-fz: var(--ly-field-font-size-xs);
+
+  @mixin where-light {
+    box-shadow: none;
+  }
+}
+
+/* Focus: white background, the accent border from Mantine's focus rule, and the field's ring and shadow. */
+.input:is(:focus, :focus-within, [data-expanded]) {
+  @mixin where-light {
+    --input-bg: var(--ly-panel);
+    box-shadow:
+      0 0 0 var(--ly-focus-ring) var(--ly-accent-ring),
+      var(--ly-shadow-input);
+  }
+}
+
+.icon {
+  width: var(--ly-search-icon-size);
+  height: var(--ly-search-icon-size);
+  stroke-width: var(--ly-icon-stroke);
+
+  @mixin where-light {
+    color: var(--ly-text-tertiary);
+  }
+}
+
+:where(.wrapper[data-disabled]) .icon {
+  @mixin where-light {
+    color: var(--ly-disabled-text);
+  }
+}
+
+.keyHint {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--ly-search-key-hint-size);
+  height: var(--ly-search-key-hint-size);
+  border-radius: var(--ly-radius-key-hint);
+  font-family: inherit;
+  font-size: var(--ly-search-key-hint-font-size);
+  font-weight: var(--ly-label-weight);
+
+  @mixin where-light {
+    background-color: var(--ly-panel);
+    box-shadow: 0 0 0 rem(1px) var(--ly-key-hint-ring);
+    color: var(--ly-text-tertiary);
+  }
+}
