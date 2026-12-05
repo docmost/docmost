@@ -22,6 +22,7 @@ import { Feature } from "@/ee/features";
 import { useHasFeature } from "@/ee/hooks/use-feature";
 import { useUpgradeLabel } from "@/ee/hooks/use-upgrade-label";
 import { UpgradeBadge } from "@/ee/components/upgrade-badge";
+import { ModalFooter } from "@/components/ui/modal-footer";
 
 interface ExportModalProps {
   id: string;
@@ -88,7 +89,6 @@ export default function ExportModal({
       opened={open}
       onClose={onClose}
       size={500}
-      padding="xl"
       yOffset="10vh"
       xOffset={0}
       mah={400}
@@ -96,8 +96,8 @@ export default function ExportModal({
     >
       <Modal.Overlay />
       <Modal.Content style={{ overflow: "hidden" }}>
-        <Modal.Header py={0}>
-          <Modal.Title fw={500}>{t(`Export ${type}`)}</Modal.Title>
+        <Modal.Header>
+          <Modal.Title>{t(`Export ${type}`)}</Modal.Title>
           <Modal.CloseButton aria-label={t("Close")} />
         </Modal.Header>
         <Modal.Body>
@@ -164,7 +164,7 @@ export default function ExportModal({
             </>
           )}
 
-          <Group justify="center" mt="md">
+          <ModalFooter>
             <Button onClick={onClose} variant="default">
               {t("Cancel")}
             </Button>
@@ -178,7 +178,7 @@ export default function ExportModal({
                 {t("Export")}
               </Button>
             </Tooltip>
-          </Group>
+          </ModalFooter>
         </Modal.Body>
       </Modal.Content>
     </Modal.Root>

@@ -1,0 +1,22 @@
+/* The confirm modal's buttons as the dialog footer, the look of ModalFooter (components/ui/modal-footer.module.css).
+   ConfirmModal puts its button group directly in the body, last; modals.open content wraps its buttons, so it never
+   matches. The space above stays ConfirmModal's inline 16px, and its inline gap keeps the buttons apart. */
+:where(.body > :global(.mantine-Group-root):last-child) {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  margin-inline: calc(var(--mb-padding, var(--ly-space-modal)) * -1);
+  margin-bottom: calc(var(--mb-padding, var(--ly-space-modal)) * -1);
+  padding: var(--ly-modal-footer-padding-y) var(--mb-padding, var(--ly-space-modal));
+  border-top: rem(1px) solid transparent;
+
+  @mixin where-light {
+    background-color: var(--ly-surface-subtle);
+    border-top-color: var(--ly-line-header);
+  }
+
+  @mixin where-dark {
+    background-color: var(--mantine-color-body);
+    border-top-color: var(--mantine-color-default-border);
+  }
+}

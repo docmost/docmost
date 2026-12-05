@@ -3,7 +3,6 @@ import {
   Button,
   Checkbox,
   Divider,
-  Group,
   Stack,
   Text,
   UnstyledButton,
@@ -33,6 +32,7 @@ import {
 import { VerifierPicker } from "./verifier-picker";
 import { VerifierList } from "./verifier-list";
 import { MAX_VERIFIERS, UserOptionItem } from "./user-option";
+import { ModalFooter } from "@/components/ui/modal-footer";
 
 type WorkflowChooserProps = {
   onSelect: (type: VerificationType) => void;
@@ -225,102 +225,103 @@ export function SetupVerificationForm({
     : hasVerifiers && confirmed && periodValid && fixedDateValid;
 
   return (
-    <Stack>
-      <div>
-        <button
-          type="button"
-          className={classes.backButton}
-          onClick={() => setType(null)}
-        >
-          <IconArrowLeft size={12} stroke={2.2} />
-          {t("Back")}
-        </button>
-        <div className={classes.configureHeader}>
-          <span className={classes.iconStamp}>
-            {isQms ? (
-              <IconCertificate2 size={16} stroke={1.6} />
-            ) : (
-              <IconRefresh size={16} stroke={1.6} />
-            )}
-          </span>
-          <div>
-            <span className={classes.configureEyebrow}>
-              {isQms ? t("Quality management") : t("Recurring")}
+    <>
+      <Stack>
+        <div>
+          <button
+            type="button"
+            className={classes.backButton}
+            onClick={() => setType(null)}
+          >
+            <IconArrowLeft size={12} stroke={2.2} />
+            {t("Back")}
+          </button>
+          <div className={classes.configureHeader}>
+            <span className={classes.iconStamp}>
+              {isQms ? (
+                <IconCertificate2 size={16} stroke={1.6} />
+              ) : (
+                <IconRefresh size={16} stroke={1.6} />
+              )}
             </span>
-            <Text size="sm" c="dimmed" mt={2}>
-              {isQms
-                ? t("Pages move through draft, approval, and approved stages.")
-                : t(
-                    "Assigned verifiers must periodically re-verify this page.",
-                  )}
-            </Text>
+            <div>
+              <span className={classes.configureEyebrow}>
+                {isQms ? t("Quality management") : t("Recurring")}
+              </span>
+              <Text size="sm" c="dimmed" mt={2}>
+                {isQms
+                  ? t("Pages move through draft, approval, and approved stages.")
+                  : t(
+                      "Assigned verifiers must periodically re-verify this page.",
+                    )}
+              </Text>
+            </div>
           </div>
         </div>
-      </div>
 
-      <div>
-        <Text size="sm" fw={600} c="dimmed" mb={4}>
-          {t("Verifiers")}
-        </Text>
-        {selectedVerifiers.length > 0 && (
-          <div style={{ marginBottom: "var(--mantine-spacing-xs)" }}>
-            <VerifierList
-              verifiers={selectedVerifiers.map((v) => ({
-                id: v.value,
-                name: v.label,
-                email: v.email,
-                avatarUrl: v.avatarUrl,
-              }))}
-              canManage
-              onRemove={handleRemoveVerifier}
+        <div>
+          <Text size="sm" fw={600} c="dimmed" mb={4}>
+            {t("Verifiers")}
+          </Text>
+          {selectedVerifiers.length > 0 && (
+            <div style={{ marginBottom: "var(--mantine-spacing-xs)" }}>
+              <VerifierList
+                verifiers={selectedVerifiers.map((v) => ({
+                  id: v.value,
+                  name: v.label,
+                  email: v.email,
+                  avatarUrl: v.avatarUrl,
+                }))}
+                canManage
+                onRemove={handleRemoveVerifier}
+              />
+            </div>
+          )}
+          {canAddMore && (
+            <VerifierPicker
+              excludeIds={selectedVerifiers.map((v) => v.value)}
+              onSelect={handleAddVerifier}
             />
-          </div>
+          )}
+        </div>
+
+        {!isQms && (
+          <>
+            <Divider />
+
+            <div>
+              <Text size="sm" fw={600} mb={6}>
+                {t("Expiration")}
+              </Text>
+              <ExpirationFields
+                mode={mode}
+                periodAmount={periodAmount}
+                periodUnit={periodUnit}
+                fixedDate={fixedDate}
+                onModeChange={setMode}
+                onPeriodAmountChange={setPeriodAmount}
+                onPeriodUnitChange={setPeriodUnit}
+                onFixedDateChange={setFixedDate}
+              />
+            </div>
+
+            <Divider />
+
+            <div>
+              <Text size="sm" fw={600} mb={4}>
+                {t("Confirm")}
+              </Text>
+              <Checkbox
+                label={t("I've reviewed this page for accuracy")}
+                checked={confirmed}
+                onChange={(event) => setConfirmed(event.currentTarget.checked)}
+                color="dark"
+              />
+            </div>
+          </>
         )}
-        {canAddMore && (
-          <VerifierPicker
-            excludeIds={selectedVerifiers.map((v) => v.value)}
-            onSelect={handleAddVerifier}
-          />
-        )}
-      </div>
-
-      {!isQms && (
-        <>
-          <Divider />
-
-          <div>
-            <Text size="sm" fw={600} mb={6}>
-              {t("Expiration")}
-            </Text>
-            <ExpirationFields
-              mode={mode}
-              periodAmount={periodAmount}
-              periodUnit={periodUnit}
-              fixedDate={fixedDate}
-              onModeChange={setMode}
-              onPeriodAmountChange={setPeriodAmount}
-              onPeriodUnitChange={setPeriodUnit}
-              onFixedDateChange={setFixedDate}
-            />
-          </div>
-
-          <Divider />
-
-          <div>
-            <Text size="sm" fw={600} mb={4}>
-              {t("Confirm")}
-            </Text>
-            <Checkbox
-              label={t("I've reviewed this page for accuracy")}
-              checked={confirmed}
-              onChange={(event) => setConfirmed(event.currentTarget.checked)}
-              color="dark"
-            />
-          </div>
-        </>
-      )}
-
-      <Group justify="flex-end">
+      </Stack>
+      <ModalFooter>
         <Button
           onClick={handleSetup}
           disabled={!canSubmit}
@@ -329,7 +330,7 @@ export function SetupVerificationForm({
         >
           {isQms ? t("Set up") : t("Verify")}
         </Button>
-      </Group>
-    </Stack>
+      </ModalFooter>
+    </>
   );
 }

@@ -1,10 +1,11 @@
-import { Modal, TextInput, Button, Group, Stack } from "@mantine/core";
+import { Modal, TextInput, Button, Stack } from "@mantine/core";
 import { useForm } from "@mantine/form";
 import { zod4Resolver } from "mantine-form-zod-resolver";
 import { z } from "zod/v4";
 import { useTranslation } from "react-i18next";
 import { useCreateScimTokenMutation } from "@/ee/scim/queries/scim-token-query";
 import { IScimToken } from "@/ee/scim/types/scim-token.types";
+import { ModalFooter } from "@/components/ui/modal-footer";
 
 interface CreateScimTokenModalProps {
   opened: boolean;
@@ -63,16 +64,15 @@ export function CreateScimTokenModal({
             required
             {...form.getInputProps("name")}
           />
-
-          <Group justify="flex-end" mt="md">
-            <Button variant="default" onClick={handleClose}>
-              {t("Cancel")}
-            </Button>
-            <Button type="submit" loading={createMutation.isPending}>
-              {t("Create")}
-            </Button>
-          </Group>
         </Stack>
+        <ModalFooter>
+          <Button variant="default" onClick={handleClose}>
+            {t("Cancel")}
+          </Button>
+          <Button type="submit" loading={createMutation.isPending}>
+            {t("Create")}
+          </Button>
+        </ModalFooter>
       </form>
     </Modal>
   );

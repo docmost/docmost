@@ -57,7 +57,6 @@ export default function PageImportModal({
         opened={open}
         onClose={onClose}
         size={600}
-        padding="xl"
         yOffset="10vh"
         xOffset={0}
         mah={400}
@@ -65,8 +64,8 @@ export default function PageImportModal({
       >
         <Modal.Overlay />
         <Modal.Content style={{ overflow: "hidden" }}>
-          <Modal.Header py={0}>
-            <Modal.Title fw={500}>{t("Import pages")}</Modal.Title>
+          <Modal.Header>
+            <Modal.Title>{t("Import pages")}</Modal.Title>
             <Modal.CloseButton aria-label={t("Close")} />
           </Modal.Header>
           <Modal.Body>

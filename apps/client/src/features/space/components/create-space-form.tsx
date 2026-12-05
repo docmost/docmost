@@ -1,4 +1,4 @@
-import { Group, Box, Button, TextInput, Stack, Textarea, Text } from "@mantine/core";
+import { Box, Button, TextInput, Stack, Textarea, Text } from "@mantine/core";
 import React, { useEffect } from "react";
 import { useForm } from "@mantine/form";
 import { zod4Resolver } from "mantine-form-zod-resolver";
@@ -8,6 +8,7 @@ import { useCreateSpaceMutation } from "@/features/space/queries/space-query.ts"
 import { computeSpaceSlug } from "@/lib";
 import { getSpaceUrl } from "@/lib/config.ts";
 import { useTranslation } from "react-i18next";
+import { ModalFooter } from "@/components/ui/modal-footer";
 
 const formSchema = z.object({
   name: z.string().trim().min(2).max(100),
@@ -123,9 +124,9 @@ export function CreateSpaceForm() {
             />
           </Stack>
 
-          <Group justify="flex-end" mt="md">
+          <ModalFooter>
             <Button type="submit">{t("Create")}</Button>
-          </Group>
+          </ModalFooter>
         </form>
       </Box>
     </>

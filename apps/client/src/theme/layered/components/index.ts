@@ -13,6 +13,7 @@ import {
 } from "./Combobox";
 import { layeredInput, layeredInputPlaceholder } from "./Input";
 import { layeredInputWrapper } from "./InputWrapper";
+import { layeredModal } from "./Modal";
 import { layeredNumberInput } from "./NumberInput";
 import { layeredSwitch } from "./Switch";
 import { layeredTitle } from "./Title";
@@ -30,6 +31,7 @@ export const layeredComponents: NonNullable<MantineThemeOverride["components"]> 
   Input: layeredInput,
   InputPlaceholder: layeredInputPlaceholder,
   InputWrapper: layeredInputWrapper,
+  Modal: layeredModal,
   MultiSelect: layeredMultiSelect,
   NumberInput: layeredNumberInput,
   Select: layeredSelect,

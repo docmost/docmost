@@ -18,6 +18,7 @@ import {
 } from "@/features/user/atoms/current-user-atom.ts";
 import useUserRole from "@/hooks/use-user-role.tsx";
 import { RESET } from "jotai/utils";
+import { ModalFooter } from "@/components/ui/modal-footer";
 
 export default function ManageHostname() {
   const { t } = useTranslation();
@@ -110,11 +111,11 @@ function ChangeHostnameForm({ onClose }: ChangeHostnameFormProps) {
         {...form.getInputProps("hostname")}
       />
 
-      <Group justify="flex-end" mt="md">
+      <ModalFooter>
         <Button type="submit" disabled={isLoading} loading={isLoading}>
           {t("Change hostname")}
         </Button>
-      </Group>
+      </ModalFooter>
     </form>
   );
 }

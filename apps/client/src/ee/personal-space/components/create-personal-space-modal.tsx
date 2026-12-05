@@ -1,4 +1,4 @@
-import { Modal, TextInput, Button, Group, Divider } from "@mantine/core";
+import { Modal, TextInput, Button } from "@mantine/core";
 import { useForm } from "@mantine/form";
 import { zod4Resolver } from "mantine-form-zod-resolver";
 import { z } from "zod/v4";
@@ -9,6 +9,7 @@ import { currentUserAtom } from "@/features/user/atoms/current-user-atom.ts";
 import { useCreatePersonalSpaceMutation } from "@/ee/personal-space/queries/personal-space-query";
 import { getSpaceUrl } from "@/lib/config.ts";
 import { notifications } from "@mantine/notifications";
+import { ModalFooter } from "@/components/ui/modal-footer";
 
 const formSchema = z.object({
   name: z.string().trim().min(2).max(100),
@@ -57,7 +58,6 @@ export default function CreatePersonalSpaceModal({ opened, onClose }: Props) {
       title={t("Create personal space")}
       closeButtonProps={{ "aria-label": t("Close") }}
     >
-      <Divider size="xs" mb="md" />
       <form onSubmit={form.onSubmit(handleSubmit)}>
         <TextInput
           withAsterisk
@@ -67,11 +67,11 @@ export default function CreatePersonalSpaceModal({ opened, onClose }: Props) {
           errorProps={{ role: "alert" }}
           {...form.getInputProps("name")}
         />
-        <Group justify="flex-end" mt="md">
+        <ModalFooter>
           <Button type="submit" loading={createMutation.isPending}>
             {t("Create")}
           </Button>
-        </Group>
+        </ModalFooter>
       </form>
     </Modal>
   );

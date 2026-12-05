@@ -26,6 +26,7 @@ import { installChunkLoadRecovery } from "@/lib/chunk-load-recovery.ts";
 import { AppErrorBoundary } from "@/components/ui/app-error-boundary.tsx";
 import posthog from "posthog-js";
 import { DatesLocaleProvider } from "@/components/dates-locale-provider";
+import { layeredModalsProviderProps } from "@/theme/layered";
 
 export const queryClient = new QueryClient({
   defaultOptions: {
@@ -56,7 +57,7 @@ root.render(
   <BrowserRouter>
     <MantineProvider theme={theme} cssVariablesResolver={mantineCssResolver}>
       <DatesLocaleProvider>
-        <ModalsProvider>
+        <ModalsProvider {...layeredModalsProviderProps}>
           <QueryClientProvider client={queryClient}>
             <Notifications position="bottom-center" limit={3} zIndex={10000} />
             <HelmetProvider>

@@ -15,6 +15,7 @@ import {
   lyFontStack,
   lyIcon,
   lyMantineRemaps,
+  lyModal,
   lyRadius,
   lySearch,
   lySelect,
@@ -89,6 +90,9 @@ export function layeredCssVariables(theme: MantineTheme): ConvertCSSVariablesInp
       ...prefixed("switch-", lySwitch, rem),
       "--ly-switch-thumb-inset": rem((lySwitch.height - lySwitch.thumbSize) / 2),
       ...prefixed("settings-row-", lySettingsRow, rem),
+      ...prefixed("modal-", lyModal, rem),
+      // A header with a one-line title: its padding, the 32px close button and the 1px border.
+      "--ly-modal-header-height": rem(lyModal.headerPadding * 2 + lyIcon.buttonSize + 1),
     },
     light: {
       ...prefixed("", lyColors),

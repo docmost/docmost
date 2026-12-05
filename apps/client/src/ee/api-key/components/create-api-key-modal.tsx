@@ -17,6 +17,7 @@ import { useCreateApiKeyMutation } from "@/ee/api-key/queries/api-key-query";
 import { IconCalendar, IconCheck } from "@tabler/icons-react";
 import { addYears, subDays } from "date-fns";
 import { ApiKeyScope, IApiKey } from "@/ee/api-key";
+import { ModalFooter } from "@/components/ui/modal-footer";
 
 const DateInput = lazy(() =>
   import("@mantine/dates").then((module) => ({
@@ -200,16 +201,15 @@ export function CreateApiKeyModal({
               />
             </Suspense>
           )}
-
-          <Group justify="flex-end" mt="md">
-            <Button variant="default" onClick={handleClose}>
-              {t("Cancel")}
-            </Button>
-            <Button type="submit" loading={createApiKeyMutation.isPending}>
-              {t("Create")}
-            </Button>
-          </Group>
         </Stack>
+        <ModalFooter>
+          <Button variant="default" onClick={handleClose}>
+            {t("Cancel")}
+          </Button>
+          <Button type="submit" loading={createApiKeyMutation.isPending}>
+            {t("Create")}
+          </Button>
+        </ModalFooter>
       </form>
     </Modal>
   );

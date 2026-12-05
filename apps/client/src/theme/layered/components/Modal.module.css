@@ -1,0 +1,62 @@
+/* Zero specificity throughout, so feature rules keep winning. Geometry applies in both schemes; colors and the
+   shadow in light, so dark keeps today's container, overlay, borders and close button colors. */
+
+/* The modal padding: the body padding and the edge ModalFooter reaches. A padding prop still wins inline. */
+:where(.root) {
+  --mb-padding: var(--ly-space-modal);
+}
+
+/* The sticky header's top corners follow the container; full-screen dialogs stay square. */
+:where(.root:not([data-full-screen])) {
+  --modal-radius: var(--ly-radius-panel);
+}
+
+/* An overlayProps color or blur still wins inline. */
+:where(.overlay) {
+  @mixin where-light {
+    --overlay-bg: var(--ly-overlay);
+    --overlay-filter: blur(var(--ly-modal-overlay-blur));
+  }
+}
+
+/* The content scrolls under the sticky header and footer. A radius prop still wins inline; full screen stays square. */
+:where(.content) {
+  --paper-radius: var(--ly-radius-panel);
+
+  @mixin where-light {
+    background-color: var(--ly-panel);
+    box-shadow: var(--ly-shadow-modal);
+  }
+}
+
+:where(.header) {
+  padding: var(--ly-modal-header-padding) var(--ly-modal-header-padding) var(--ly-modal-header-padding)
+    var(--ly-space-modal);
+  border-bottom: rem(1px) solid transparent;
+
+  @mixin where-light {
+    background-color: var(--ly-panel);
+    border-bottom-color: var(--ly-line-header);
+  }
+}
+
+:where(.title) {
+  font-size: var(--ly-dialog-title-size);
+  font-weight: var(--ly-dialog-title-weight);
+  line-height: var(--ly-dialog-title-line-height);
+  letter-spacing: var(--ly-dialog-title-letter-spacing);
+
+  @mixin where-light {
+    color: var(--ly-text);
+  }
+}
+
+/* Size, radius and colors come from the close button module (step 3); this keeps it on the header's edge. */
+:where(.close) {
+  flex-shrink: 0;
+}
+
+/* Every side, including the top Mantine drops under a header: the header's border now separates them. */
+:where(.body) {
+  padding: var(--mb-padding);
+}

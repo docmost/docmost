@@ -1,15 +1,3 @@
-.modalHeader {
-  min-height: 0;
-  padding-top: var(--mantine-spacing-sm);
-  padding-bottom: 0;
-}
-
-.modalTitle {
-  font-size: var(--mantine-font-size-lg);
-  font-weight: 650;
-  line-height: 1.3;
-}
-
 .sectionTitle {
   margin: 0;
   color: var(--mantine-color-dimmed);
@@ -106,11 +94,4 @@
   margin: 0;
   font-size: var(--mantine-font-size-sm);
   pointer-events: none;
-}
-
-.actions {
-  margin-top: var(--mantine-spacing-xl);
-  margin-inline: calc(-1 * var(--mb-padding));
-  padding: var(--mantine-spacing-md) var(--mb-padding) 0;
-  border-top: 1px solid var(--mantine-color-default-border);
 }

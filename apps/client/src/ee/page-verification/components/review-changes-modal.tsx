@@ -307,7 +307,7 @@ function ReviewChangesContent({
     <>
       <Modal.Header>
         <Modal.Title>
-          <Text size="md" fw={500}>
+          <Text inherit>
             {copy.title}
           </Text>
         </Modal.Title>

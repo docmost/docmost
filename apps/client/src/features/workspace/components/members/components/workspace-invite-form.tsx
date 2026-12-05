@@ -17,6 +17,7 @@ import { userRoleData } from "@/features/workspace/types/user-role-data.ts";
 import { useCreateInvitationMutation } from "@/features/workspace/queries/workspace-query.ts";
 import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
+import { ModalFooter } from "@/components/ui/modal-footer";
 
 const MESSAGE_MAX_LENGTH = 500;
 
@@ -75,7 +76,7 @@ export function WorkspaceInviteForm({ onClose }: Props) {
 
   return (
     <>
-      <Box maw="500" mx="auto">
+      <Box>
         {/*<WorkspaceInviteSection /> */}
 
         <TagsInput
@@ -177,14 +178,14 @@ export function WorkspaceInviteForm({ onClose }: Props) {
           </Button>
         )}
 
-        <Group justify="flex-end" mt="md">
+        <ModalFooter>
           <Button
             onClick={handleSubmit}
             loading={createInvitationMutation.isPending}
           >
             {t("Send invitation")}
           </Button>
-        </Group>
+        </ModalFooter>
       </Box>
     </>
   );

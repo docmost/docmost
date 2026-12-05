@@ -59,6 +59,7 @@ import type {
   IAnnouncement,
   IAnnouncementReplacement,
 } from "@/ee/announcement/types/announcement.types";
+import { ModalFooter } from "@/components/ui/modal-footer";
 
 const DateTimePicker = lazy(() =>
   import("@mantine/dates").then((module) => ({
@@ -405,20 +406,19 @@ function AnnouncementForm({ announcement, onClose }: AnnouncementFormProps) {
             </Box>
           </Input.Wrapper>
         )}
-
-        <Group justify="flex-end" mt="md">
-          <Button variant="default" onClick={onClose}>
-            {t("Cancel")}
-          </Button>
-          <Button type="submit" loading={mutation.isPending}>
-            {replacement
-              ? t("Save and replace")
-              : announcement
-                ? t("Save")
-                : t("Create")}
-          </Button>
-        </Group>
       </Stack>
+      <ModalFooter>
+        <Button variant="default" onClick={onClose}>
+          {t("Cancel")}
+        </Button>
+        <Button type="submit" loading={mutation.isPending}>
+          {replacement
+            ? t("Save and replace")
+            : announcement
+              ? t("Save")
+              : t("Create")}
+        </Button>
+      </ModalFooter>
     </form>
   );
 }

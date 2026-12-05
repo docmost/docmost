@@ -14,4 +14,5 @@ export const layeredThemeOverride: MantineThemeOverride = {
 };
 
 export { withLayeredCssVariables } from "./css-variables";
+export { layeredModalsProviderProps } from "./modals-provider";
 export * from "./tokens";

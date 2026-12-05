@@ -18,6 +18,7 @@ import { IAuthProvider } from "@/ee/security/types/security.types.ts";
 import { useTranslation } from "react-i18next";
 import { useUpdateSsoProviderMutation } from "@/ee/security/queries/security-query.ts";
 import { IconInfoCircle } from "@tabler/icons-react";
+import { ModalFooter } from "@/components/ui/modal-footer";
 
 const ssoSchema = z.object({
   name: z.string().min(1, "Display name is required"),
@@ -219,13 +220,12 @@ export function SsoLDAPForm({ provider, onClose }: SsoFormProps) {
               {...form.getInputProps("isEnabled")}
             />
           </Group>
-
-          <Group mt="md" justify="flex-end">
-            <Button type="submit" disabled={!form.isDirty()}>
-              {t("Save")}
-            </Button>
-          </Group>
         </Stack>
+        <ModalFooter>
+          <Button type="submit" disabled={!form.isDirty()}>
+            {t("Save")}
+          </Button>
+        </ModalFooter>
       </form>
     </Box>
   );

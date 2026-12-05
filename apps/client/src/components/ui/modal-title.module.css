@@ -1,0 +1,29 @@
+/* The shared dialog title. The title takes the modal title's type; the caption is 12px tertiary in light and
+   Mantine's dimmed in dark, as the brief gives none. */
+
+.root {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ly-modal-caption-gap);
+  min-width: 0;
+}
+
+.title {
+  display: block;
+}
+
+.caption {
+  display: block;
+  font-size: var(--ly-caption-size);
+  font-weight: var(--ly-caption-weight);
+  line-height: var(--ly-caption-line-height);
+  letter-spacing: var(--ly-body-tracking);
+
+  @mixin where-light {
+    color: var(--ly-text-tertiary);
+  }
+
+  @mixin where-dark {
+    color: var(--mantine-color-dimmed);
+  }
+}

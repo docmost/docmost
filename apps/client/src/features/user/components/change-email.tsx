@@ -15,6 +15,7 @@ import * as React from "react";
 import { useForm } from "@mantine/form";
 import { zod4Resolver } from "mantine-form-zod-resolver";
 import { useTranslation } from "react-i18next";
+import { ModalFooter } from "@/components/ui/modal-footer";
 
 export default function ChangeEmail() {
   const { t } = useTranslation();
@@ -104,9 +105,11 @@ function ChangeEmailForm() {
         {...form.getInputProps("email")}
       />
 
-      <Button type="submit" disabled={isLoading} loading={isLoading}>
-        {t("Change email")}
-      </Button>
+      <ModalFooter>
+        <Button type="submit" disabled={isLoading} loading={isLoading}>
+          {t("Change email")}
+        </Button>
+      </ModalFooter>
     </form>
   );
 }

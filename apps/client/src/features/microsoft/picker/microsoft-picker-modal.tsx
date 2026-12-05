@@ -34,6 +34,7 @@ import { PickerItemList, itemKey } from "./picker-item-list";
 import { PickerBreadcrumbs, PickerCrumb } from "./picker-breadcrumbs";
 import { PickerNeedsConnection } from "./picker-needs-connection";
 import classes from "./picker.module.css";
+import { ModalFooter } from "@/components/ui/modal-footer";
 
 type PickerTab = "search" | "sites" | "onedrive";
 
@@ -327,16 +328,19 @@ export function MicrosoftPickerModal({
         </Tabs.List>
       </Tabs>
       <div style={{ marginTop: "var(--mantine-spacing-sm)" }}>{body}</div>
-      <Group justify="space-between" mt="md">
-        <SegmentedControl
-          size="xs"
-          value={mode}
-          onChange={(value) => setMode(value as MicrosoftInsertMode)}
-          data={[
-            { value: "embed", label: t("Embed") },
-            { value: "mention", label: t("Mention") },
-          ]}
-        />
+      <ModalFooter
+        leftSection={
+          <SegmentedControl
+            size="xs"
+            value={mode}
+            onChange={(value) => setMode(value as MicrosoftInsertMode)}
+            data={[
+              { value: "embed", label: t("Embed") },
+              { value: "mention", label: t("Mention") },
+            ]}
+          />
+        }
+      >
         <Group gap="xs">
           <Text size="xs" c="dimmed">
             {t("{{count}} selected", { count: selected.size })}
@@ -352,7 +356,7 @@ export function MicrosoftPickerModal({
             {t("Insert")}
           </Button>
         </Group>
-      </Group>
+      </ModalFooter>
     </Modal>
   );
 }

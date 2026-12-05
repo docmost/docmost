@@ -152,7 +152,7 @@ export default function TemplatePickerModal({
         size={550}
         padding="lg"
         yOffset="10vh"
-        title={<Text fw={500}>{t("Use a template")}</Text>}
+        title={t("Use a template")}
       >
         <SearchInput
           placeholder={t("Search templates...")}

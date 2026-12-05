@@ -128,4 +128,15 @@ describe("withLayeredCssVariables", () => {
     expect(resolved.light["--ly-shadow-switch-thumb"]).toBe("0 1px 2px rgba(17, 19, 24, 0.2)");
     expect(resolved.dark["--ly-shadow-switch-thumb"]).toBeUndefined();
   });
+
+  it("adds the modal geometry variables, with the overlay color in the light scheme only", () => {
+    expect(resolved.variables["--ly-modal-header-padding"]).toBe(rem(16));
+    expect(resolved.variables["--ly-modal-footer-padding-y"]).toBe(rem(12));
+    expect(resolved.variables["--ly-modal-caption-gap"]).toBe(rem(2));
+    expect(resolved.variables["--ly-modal-overlay-blur"]).toBe(rem(2));
+    expect(resolved.variables["--ly-modal-header-height"]).toBe(rem(65));
+    expect(resolved.variables["--ly-space-modal"]).toBe(rem(20));
+    expect(resolved.light["--ly-overlay"]).toBe("rgba(17, 19, 24, 0.36)");
+    expect(resolved.dark["--ly-overlay"]).toBeUndefined();
+  });
 });

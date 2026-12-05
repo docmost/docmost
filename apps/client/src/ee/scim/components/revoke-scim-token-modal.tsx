@@ -1,7 +1,8 @@
-import { Modal, Text, Button, Group, Stack } from "@mantine/core";
+import { Modal, Text, Button, Stack } from "@mantine/core";
 import { useTranslation } from "react-i18next";
 import { useRevokeScimTokenMutation } from "@/ee/scim/queries/scim-token-query";
 import { IScimToken } from "@/ee/scim/types/scim-token.types";
+import { ModalFooter } from "@/components/ui/modal-footer";
 
 interface RevokeScimTokenModalProps {
   opened: boolean;
@@ -43,20 +44,19 @@ export function RevokeScimTokenModal({
             "This action cannot be undone. Your identity provider will stop syncing immediately.",
           )}
         </Text>
-
-        <Group justify="flex-end" mt="md">
-          <Button variant="default" onClick={onClose}>
-            {t("Cancel")}
-          </Button>
-          <Button
-            color="red"
-            onClick={handleRevoke}
-            loading={revokeMutation.isPending}
-          >
-            {t("Revoke")}
-          </Button>
-        </Group>
       </Stack>
+      <ModalFooter>
+        <Button variant="default" onClick={onClose}>
+          {t("Cancel")}
+        </Button>
+        <Button
+          color="red"
+          onClick={handleRevoke}
+          loading={revokeMutation.isPending}
+        >
+          {t("Revoke")}
+        </Button>
+      </ModalFooter>
     </Modal>
   );
 }

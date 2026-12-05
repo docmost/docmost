@@ -16,6 +16,7 @@ import { useId, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { LabelFilter } from "@/features/label/components/label-filter";
 import classes from "./page-list-settings.module.css";
+import { ModalFooter } from "@/components/ui/modal-footer";
 
 export function getPageListSettingsChanges<T extends object>(
   initial: T,
@@ -58,8 +59,6 @@ export function PageListSettingsModal({
       onClose={onClose}
       title={title}
       size={576}
-      padding={24}
-      classNames={{ title: classes.modalTitle, header: classes.modalHeader }}
       closeButtonProps={{ "aria-label": t("Close") }}
     >
       <form
@@ -107,14 +106,14 @@ export function PageListSettingsModal({
         ) : (
           <Stack gap="md">{display}</Stack>
         )}
-        <Group justify="flex-end" gap="xs" className={classes.actions}>
+        <ModalFooter>
           <Button type="button" variant="default" onClick={onClose}>
             {t("Cancel")}
           </Button>
           <Button type="submit" disabled={!canSave}>
             {t("Save")}
           </Button>
-        </Group>
+        </ModalFooter>
       </form>
     </Modal>
   );

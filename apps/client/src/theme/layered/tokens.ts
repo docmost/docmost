@@ -32,6 +32,8 @@ export const lyColors = {
   decorative: "#9aa0aa",
   // 1px ring around the search field's key hint.
   keyHintRing: "rgba(17, 19, 24, 0.08)",
+  // Modal overlay: #111318 at 36%.
+  overlay: "rgba(17, 19, 24, 0.36)",
 } as const;
 
 // Mantine semantic variables the light scheme takes from Layered colors. The placeholder is
@@ -164,6 +166,15 @@ export const lySettingsRow = {
   textGap: 2,
   cardPaddingY: 12,
   cardPaddingX: 14,
+} as const;
+
+// Pixels: dialog header (top, end, bottom) and footer (block) padding; the header's start and the footer's
+// inline padding are the modal spacing. The caption gap is not in the brief.
+export const lyModal = {
+  headerPadding: 16,
+  footerPaddingY: 12,
+  captionGap: 2,
+  overlayBlur: 2,
 } as const;
 
 // Pixels, on a 4px grid.
