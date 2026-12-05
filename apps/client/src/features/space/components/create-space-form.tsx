@@ -1,4 +1,4 @@
-import { Box, Button, TextInput, Stack, Textarea, Text } from "@mantine/core";
+import { Box, Button, TextInput, Stack, Textarea } from "@mantine/core";
 import React, { useEffect } from "react";
 import { useForm } from "@mantine/form";
 import { zod4Resolver } from "mantine-form-zod-resolver";
@@ -86,9 +86,6 @@ export function CreateSpaceForm() {
             handleValidationFailure,
           )}
         >
-          <Text size="sm" c="dimmed" mb="sm">
-            {t("* indicates required fields")}
-          </Text>
           <Stack>
             <TextInput
               withAsterisk
