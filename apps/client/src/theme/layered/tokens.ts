@@ -1,0 +1,103 @@
+// Layered design tokens (light scheme). Values come from the Layered brief.
+
+export const lyColors = {
+  canvas: "#f3f4f6",
+  panel: "#ffffff",
+  text: "#111318",
+  textSecondary: "#5b616e",
+  textTertiary: "#6b7280",
+  accent: "#0b60d8",
+  accentHover: "#0a55c0",
+  accentRing: "rgba(11, 96, 216, 0.15)",
+  lineSection: "#eaecf0",
+  lineRow: "#f0f1f4",
+  lineHeader: "#eef0f3",
+  surfaceSubtle: "#fafbfc",
+  // Below the 3:1 non-text contrast WCAG asks of input borders; an open decision in the brief.
+  fieldBorder: "#d4d7dd",
+  buttonBorder: "#e3e5e9",
+  hoverGhost: "#f3f4f6",
+  hoverSecondary: "#f8f9fb",
+  disabledBg: "#eceef1",
+  disabledText: "#9aa0aa",
+  readonlyBg: "#f6f7f9",
+  readonlyBorder: "#eaecf0",
+  readonlyText: "#5b616e",
+  error: "#bc2727",
+  switchOff: "#c4c8cf",
+  // Drag handles and separators only, never text.
+  decorative: "#9aa0aa",
+} as const;
+
+export type LyStatusColor = "neutral" | "blue" | "violet" | "orange" | "green" | "yellow";
+
+export const lyStatusColors: Record<LyStatusColor, { bg: string; text: string }> = {
+  neutral: { bg: "#eef0f3", text: "#5b616e" },
+  blue: { bg: "#edf3fd", text: "#0a55c0" },
+  violet: { bg: "#f3f0fe", text: "#5b3cc4" },
+  orange: { bg: "#fdf1e7", text: "#a63508" },
+  green: { bg: "#ebf7ee", text: "#1b5e20" },
+  yellow: { bg: "#fdf3cf", text: "#6b5300" },
+};
+
+export const lyShadows = {
+  card: "0 0 0 1px rgba(17, 19, 24, 0.08), 0 1px 2px rgba(17, 19, 24, 0.04)",
+  panel:
+    "0 0 0 1px rgba(17, 19, 24, 0.06), 0 1px 2px rgba(17, 19, 24, 0.04), 0 12px 32px -16px rgba(17, 19, 24, 0.12)",
+  popover: "0 0 0 1px rgba(17, 19, 24, 0.06), 0 16px 40px -12px rgba(17, 19, 24, 0.28)",
+  modal: "0 0 0 1px rgba(17, 19, 24, 0.06), 0 24px 48px -12px rgba(17, 19, 24, 0.28)",
+  selected: "0 0 0 1px rgba(17, 19, 24, 0.06), 0 1px 2px rgba(17, 19, 24, 0.06)",
+  buttonPrimary: "0 1px 2px rgba(11, 96, 216, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.12)",
+  buttonSecondary: "0 1px 1px rgba(17, 19, 24, 0.04)",
+  input: "0 1px 2px rgba(17, 19, 24, 0.04)",
+} as const;
+
+// Pixels. Avatars stay fully round (Mantine's default).
+export const lyRadius = {
+  pill: 6,
+  control: 8,
+  track: 9,
+  card: 10,
+  panel: 12,
+} as const;
+
+export type LyTypeRole = "pageTitle" | "sectionTitle" | "dialogTitle" | "body" | "label" | "caption";
+
+export const lyType: Record<
+  LyTypeRole,
+  { size: number; weight: number; lineHeight: number; letterSpacing?: string }
+> = {
+  pageTitle: { size: 20, weight: 600, lineHeight: 1.3, letterSpacing: "-0.015em" },
+  sectionTitle: { size: 15, weight: 600, lineHeight: 1.35, letterSpacing: "-0.01em" },
+  dialogTitle: { size: 16, weight: 600, lineHeight: 1.35, letterSpacing: "-0.01em" },
+  body: { size: 14, weight: 400, lineHeight: 1.45, letterSpacing: "-0.006em" },
+  label: { size: 13, weight: 500, lineHeight: 1.45 },
+  caption: { size: 12, weight: 400, lineHeight: 1.4 },
+};
+
+export const lyFontFamily = "Inter Variable";
+export const lyFontFeatures = "'cv11'";
+
+// Pixels, on a 4px grid.
+export const lySpacing = {
+  label: 6,
+  field: 16,
+  section: 20,
+  modal: 20,
+  card: 16,
+  cell: 12,
+  cellEdge: 20,
+} as const;
+
+// Pixels: input ring, outline width and outline offset.
+export const lyFocus = {
+  ring: 3,
+  outline: 2,
+  offset: 2,
+} as const;
+
+export const lyIcon = {
+  stroke: 1.75,
+  strokeEmpty: 1.5,
+  size: 16,
+} as const;

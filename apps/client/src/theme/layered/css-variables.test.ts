@@ -1,0 +1,58 @@
+import { createTheme, mergeMantineTheme, DEFAULT_THEME, rem } from "@mantine/core";
+import type { CSSVariablesResolver } from "@mantine/core";
+import { withLayeredCssVariables } from "./css-variables";
+
+const theme = mergeMantineTheme(DEFAULT_THEME, createTheme({}));
+
+const base: CSSVariablesResolver = () => ({
+  variables: { "--input-error-size": "1rem" },
+  light: { "--mantine-color-dimmed": "#4b5563", "--mantine-color-error": "red" },
+  dark: { "--mantine-color-placeholder": "#9a9a9a" },
+});
+
+const resolved = withLayeredCssVariables(base)(theme);
+
+describe("withLayeredCssVariables", () => {
+  it("keeps every variable of the base resolver unchanged", () => {
+    const original = base(theme);
+    for (const scheme of ["variables", "light", "dark"] as const) {
+      for (const [name, value] of Object.entries(original[scheme])) {
+        expect(resolved[scheme][name]).toBe(value);
+      }
+    }
+  });
+
+  it("adds Layered colors and shadows to the light scheme", () => {
+    expect(resolved.light["--ly-accent"]).toBe("#0b60d8");
+    expect(resolved.light["--ly-text-secondary"]).toBe("#5b616e");
+    expect(resolved.light["--ly-field-border"]).toBe("#d4d7dd");
+    expect(resolved.light["--ly-readonly-bg"]).toBe("#f6f7f9");
+    expect(resolved.light["--ly-status-yellow-bg"]).toBe("#fdf3cf");
+    expect(resolved.light["--ly-status-yellow-text"]).toBe("#6b5300");
+    expect(resolved.light["--ly-shadow-modal"]).toBe(
+      "0 0 0 1px rgba(17, 19, 24, 0.06), 0 24px 48px -12px rgba(17, 19, 24, 0.28)",
+    );
+    expect(resolved.light["--ly-shadow-button-primary"]).toBe(
+      "0 1px 2px rgba(11, 96, 216, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.12)",
+    );
+  });
+
+  it("adds no Layered variable to the dark scheme", () => {
+    expect(Object.keys(resolved.dark).filter((name) => name.startsWith("--ly-"))).toEqual([]);
+  });
+
+  it("adds scheme-independent radius, type, spacing, focus and icon variables", () => {
+    expect(resolved.variables["--ly-radius-card"]).toBe(rem(10));
+    expect(resolved.variables["--ly-radius-panel"]).toBe(rem(12));
+    expect(resolved.variables["--ly-page-title-size"]).toBe(rem(20));
+    expect(resolved.variables["--ly-page-title-weight"]).toBe("600");
+    expect(resolved.variables["--ly-page-title-line-height"]).toBe("1.3");
+    expect(resolved.variables["--ly-page-title-letter-spacing"]).toBe("-0.015em");
+    expect(resolved.variables["--ly-label-letter-spacing"]).toBeUndefined();
+    expect(resolved.variables["--ly-space-cell-edge"]).toBe(rem(20));
+    expect(resolved.variables["--ly-focus-ring"]).toBe(rem(3));
+    expect(resolved.variables["--ly-icon-stroke"]).toBe("1.75");
+    expect(resolved.variables["--ly-font-family"]).toBe(`"Inter Variable", ${theme.fontFamily}`);
+    expect(resolved.variables["--ly-font-features"]).toBe("'cv11'");
+  });
+});

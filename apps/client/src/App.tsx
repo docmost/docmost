@@ -1,4 +1,4 @@
-import { Suspense, useEffect } from "react";
+import { lazy, Suspense, useEffect } from "react";
 import { Navigate, Route, Routes } from "react-router-dom";
 import Layout from "@/components/layouts/global/layout.tsx";
 import WorkspaceLocaleLayout from "@/features/workspace/components/workspace-locale-layout.tsx";
@@ -102,6 +102,10 @@ const Integrations = lazyWithPrefetch(
 const Connections = lazyWithPrefetch(
   () => import("@/features/integration/pages/connections.tsx"),
 );
+// Dev-only component gallery; production builds drop it.
+const UiKitPage = import.meta.env.DEV
+  ? lazy(() => import("@/theme/layered/ui-kit/ui-kit-page"))
+  : null;
 
 export default function App() {
   const { t } = useTranslation();
@@ -183,6 +187,7 @@ export default function App() {
         )}
 
         <Route path={"/pdf-render/:pageId"} element={<PdfRenderPage />} />
+        {UiKitPage && <Route path={"/dev/ui-kit"} element={<UiKitPage />} />}
         <Route path={"/p/:pageSlug"} element={<PageRedirect />} />
         <Route
           path={"/integrations/slack/link"}

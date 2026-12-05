@@ -4,11 +4,13 @@ import {
   CSSVariablesResolver,
   MantineColorsTuple,
   MenuSub,
+  mergeThemeOverrides,
   Portal,
   Tabs,
   Tooltip,
   v8CssVariablesResolver,
 } from "@mantine/core";
+import { layeredThemeOverride, withLayeredCssVariables } from "@/theme/layered";
 
 // Without a target every Portal finds the shared node with a document-wide
 // querySelector, and each closed tooltip and popover on a page mounts one.
@@ -43,7 +45,7 @@ const red: MantineColorsTuple = [
   "#93151b",
 ];
 
-export const theme = createTheme({
+const docmostTheme = createTheme({
   colors: {
     blue,
     red,
@@ -100,7 +102,9 @@ export const theme = createTheme({
   ***/
 });
 
-export const mantineCssResolver: CSSVariablesResolver = (theme) => ({
+export const theme = mergeThemeOverrides(docmostTheme, layeredThemeOverride);
+
+const docmostCssResolver: CSSVariablesResolver = (theme) => ({
   variables: {
     ...v8CssVariablesResolver(theme).variables,
     "--input-error-size": theme.fontSizes.sm,
@@ -150,3 +154,5 @@ export const mantineCssResolver: CSSVariablesResolver = (theme) => ({
     "--mantine-color-placeholder": "#9a9a9a",
   },
 });
+
+export const mantineCssResolver = withLayeredCssVariables(docmostCssResolver);

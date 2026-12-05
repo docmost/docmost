@@ -1,4 +1,4 @@
-import "@mantine/schedule/styles.css";
+import "@mantine/schedule/styles.layer.css";
 import {
   ReactNode,
   useCallback,

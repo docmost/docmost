@@ -1,7 +1,8 @@
-import "@mantine/core/styles.css";
-import "@mantine/spotlight/styles.css";
-import "@mantine/notifications/styles.css";
-import '@mantine/dates/styles.css';
+// Mantine CSS sits in @layer mantine, so the app's unlayered styles win over it.
+import "@mantine/core/styles.layer.css";
+import "@mantine/spotlight/styles.layer.css";
+import "@mantine/notifications/styles.layer.css";
+import '@mantine/dates/styles.layer.css';
 import "@/styles/a11y-overrides.css";
 
 import ReactDOM from "react-dom/client";

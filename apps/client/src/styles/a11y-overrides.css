@@ -34,6 +34,15 @@
   -webkit-text-fill-color: var(--mantine-color-dimmed);
 }
 
+/* Inputs that wrap an <input> (password, multi-select, tags) keep Mantine's own
+ * disabled opacity and color: its :has(input:disabled) rule outranked the rule
+ * above until Mantine's CSS moved into a layer.
+ */
+.mantine-Input-input:has(input:disabled) {
+  opacity: 0.6;
+  color: var(--input-disabled-color);
+}
+
 /* Spotlight's selected action ships as primary-filled blue with white text,
  * but our custom action children (gray badge, dimmed snippet, gray icons)
  * keep their light-surface colors on it and drop below WCAG AA 4.5:1

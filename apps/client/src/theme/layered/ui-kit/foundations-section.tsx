@@ -1,0 +1,194 @@
+import "@fontsource-variable/inter";
+import type { CSSProperties } from "react";
+import { Stack, Text } from "@mantine/core";
+import {
+  IconChevronDown,
+  IconFileText,
+  IconLock,
+  IconPlus,
+  IconSearch,
+  IconSettings,
+  IconTrash,
+  IconUser,
+} from "@tabler/icons-react";
+import {
+  lyColors,
+  lyFocus,
+  lyFontFamily,
+  lyFontFeatures,
+  lyIcon,
+  lyRadius,
+  lyShadows,
+  lySpacing,
+  lyStatusColors,
+  lyType,
+  type LyStatusColor,
+  type LyTypeRole,
+} from "../tokens";
+import { KitGroup, KitSection, StateGrid } from "./kit-primitives";
+import { contrastRatio, describeContrast, kebab, lyVar } from "./kit-utils";
+import classes from "./ui-kit.module.css";
+
+const capitalize = (value: string) => value.charAt(0).toUpperCase() + value.slice(1);
+
+function ColorSwatch({ name, value }: { name: string; value: string }) {
+  const ratio = contrastRatio(value, lyColors.panel);
+  // A translucent token is shown over the panel color, the way the UI layers it.
+  const background =
+    ratio === null ? `linear-gradient(${lyVar(name)}, ${lyVar(name)}), ${lyVar("panel")}` : lyVar(name);
+  return (
+    <div className={classes.swatch}>
+      <div className={classes.chip} style={{ background }} />
+      <div>
+        <Text size="sm" fw={500}>
+          {name}
+        </Text>
+        <Text size="xs" ff="monospace">
+          --ly-{kebab(name)}: {value}
+        </Text>
+        <Text size="xs" c="dimmed">
+          {ratio === null ? "Shown on panel, no ratio for a translucent color" : `${describeContrast(ratio)} on panel`}
+        </Text>
+      </div>
+    </div>
+  );
+}
+
+function typeStyle(role: LyTypeRole): CSSProperties {
+  const name = `--ly-${kebab(role)}`;
+  return {
+    fontSize: `var(${name}-size)`,
+    fontWeight: `var(${name}-weight)`,
+    lineHeight: `var(${name}-line-height)`,
+    letterSpacing: lyType[role].letterSpacing ? `var(${name}-letter-spacing)` : undefined,
+  };
+}
+
+const TYPE_ROLES = Object.keys(lyType) as LyTypeRole[];
+const STATUS_COLORS = Object.keys(lyStatusColors) as LyStatusColor[];
+const ICONS = [IconSearch, IconPlus, IconSettings, IconTrash, IconLock, IconUser, IconFileText, IconChevronDown];
+const ICON_STROKES = [
+  { stroke: lyIcon.strokeEmpty, label: `${lyIcon.strokeEmpty}: empty states` },
+  { stroke: lyIcon.stroke, label: `${lyIcon.stroke}: Layered default` },
+  { stroke: 2, label: "2: Tabler default, used today" },
+];
+
+export function FoundationsSection() {
+  return (
+    <KitSection id="foundations" title="Foundations" step="Rollout steps 1 and 2, tokens used by every step">
+      <Text size="sm" c="dimmed">
+        Colors, status colors and shadows exist in the light scheme only, so their samples are empty in dark mode.
+      </Text>
+
+      <KitGroup title="Colors" description={`Contrast is measured against panel (${lyColors.panel}).`}>
+        <div className={classes.swatchGrid}>
+          {Object.entries(lyColors).map(([name, value]) => (
+            <ColorSwatch key={name} name={name} value={value} />
+          ))}
+        </div>
+      </KitGroup>
+
+      <KitGroup title="Status colors" description="Text color on its own background.">
+        <StateGrid
+          cells={STATUS_COLORS.map((color) => {
+            const { bg, text } = lyStatusColors[color];
+            return {
+              label: `${capitalize(color)}: ${describeContrast(contrastRatio(text, bg))}`,
+              node: (
+                <span
+                  className={classes.statusPill}
+                  style={{ backgroundColor: `var(--ly-status-${color}-bg)`, color: `var(--ly-status-${color}-text)` }}
+                >
+                  <span className={classes.statusDot} aria-hidden />
+                  {capitalize(color)}
+                </span>
+              ),
+            };
+          })}
+        />
+      </KitGroup>
+
+      <KitGroup title="Type scale" description={`${lyFontFamily} with font-feature-settings ${lyFontFeatures}.`}>
+        <Stack gap="md">
+          {TYPE_ROLES.map((role) => {
+            const spec = lyType[role];
+            return (
+              <div key={role}>
+                <Text size="xs" c="dimmed">
+                  {role}: {spec.size}px / {spec.weight} / {spec.lineHeight}
+                  {spec.letterSpacing ? ` / ${spec.letterSpacing}` : ""}
+                </Text>
+                <p className={classes.typeSample} style={typeStyle(role)}>
+                  Quarterly planning notes for the design team
+                </p>
+              </div>
+            );
+          })}
+        </Stack>
+      </KitGroup>
+
+      <KitGroup title="Radius">
+        <StateGrid
+          cells={Object.entries(lyRadius).map(([key, px]) => ({
+            label: `${key}: ${px}px`,
+            node: <div className={classes.radiusBox} style={{ borderRadius: `var(--ly-radius-${key})` }} />,
+          }))}
+        />
+      </KitGroup>
+
+      <KitGroup title="Shadows" description="On the canvas color, the background panels sit on.">
+        <div className={classes.shadowStage}>
+          <StateGrid
+            cells={Object.keys(lyShadows).map((key) => ({
+              label: key,
+              node: <div className={classes.shadowCard} style={{ boxShadow: `var(--ly-shadow-${kebab(key)})` }} />,
+            }))}
+          />
+        </div>
+      </KitGroup>
+
+      <KitGroup title="Spacing">
+        <Stack gap="xs">
+          {Object.entries(lySpacing).map(([key, px]) => (
+            <div key={key} className={classes.spaceRow}>
+              <div className={classes.spaceBar} style={{ width: `var(--ly-space-${kebab(key)})` }} />
+              <Text size="xs">
+                {key}: {px}px
+              </Text>
+            </div>
+          ))}
+        </Stack>
+      </KitGroup>
+
+      <KitGroup title="Focus" description="Static samples of the Layered focus treatments.">
+        <StateGrid
+          cells={[
+            {
+              label: `Field: accent border and ${lyFocus.ring}px accent ring`,
+              node: <div className={classes.focusField}>Focused field</div>,
+            },
+            {
+              label: `Everything else: ${lyFocus.outline}px accent outline, ${lyFocus.offset}px offset`,
+              node: <div className={classes.focusButton}>Focused button</div>,
+            },
+          ]}
+        />
+      </KitGroup>
+
+      <KitGroup title="Icons" description={`Tabler icons at ${lyIcon.size}px.`}>
+        <Stack gap="sm">
+          {ICON_STROKES.map(({ stroke, label }) => (
+            <div key={stroke} className={classes.iconRow}>
+              {ICONS.map((Icon, index) => (
+                <Icon key={index} size={lyIcon.size} stroke={stroke} aria-hidden />
+              ))}
+              <Text size="xs" c="dimmed">
+                Stroke {label}
+              </Text>
+            </div>
+          ))}
+        </Stack>
+      </KitGroup>
+    </KitSection>
+  );
+}
