@@ -15,6 +15,7 @@ import {
   lyIcon,
   lyMantineRemaps,
   lyRadius,
+  lySelect,
   lyShadows,
   lySpacing,
   lyStatusColors,
@@ -78,6 +79,7 @@ export function layeredCssVariables(theme: MantineTheme): ConvertCSSVariablesInp
       "--ly-field-textarea-line-height": String(lyField.textareaLineHeight),
       "--ly-field-number-controls-width": rem(lyField.numberControlsWidth),
       "--ly-field-number-chevron-size": rem(lyField.numberChevronSize),
+      ...prefixed("select-", lySelect, rem),
     },
     light: {
       ...prefixed("", lyColors),

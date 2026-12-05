@@ -114,6 +114,24 @@ export const lyField = {
   numberChevronSize: 12,
 } as const;
 
+// Pixels: select-like dropdowns, their options and value pills, and the inline table select.
+export const lySelect = {
+  dropdownPadding: 6,
+  optionHeight: 32,
+  optionPaddingX: 8,
+  optionGap: 10,
+  groupLabelPaddingTop: 10,
+  groupLabelPaddingBottom: 4,
+  emptyFontSize: 13,
+  emptyPadding: 8,
+  pillHeight: 20,
+  pillRemoveIconSize: 12,
+  inlineHeight: 30,
+} as const;
+
+// Pixels between a select-like trigger and its dropdown.
+export const lySelectDropdownOffset = 6;
+
 // Pixels, on a 4px grid.
 export const lySpacing = {
   label: 6,

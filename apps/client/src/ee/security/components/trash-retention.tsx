@@ -120,6 +120,7 @@ export default function TrashRetention() {
             disabled={!hasRetention}
           />
           <Select
+            aria-label={t("Trash retention")}
             data={[
               { value: "days", label: t("days") },
               { value: "months", label: t("months") },

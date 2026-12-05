@@ -186,7 +186,7 @@ export function InputsSection() {
 
       <KitGroup
         title="Select trigger"
-        description="The field only; options and the chevron are rollout step 5. The read-only cell is searchable: a Select that is not searchable sets readOnly itself, so it keeps the editable look."
+        description="The field only; the Selects section shows the chevron, dropdowns and options. The read-only cell is searchable: a Select that is not searchable sets readOnly itself, so it keeps the editable look."
       >
         <FieldMatrix
           name="Select trigger"

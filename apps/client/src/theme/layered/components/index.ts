@@ -2,6 +2,14 @@ import type { MantineThemeOverride } from "@mantine/core";
 import { layeredActionIcon } from "./ActionIcon";
 import { layeredButton } from "./Button";
 import { layeredCloseButton } from "./CloseButton";
+import {
+  layeredAutocomplete,
+  layeredCombobox,
+  layeredComboboxChevron,
+  layeredMultiSelect,
+  layeredSelect,
+  layeredTagsInput,
+} from "./Combobox";
 import { layeredInput, layeredInputPlaceholder } from "./Input";
 import { layeredInputWrapper } from "./InputWrapper";
 import { layeredNumberInput } from "./NumberInput";
@@ -10,11 +18,17 @@ import { layeredTitle } from "./Title";
 // One Component.extend per migrated component, each with its own CSS module.
 export const layeredComponents: NonNullable<MantineThemeOverride["components"]> = {
   ActionIcon: layeredActionIcon,
+  Autocomplete: layeredAutocomplete,
   Button: layeredButton,
   CloseButton: layeredCloseButton,
+  Combobox: layeredCombobox,
+  ComboboxChevron: layeredComboboxChevron,
   Input: layeredInput,
   InputPlaceholder: layeredInputPlaceholder,
   InputWrapper: layeredInputWrapper,
+  MultiSelect: layeredMultiSelect,
   NumberInput: layeredNumberInput,
+  Select: layeredSelect,
+  TagsInput: layeredTagsInput,
   Title: layeredTitle,
 };

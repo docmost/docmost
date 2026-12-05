@@ -157,6 +157,7 @@ export function PagePermissionTab({
                 <MultiMemberSelect value={memberIds} onChange={setMemberIds} />
               </Box>
               <Select
+                aria-label={t("Role")}
                 data={pagePermissionRoleData.map((r) => ({
                   label: t(r.label),
                   value: r.value,

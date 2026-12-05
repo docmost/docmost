@@ -255,6 +255,7 @@ export function SpaceSelect(
         logo,
       }))}
       placeholder={t("Search for spaces")}
+      aria-label={t("Search for spaces")}
       clearable={props.clearable}
       variant="filled"
       onChange={(slug) => {

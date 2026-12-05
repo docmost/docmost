@@ -157,6 +157,7 @@ function FilterValueInput({
 
       return (
         <MultiSelect
+          aria-label={t("Value")}
           size="xs"
           data={choiceOptions}
           comboboxProps={{ withinPortal: false }}
@@ -176,6 +177,7 @@ function FilterValueInput({
 
     return (
       <Select
+        aria-label={t("Value")}
         size="xs"
         comboboxProps={{ withinPortal: false }}
         data={choiceOptions}
@@ -204,6 +206,7 @@ function FilterValueInput({
   if (kind === "boolean") {
     return (
       <Select
+        aria-label={t("Value")}
         size="xs"
         comboboxProps={{ withinPortal: false }}
         data={[
@@ -453,6 +456,7 @@ export function ViewFilterConfigPopover({
             return (
               <Group key={index} gap="xs" wrap="nowrap">
                 <Select
+                  aria-label={t("Filter by")}
                   size="xs"
                   comboboxProps={{ withinPortal: false }}
                   data={propertyOptions}
@@ -509,6 +513,7 @@ export function ViewFilterConfigPopover({
               <Stack gap={6}>
                 <Group gap="xs" wrap="nowrap">
                   <Select
+                    aria-label={t("Filter by")}
                     size="xs"
                     comboboxProps={{ withinPortal: false }}
                     data={propertyOptions}

@@ -129,6 +129,7 @@ export default function AuditLogs() {
           <Group mb="md" gap="sm">
             <Select
               placeholder={t("Filter by event")}
+              aria-label={t("Filter by event")}
               data={eventFilterOptions.map((group) => ({
                 group: t(group.group),
                 items: group.items.map((item) => ({
@@ -186,6 +187,7 @@ export default function AuditLogs() {
                     w={60}
                   />
                   <Select
+                    aria-label={t("Retention")}
                     data={[
                       { value: "days", label: t("days") },
                       { value: "months", label: t("months") },

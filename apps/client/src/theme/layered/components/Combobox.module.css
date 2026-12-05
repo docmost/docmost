@@ -1,0 +1,161 @@
+/* Select-like dropdowns (Select, MultiSelect, Autocomplete, TagsInput, custom Combobox). Zero specificity throughout,
+   so feature rules keep winning; geometry applies in both schemes, colors in light only. */
+
+/* 6px padding; a dropdownPadding prop sets --combobox-padding inline and wins. */
+:where(.dropdown) {
+  --combobox-padding: var(--ly-select-dropdown-padding);
+}
+
+/* The Layered popover shadow draws its own 1px ring; a feature's own shadow keeps Mantine's border. */
+:where(.ringShadow) {
+  @mixin where-light {
+    --popover-border-color: transparent;
+  }
+}
+
+/* A search box at the top of a custom combobox follows the dropdown's rounded corners. */
+:where(.search) {
+  border-start-start-radius: calc(var(--popover-radius) - rem(1px));
+  border-start-end-radius: calc(var(--popover-radius) - rem(1px));
+}
+
+:where(.option) {
+  border-radius: var(--ly-radius-control);
+}
+
+/* xs, sm and unsized: 32px tall, 8px side padding, 14px text, 10px between icon, label and check. */
+:where(.compactOption) {
+  min-height: var(--ly-select-option-height);
+  padding: calc((var(--ly-select-option-height) - 1lh) / 2) var(--ly-select-option-padding-x);
+  font-size: var(--ly-body-size);
+  gap: var(--ly-select-option-gap);
+}
+
+/* Hover and the keyboard-highlighted option (data-combobox-selected) share the ghost background. */
+:where(.option:not([data-combobox-disabled])) {
+  @mixin where-hover {
+    @mixin where-light {
+      background-color: var(--ly-hover-ghost);
+    }
+  }
+}
+
+:where(.option[data-combobox-selected]) {
+  @mixin where-light {
+    background-color: var(--ly-hover-ghost);
+    color: inherit;
+  }
+}
+
+/* The current value: Select and MultiSelect mark it active and checked, custom comboboxes active. */
+:where(.option[data-combobox-active]) {
+  font-weight: var(--ly-label-weight);
+}
+
+:where(.option) :where(:global(.tabler-icon)) {
+  @mixin where-light {
+    color: var(--ly-text-secondary);
+  }
+}
+
+:where(.option[data-combobox-active]) :where(:global(.tabler-icon)) {
+  @mixin where-light {
+    color: var(--ly-accent);
+  }
+}
+
+/* Mantine's check, at full opacity. */
+:where(.option[data-checked]) > :where(svg) {
+  @mixin where-light {
+    color: var(--ly-accent);
+    opacity: 1;
+  }
+}
+
+/* No 0.35 fade: disabled options keep readable text. */
+:where(.option[data-combobox-disabled]) {
+  @mixin where-light {
+    color: var(--ly-disabled-text);
+    opacity: 1;
+  }
+}
+
+:where(.option[data-combobox-disabled]) :where(:global(.tabler-icon)) {
+  @mixin where-light {
+    color: var(--ly-disabled-text);
+  }
+}
+
+:where(.groupLabel) {
+  @mixin where-light {
+    color: var(--ly-text-tertiary);
+  }
+}
+
+:where(.groupLabel)::after {
+  @mixin where-light {
+    background-color: var(--ly-line-section);
+  }
+}
+
+:where(.compactGroupLabel) {
+  padding: var(--ly-select-group-label-padding-top) var(--ly-select-option-padding-x)
+    var(--ly-select-group-label-padding-bottom);
+  font-size: var(--ly-caption-size);
+  font-weight: var(--ly-label-weight);
+}
+
+:where(.empty) {
+  @mixin where-light {
+    color: var(--ly-text-tertiary);
+  }
+}
+
+:where(.compactEmpty) {
+  padding: var(--ly-select-empty-padding);
+  font-size: var(--ly-select-empty-font-size);
+}
+
+/* 16px at xs and sm; the size prop picks one of these, and sidebar selects keep today's size. */
+:where(.chevron:not(:global(.mantine-AppShell-navbar) *)) {
+  --combobox-chevron-size-xs: var(--ly-icon-size);
+  --combobox-chevron-size-sm: var(--ly-icon-size);
+}
+
+/* A chevronColor prop sets the color inline and wins; an error keeps Mantine's error color. */
+:where(.chevron:not([data-error])) {
+  @mixin where-light {
+    --combobox-chevron-color: var(--ly-text-tertiary);
+  }
+}
+
+:where(:global(.mantine-Input-wrapper)[data-disabled] .chevron) {
+  @mixin where-light {
+    --combobox-chevron-color: var(--ly-disabled-text);
+  }
+}
+
+/* MultiSelect and TagsInput values: 20px, 12px medium text, 6px radius at xs and sm; a radius prop wins. */
+:where(.pill) {
+  --pill-height-xs: var(--ly-select-pill-height);
+  --pill-height-sm: var(--ly-select-pill-height);
+  --pill-fz-xs: var(--ly-caption-size);
+  --pill-fz-sm: var(--ly-caption-size);
+  --pill-radius: var(--ly-radius-pill);
+  font-weight: var(--ly-label-weight);
+
+  @mixin where-light {
+    background-color: var(--ly-hover-ghost);
+    color: var(--ly-text-secondary);
+  }
+}
+
+:where(.pill) > :where(:global(.mantine-Pill-remove)) {
+  --cb-icon-size: var(--ly-select-pill-remove-icon-size);
+}
+
+:where(.pill[data-disabled]) {
+  @mixin where-light {
+    color: var(--ly-disabled-text);
+  }
+}

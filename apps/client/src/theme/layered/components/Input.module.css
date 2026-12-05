@@ -75,11 +75,23 @@
   }
 }
 
-:where(.input:is(:focus, :focus-within):not(:global(.mantine-Spotlight-search))) {
+/* A select-like field with its dropdown open (data-expanded) looks focused, even with focus in the dropdown. */
+:where(
+    .input:is(:focus, :focus-within, [data-expanded], :has(input[data-expanded])):not(
+        :global(.mantine-Spotlight-search)
+      )
+  ) {
   @mixin where-light {
     box-shadow:
       0 0 0 var(--ly-focus-ring) var(--ly-accent-ring),
       var(--ly-shadow-input);
+  }
+}
+
+/* Mantine turns the border accent on focus only; error and success keep their border. */
+:where(.wrapper:not([data-error], [data-success])) > :where(.input:is([data-expanded], :has(input[data-expanded]))) {
+  @mixin where-light {
+    --input-bd: var(--input-bd-focus);
   }
 }
 
@@ -95,5 +107,50 @@
 :where(.placeholder) {
   @mixin where-light {
     --input-placeholder-color: var(--mantine-color-placeholder);
+  }
+}
+
+/* The inline variant (variant="inline", table selects): 30px, ghost background, no border, 13px medium text. */
+:where(.inline) {
+  --input-height-xs: var(--ly-select-inline-height);
+  --input-height-sm: var(--ly-select-inline-height);
+
+  @mixin where-light {
+    --input-bg: var(--ly-hover-ghost);
+  }
+}
+
+:where(.inline:not([data-error], [data-success])) {
+  @mixin where-light {
+    --input-bd: transparent;
+  }
+}
+
+/* Mantine has no colors for an unknown variant, so dark repeats its default variant's. */
+:where(.inline) {
+  @mixin where-dark {
+    --input-bg: var(--mantine-color-dark-6);
+    --input-bd-focus: var(--mantine-primary-color-filled);
+  }
+}
+
+:where(.inline:not([data-error], [data-success])) {
+  @mixin where-dark {
+    --input-bd: var(--mantine-color-dark-4);
+  }
+}
+
+:where(.inlineInput) {
+  --input-fz: var(--ly-label-size);
+  font-weight: var(--ly-label-weight);
+
+  @mixin where-light {
+    box-shadow: none;
+  }
+}
+
+:where(.inlineInput:is(:focus, :focus-within, [data-expanded])) {
+  @mixin where-light {
+    box-shadow: 0 0 0 var(--ly-focus-ring) var(--ly-accent-ring);
   }
 }

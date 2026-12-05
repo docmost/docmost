@@ -141,6 +141,7 @@ export default function TemplateList() {
             value={spaceFilter || ""}
             onChange={(val) => setSpaceFilter(val || null)}
             placeholder={t("Filter by space")}
+            aria-label={t("Filter by space")}
             clearable={false}
             searchable
             size="sm"

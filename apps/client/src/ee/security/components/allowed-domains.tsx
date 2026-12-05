@@ -65,6 +65,7 @@ export default function AllowedDomains() {
       </div>
       <form onSubmit={form.onSubmit(handleSubmit)}>
         <TagsInput
+          aria-label={t("Allowed email domains")}
           mt="sm"
           description={t(
             "Enter valid domain names separated by comma or space",

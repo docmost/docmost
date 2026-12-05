@@ -140,6 +140,7 @@ export function ViewSortConfigPopover({
           {sorts.map((sort, index) => (
             <Group key={index} gap="xs" wrap="nowrap">
               <Select
+                aria-label={t("Sort by")}
                 size="xs"
                 comboboxProps={{ withinPortal: false }}
                 data={propertyOptions}
@@ -171,6 +172,7 @@ export function ViewSortConfigPopover({
             <Stack gap={6}>
               <Group gap="xs" wrap="nowrap">
                 <Select
+                  aria-label={t("Sort by")}
                   size="xs"
                   comboboxProps={{ withinPortal: false }}
                   data={propertyOptions}

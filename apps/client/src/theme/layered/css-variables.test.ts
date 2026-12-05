@@ -87,4 +87,18 @@ describe("withLayeredCssVariables", () => {
     expect(resolved.variables["--ly-field-number-controls-width"]).toBe(rem(28));
     expect(resolved.variables["--ly-field-number-chevron-size"]).toBe(rem(12));
   });
+
+  it("adds the select geometry variables", () => {
+    expect(resolved.variables["--ly-select-dropdown-padding"]).toBe(rem(6));
+    expect(resolved.variables["--ly-select-option-height"]).toBe(rem(32));
+    expect(resolved.variables["--ly-select-option-padding-x"]).toBe(rem(8));
+    expect(resolved.variables["--ly-select-option-gap"]).toBe(rem(10));
+    expect(resolved.variables["--ly-select-group-label-padding-top"]).toBe(rem(10));
+    expect(resolved.variables["--ly-select-group-label-padding-bottom"]).toBe(rem(4));
+    expect(resolved.variables["--ly-select-empty-font-size"]).toBe(rem(13));
+    expect(resolved.variables["--ly-select-empty-padding"]).toBe(rem(8));
+    expect(resolved.variables["--ly-select-pill-height"]).toBe(rem(20));
+    expect(resolved.variables["--ly-select-pill-remove-icon-size"]).toBe(rem(12));
+    expect(resolved.variables["--ly-select-inline-height"]).toBe(rem(30));
+  });
 });

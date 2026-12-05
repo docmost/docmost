@@ -124,6 +124,7 @@ export default function HistoryModalMobile({ pageId, pageTitle }: Props) {
           value={activeHistoryId}
           onChange={handleSelectVersion}
           placeholder={t("Select version")}
+          aria-label={t("Select version")}
           checkIconPosition="right"
           maxDropdownHeight={300}
           renderOption={({ option, checked }) => (

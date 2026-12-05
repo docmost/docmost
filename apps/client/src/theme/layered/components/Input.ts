@@ -1,7 +1,14 @@
 import { Input, InputPlaceholder } from "@mantine/core";
-import type { InputProps } from "@mantine/core";
+import type { InputProps, InputVariant, Primitive } from "@mantine/core";
 import cx from "clsx";
 import classes from "./Input.module.css";
+
+declare module "@mantine/core" {
+  // variant="inline": the borderless select for table rows (Input.module.css).
+  export interface SelectProps<Value extends Primitive = string> {
+    variant?: InputVariant | "inline";
+  }
+}
 
 // Search inputs in Combobox and Menu dropdowns wait for the search step; Spotlight's is excluded in the module.
 const SEARCH_SELECTORS = new Set(["Combobox", "Menu"]);
@@ -20,9 +27,15 @@ export function isLayeredReadOnly({ readOnly, pointer, __staticSelector }: Layer
 export const layeredInput = Input.extend({
   classNames: (_theme, props: LayeredInputProps) => {
     if (props.unstyled || props.variant === "unstyled" || SEARCH_SELECTORS.has(props.__staticSelector)) return {};
+    // The inline variant: a borderless select in a table row.
+    const inline = props.variant === "inline";
     return {
-      wrapper: cx(classes.wrapper, isLayeredReadOnly(props) && classes.readOnly),
-      input: cx(classes.input, TEXTAREA_SELECTORS.has(props.__staticSelector) && classes.textarea),
+      wrapper: cx(classes.wrapper, isLayeredReadOnly(props) && classes.readOnly, inline && classes.inline),
+      input: cx(
+        classes.input,
+        TEXTAREA_SELECTORS.has(props.__staticSelector) && classes.textarea,
+        inline && classes.inlineInput,
+      ),
     };
   },
 });

@@ -72,6 +72,7 @@ export default function CodeBlockView(props: NodeViewProps) {
         className={classes.menuGroup}
       >
         <Select
+          aria-label={t("Language")}
           placeholder="auto"
           checkIconPosition="right"
           data={extension.options.lowlight.listLanguages().sort()}

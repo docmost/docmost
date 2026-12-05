@@ -171,6 +171,7 @@ export function ExpirationFields({
     <div>
       <Group align="flex-start" gap="xs" wrap="wrap">
         <Select
+          aria-label={t("Expiration")}
           data={modeOptions}
           value={mode}
           onChange={(val) => val && onModeChange(val as ExpirationMode)}
@@ -201,6 +202,7 @@ export function ExpirationFields({
               hideControls
             />
             <Select
+              aria-label={t("Period")}
               data={unitOptions}
               value={periodUnit}
               onChange={(val) => val && handleUnitChange(val as PeriodUnit)}

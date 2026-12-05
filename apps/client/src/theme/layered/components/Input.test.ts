@@ -28,6 +28,14 @@ describe("layeredInput", () => {
     );
   });
 
+  it("adds the inline look to table selects (variant inline)", () => {
+    expect(classNames({ __staticSelector: "Select", variant: "inline", pointer: true })).toEqual({
+      wrapper: `${classes.wrapper} ${classes.inline}`,
+      input: `${classes.input} ${classes.inlineInput}`,
+    });
+    expect(classNames({ __staticSelector: "Select", variant: "filled" }).wrapper).toBe(classes.wrapper);
+  });
+
   it("leaves unstyled inputs and dropdown search inputs to Mantine", () => {
     expect(classNames({ unstyled: true })).toEqual({});
     expect(classNames({ variant: "unstyled" })).toEqual({});

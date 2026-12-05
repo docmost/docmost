@@ -175,6 +175,17 @@
   width: rem(280px);
 }
 
+/* Custom combobox options laid out like Mantine's own: icon, label, then the check. */
+.optionRow {
+  display: flex;
+  align-items: center;
+}
+
+.optionLabel {
+  flex: 1;
+  min-width: 0;
+}
+
 /* Overlay frames: room for dropdowns, tooltips and inline modals. */
 
 .frames {
