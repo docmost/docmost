@@ -1,4 +1,4 @@
-import { Button, Card, Text, ActionIcon, Menu, Group } from "@mantine/core";
+import { Button, Card, ActionIcon, Menu, Group } from "@mantine/core";
 import {
   IconDots,
   IconEdit,
@@ -7,6 +7,7 @@ import {
 } from "@tabler/icons-react";
 import { ITemplate } from "@/ee/template/types/template.types";
 import { useTranslation } from "react-i18next";
+import { Tag } from "@/components/ui/tag";
 import classes from "./template-card.module.css";
 
 type TemplateCardProps = {
@@ -34,10 +35,9 @@ export default function TemplateCard({
 
   return (
     <Card
-      radius="md"
-      padding="lg"
+      withBorder
+      padding="md"
       className={classes.card}
-      style={{ cursor: "pointer" }}
       role="button"
       tabIndex={0}
       aria-label={t("Preview template: {{title}}", { title: template.title })}
@@ -50,78 +50,66 @@ export default function TemplateCard({
         }
       }}
     >
-      <div className={classes.cardBody}>
-        <Group justify="space-between" align="flex-start" wrap="nowrap" mb="md">
-          {template.icon ? (
-            <div className={classes.icon}>{template.icon}</div>
-          ) : (
-            <div className={classes.iconFallback}>
-              <IconFileText size={20} stroke={1.5} />
-            </div>
-          )}
-
-          <Group gap={6} wrap="nowrap">
-            <Button
-              size="compact-xs"
-              loading={useLoading}
-              variant="filled"
-              className={classes.menuTarget}
-              onClick={(e) => {
-                e.stopPropagation();
-                onUse(template);
-              }}
-            >
-              {t("Use")}
-            </Button>
-            {canManage && (
-              <Menu width={150} shadow="md" withArrow>
-                <Menu.Target>
-                  <ActionIcon
-                    variant="subtle"
-                    size="sm"
-                    color="gray"
-                    className={classes.menuTarget}
-                    onClick={(e) => e.stopPropagation()}
-                    aria-label={t("Template menu")}
-                  >
-                    <IconDots size={16} />
-                  </ActionIcon>
-                </Menu.Target>
-
-                <Menu.Dropdown>
-                  <Menu.Item
-                    leftSection={<IconEdit size={14} />}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      onEdit?.(template);
-                    }}
-                  >
-                    {t("Edit")}
-                  </Menu.Item>
-                  <Menu.Item
-                    color="red"
-                    leftSection={<IconTrash size={14} />}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      onDelete?.(template);
-                    }}
-                  >
-                    {t("Delete")}
-                  </Menu.Item>
-                </Menu.Dropdown>
-              </Menu>
-            )}
-          </Group>
-        </Group>
-
-        <div className={classes.title}>{template.title}</div>
-
-        <div className={classes.footer}>
-          <span className={classes.scopeDot} aria-hidden="true" />
-          <Text size="sm" fw={500} c="dimmed">
-            {template.spaceId ? (spaceName || t("Space")) : t("Global")}
-          </Text>
+      <Group justify="space-between" wrap="nowrap">
+        <div className={classes.icon}>
+          {template.icon ? template.icon : <IconFileText size={16} />}
         </div>
+
+        <Group gap={6} wrap="nowrap" className={classes.actions}>
+          <Button
+            size="xs"
+            loading={useLoading}
+            variant="filled"
+            onClick={(e) => {
+              e.stopPropagation();
+              onUse(template);
+            }}
+          >
+            {t("Use")}
+          </Button>
+          {canManage && (
+            <Menu width={150} withArrow>
+              <Menu.Target>
+                <ActionIcon
+                  variant="subtle"
+                  color="gray"
+                  onClick={(e) => e.stopPropagation()}
+                  aria-label={t("Template menu")}
+                >
+                  <IconDots size={16} />
+                </ActionIcon>
+              </Menu.Target>
+
+              <Menu.Dropdown>
+                <Menu.Item
+                  leftSection={<IconEdit size={16} />}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onEdit?.(template);
+                  }}
+                >
+                  {t("Edit")}
+                </Menu.Item>
+                <Menu.Item
+                  color="red"
+                  leftSection={<IconTrash size={16} />}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onDelete?.(template);
+                  }}
+                >
+                  {t("Delete")}
+                </Menu.Item>
+              </Menu.Dropdown>
+            </Menu>
+          )}
+        </Group>
+      </Group>
+
+      <div className={classes.title}>{template.title}</div>
+
+      <div className={classes.footer}>
+        <Tag>{template.spaceId ? spaceName || t("Space") : t("Global")}</Tag>
       </div>
     </Card>
   );
