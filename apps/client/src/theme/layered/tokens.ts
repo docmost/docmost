@@ -29,6 +29,18 @@ export const lyColors = {
   decorative: "#9aa0aa",
 } as const;
 
+// Mantine semantic variables the light scheme takes from Layered colors. The placeholder remap
+// (#6b7280) waits for the inputs step: on today's gray filled inputs it is 4.35:1.
+export const lyMantineRemaps = {
+  "--mantine-color-text": "text",
+  "--mantine-color-dimmed": "textSecondary",
+  "--mantine-color-default-border": "buttonBorder",
+  "--mantine-color-default-hover": "hoverSecondary",
+  "--mantine-color-error": "error",
+  "--mantine-primary-color-filled": "accent",
+  "--mantine-primary-color-filled-hover": "accentHover",
+} as const satisfies Record<`--mantine-${string}`, keyof typeof lyColors>;
+
 export type LyStatusColor = "neutral" | "blue" | "violet" | "orange" | "green" | "yellow";
 
 export const lyStatusColors: Record<LyStatusColor, { bg: string; text: string }> = {

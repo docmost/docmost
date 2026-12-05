@@ -1,6 +1,7 @@
 import { createTheme, mergeMantineTheme, DEFAULT_THEME, rem } from "@mantine/core";
 import type { CSSVariablesResolver } from "@mantine/core";
 import { withLayeredCssVariables } from "./css-variables";
+import { lyMantineRemaps } from "./tokens";
 
 const theme = mergeMantineTheme(DEFAULT_THEME, createTheme({}));
 
@@ -13,13 +14,27 @@ const base: CSSVariablesResolver = () => ({
 const resolved = withLayeredCssVariables(base)(theme);
 
 describe("withLayeredCssVariables", () => {
-  it("keeps every variable of the base resolver unchanged", () => {
+  it("keeps every variable of the base resolver except the light-scheme remaps", () => {
     const original = base(theme);
     for (const scheme of ["variables", "light", "dark"] as const) {
       for (const [name, value] of Object.entries(original[scheme])) {
+        if (scheme === "light" && name in lyMantineRemaps) continue;
         expect(resolved[scheme][name]).toBe(value);
       }
     }
+  });
+
+  it("remaps Mantine semantic colors in the light scheme only", () => {
+    expect(resolved.light["--mantine-color-text"]).toBe("#111318");
+    expect(resolved.light["--mantine-color-dimmed"]).toBe("#5b616e");
+    expect(resolved.light["--mantine-color-default-border"]).toBe("#e3e5e9");
+    expect(resolved.light["--mantine-color-default-hover"]).toBe("#f8f9fb");
+    expect(resolved.light["--mantine-color-error"]).toBe("#bc2727");
+    expect(resolved.light["--mantine-primary-color-filled"]).toBe("#0b60d8");
+    expect(resolved.light["--mantine-primary-color-filled-hover"]).toBe("#0a55c0");
+    expect(resolved.light["--mantine-color-placeholder"]).toBeUndefined();
+    expect(Object.keys(resolved.dark).filter((name) => name in lyMantineRemaps)).toEqual([]);
+    expect(resolved.dark["--mantine-color-placeholder"]).toBe("#9a9a9a");
   });
 
   it("adds Layered colors and shadows to the light scheme", () => {

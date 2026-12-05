@@ -17,6 +17,7 @@ import {
   lyFontFamily,
   lyFontFeatures,
   lyIcon,
+  lyMantineRemaps,
   lyRadius,
   lyShadows,
   lySpacing,
@@ -54,6 +55,27 @@ function ColorSwatch({ name, value }: { name: string; value: string }) {
   );
 }
 
+function SemanticSwatch({ name, token }: { name: string; token: keyof typeof lyColors }) {
+  const value = lyColors[token];
+  const ratio = contrastRatio(value, lyColors.panel);
+  return (
+    <div className={classes.swatch}>
+      <div className={classes.chip} style={{ background: `var(${name})` }} />
+      <div>
+        <Text size="sm" fw={500} ff="monospace">
+          {name}
+        </Text>
+        <Text size="xs" ff="monospace">
+          {token}: {value}
+        </Text>
+        <Text size="xs" c="dimmed">
+          {ratio === null ? "Translucent" : `${describeContrast(ratio)} on panel`}
+        </Text>
+      </div>
+    </div>
+  );
+}
+
 function typeStyle(role: LyTypeRole): CSSProperties {
   const name = `--ly-${kebab(role)}`;
   return {
@@ -84,6 +106,17 @@ export function FoundationsSection() {
         <div className={classes.swatchGrid}>
           {Object.entries(lyColors).map(([name, value]) => (
             <ColorSwatch key={name} name={name} value={value} />
+          ))}
+        </div>
+      </KitGroup>
+
+      <KitGroup
+        title="Mantine semantic colors"
+        description="Remapped to Layered colors in the light scheme; dark keeps today's values. The placeholder remap lands with the inputs step."
+      >
+        <div className={classes.swatchGrid}>
+          {Object.entries(lyMantineRemaps).map(([name, token]) => (
+            <SemanticSwatch key={name} name={name} token={token} />
           ))}
         </div>
       </KitGroup>

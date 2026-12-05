@@ -10,6 +10,7 @@ import {
   lyFontFamily,
   lyFontFeatures,
   lyIcon,
+  lyMantineRemaps,
   lyRadius,
   lyShadows,
   lySpacing,
@@ -69,13 +70,20 @@ export function layeredCssVariables(theme: MantineTheme): ConvertCSSVariablesInp
   };
 }
 
+// Light-scheme values for the Mantine semantic variables Layered remaps; dark keeps today's.
+export function layeredMantineRemaps(): CSSVariables {
+  return Object.fromEntries(
+    Object.entries(lyMantineRemaps).map(([name, token]) => [name, lyColors[token]]),
+  );
+}
+
 export function withLayeredCssVariables(base: CSSVariablesResolver): CSSVariablesResolver {
   return (theme) => {
     const resolved = base(theme);
     const layered = layeredCssVariables(theme);
     return {
       variables: { ...layered.variables, ...resolved.variables },
-      light: { ...layered.light, ...resolved.light },
+      light: { ...layered.light, ...resolved.light, ...layeredMantineRemaps() },
       dark: { ...layered.dark, ...resolved.dark },
     };
   };
