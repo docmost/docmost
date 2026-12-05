@@ -180,7 +180,7 @@ export function NotificationPopover() {
           mah={500}
           type="auto"
           scrollbars="y"
-          offsetScrollbars
+          offsetScrollbars="present"
           scrollbarSize={6}
           style={{ overscrollBehavior: "contain" }}
         >

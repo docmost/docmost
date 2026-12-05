@@ -217,7 +217,6 @@ export function NotificationItem({
               ) : (
                 <IconFileDescription
                   size={14}
-                  stroke={1.5}
                   style={{ flexShrink: 0, color: "var(--mantine-color-dimmed)" }}
                 />
               )}
