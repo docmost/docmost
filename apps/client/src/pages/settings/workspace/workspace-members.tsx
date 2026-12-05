@@ -1,5 +1,5 @@
 import WorkspaceInviteModal from "@/features/workspace/components/members/components/workspace-invite-modal";
-import { Group, SegmentedControl, Space, Text } from "@mantine/core";
+import { Box, Group, SegmentedControl, Space, Text } from "@mantine/core";
 import WorkspaceMembersTable from "@/features/workspace/components/members/components/workspace-members-table";
 import SettingsTitle from "@/components/settings/settings-title.tsx";
 import { useEffect, useState } from "react";
@@ -11,6 +11,13 @@ import { useAtom } from "jotai";
 import { workspaceAtom } from "@/features/user/atoms/current-user-atom.ts";
 import { DocumentTitle } from "@/components/ui/document-title.tsx";
 import { useWorkspaceInvitationsQuery } from "@/features/workspace/queries/workspace-query.ts";
+
+// The segmented control's count, at the Layered 12px; the text stays "(n)".
+const segmentCount = (count: number | string | undefined) => (
+  <Box component="span" fz="var(--ly-segmented-count-size)" lh={1}>
+    {`(${count})`}
+  </Box>
+);
 
 export default function WorkspaceMembers() {
   const { t } = useTranslation();
@@ -54,14 +61,22 @@ export default function WorkspaceMembers() {
           onChange={handleSegmentChange}
           data={[
             {
-              label: t("Members") + ` (${workspace?.memberCount})`,
+              label: (
+                <>
+                  {t("Members")} {segmentCount(workspace?.memberCount)}
+                </>
+              ),
               value: "members",
             },
             {
               label:
-                pendingCount === undefined
-                  ? t("Pending")
-                  : t("Pending") + ` (${pendingCount})`,
+                pendingCount === undefined ? (
+                  t("Pending")
+                ) : (
+                  <>
+                    {t("Pending")} {segmentCount(pendingCount)}
+                  </>
+                ),
               value: "invites",
             },
           ]}

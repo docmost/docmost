@@ -1,10 +1,5 @@
 import { createTheme, DEFAULT_THEME, mergeMantineTheme, rem } from "@mantine/core";
-import {
-  layeredButtonColors,
-  layeredButtonRole,
-  layeredButtonSize,
-  layeredControlRadius,
-} from "./button-colors";
+import { layeredButtonColors, layeredButtonRole, layeredButtonSize } from "./button-colors";
 
 const theme = mergeMantineTheme(DEFAULT_THEME, createTheme({}));
 
@@ -122,14 +117,6 @@ describe("layeredButtonColors", () => {
     expect(layeredButtonColors({ theme, variant: "filled", color: "red" }, "button")).toEqual({});
     expect(layeredButtonColors({ theme, variant: "light" }, "icon")).toEqual({});
     expect(layeredButtonColors({ theme, variant: "subtle", color: "teal" }, "icon")).toEqual({});
-  });
-});
-
-describe("layeredControlRadius", () => {
-  it("uses the control radius only when no radius prop is set", () => {
-    expect(layeredControlRadius(undefined)).toBe("var(--ly-radius-control)");
-    expect(layeredControlRadius("xl")).toBeUndefined();
-    expect(layeredControlRadius(0)).toBeUndefined();
   });
 });
 

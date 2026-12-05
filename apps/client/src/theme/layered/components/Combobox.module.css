@@ -6,7 +6,8 @@
   --combobox-padding: var(--ly-select-dropdown-padding);
 }
 
-/* The Layered popover shadow draws its own 1px ring; a feature's own shadow keeps Mantine's border. */
+/* The Layered popover shadow, like the theme's xs to lg in light, draws its own 1px ring; xl and custom shadows keep
+   Mantine's border. */
 :where(.ringShadow) {
   @mixin where-light {
     --popover-border-color: transparent;
@@ -62,10 +63,6 @@
       0 0 0 var(--ly-focus-ring) var(--ly-accent-ring),
       var(--ly-shadow-input);
   }
-}
-
-:where(.option) {
-  border-radius: var(--ly-radius-control);
 }
 
 /* xs, sm and unsized: 32px tall, 8px side padding, 14px text, 10px between icon, label and check. */

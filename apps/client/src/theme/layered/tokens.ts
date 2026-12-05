@@ -73,6 +73,14 @@ export const lyShadows = {
   switchThumb: "0 1px 2px rgba(17, 19, 24, 0.2)",
 } as const;
 
+// Mantine shadows the light scheme takes from Layered shadows; xl and the dark scheme keep Mantine's.
+export const lyMantineShadows = {
+  xs: "card",
+  sm: "panel",
+  md: "popover",
+  lg: "modal",
+} as const satisfies Record<"xs" | "sm" | "md" | "lg", keyof typeof lyShadows>;
+
 // Pixels. Avatars stay fully round (Mantine's default).
 export const lyRadius = {
   keyHint: 4,
@@ -82,6 +90,15 @@ export const lyRadius = {
   track: 9,
   card: 10,
   panel: 12,
+} as const;
+
+// Pixels: Mantine's radius scale, with sm as the default radius; xl keeps Mantine's 32.
+export const lyRadiusScale = {
+  xs: lyRadius.pill,
+  sm: lyRadius.control,
+  md: lyRadius.card,
+  lg: lyRadius.panel,
+  xl: 32,
 } as const;
 
 export type LyTypeRole = "pageTitle" | "sectionTitle" | "dialogTitle" | "body" | "label" | "caption";
@@ -203,6 +220,14 @@ export const lyTag = {
   height: 20,
   paddingX: 6,
   iconSize: 12,
+} as const;
+
+// Pixels: the segmented control at xs, sm and unsized. The brief gives no item side padding; 10px is Mantine's sm.
+export const lySegmented = {
+  trackPadding: 3,
+  itemHeight: 28,
+  itemPaddingX: 10,
+  countSize: 12,
 } as const;
 
 // Pixels, on a 4px grid.

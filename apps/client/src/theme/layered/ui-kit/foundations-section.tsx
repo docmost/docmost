@@ -17,7 +17,9 @@ import {
   lyFontFeatures,
   lyIcon,
   lyMantineRemaps,
+  lyMantineShadows,
   lyRadius,
+  lyRadiusScale,
   lyShadows,
   lySpacing,
   lyStatusColors,
@@ -95,8 +97,11 @@ const ICONS = [IconSearch, IconPlus, IconSettings, IconTrash, IconLock, IconUser
 const ICON_STROKES = [
   { stroke: lyIcon.strokeEmpty, label: `${lyIcon.strokeEmpty}: empty states` },
   { stroke: lyIcon.stroke, label: `${lyIcon.stroke}: Layered default` },
-  { stroke: 2, label: "2: Tabler default, used today" },
+  { stroke: 2, label: `2: Tabler's default, drawn at ${lyIcon.stroke} by the global rule` },
 ];
+const RADIUS_SCALE = Object.entries(lyRadiusScale) as [keyof typeof lyRadiusScale, number][];
+// Mantine's xl keeps its own shadow in both schemes.
+const THEME_SHADOWS = [...Object.entries(lyMantineShadows), ["xl", "Mantine's"]] as [string, string][];
 
 export function FoundationsSection() {
   return (
@@ -191,12 +196,38 @@ export function FoundationsSection() {
         />
       </KitGroup>
 
+      <KitGroup
+        title="Radius scale"
+        description="Mantine's radius scale; sm is the default radius, so components without a radius prop are 8px."
+      >
+        <StateGrid
+          cells={RADIUS_SCALE.map(([size, px]) => ({
+            label: `${size}: ${px}px${size === "sm" ? ", the default" : ""}`,
+            node: <div className={classes.radiusBox} style={{ borderRadius: `var(--mantine-radius-${size})` }} />,
+          }))}
+        />
+      </KitGroup>
+
       <KitGroup title="Shadows" description="On the canvas color, the background panels sit on.">
         <div className={classes.shadowStage}>
           <StateGrid
             cells={Object.keys(lyShadows).map((key) => ({
               label: key,
               node: <div className={classes.shadowCard} style={{ boxShadow: `var(--ly-shadow-${kebab(key)})` }} />,
+            }))}
+          />
+        </div>
+      </KitGroup>
+
+      <KitGroup
+        title="Theme shadows"
+        description="Mantine's shadow scale: the four Layered shadows in light, Mantine's own in dark and at xl."
+      >
+        <div className={classes.shadowStage}>
+          <StateGrid
+            cells={THEME_SHADOWS.map(([size, token]) => ({
+              label: `${size}: ${token}`,
+              node: <div className={classes.shadowCard} style={{ boxShadow: `var(--mantine-shadow-${size})` }} />,
             }))}
           />
         </div>

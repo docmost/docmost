@@ -83,11 +83,14 @@ describe("layeredComboboxClassNames", () => {
     });
   });
 
-  it("drops the border only with the Layered shadow, which carries its own ring", () => {
-    expect(layeredComboboxClassNames({ size: "sm", shadow: LAYERED_DROPDOWN_SHADOW }).dropdown).toBe(
-      `${classes.dropdown} ${classes.ringShadow}`,
-    );
-    expect(layeredComboboxClassNames({ size: "sm", shadow: "md" }).dropdown).toBe(classes.dropdown);
+  it("drops the border with the Layered shadow and the theme's xs to lg, which carry their own ring", () => {
+    for (const shadow of [LAYERED_DROPDOWN_SHADOW, "xs", "sm", "md", "lg"]) {
+      expect(layeredComboboxClassNames({ size: "sm", shadow }).dropdown).toBe(
+        `${classes.dropdown} ${classes.ringShadow}`,
+      );
+    }
+    expect(layeredComboboxClassNames({ size: "sm", shadow: "xl" }).dropdown).toBe(classes.dropdown);
+    expect(layeredComboboxClassNames({ size: "sm", shadow: "0 1px 2px black" }).dropdown).toBe(classes.dropdown);
   });
 
   it("leaves unstyled comboboxes to Mantine", () => {
@@ -157,14 +160,19 @@ describe("in a rendered Select", () => {
     expect(dropdown.classList).toContain(classes.ringShadow);
   });
 
-  it("lets a feature's own shadow and radius win, keeping its border", () => {
+  it("lets a feature's own shadow and radius win, dropping the border only for a ringed theme shadow", () => {
     const { container } = renderWithTheme(
-      <Select aria-label="Role" data={["Admin"]} dropdownOpened comboboxProps={{ shadow: "md", radius: "md" }} />,
+      <>
+        <Select aria-label="Role" data={["Admin"]} dropdownOpened comboboxProps={{ shadow: "md", radius: "md" }} />
+        <Select aria-label="Format" data={["HTML"]} dropdownOpened comboboxProps={{ shadow: "xl" }} />
+      </>,
     );
-    const dropdown = dropdownOf(container, "Select");
-    expect(dropdown.style.getPropertyValue("--popover-radius")).toBe("var(--mantine-radius-md)");
-    expect(dropdown.style.getPropertyValue("--popover-shadow")).toBe("var(--mantine-shadow-md)");
-    expect(dropdown.classList).not.toContain(classes.ringShadow);
+    const [md, xl] = Array.from(container.querySelectorAll<HTMLElement>(".mantine-Select-dropdown"));
+    expect(md.style.getPropertyValue("--popover-radius")).toBe("var(--mantine-radius-md)");
+    expect(md.style.getPropertyValue("--popover-shadow")).toBe("var(--mantine-shadow-md)");
+    expect(md.classList).toContain(classes.ringShadow);
+    expect(xl.style.getPropertyValue("--popover-shadow")).toBe("var(--mantine-shadow-xl)");
+    expect(xl.classList).not.toContain(classes.ringShadow);
   });
 
   it("puts the check on the right unless the feature asks for the left", () => {

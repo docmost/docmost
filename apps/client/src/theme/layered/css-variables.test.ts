@@ -1,7 +1,7 @@
-import { createTheme, mergeMantineTheme, DEFAULT_THEME, rem } from "@mantine/core";
+import { createTheme, mergeMantineTheme, DEFAULT_THEME, rem, v8CssVariablesResolver } from "@mantine/core";
 import type { CSSVariablesResolver } from "@mantine/core";
 import { withLayeredCssVariables } from "./css-variables";
-import { lyMantineRemaps } from "./tokens";
+import { lyMantineRemaps, lyShadows } from "./tokens";
 
 const theme = mergeMantineTheme(DEFAULT_THEME, createTheme({}));
 
@@ -57,6 +57,23 @@ describe("withLayeredCssVariables", () => {
 
   it("adds no Layered variable to the dark scheme", () => {
     expect(Object.keys(resolved.dark).filter((name) => name.startsWith("--ly-"))).toEqual([]);
+  });
+
+  it("puts the card, panel, popover and modal shadows on Mantine's xs to lg in the light scheme only", () => {
+    expect(resolved.light["--mantine-shadow-xs"]).toBe(lyShadows.card);
+    expect(resolved.light["--mantine-shadow-sm"]).toBe(lyShadows.panel);
+    expect(resolved.light["--mantine-shadow-md"]).toBe(lyShadows.popover);
+    expect(resolved.light["--mantine-shadow-lg"]).toBe(lyShadows.modal);
+    expect(resolved.light["--mantine-shadow-xl"]).toBeUndefined();
+  });
+
+  it("leaves the shared and dark shadows to the base resolver, so dark keeps today's", () => {
+    const original = v8CssVariablesResolver(theme);
+    const layered = withLayeredCssVariables(v8CssVariablesResolver)(theme);
+    for (const size of ["xs", "sm", "md", "lg", "xl"]) {
+      expect(layered.variables[`--mantine-shadow-${size}`]).toBe(original.variables[`--mantine-shadow-${size}`]);
+    }
+    expect(layered.dark).toEqual(original.dark);
   });
 
   it("adds scheme-independent radius, type, spacing, focus, icon and control height variables", () => {
@@ -158,5 +175,13 @@ describe("withLayeredCssVariables", () => {
     expect(resolved.variables["--ly-tag-padding-x"]).toBe(rem(6));
     expect(resolved.variables["--ly-tag-icon-size"]).toBe(rem(12));
     expect(resolved.variables["--ly-radius-pill"]).toBe(rem(6));
+  });
+
+  it("adds the segmented control geometry variables next to the track radius", () => {
+    expect(resolved.variables["--ly-segmented-track-padding"]).toBe(rem(3));
+    expect(resolved.variables["--ly-segmented-item-height"]).toBe(rem(28));
+    expect(resolved.variables["--ly-segmented-item-padding-x"]).toBe(rem(10));
+    expect(resolved.variables["--ly-segmented-count-size"]).toBe(rem(12));
+    expect(resolved.variables["--ly-radius-track"]).toBe(rem(9));
   });
 });

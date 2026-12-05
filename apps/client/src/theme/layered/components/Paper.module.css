@@ -1,0 +1,14 @@
+/* Bordered Papers, Cards and Dialogs take the card look. Zero specificity, so feature rules keep winning. The radius
+   applies in both schemes; the border and shadow change in light only, so dark keeps today's border and no shadow. */
+
+/* Radius 10; a radius prop sets --paper-radius inline and wins. */
+:where(.card) {
+  --paper-radius: var(--ly-radius-card);
+
+  /* The card shadow draws its own 1px ring, so the border turns transparent and keeps its width; a shadow prop sets
+     --paper-shadow inline and wins. */
+  @mixin where-light {
+    --paper-border-color: transparent;
+    --paper-shadow: var(--ly-shadow-card);
+  }
+}

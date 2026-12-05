@@ -1,0 +1,67 @@
+/* Segmented controls. Zero specificity throughout, so feature rules keep winning; geometry and type apply in both
+   schemes, colors in light only. Item padding, font size, the track radius and the selected shadow are theme vars;
+   focus keeps Mantine's 2px accent outline. */
+
+/* 3px track padding at xs, sm and unsized; the line height makes the 28px items. */
+:where(.compact) {
+  padding: var(--ly-segmented-track-padding);
+}
+
+:where(.compact) :where(.label) {
+  line-height: var(--ly-segmented-item-height);
+}
+
+:where(.root) {
+  @mixin where-light {
+    background-color: var(--ly-hover-ghost);
+  }
+}
+
+/* Radius 6 items, including the active label's background drawn before the indicator mounts. */
+:where(.itemRadius),
+:where(.itemRadius[data-active])::before {
+  border-radius: var(--ly-radius-pill);
+}
+
+/* The selected item is white; a color prop sets --sc-color inline and wins. */
+:where(.indicator) {
+  @mixin where-light {
+    background-color: var(--sc-color, var(--ly-panel));
+  }
+}
+
+:where(.label[data-active])::before {
+  @mixin where-light {
+    background-color: var(--sc-color, var(--ly-panel));
+  }
+}
+
+/* Medium labels in secondary text; hovered and active ones in the text color, disabled ones in the disabled text. */
+:where(.label) {
+  font-weight: var(--ly-label-weight);
+
+  @mixin where-light {
+    color: var(--ly-text-secondary);
+  }
+}
+
+:where(.label:not([data-disabled], [data-active], [data-read-only])) {
+  @mixin where-hover {
+    @mixin where-light {
+      color: var(--ly-text);
+    }
+  }
+}
+
+/* A color prop sets the active label's contrast color inline as --sc-label-color. */
+:where(.label[data-active]) {
+  @mixin where-light {
+    color: var(--sc-label-color, var(--ly-text));
+  }
+}
+
+:where(fieldset:disabled .label, .label[data-disabled]) {
+  @mixin where-light {
+    color: var(--ly-disabled-text);
+  }
+}

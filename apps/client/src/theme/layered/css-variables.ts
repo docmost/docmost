@@ -15,10 +15,12 @@ import {
   lyFontStack,
   lyIcon,
   lyMantineRemaps,
+  lyMantineShadows,
   lyMenu,
   lyModal,
   lyRadius,
   lySearch,
+  lySegmented,
   lySelect,
   lySettingsRow,
   lyShadows,
@@ -101,6 +103,7 @@ export function layeredCssVariables(theme: MantineTheme): ConvertCSSVariablesInp
       ...prefixed("menu-", lyMenu, rem),
       ...prefixed("status-pill-", lyStatusPill, rem),
       ...prefixed("tag-", lyTag, rem),
+      ...prefixed("segmented-", lySegmented, rem),
     },
     light: {
       ...prefixed("", lyColors),
@@ -118,13 +121,20 @@ export function layeredMantineRemaps(): CSSVariables {
   );
 }
 
+// Light-scheme values for Mantine's xs to lg shadows; theme.shadows stays Mantine's, so the shared and dark values do.
+export function layeredMantineShadows(): CSSVariables {
+  return Object.fromEntries(
+    Object.entries(lyMantineShadows).map(([size, token]) => [`--mantine-shadow-${size}`, lyShadows[token]]),
+  );
+}
+
 export function withLayeredCssVariables(base: CSSVariablesResolver): CSSVariablesResolver {
   return (theme) => {
     const resolved = base(theme);
     const layered = layeredCssVariables(theme);
     return {
       variables: { ...layered.variables, ...resolved.variables },
-      light: { ...layered.light, ...resolved.light, ...layeredMantineRemaps() },
+      light: { ...layered.light, ...resolved.light, ...layeredMantineRemaps(), ...layeredMantineShadows() },
       dark: { ...layered.dark, ...resolved.dark },
     };
   };

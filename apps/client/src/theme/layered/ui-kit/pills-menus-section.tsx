@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import {
   ActionIcon,
   Badge,
+  Box,
   Button,
   Card,
   Menu,
@@ -171,13 +172,33 @@ const surfaceBody = (
   </>
 );
 
-const SEGMENT_SIZES: { size: MantineSize; label: string }[] = [
-  { size: "sm", label: "sm (default)" },
+const SEGMENT_SIZES: { size?: MantineSize; label: string }[] = [
+  { label: "Unsized, same as sm (members settings)" },
   { size: "xs", label: "xs (most controls)" },
+  { size: "md", label: "md, Mantine's dimensions (not used today)" },
 ];
 
-const segmentedControl = (size: MantineSize) => (
-  <SegmentedControl size={size} data={["Month", "Week", "Day"]} defaultValue="Week" aria-label="Calendar layout" />
+const segmentedControl = (size?: MantineSize, disabledDay = false) => (
+  <SegmentedControl
+    size={size}
+    data={[
+      { value: "Month", label: "Month" },
+      { value: "Week", label: "Week" },
+      { value: "Day", label: "Day", disabled: disabledDay },
+    ]}
+    defaultValue="Week"
+    aria-label="Calendar layout"
+  />
+);
+
+// The count markup the members settings use: 12px, with the text kept as "(n)".
+const segmentLabel = (label: string, count: number) => (
+  <>
+    {label}{" "}
+    <Box component="span" fz="var(--ly-segmented-count-size)" lh={1}>
+      {`(${count})`}
+    </Box>
+  </>
 );
 
 const TABS_SAMPLES: { caption: string; color?: MantineColor; fw?: number; tabs: string[] }[] = [
@@ -260,10 +281,21 @@ export function PillsMenusSection() {
         </div>
       </KitGroup>
 
-      <KitGroup title="Paper and card">
+      <KitGroup
+        title="Paper and card"
+        description="withBorder turns into the card: radius 10 and the card shadow, no border. A shadow prop keeps its shadow; dark keeps today's border."
+      >
         <StateGrid
           cells={[
-            { label: "Paper, default", node: <Paper p="md" className={classes.surface}>{surfaceBody}</Paper> },
+            { label: "Paper, plain (unchanged)", node: <Paper p="md" className={classes.surface}>{surfaceBody}</Paper> },
+            {
+              label: "Paper withBorder: the card",
+              node: (
+                <Paper withBorder p="md" className={classes.surface}>
+                  {surfaceBody}
+                </Paper>
+              ),
+            },
             {
               label: "Paper withBorder, radius md (most Papers)",
               node: (
@@ -272,14 +304,22 @@ export function PillsMenusSection() {
                 </Paper>
               ),
             },
-            ...(["xs", "sm", "md"] as const).map((shadow) => ({
-              label: `Paper shadow ${shadow}`,
+            {
+              label: "Paper withBorder, shadow md (editor menus)",
               node: (
-                <Paper shadow={shadow} p="md" className={classes.surface}>
+                <Paper withBorder shadow="md" p="md" className={classes.surface}>
                   {surfaceBody}
                 </Paper>
               ),
-            })),
+            },
+            {
+              label: "The panel: shadow sm, radius lg",
+              node: (
+                <Paper shadow="sm" radius="lg" p="md" className={classes.surface}>
+                  {surfaceBody}
+                </Paper>
+              ),
+            },
             {
               label: "Card withBorder",
               node: (
@@ -288,20 +328,59 @@ export function PillsMenusSection() {
                 </Card>
               ),
             },
+            {
+              label: "Card shadow sm, no border",
+              node: (
+                <Card shadow="sm" className={classes.surface}>
+                  {surfaceBody}
+                </Card>
+              ),
+            },
           ]}
         />
       </KitGroup>
 
-      <KitGroup title="Segmented control">
+      <KitGroup
+        title="Segmented control"
+        description="Track radius 9 with 3px padding; 28px items, radius 6, 13 / 500; the selected item is white with the selected shadow."
+      >
         <KitMatrix
           label="SegmentedControl by state"
           rowHeader="Size"
-          columns={[{ label: "Week selected" }, { label: "Hover (forced on every item)", force: "hover" }]}
+          columns={[
+            { label: "Week selected" },
+            { label: "Hover (forced on every item)", force: "hover" },
+            { label: "Keyboard focus (forced on every item)", force: "focus" },
+            { label: "Day disabled" },
+          ]}
           rows={SEGMENT_SIZES.map(({ size, label }) => ({
-            key: size,
+            key: label,
             label,
-            cells: [segmentedControl(size), segmentedControl(size)],
+            cells: [
+              segmentedControl(size),
+              segmentedControl(size),
+              segmentedControl(size),
+              segmentedControl(size, true),
+            ],
           }))}
+        />
+        <StateGrid
+          cells={[
+            {
+              label: "With counts, 12px (members settings)",
+              node: (
+                <SegmentedControl
+                  data={[
+                    { value: "members", label: segmentLabel("Members", 12) },
+                    { value: "invites", label: segmentLabel("Pending", 3) },
+                  ]}
+                  defaultValue="members"
+                  withItemsBorders={false}
+                  aria-label="Member list"
+                />
+              ),
+            },
+          ]}
         />
       </KitGroup>
 

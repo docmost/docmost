@@ -1,12 +1,6 @@
 import { Button } from "@mantine/core";
 import cx from "clsx";
-import {
-  layeredButtonColors,
-  layeredButtonRole,
-  layeredButtonSize,
-  layeredControlRadius,
-  type LayeredButtonRole,
-} from "../button-colors";
+import { layeredButtonColors, layeredButtonRole, layeredButtonSize, type LayeredButtonRole } from "../button-colors";
 import classes from "./Button.module.css";
 
 // Roles with rules in the module: shadows, and the neutral ghost's section icon color.
@@ -26,7 +20,6 @@ export const layeredButton = Button.extend({
     const colors = layeredButtonColors({ theme, variant: props.variant, color: props.color }, "button");
     return {
       root: {
-        "--button-radius": layeredControlRadius(props.radius),
         ...layeredButtonSize(props.size),
         "--button-bg": colors.background,
         "--button-hover": colors.hover,

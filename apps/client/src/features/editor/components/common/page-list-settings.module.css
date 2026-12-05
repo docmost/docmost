@@ -16,17 +16,6 @@
   font-weight: 450;
 }
 
-.form :global(.mantine-SegmentedControl-root) {
-  padding: rem(2px);
-}
-
-.form :global(.mantine-SegmentedControl-label) {
-  padding: rem(2px) rem(10px);
-  font-size: var(--mantine-font-size-sm);
-  font-weight: 500;
-  line-height: 1.4;
-}
-
 .form :global(.mantine-MultiSelect-section[data-position="right"]) {
   display: none;
 }

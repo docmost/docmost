@@ -8,9 +8,8 @@ const vars = (props: ButtonProps) => layeredButton.vars(theme, props, undefined)
 const classNames = (props: ButtonProps) => layeredButton.classNames(theme, props, undefined);
 
 describe("layeredButton", () => {
-  it("sets the control radius, the xs size and the role colors", () => {
+  it("sets the xs size and the role colors, leaving the radius to the theme default", () => {
     expect(vars({ variant: "default", size: "xs" })).toEqual({
-      "--button-radius": "var(--ly-radius-control)",
       "--button-height": "var(--ly-control-height-xs)",
       "--button-fz": "var(--ly-label-size)",
       "--button-bg": "var(--ly-panel, var(--mantine-color-default))",
@@ -19,7 +18,6 @@ describe("layeredButton", () => {
       "--button-bd": `${rem(1)} solid var(--ly-button-border, var(--mantine-color-default-border))`,
     });
     expect(vars({})).toEqual({
-      "--button-radius": "var(--ly-radius-control)",
       "--button-bg": "var(--ly-accent, var(--mantine-color-blue-filled))",
       "--button-hover": "var(--ly-accent-hover, var(--mantine-color-blue-filled-hover))",
     });
@@ -27,17 +25,16 @@ describe("layeredButton", () => {
 
   it("gives filled in other colors the Layered height but Mantine's colors", () => {
     expect(vars({ variant: "filled", color: "red", size: "xs" })).toEqual({
-      "--button-radius": "var(--ly-radius-control)",
       "--button-height": "var(--ly-control-height-xs)",
       "--button-fz": "var(--ly-label-size)",
     });
   });
 
-  it("keeps a radius prop and other sizes; light and outline keep Mantine's colors", () => {
-    expect(vars({ variant: "default", radius: "xl", size: "md" })["--button-radius"]).toBeUndefined();
+  it("never sets the radius, so a radius prop keeps winning; other sizes, light and outline keep Mantine's", () => {
+    expect(vars({ variant: "default", radius: "xl", size: "md" })).not.toHaveProperty("--button-radius");
+    expect(vars({ variant: "default", size: "xs" })).not.toHaveProperty("--button-radius");
     expect(vars({ variant: "default", size: "md" })).not.toHaveProperty("--button-height");
     expect(vars({ variant: "light", size: "xs" })).toEqual({
-      "--button-radius": "var(--ly-radius-control)",
       "--button-height": "var(--ly-control-height-xs)",
       "--button-fz": "var(--ly-label-size)",
     });

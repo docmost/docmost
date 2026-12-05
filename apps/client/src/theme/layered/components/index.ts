@@ -16,7 +16,9 @@ import { layeredInputWrapper } from "./InputWrapper";
 import { layeredMenu } from "./Menu";
 import { layeredModal } from "./Modal";
 import { layeredNumberInput } from "./NumberInput";
+import { layeredPaper } from "./Paper";
 import { layeredHoverCard, layeredPopover } from "./Popover";
+import { layeredSegmentedControl } from "./SegmentedControl";
 import { layeredSwitch } from "./Switch";
 import { layeredTable } from "./Table";
 import { layeredTitle } from "./Title";
@@ -39,7 +41,9 @@ export const layeredComponents: NonNullable<MantineThemeOverride["components"]> 
   Modal: layeredModal,
   MultiSelect: layeredMultiSelect,
   NumberInput: layeredNumberInput,
+  Paper: layeredPaper,
   Popover: layeredPopover,
+  SegmentedControl: layeredSegmentedControl,
   Select: layeredSelect,
   Switch: layeredSwitch,
   Table: layeredTable,

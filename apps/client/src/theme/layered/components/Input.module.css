@@ -1,10 +1,5 @@
 /* Zero specificity throughout, so feature rules keep winning; geometry applies in both schemes, colors in light only. */
 
-/* A radius prop sets --input-radius inline and wins. */
-:where(.wrapper) {
-  --input-radius: var(--ly-radius-control);
-}
-
 /* 36px at sm and 32px at xs with 12px side padding; other sizes and sidebar fields keep today's. */
 :where(.wrapper:not(:global(.mantine-AppShell-navbar) *)) {
   --input-height-xs: var(--ly-control-height-xs);

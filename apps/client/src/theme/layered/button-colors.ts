@@ -1,6 +1,6 @@
-// Layered button colors, radius and size, set through each component's theme vars.
+// Layered button colors and size, set through each component's theme vars; the radius is the theme default.
 import { rem } from "@mantine/core";
-import type { ButtonProps, MantineColor, MantineRadius, MantineTheme } from "@mantine/core";
+import type { ButtonProps, MantineColor, MantineTheme } from "@mantine/core";
 import { lyColorVar } from "./css-variables";
 
 export type LayeredButtonRole = "primary" | "secondary" | "ghost" | "ghostAccent" | "ghostDestructive";
@@ -73,10 +73,6 @@ export function layeredButtonColors(input: LayeredButtonInput, kind: "button" | 
       return { hover: lyColorVar("destructiveHover", today.hover), color: lyColorVar("error", today.color) };
   }
 }
-
-// Layered control radius unless a radius prop is set.
-export const layeredControlRadius = (radius: MantineRadius | number | undefined) =>
-  radius === undefined ? "var(--ly-radius-control)" : undefined;
 
 // xs becomes the 32px / 13px toolbar size; Mantine's sm already is 36px / 14px.
 export function layeredButtonSize(size: ButtonProps["size"]) {

@@ -8,9 +8,8 @@ const vars = (props: ActionIconProps) => layeredActionIcon.vars(theme, props, un
 const classNames = (props: ActionIconProps) => layeredActionIcon.classNames(theme, props, undefined);
 
 describe("layeredActionIcon", () => {
-  it("sets the control radius and the icon colors of each role", () => {
+  it("sets the icon colors of each role, leaving the radius to the theme default", () => {
     expect(vars({ variant: "subtle", color: "gray" })).toEqual({
-      "--ai-radius": "var(--ly-radius-control)",
       "--ai-hover": "var(--ly-hover-ghost, var(--mantine-color-gray-light-hover))",
       "--ai-color": "var(--ly-text-tertiary, var(--mantine-color-gray-light-color))",
     });

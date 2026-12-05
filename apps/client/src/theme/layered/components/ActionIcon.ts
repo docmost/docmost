@@ -1,11 +1,6 @@
 import { ActionIcon } from "@mantine/core";
 import cx from "clsx";
-import {
-  layeredButtonColors,
-  layeredButtonRole,
-  layeredControlRadius,
-  type LayeredButtonRole,
-} from "../button-colors";
+import { layeredButtonColors, layeredButtonRole, type LayeredButtonRole } from "../button-colors";
 import classes from "./ActionIcon.module.css";
 
 // Roles with shadows in the module.
@@ -27,7 +22,6 @@ export const layeredActionIcon = ActionIcon.extend({
     const colors = layeredButtonColors({ theme, variant: props.variant, color: props.color }, "icon");
     return {
       root: {
-        "--ai-radius": layeredControlRadius(props.radius),
         "--ai-bg": colors.background,
         "--ai-hover": colors.hover,
         "--ai-color": colors.color,

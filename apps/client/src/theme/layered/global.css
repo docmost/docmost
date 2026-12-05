@@ -18,3 +18,8 @@ body {
 .public-typography {
   font-feature-settings: normal;
 }
+
+/* Tabler icons at their default stroke (2, also when passed explicitly) draw at 1.75; any other stroke prop stays. */
+:where(.tabler-icon[stroke-width='2']) {
+  stroke-width: var(--ly-icon-stroke);
+}
