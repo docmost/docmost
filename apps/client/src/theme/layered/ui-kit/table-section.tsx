@@ -2,6 +2,8 @@ import { Anchor, Badge, Group, rem, Table, Text } from "@mantine/core";
 import type { MantineColor } from "@mantine/core";
 import NoTableResults from "@/components/common/no-table-results";
 import rowClasses from "@/components/ui/clickable-table-row.module.css";
+import { StatusPill } from "@/components/ui/status-pill";
+import { toStatusPillColor } from "@/components/ui/status-pill.utils";
 import { KitGroup, KitSection } from "./kit-primitives";
 import type { ForcedState } from "./kit-primitives";
 import classes from "./ui-kit.module.css";
@@ -71,6 +73,19 @@ function SpaceTableHead() {
   );
 }
 
+// A status as feature tables show it: a status pill, or the red Badge for statuses without a Layered color.
+function StatusCell({ label, color }: { label: string; color: MantineColor }) {
+  const pillColor = toStatusPillColor(color);
+  if (!pillColor) {
+    return (
+      <Badge variant="light" color={color}>
+        {label}
+      </Badge>
+    );
+  }
+  return <StatusPill color={pillColor}>{label}</StatusPill>;
+}
+
 // The cells after the first: a date, a number and a status, as feature tables map them.
 function SpaceCells({ row }: { row: SpaceRow }) {
   return (
@@ -86,9 +101,7 @@ function SpaceCells({ row }: { row: SpaceRow }) {
         </Text>
       </Table.Td>
       <Table.Td>
-        <Badge variant="light" color={row.status.color}>
-          {row.status.label}
-        </Badge>
+        <StatusCell {...row.status} />
       </Table.Td>
     </>
   );

@@ -15,6 +15,7 @@ import { usePagePrefetch } from "@/features/page/hooks/use-page-prefetch";
 import { PageListIcon } from "@/components/common/page-list-icon";
 import { IconStar } from "@tabler/icons-react";
 import { EmptyState } from "@/components/ui/empty-state";
+import { Tag } from "@/components/ui/tag";
 import { getSpaceUrl } from "@/lib/config";
 import { useTranslation } from "react-i18next";
 import { getInitialsColor } from "@/lib/get-initials-color";
@@ -92,9 +93,7 @@ export default function FavoritesPages({ spaceId }: Props) {
                             {fav.space.name}
                           </Badge>
                           {fav.space.archivedAt && (
-                            <Badge size="xs" variant="light" color="gray">
-                              {t("Archived")}
-                            </Badge>
+                            <Tag>{t("Archived")}</Tag>
                           )}
                         </Group>
                       )}

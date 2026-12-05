@@ -1,0 +1,24 @@
+/* The shared status pill. Geometry applies in both schemes; the colors are the Badge variables the component sets,
+   Layered in light and the replaced light Badge's in dark. */
+
+.root {
+  --badge-height: var(--ly-status-pill-height);
+  --badge-fz: var(--ly-caption-size);
+  --badge-radius: var(--ly-radius-pill);
+  padding: 0 var(--ly-status-pill-padding-end) 0 var(--ly-status-pill-padding-start);
+  font-weight: var(--ly-label-weight);
+  letter-spacing: inherit;
+  text-transform: none;
+}
+
+.section {
+  --badge-section-margin: var(--ly-status-pill-dot-gap);
+}
+
+/* In the text color, before the label. */
+.dot {
+  width: var(--ly-status-pill-dot-size);
+  height: var(--ly-status-pill-dot-size);
+  border-radius: 50%;
+  background-color: currentColor;
+}

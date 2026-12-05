@@ -15,6 +15,8 @@ import {
   VerificationStatus,
 } from "@/ee/page-verification/types/page-verification.types";
 import { CustomAvatar } from "@/components/ui/custom-avatar";
+import { StatusPill } from "@/components/ui/status-pill";
+import { toStatusPillColor } from "@/components/ui/status-pill.utils";
 import {
   getStatusBadgeColor,
   getStatusLabel,
@@ -34,11 +36,17 @@ type VerificationListTableProps = {
 
 function statusBadge(status: VerificationStatus | null, t: (s: string) => string) {
   if (!status || status === "none") return null;
-  return (
-    <Badge color={getStatusBadgeColor(status)} variant="light" size="sm">
-      {getStatusLabel(status, t)}
-    </Badge>
-  );
+  const color = getStatusBadgeColor(status);
+  const pillColor = toStatusPillColor(color);
+  // Red statuses have no Layered color and keep their Badge.
+  if (!pillColor) {
+    return (
+      <Badge color={color} variant="light" size="sm">
+        {getStatusLabel(status, t)}
+      </Badge>
+    );
+  }
+  return <StatusPill color={pillColor}>{getStatusLabel(status, t)}</StatusPill>;
 }
 
 function verifiedUntilText(

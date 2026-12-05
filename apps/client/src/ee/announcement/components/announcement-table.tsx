@@ -1,6 +1,5 @@
 import {
   ActionIcon,
-  Badge,
   ColorSwatch,
   Group,
   Menu,
@@ -18,6 +17,7 @@ import {
 } from "@tabler/icons-react";
 import { useTranslation } from "react-i18next";
 import NoTableResults from "@/components/common/no-table-results";
+import { StatusPill, type StatusPillProps } from "@/components/ui/status-pill";
 import {
   ANNOUNCEMENT_COLOR_STYLES,
   ANNOUNCEMENT_TYPE_LABELS,
@@ -33,11 +33,11 @@ import type {
 
 const STATUS_BADGES: Record<
   AnnouncementStatus,
-  { label: string; color: string }
+  { label: string; color: StatusPillProps["color"] }
 > = {
   active: { label: "Active", color: "green" },
   scheduled: { label: "Scheduled", color: "blue" },
-  archived: { label: "Archived", color: "gray" },
+  archived: { label: "Archived", color: "neutral" },
 };
 
 type AnnouncementTableProps = {
@@ -183,9 +183,9 @@ export function AnnouncementTable({
                     </Text>
                   </Table.Td>
                   <Table.Td>
-                    <Badge variant="light" color={status?.color ?? "gray"}>
+                    <StatusPill color={status?.color ?? "neutral"}>
                       {status ? t(status.label) : announcement.status}
-                    </Badge>
+                    </StatusPill>
                   </Table.Td>
                   <Table.Td>
                     <Menu shadow="md" width={180} position="bottom-end">

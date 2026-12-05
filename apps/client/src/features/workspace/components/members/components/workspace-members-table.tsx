@@ -4,6 +4,7 @@ import {
   useWorkspaceMembersQuery,
 } from "@/features/workspace/queries/workspace-query.ts";
 import { CustomAvatar } from "@/components/ui/custom-avatar.tsx";
+import { StatusPill } from "@/components/ui/status-pill";
 import React, { useState } from "react";
 import RoleSelectMenu from "@/components/ui/role-select-menu.tsx";
 import {
@@ -135,11 +136,9 @@ export default function WorkspaceMembersTable() {
                         {t("Deleted")}
                       </Badge>
                     ) : user.deactivatedAt ? (
-                      <Badge variant="light" color="orange">
-                        {t("Deactivated")}
-                      </Badge>
+                      <StatusPill color="orange">{t("Deactivated")}</StatusPill>
                     ) : (
-                      <Badge variant="light">{t("Active")}</Badge>
+                      <StatusPill color="blue">{t("Active")}</StatusPill>
                     )}
                   </Table.Td>
                   <Table.Td>

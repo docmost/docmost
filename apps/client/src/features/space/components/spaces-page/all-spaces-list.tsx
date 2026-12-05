@@ -3,7 +3,6 @@ import {
   Text,
   Group,
   ActionIcon,
-  Badge,
   Box,
   Space,
   Menu,
@@ -37,6 +36,7 @@ import clsx from "clsx";
 import { CustomAvatar } from "@/components/ui/custom-avatar.tsx";
 import { AvatarIconType } from "@/features/attachments/types/attachment.types.ts";
 import { AutoTooltipText } from "@/components/ui/auto-tooltip-text.tsx";
+import { Tag } from "@/components/ui/tag";
 
 function WatchButton({ spaceId, watchedIds, size = 16 }: { spaceId: string; watchedIds: Set<string>; size?: number }) {
   const { t } = useTranslation();
@@ -173,14 +173,7 @@ export default function AllSpacesList({
                               {space.name}
                             </AutoTooltipText>
                             {space.archivedAt && (
-                              <Badge
-                                variant="light"
-                                size="xs"
-                                color="gray"
-                                style={{ flexShrink: 0 }}
-                              >
-                                {t("Archived")}
-                              </Badge>
+                              <Tag style={{ flexShrink: 0 }}>{t("Archived")}</Tag>
                             )}
                           </Group>
                           {space.description && (

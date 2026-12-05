@@ -1,4 +1,4 @@
-import { Badge, Group, Text, Switch, Tooltip } from "@mantine/core";
+import { Group, Text, Switch, Tooltip } from "@mantine/core";
 import { useAtom } from "jotai";
 import { workspaceAtom } from "@/features/user/atoms/current-user-atom.ts";
 import { useState } from "react";
@@ -8,6 +8,7 @@ import { notifications } from "@mantine/notifications";
 import { useHasFeature } from "@/ee/hooks/use-feature";
 import { Feature } from "@/ee/features";
 import { useUpgradeLabel } from "@/ee/hooks/use-upgrade-label";
+import { Tag } from "@/components/ui/tag";
 
 export default function EnableAiChat() {
   const { t } = useTranslation();
@@ -17,9 +18,7 @@ export default function EnableAiChat() {
       <div>
         <Group gap="xs" align="center">
           <Text size="md">{t("AI Chat")}</Text>
-          <Badge color="gray" variant="light" size="sm" radius="sm">
-            {t("Beta")}
-          </Badge>
+          <Tag>{t("Beta")}</Tag>
         </Group>
         <Text size="sm" c="dimmed">
           {t(

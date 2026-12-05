@@ -13,8 +13,10 @@ import {
 } from "./Combobox";
 import { layeredInput, layeredInputPlaceholder } from "./Input";
 import { layeredInputWrapper } from "./InputWrapper";
+import { layeredMenu } from "./Menu";
 import { layeredModal } from "./Modal";
 import { layeredNumberInput } from "./NumberInput";
+import { layeredHoverCard, layeredPopover } from "./Popover";
 import { layeredSwitch } from "./Switch";
 import { layeredTable } from "./Table";
 import { layeredTitle } from "./Title";
@@ -29,12 +31,15 @@ export const layeredComponents: NonNullable<MantineThemeOverride["components"]> 
   CloseButton: layeredCloseButton,
   Combobox: layeredCombobox,
   ComboboxChevron: layeredComboboxChevron,
+  HoverCard: layeredHoverCard,
   Input: layeredInput,
   InputPlaceholder: layeredInputPlaceholder,
   InputWrapper: layeredInputWrapper,
+  Menu: layeredMenu,
   Modal: layeredModal,
   MultiSelect: layeredMultiSelect,
   NumberInput: layeredNumberInput,
+  Popover: layeredPopover,
   Select: layeredSelect,
   Switch: layeredSwitch,
   Table: layeredTable,

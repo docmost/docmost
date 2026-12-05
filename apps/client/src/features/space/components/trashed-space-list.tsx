@@ -1,7 +1,6 @@
 import {
   ActionIcon,
   Alert,
-  Badge,
   Group,
   Menu,
   Skeleton,
@@ -21,6 +20,7 @@ import Paginate from "@/components/common/paginate.tsx";
 import NoTableResults from "@/components/common/no-table-results.tsx";
 import { UserInfo } from "@/components/common/user-info.tsx";
 import { AutoTooltipText } from "@/components/ui/auto-tooltip-text.tsx";
+import { Tag } from "@/components/ui/tag";
 import { CustomAvatar } from "@/components/ui/custom-avatar.tsx";
 import { AvatarIconType } from "@/features/attachments/types/attachment.types.ts";
 import PermanentlyDeleteSpaceModal from "@/features/space/components/permanently-delete-space-modal.tsx";
@@ -122,24 +122,10 @@ export default function TrashedSpaceList({
                             {space.name}
                           </AutoTooltipText>
                           {space.isPersonal && (
-                            <Badge
-                              variant="light"
-                              size="xs"
-                              color="gray"
-                              style={{ flexShrink: 0 }}
-                            >
-                              {t("Personal space")}
-                            </Badge>
+                            <Tag style={{ flexShrink: 0 }}>{t("Personal space")}</Tag>
                           )}
                           {space.archivedAt && (
-                            <Badge
-                              variant="light"
-                              size="xs"
-                              color="gray"
-                              style={{ flexShrink: 0 }}
-                            >
-                              {t("Archived")}
-                            </Badge>
+                            <Tag style={{ flexShrink: 0 }}>{t("Archived")}</Tag>
                           )}
                         </Group>
                         <Text fz="xs" c="dimmed" lineClamp={2}>

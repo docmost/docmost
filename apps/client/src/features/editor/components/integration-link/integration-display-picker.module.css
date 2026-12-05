@@ -91,14 +91,6 @@
   margin-inline-end: -2px;
 }
 
-.menuDropdown {
-  border-color: light-dark(
-    var(--mantine-color-gray-3),
-    var(--mantine-color-dark-4)
-  );
-  border-radius: 9px;
-}
-
 .menuLabel {
   padding: 5px 9px 4px;
   color: var(--mantine-color-dimmed);

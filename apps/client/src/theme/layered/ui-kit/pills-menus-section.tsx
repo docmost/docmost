@@ -14,10 +14,31 @@ import {
   Tooltip,
 } from "@mantine/core";
 import type { BadgeVariant, MantineColor, MantineSize, TooltipProps } from "@mantine/core";
-import { IconCopy, IconDots, IconDownload, IconLink, IconStar, IconTrash } from "@tabler/icons-react";
+import {
+  IconArrowRight,
+  IconCopy,
+  IconDots,
+  IconDownload,
+  IconLink,
+  IconStar,
+  IconTrash,
+} from "@tabler/icons-react";
+import { StatusPill } from "@/components/ui/status-pill";
+import { Tag } from "@/components/ui/tag";
+import type { LyStatusColor } from "../tokens";
 import { KitGroup, KitMatrix, KitSection, OverlayFrame, StateGrid } from "./kit-primitives";
 import { INLINE_FLOATING } from "./kit-utils";
 import classes from "./ui-kit.module.css";
+
+// Every status color, each with a status it could name.
+const STATUS_PILLS: { color: LyStatusColor; label: string }[] = [
+  { color: "neutral", label: "Disabled" },
+  { color: "blue", label: "Active" },
+  { color: "violet", label: "In review" },
+  { color: "orange", label: "Deactivated" },
+  { color: "green", label: "Healthy" },
+  { color: "yellow", label: "Pending" },
+];
 
 // Colors the app passes to Badge, each with a label it could carry.
 const BADGE_COLORS: { color: MantineColor; label: string }[] = [
@@ -59,7 +80,19 @@ function MenuDemo() {
         <Menu.Item leftSection={<IconCopy {...ICON} />} data-ly-force="hover">
           Duplicate
         </Menu.Item>
-        <Menu.Item leftSection={<IconStar {...ICON} />}>Add to favorites</Menu.Item>
+        <Menu.Item leftSection={<IconStar {...ICON} />} data-ly-force="focus">
+          Add to favorites
+        </Menu.Item>
+        <Menu.Sub opened width={180} middlewares={{ flip: false, shift: false }} hideDetached={false}>
+          <Menu.Sub.Target>
+            <Menu.Sub.Item leftSection={<IconArrowRight {...ICON} />}>Move to</Menu.Sub.Item>
+          </Menu.Sub.Target>
+          <Menu.Sub.Dropdown>
+            <Menu.Label>Spaces</Menu.Label>
+            <Menu.Item>Engineering</Menu.Item>
+            <Menu.Item>Design</Menu.Item>
+          </Menu.Sub.Dropdown>
+        </Menu.Sub>
         <Menu.Item leftSection={<IconDownload {...ICON} />} disabled>
           Export
         </Menu.Item>
@@ -160,7 +193,23 @@ const TABS_SAMPLES: { caption: string; color?: MantineColor; fw?: number; tabs: 
 export function PillsMenusSection() {
   return (
     <KitSection id="pills-menus" title="Pills, menus and cards" step="Rollout step 10">
-      <KitGroup title="Badges" description="Every badge carries a text label.">
+      <KitGroup
+        title="Status pills and tags"
+        description="An item's state is a status pill with a dot; a label on an item is a tag. Both always carry text."
+      >
+        <StateGrid
+          cells={[
+            ...STATUS_PILLS.map(({ color, label }) => ({
+              label: `StatusPill ${color}`,
+              node: <StatusPill color={color}>{label}</StatusPill>,
+            })),
+            { label: "Tag neutral", node: <Tag>Archived</Tag> },
+            { label: "Tag internal", node: <Tag variant="internal">Internal</Tag> },
+          ]}
+        />
+      </KitGroup>
+
+      <KitGroup title="Badges" description="Every other badge keeps today's look and carries a text label.">
         <KitMatrix
           label="Badge variants by color"
           rowHeader="Variant"
@@ -190,9 +239,9 @@ export function PillsMenusSection() {
       <KitGroup title="Menu, popover and tooltip" description="Rendered inline and held open.">
         <div className={classes.frames}>
           <OverlayFrame
-            label="Menu: label, 16px icons, hover on Duplicate, disabled Export, divider, destructive item"
-            height={300}
-            width={280}
+            label="Menu: label, 16px icons, hover on Duplicate, keyboard focus on Add to favorites, open submenu, disabled Export, divider, destructive item"
+            height={340}
+            width={460}
           >
             <MenuDemo />
           </OverlayFrame>

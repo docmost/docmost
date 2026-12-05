@@ -310,8 +310,6 @@ export function IntegrationDisplayMenu({
 
       <Menu.Dropdown
         aria-label={label}
-        p={4}
-        className={classes.menuDropdown}
         data-integration-display-menu-dropdown=""
         onMouseDown={(event) => event.stopPropagation()}
       >

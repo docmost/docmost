@@ -144,4 +144,19 @@ describe("withLayeredCssVariables", () => {
     expect(resolved.variables["--ly-table-header-padding-y"]).toBe(rem(8));
     expect(resolved.variables["--ly-space-cell"]).toBe(rem(12));
   });
+
+  it("adds the menu, status pill and tag geometry variables", () => {
+    expect(resolved.variables["--ly-menu-dropdown-padding"]).toBe(rem(6));
+    expect(resolved.variables["--ly-menu-item-height"]).toBe(rem(32));
+    expect(resolved.variables["--ly-menu-item-padding-x"]).toBe(rem(8));
+    expect(resolved.variables["--ly-status-pill-height"]).toBe(rem(22));
+    expect(resolved.variables["--ly-status-pill-padding-start"]).toBe(rem(7));
+    expect(resolved.variables["--ly-status-pill-padding-end"]).toBe(rem(8));
+    expect(resolved.variables["--ly-status-pill-dot-size"]).toBe(rem(6));
+    expect(resolved.variables["--ly-status-pill-dot-gap"]).toBe(rem(6));
+    expect(resolved.variables["--ly-tag-height"]).toBe(rem(20));
+    expect(resolved.variables["--ly-tag-padding-x"]).toBe(rem(6));
+    expect(resolved.variables["--ly-tag-icon-size"]).toBe(rem(12));
+    expect(resolved.variables["--ly-radius-pill"]).toBe(rem(6));
+  });
 });

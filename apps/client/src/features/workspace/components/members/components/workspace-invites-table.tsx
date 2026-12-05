@@ -1,4 +1,4 @@
-import { Group, Table, Avatar, Text, Alert, Badge } from "@mantine/core";
+import { Group, Table, Avatar, Text, Alert } from "@mantine/core";
 import { useWorkspaceInvitationsQuery } from "@/features/workspace/queries/workspace-query.ts";
 import React from "react";
 import { getUserRoleLabel } from "@/features/workspace/types/user-role-data.ts";
@@ -8,6 +8,7 @@ import { timeAgo } from "@/lib/time.ts";
 import useUserRole from "@/hooks/use-user-role.tsx";
 import { useTranslation } from "react-i18next";
 import Paginate from "@/components/common/paginate.tsx";
+import { StatusPill } from "@/components/ui/status-pill";
 import { useCursorPaginate } from "@/hooks/use-cursor-paginate";
 
 export default function WorkspaceInvitesTable() {
@@ -58,9 +59,7 @@ export default function WorkspaceInvitesTable() {
                   <Group gap="xs" wrap="nowrap">
                     {timeAgo(invitation.createdAt)}
                     {new Date(invitation.expiresAt) < new Date() && (
-                      <Badge variant="light" color="orange">
-                        {t("Expired")}
-                      </Badge>
+                      <StatusPill color="orange">{t("Expired")}</StatusPill>
                     )}
                   </Group>
                 </Table.Td>

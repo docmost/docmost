@@ -162,7 +162,6 @@
 .badge {
   font-size: 10px;
   font-weight: 600;
-  letter-spacing: 0.05em;
   padding: 2px 7px;
   border-radius: 999px;
   background: light-dark(
@@ -173,7 +172,6 @@
     var(--mantine-color-gray-7),
     var(--mantine-color-dark-1)
   );
-  text-transform: uppercase;
   flex: none;
 }
 

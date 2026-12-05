@@ -1,6 +1,5 @@
 import { useState, type UIEvent } from "react";
 import {
-  Badge,
   Button,
   Center,
   Group,
@@ -18,6 +17,7 @@ import { useTranslation } from "react-i18next";
 import IconDrawio from "@/components/icons/icon-drawio";
 import IconExcalidraw from "@/components/icons/icon-excalidraw";
 import { CustomAvatar } from "@/components/ui/custom-avatar";
+import { Tag } from "@/components/ui/tag";
 import {
   diagramFileUrl,
   getDiagramHistory,
@@ -45,9 +45,7 @@ function RevisionDetails({
           {t("Version {{number}}", { number: item.version })}
         </Text>
         {current && (
-          <Badge size="sm" color="gray" variant="light" tt="none">
-            {t("Current")}
-          </Badge>
+          <Tag>{t("Current")}</Tag>
         )}
       </Group>
       <Text

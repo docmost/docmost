@@ -11,7 +11,8 @@
  * still feels subdued vs. active items but is comfortably readable
  * (~7.56:1 on white).
  */
-.mantine-Menu-item[data-disabled] {
+/* Applies in dark only; light is styled by the Layered Menu module. */
+:where([data-mantine-color-scheme='dark']) .mantine-Menu-item[data-disabled] {
   opacity: 1;
   color: var(--mantine-color-dimmed);
 }

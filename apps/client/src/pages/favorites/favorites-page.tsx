@@ -15,6 +15,7 @@ import { formattedDate } from "@/lib/time";
 import { useFavoritesQuery } from "@/features/favorite/queries/favorite-query";
 import { IconFileDescription, IconStar } from "@tabler/icons-react";
 import { EmptyState } from "@/components/ui/empty-state";
+import { Tag } from "@/components/ui/tag";
 import { getSpaceUrl } from "@/lib/config";
 import { useTranslation } from "react-i18next";
 import { getInitialsColor } from "@/lib/get-initials-color";
@@ -100,9 +101,7 @@ export default function FavoritesPage() {
                               {fav.space.name}
                             </Badge>
                             {fav.space.archivedAt && (
-                              <Badge size="xs" variant="light" color="gray">
-                                {t("Archived")}
-                              </Badge>
+                              <Tag>{t("Archived")}</Tag>
                             )}
                           </Group>
                         )}

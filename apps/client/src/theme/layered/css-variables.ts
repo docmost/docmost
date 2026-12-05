@@ -15,6 +15,7 @@ import {
   lyFontStack,
   lyIcon,
   lyMantineRemaps,
+  lyMenu,
   lyModal,
   lyRadius,
   lySearch,
@@ -23,8 +24,10 @@ import {
   lyShadows,
   lySpacing,
   lyStatusColors,
+  lyStatusPill,
   lySwitch,
   lyTable,
+  lyTag,
   lyType,
 } from "./tokens";
 
@@ -95,6 +98,9 @@ export function layeredCssVariables(theme: MantineTheme): ConvertCSSVariablesInp
       // A header with a one-line title: its padding, the 32px close button and the 1px border.
       "--ly-modal-header-height": rem(lyModal.headerPadding * 2 + lyIcon.buttonSize + 1),
       ...prefixed("table-", lyTable, rem),
+      ...prefixed("menu-", lyMenu, rem),
+      ...prefixed("status-pill-", lyStatusPill, rem),
+      ...prefixed("tag-", lyTag, rem),
     },
     light: {
       ...prefixed("", lyColors),

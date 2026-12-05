@@ -1,9 +1,10 @@
 import { useState } from "react";
-import { Badge, Group, Modal, Skeleton, Tabs, Text } from "@mantine/core";
+import { Group, Modal, Skeleton, Tabs, Text } from "@mantine/core";
 import { useDebouncedValue } from "@mantine/hooks";
 import { IconUsersGroup } from "@tabler/icons-react";
 import { useTranslation } from "react-i18next";
 import { CustomAvatar } from "@/components/ui/custom-avatar";
+import { StatusPill } from "@/components/ui/status-pill";
 import { formatMemberCount } from "@/lib/utils";
 import { IGroup } from "@/features/group/types/group.types";
 import {
@@ -134,9 +135,7 @@ export function GroupAccessModal({
                   <Group gap={6} wrap="nowrap">
                     <span className={classes.rowName}>{member.name}</span>
                     {member.deactivatedAt && (
-                      <Badge variant="light" color="orange" size="sm">
-                        {t("Deactivated")}
-                      </Badge>
+                      <StatusPill color="orange">{t("Deactivated")}</StatusPill>
                     )}
                   </Group>
                   <Text fz="xs" c="dimmed" lineClamp={1}>

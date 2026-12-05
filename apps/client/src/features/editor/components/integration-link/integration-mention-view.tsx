@@ -237,7 +237,6 @@ function IntegrationMentionView(props: any) {
         <HoverCard
           position="bottom-start"
           shadow="md"
-          radius="md"
           openDelay={150}
           closeDelay={150}
         >

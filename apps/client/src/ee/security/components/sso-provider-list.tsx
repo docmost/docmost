@@ -5,7 +5,6 @@ import {
 } from "@/ee/security/queries/security-query.ts";
 import {
   ActionIcon,
-  Badge,
   Card,
   Group,
   Menu,
@@ -29,6 +28,8 @@ import SsoProviderModal from "@/ee/security/components/sso-provider-modal.tsx";
 import { SSO_PROVIDER } from "@/ee/security/contants.ts";
 import { GoogleIcon } from "@/components/icons/google-icon.tsx";
 import { CustomAvatar } from "@/components/ui/custom-avatar.tsx";
+import { StatusPill } from "@/components/ui/status-pill";
+import { Tag } from "@/components/ui/tag";
 import RoleSelectMenu from "@/components/ui/role-select-menu.tsx";
 import { getUserRoleLabel } from "@/features/workspace/types/user-role-data.ts";
 
@@ -104,21 +105,14 @@ export default function SsoProviderList() {
                       </Group>
                     </Table.Td>
                     <Table.Td>
-                      <Badge
-                        color={"gray"}
-                        variant="light"
-                        style={{ whiteSpace: "nowrap" }}
-                      >
+                      <Tag style={{ whiteSpace: "nowrap" }}>
                         {provider.type.toUpperCase()}
-                      </Badge>
+                      </Tag>
                     </Table.Td>
                     <Table.Td>
-                      <Badge
-                        color={provider.isEnabled ? "blue" : "gray"}
-                        variant="light"
-                      >
+                      <StatusPill color={provider.isEnabled ? "blue" : "neutral"}>
                         {provider.isEnabled ? "Active" : "InActive"}
-                      </Badge>
+                      </StatusPill>
                     </Table.Td>
                     <Table.Td>
                       {provider.allowSignup ? (

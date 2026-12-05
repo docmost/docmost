@@ -1,0 +1,89 @@
+/* Menus and their submenus. Zero specificity throughout, so feature rules keep winning; geometry applies in both
+   schemes, colors and shadows in light only. */
+
+/* Radius 12 and 6px padding; a radius prop sets --popover-radius inline and wins. */
+:where(.dropdown) {
+  --popover-radius: var(--ly-radius-panel);
+  padding: var(--ly-menu-dropdown-padding);
+
+  /* The popover shadow draws its own 1px ring, so the border goes; a feature's shadow prop gives way to it. */
+  @mixin where-light {
+    --popover-border-color: transparent;
+    box-shadow: var(--ly-shadow-popover);
+  }
+}
+
+/* The shadow's ring stops at the arrow, which keeps a faint edge of its own. */
+:where(.arrow) {
+  @mixin where-light {
+    --popover-border-color: var(--ly-line-row);
+  }
+}
+
+/* 32px tall, 8px side padding, radius 8, 14px text. */
+:where(.item) {
+  min-height: var(--ly-menu-item-height);
+  padding: calc((var(--ly-menu-item-height) - 1lh) / 2) var(--ly-menu-item-padding-x);
+  border-radius: var(--ly-radius-control);
+  font-size: var(--ly-body-size);
+
+  /* color="red" sets --menu-item-color to red 6 and c="red" sets the red text color, both inline. */
+  @mixin where-light {
+    --mantine-color-red-6: var(--ly-error);
+    --mantine-color-red-text: var(--ly-error);
+  }
+}
+
+/* Hover and keyboard focus share the ghost background, destructive items included. */
+:where(.item:not(:disabled, [data-disabled])) {
+  @mixin where-hover {
+    @mixin where-light {
+      background-color: var(--ly-hover-ghost);
+    }
+  }
+}
+
+:where(.item:is(:focus, [data-menu-active]):not(:disabled, [data-disabled])) {
+  @mixin where-light {
+    background-color: var(--ly-hover-ghost);
+  }
+}
+
+/* No fade: disabled items keep readable text, as select options do, destructive ones included. */
+:where(.item:is(:disabled, [data-disabled])) {
+  @mixin where-light {
+    --mantine-color-red-6: var(--ly-disabled-text);
+    --mantine-color-red-text: var(--ly-disabled-text);
+    color: var(--ly-disabled-text);
+    opacity: 1;
+  }
+}
+
+:where(.itemSection) :where(:global(.tabler-icon)) {
+  width: var(--ly-icon-size);
+  height: var(--ly-icon-size);
+}
+
+/* Secondary icons and submenu chevrons; colored and disabled items keep the item's text color. */
+:where(.item:not([style*='color'], :disabled, [data-disabled])) :where(.itemSection :global(.tabler-icon), .chevron) {
+  @mixin where-light {
+    color: var(--ly-text-secondary);
+  }
+}
+
+/* 12px medium tertiary labels, aligned with the item text; copy shows as written, in sentence case. */
+:where(.label) {
+  padding-inline: var(--ly-menu-item-padding-x);
+  font-size: var(--ly-caption-size);
+  font-weight: var(--ly-label-weight);
+
+  @mixin where-light {
+    color: var(--ly-text-tertiary);
+  }
+}
+
+:where(.divider) {
+  @mixin where-light {
+    border-color: var(--ly-line-row);
+  }
+}

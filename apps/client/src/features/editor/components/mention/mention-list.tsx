@@ -370,7 +370,6 @@ const MentionList = forwardRef<any, MentionListProps>((props, ref) => {
                   px="sm"
                   pt={isFirst ? 2 : 4}
                   pb={4}
-                  tt="uppercase"
                   style={{ userSelect: "none" }}
                 >
                   {item.label}

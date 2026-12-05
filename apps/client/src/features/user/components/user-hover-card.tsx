@@ -12,7 +12,6 @@ export function UserHoverCard({ userId, children }: UserHoverCardProps) {
     <HoverCard
       position="bottom-start"
       shadow="md"
-      radius="md"
       openDelay={300}
       closeDelay={150}
       width={280}

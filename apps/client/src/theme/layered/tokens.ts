@@ -182,6 +182,29 @@ export const lyTable = {
   headerPaddingY: 8,
 } as const;
 
+// Pixels: menu dropdowns and items. The brief gives no item side padding; 8px matches select options.
+export const lyMenu = {
+  dropdownPadding: 6,
+  itemHeight: 32,
+  itemPaddingX: 8,
+} as const;
+
+// Pixels: the shared StatusPill. The dot gap is not in the brief; 6px matches the kit's status color samples.
+export const lyStatusPill = {
+  height: 22,
+  paddingStart: 7,
+  paddingEnd: 8,
+  dotSize: 6,
+  dotGap: 6,
+} as const;
+
+// Pixels: the shared Tag. The icon size is not in the brief.
+export const lyTag = {
+  height: 20,
+  paddingX: 6,
+  iconSize: 12,
+} as const;
+
 // Pixels, on a 4px grid.
 export const lySpacing = {
   label: 6,

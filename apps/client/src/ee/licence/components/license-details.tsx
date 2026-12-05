@@ -1,4 +1,5 @@
 import { Badge, Table } from "@mantine/core";
+import { StatusPill } from "@/components/ui/status-pill";
 import { useLicenseInfo } from "@/ee/licence/queries/license-query.ts";
 import { getEditionName, isLicenseExpired } from "@/ee/licence/license.utils.ts";
 import { useAtom } from "jotai";
@@ -84,9 +85,7 @@ export default function LicenseDetails() {
                   Expired
                 </Badge>
               ) : (
-                <Badge color="blue" variant="light">
-                  Valid
-                </Badge>
+                <StatusPill color="blue">Valid</StatusPill>
               )}
             </Table.Td>
           </Table.Tr>

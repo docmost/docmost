@@ -3,6 +3,7 @@ import { IconMail } from "@tabler/icons-react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import { CustomAvatar } from "@/components/ui/custom-avatar";
+import { StatusPill } from "@/components/ui/status-pill";
 import { useUserProfileQuery } from "@/features/user/queries/user-query";
 import { getUserProfileUrl } from "@/lib/config";
 import classes from "./user-card.module.css";
@@ -62,9 +63,7 @@ export function UserCardContent({ userId }: UserCardContentProps) {
                 {t("Deleted")}
               </Badge>
             ) : profile.deactivatedAt ? (
-              <Badge variant="light" color="orange">
-                {t("Deactivated")}
-              </Badge>
+              <StatusPill color="orange">{t("Deactivated")}</StatusPill>
             ) : null}
           </Group>
         </div>

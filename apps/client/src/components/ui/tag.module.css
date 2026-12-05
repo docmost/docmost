@@ -1,0 +1,18 @@
+/* The shared tag. Geometry applies in both schemes; the colors are the Badge variables the component sets,
+   Layered in light and today's gray or yellow light Badge in dark. */
+
+.root {
+  --badge-height: var(--ly-tag-height);
+  --badge-fz: var(--ly-caption-size);
+  --badge-radius: var(--ly-radius-pill);
+  --badge-padding-x: var(--ly-tag-padding-x);
+  font-weight: var(--ly-label-weight);
+  letter-spacing: inherit;
+  text-transform: none;
+}
+
+.icon {
+  width: var(--ly-tag-icon-size);
+  height: var(--ly-tag-icon-size);
+  stroke-width: var(--ly-icon-stroke);
+}
