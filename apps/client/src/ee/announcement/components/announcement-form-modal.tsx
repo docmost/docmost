@@ -264,6 +264,7 @@ function AnnouncementForm({ announcement, onClose }: AnnouncementFormProps) {
           description={t("Not shown in the banner.")}
           withAsterisk
           maxLength={ANNOUNCEMENT_MAX_TITLE_LENGTH}
+          data-autofocus={!announcement || undefined}
           {...form.getInputProps("title")}
         />
 

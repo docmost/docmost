@@ -29,6 +29,7 @@ import { IPage } from "@/features/page/types/page.types.ts";
 import React, { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ConfluenceIcon } from "@/components/icons/confluence-icon.tsx";
+import { Tag } from "@/components/ui/tag";
 import { getFileImportSizeLimit } from "@/lib/config.ts";
 import { formatBytes } from "@/lib";
 import { useHasFeature } from "@/ee/hooks/use-feature";
@@ -464,6 +465,7 @@ function ImportFormatSelection({ spaceId, onClose }: ImportFormatSelection) {
                 justify="start"
                 variant="default"
                 leftSection={<ConfluenceIcon size={18} />}
+                rightSection={<Tag>{t("Basic")}</Tag>}
                 {...props}
               >
                 Confluence

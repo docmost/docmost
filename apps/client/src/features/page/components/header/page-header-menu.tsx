@@ -441,11 +441,13 @@ function PageActionMenu({ readOnly }: PageActionMenuProps) {
                 position="left-start"
               >
                 <div style={{ width: 210 }}>
-                  <Text size="xs" c="dimmed" truncate="end">
-                    {t("Word count: {{wordCount}}", {
-                      wordCount: pageEditor?.storage?.characterCount?.words(),
-                    })}
-                  </Text>
+                  {!page?.isBase && (
+                    <Text size="xs" c="dimmed" truncate="end">
+                      {t("Word count: {{wordCount}}", {
+                        wordCount: pageEditor?.storage?.characterCount?.words(),
+                      })}
+                    </Text>
+                  )}
 
                   <Text size="xs" c="dimmed" lineClamp={1}>
                     <Trans
