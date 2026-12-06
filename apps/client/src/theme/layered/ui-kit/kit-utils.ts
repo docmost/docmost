@@ -49,7 +49,7 @@ export function contrastRatio(foreground: string, background: string): number | 
   return (light + 0.05) / (dark + 0.05);
 }
 
-// Ratio plus what it passes, so the result never depends on color alone.
+// Ratio and the levels it passes, written out so it doesn't rely on color.
 export function describeContrast(ratio: number): string {
   const verdict = ratio >= 4.5 ? "AA text" : ratio >= 3 ? "large text and UI only" : "below 3:1";
   return `${ratio.toFixed(2)}:1, ${verdict}`;

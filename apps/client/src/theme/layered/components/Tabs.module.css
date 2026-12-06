@@ -1,5 +1,4 @@
-/* Default-variant tabs. Zero specificity throughout, so feature rules keep winning; the label weight and the 1px list
-   line apply in both schemes, colors in light only. */
+/* Default-variant tabs. Zero-specificity rules, so feature styles override them. Colors are light only. */
 
 /* The list line in the section line color, also under a hovered tab. */
 :where(.list) {
@@ -13,7 +12,7 @@
   border-width: 0 0 1px;
 }
 
-/* Medium labels in secondary text and no hover background; hovered and selected tabs take the text color. */
+/* Secondary text with no hover background. Hovered and selected tabs use the text color. */
 :where(.tab) {
   font-weight: var(--ly-label-weight);
 
@@ -31,7 +30,7 @@
   }
 }
 
-/* The selected tab is underlined in the accent, whatever color the feature passes. */
+/* The selected tab's underline is always the accent, even when a feature passes a color. */
 :where(.tab[data-active]) {
   @mixin where-light {
     color: var(--ly-text);

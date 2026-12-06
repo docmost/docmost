@@ -1,6 +1,6 @@
-/* Zero specificity throughout, so feature rules keep winning; geometry applies in both schemes, colors in light only. */
+/* Zero-specificity rules, so feature styles override them. Colors are light only. */
 
-/* 36px at sm and 32px at xs with 12px side padding; other sizes and sidebar fields keep today's. */
+/* 36px at sm and 32px at xs. Other sizes and sidebar fields keep Mantine's. */
 :where(.wrapper:not(:global(.mantine-AppShell-navbar) *)) {
   --input-height-xs: var(--ly-control-height-xs);
   --input-height-sm: var(--ly-control-height-sm);
@@ -10,12 +10,12 @@
   --input-padding: var(--ly-field-padding-x);
 }
 
-/* The size prop sets --input-fz inline on the wrapper, so the xs text size sits on the field. */
+/* xs text size on the field, since the size prop sets --input-fz inline on the wrapper. */
 :where(.wrapper[data-size='xs']:not(:global(.mantine-AppShell-navbar) *)) > :where(.input) {
   --input-fz: var(--ly-field-font-size-xs);
 }
 
-/* Textarea and JsonInput: 8px 12px padding and a 1.55 line height. */
+/* Textarea and JsonInput. */
 :where(.wrapper:is([data-size='xs'], [data-size='sm']):not(:global(.mantine-AppShell-navbar) *)) > :where(.textarea) {
   --input-padding-y: var(--ly-field-textarea-padding-y);
   --input-line-height: var(--ly-field-textarea-line-height);
@@ -44,7 +44,7 @@
   }
 }
 
-/* Mantine's error and success borders sit in its layer, below the rules above. */
+/* Error and success borders, repeated because Mantine's sit in a lower layer. */
 :where(.wrapper[data-error]) {
   @mixin where-light {
     --input-bd: var(--ly-error);
@@ -63,7 +63,7 @@
   }
 }
 
-/* Spotlight's search keeps today's look. */
+/* Spotlight's search field keeps its own look. */
 :where(.input:not(:global(.mantine-Spotlight-search))) {
   @mixin where-light {
     box-shadow: var(--ly-shadow-input);
@@ -105,7 +105,7 @@
   }
 }
 
-/* The inline variant (variant="inline", table selects): 30px, ghost background, no border, 13px medium text. */
+/* variant="inline", the borderless select in table rows. */
 :where(.inline) {
   --input-height-xs: var(--ly-select-inline-height);
   --input-height-sm: var(--ly-select-inline-height);

@@ -1,4 +1,4 @@
-// Layered button colors and size, set through each component's theme vars; the radius is the theme default.
+// Button and ActionIcon colors and sizes, applied through their theme vars.
 import { rem } from "@mantine/core";
 import type { ButtonProps, MantineColor, MantineTheme } from "@mantine/core";
 import { lyColorVar } from "./css-variables";
@@ -21,7 +21,8 @@ export interface LayeredButtonColors {
 
 const NEUTRAL_COLORS: MantineColor[] = ["gray", "dark"];
 
-// Same defaults as Mantine: no variant is filled, no color is the primary color. null keeps Mantine's colors.
+// Missing variant and color default to filled and primary, as in Mantine.
+// Returns null for buttons that keep Mantine's colors.
 export function layeredButtonRole({ theme, variant, color }: LayeredButtonInput): LayeredButtonRole | null {
   const resolvedVariant = variant || "filled";
   const resolvedColor = color || theme.primaryColor;
@@ -36,7 +37,8 @@ export function layeredButtonRole({ theme, variant, color }: LayeredButtonInput)
   return null;
 }
 
-// Icon buttons take the tertiary icon, accent ghosts included; labels the text color. Fallbacks are what the theme resolves today.
+// Icon buttons use the tertiary color, accent ghosts included, and text buttons the text color.
+// Fallbacks are the theme's resolved colors, used in dark.
 export function layeredButtonColors(input: LayeredButtonInput, kind: "button" | "icon"): LayeredButtonColors {
   const role = layeredButtonRole(input);
   if (!role) return {};

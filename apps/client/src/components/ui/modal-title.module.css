@@ -1,5 +1,4 @@
-/* The shared dialog title. The title takes the modal title's type; the caption is 12px tertiary in light and
-   Mantine's dimmed in dark, as the brief gives none. */
+/* Modal title with a caption line, tertiary in light and dimmed in dark. */
 
 .root {
   display: flex;

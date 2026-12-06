@@ -20,7 +20,7 @@ export interface StatusPillProps
     | "vars"
   > {
   color: LyStatusColor;
-  // The status in words: a status never shows by color alone.
+  // Status in words, so it never shows by color alone.
   children: string;
 }
 

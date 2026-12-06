@@ -1,7 +1,6 @@
-/* Zero specificity throughout, so feature rules keep winning. Geometry applies in both schemes; colors and the
-   shadow in light, so dark keeps today's container, overlay, borders and close button colors. */
+/* Zero-specificity rules, so feature styles override them. Colors and the shadow are light only. */
 
-/* The modal padding: the body padding and the edge ModalFooter reaches. A padding prop still wins inline. */
+/* Body padding, which ModalFooter also spans to reach the edges. A padding prop still overrides it. */
 :where(.root) {
   --mb-padding: var(--ly-space-modal);
 }
@@ -19,7 +18,8 @@
   }
 }
 
-/* The content scrolls under the sticky header and footer. A radius prop still wins inline; full screen stays square. */
+/* Content scrolls under the sticky header and footer.
+   A radius prop still overrides the radius, and full screen stays square. */
 :where(.content) {
   --paper-radius: var(--ly-radius-panel);
 
@@ -51,7 +51,7 @@
   }
 }
 
-/* Size, radius and colors come from the close button module (step 3); this keeps it on the header's edge. */
+/* Size and colors come from CloseButton.module.css. This keeps it on the header's edge. */
 :where(.close) {
   flex-shrink: 0;
 }

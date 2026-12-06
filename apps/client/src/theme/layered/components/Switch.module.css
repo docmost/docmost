@@ -1,12 +1,11 @@
-/* Zero specificity throughout, so feature rules keep winning; geometry applies in both schemes, colors in light only.
-   Track and thumb sizes come from the theme vars; focus keeps Mantine's 2px accent outline on the track. */
+/* Zero-specificity rules, so feature styles override them. Colors are light only. */
 
-/* A 20px line centers the 12px xs label on the 20px track; sm and unsized labels already have one. */
+/* Centers the xs label on the track. */
 :where(.compact) {
   --label-lh-xs: var(--ly-switch-height);
 }
 
-/* Off. Mantine's checked and disabled tracks lose to this rule, so both follow in the same order as Mantine's. */
+/* Off track. Mantine's checked and disabled tracks would lose to it, so both are repeated below. */
 :where(.track) {
   @mixin where-light {
     --switch-bg: var(--ly-switch-off);
@@ -25,14 +24,14 @@
   }
 }
 
-/* White thumb; a disabled thumb keeps Mantine's gray-0, and the shadow keeps it visible on the disabled track. */
+/* The shadow keeps the thumb visible on a disabled track. */
 :where(.thumb) {
   @mixin where-light {
     box-shadow: var(--ly-shadow-switch-thumb);
   }
 }
 
-/* The label keeps Mantine's 14px at sm and unsized and 12px at xs, weight 400. */
+/* Only the label color changes. Size and weight stay Mantine's. */
 :where(.label) {
   @mixin where-light {
     color: var(--ly-text);

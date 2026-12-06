@@ -1,12 +1,12 @@
-/* App UI type: Inter's character variants and the body tracking, a length every descendant inherits. */
+/* Inter's character variants and body tracking for the app UI. */
 body {
   font-feature-settings: var(--ly-font-features);
   letter-spacing: var(--ly-body-tracking);
 }
 
-/* Editor content keeps today's font stack and tracking in this phase; ProseMirror's own
- * "liga" 0 already replaces the inherited features. Mantine components inside it read the
- * font variables, so those point at the same stack. */
+/* Editor content keeps the system font stack and tracking.
+ * ProseMirror's own "liga" 0 already replaces the inherited font features.
+ * Mantine components inside it read the font variables, so those point at the same stack. */
 .ProseMirror:not(.public-typography *) {
   --mantine-font-family: var(--ly-editor-font-family);
   --mantine-font-family-headings: var(--ly-editor-font-family);
@@ -19,7 +19,7 @@ body {
   font-feature-settings: normal;
 }
 
-/* Tabler icons at their default stroke (2, also when passed explicitly) draw at 1.75; any other stroke prop stays. */
+/* Tabler icons at the default stroke of 2, passed or not, draw at 1.75. Other stroke props stay. */
 :where(.tabler-icon[stroke-width='2']) {
   stroke-width: var(--ly-icon-stroke);
 }

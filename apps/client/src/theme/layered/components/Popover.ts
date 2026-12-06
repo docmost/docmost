@@ -10,8 +10,8 @@ export function isComboboxPopover(props: Pick<PopoverProps, "withRoles" | "keepM
   return props.withRoles === false && props.keepMountedMode === "display-none";
 }
 
-// Select-like dropdowns keep their step 5 look. No default props: Menu, Combobox, HoverCard and MenuSub all read
-// Popover defaults.
+// Select-like dropdowns keep the Combobox look.
+// No default props here, since Menu, Combobox, HoverCard and MenuSub all read Popover defaults.
 export const layeredPopover: MantineThemeComponent = Popover.extend({
   classNames: (theme, props, ctx) => {
     if (props.unstyled || isComboboxPopover(props)) return {};

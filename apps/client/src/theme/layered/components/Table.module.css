@@ -1,7 +1,7 @@
-/* Zero specificity throughout, so feature rules keep winning. Geometry and type apply in both schemes; colors and
-   lines in light, so dark keeps today's header, borders and hover. Cell spacing comes from Table's default props. */
+/* Zero-specificity rules, so feature styles override them. Colors and lines are light only.
+   Cell spacing comes from Table's default props. */
 
-/* Mantine reads both for row borders and hover; a borderColor or highlightOnHoverColor prop still wins inline. */
+/* Row border and hover colors. borderColor and highlightOnHoverColor props still override them. */
 :where(.table) {
   @mixin where-light {
     --table-border-color: var(--ly-line-row);

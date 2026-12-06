@@ -1,5 +1,4 @@
-/* The shared settings row. Geometry applies in both schemes and colors in light; dark uses Mantine's own description,
-   disabled and border colors, as the brief gives none. */
+/* Colors are light only. */
 
 .root {
   min-width: 0;
@@ -58,7 +57,7 @@
   }
 }
 
-/* With dependent fields. The 1px margin keeps the ring of the card shadow inside scroll areas that clip. */
+/* Card with dependent fields. The 1px margin keeps the shadow ring visible in scroll areas that clip. */
 .card {
   margin: rem(1px);
   padding: var(--ly-settings-row-card-padding-y) var(--ly-settings-row-card-padding-x);

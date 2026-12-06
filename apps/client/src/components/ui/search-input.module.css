@@ -1,8 +1,7 @@
-/* The Layered search field. Single classes, so these beat the theme's zero-specificity field rules; geometry applies in
-   both schemes, colors in light only (dark keeps the caller's variant). */
+/* Single classes, so these override the theme's zero-specificity field rules. Colors are light only. */
 
-/* 32px at every size, 12px end padding and a 32px start padding that holds the icon. Mantine sets --input-height inline
-   from the size, so each size's height is overridden; a leftSectionWidth prop still wins. */
+/* 32px tall at every size. Mantine sets the height inline per size, so each size is overridden.
+   A leftSectionWidth prop still overrides the start padding. */
 .wrapper {
   --input-height-xs: var(--ly-control-height-xs);
   --input-height-sm: var(--ly-control-height-xs);
@@ -18,14 +17,14 @@
   }
 }
 
-/* No visible border; it stays 1px wide so focus doesn't move the text. Error and success keep their border. */
+/* Transparent 1px border, so focus doesn't shift the text. Error and success keep theirs. */
 .wrapper:where(:not([data-error], [data-success])) {
   @mixin where-light {
     --input-bd: transparent;
   }
 }
 
-/* The size prop sets --input-fz inline on the wrapper, so the 13px text sits on the field. Flat at rest. */
+/* 13px text on the field, since the size prop sets --input-fz inline on the wrapper. No shadow at rest. */
 .input {
   --input-fz: var(--ly-field-font-size-xs);
 
@@ -34,7 +33,7 @@
   }
 }
 
-/* Focus: white background, the accent border from Mantine's focus rule, and the field's ring and shadow. */
+/* White on focus, with Mantine's accent border plus the field's ring and shadow. */
 .input:is(:focus, :focus-within, [data-expanded]) {
   @mixin where-light {
     --input-bg: var(--ly-panel);

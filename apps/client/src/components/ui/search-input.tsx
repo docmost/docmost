@@ -4,11 +4,11 @@ import cx from "clsx";
 import classes from "./search-input.module.css";
 
 export interface SearchInputProps extends TextInputProps {
-  // A key the field already responds to, shown as a key cap on the right; never adds a shortcut.
+  // Key hint shown on the right. It only displays the key and doesn't add a shortcut.
   keyHint?: string;
 }
 
-// TextInput with a leading search icon; every TextInput prop, the variant and the ref pass through.
+// TextInput with a search icon. All TextInput props and the ref pass through.
 export function SearchInput({ keyHint, leftSection, rightSection, classNames, ...others }: SearchInputProps) {
   return (
     <TextInput

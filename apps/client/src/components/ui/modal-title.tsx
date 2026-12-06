@@ -7,7 +7,7 @@ export interface ModalTitleProps {
   caption?: ReactNode;
 }
 
-// Content for a Modal title (the `title` prop or Modal.Title); the caption is part of the dialog's heading.
+// Content for a Modal title (the `title` prop or Modal.Title). The caption is part of the dialog's heading.
 export function ModalTitle({ children, caption }: ModalTitleProps) {
   return (
     <span className={classes.root}>

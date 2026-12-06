@@ -1,6 +1,7 @@
-/* Zero specificity throughout, so feature rules keep winning. Transparent close buttons (pills, alerts) keep their parent's color. */
+/* Zero-specificity rules, so feature styles override them.
+   Transparent close buttons (pills, alerts) keep their parent's color. */
 
-/* 32px with a 16px icon, modal close buttons included; drawer, dialog and notification close buttons keep Mantine's size. */
+/* 32px with a 16px icon, modal ones included. Drawer, dialog and notification close buttons keep Mantine's size. */
 :where(
     .defaultSize:not(
         :global(.mantine-Drawer-close),

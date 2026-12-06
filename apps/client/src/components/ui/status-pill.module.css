@@ -1,5 +1,4 @@
-/* The shared status pill. Geometry applies in both schemes; the colors are the Badge variables the component sets,
-   Layered in light and the replaced light Badge's in dark. */
+/* Colors come from the Badge variables set in status-pill.tsx. */
 
 .root {
   --badge-height: var(--ly-status-pill-height);

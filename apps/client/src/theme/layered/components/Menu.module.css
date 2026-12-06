@@ -1,12 +1,11 @@
-/* Menus and their submenus. Zero specificity throughout, so feature rules keep winning; geometry applies in both
-   schemes, colors and shadows in light only. */
+/* Menus and submenus. Zero-specificity rules, so feature styles override them. Colors and shadows are light only. */
 
-/* Radius 12 and 6px padding; a radius prop sets --popover-radius inline and wins. */
+/* A radius prop still overrides this radius. */
 :where(.dropdown) {
   --popover-radius: var(--ly-radius-panel);
   padding: var(--ly-menu-dropdown-padding);
 
-  /* The popover shadow draws its own 1px ring, so the border goes; a feature's shadow prop gives way to it. */
+  /* The popover shadow draws its own ring, so the border goes. It replaces any shadow prop. */
   @mixin where-light {
     --popover-border-color: transparent;
     box-shadow: var(--ly-shadow-popover);
@@ -20,7 +19,6 @@
   }
 }
 
-/* 32px tall, 8px side padding, radius 8, 14px text. */
 :where(.item) {
   min-height: var(--ly-menu-item-height);
   padding: calc((var(--ly-menu-item-height) - 1lh) / 2) var(--ly-menu-item-padding-x);
@@ -49,7 +47,7 @@
   }
 }
 
-/* No fade: disabled items keep readable text, as select options do, destructive ones included. */
+/* Disabled items keep readable text instead of fading. */
 :where(.item:is(:disabled, [data-disabled])) {
   @mixin where-light {
     --mantine-color-red-6: var(--ly-disabled-text);
@@ -64,14 +62,14 @@
   height: var(--ly-icon-size);
 }
 
-/* Secondary icons and submenu chevrons; colored and disabled items keep the item's text color. */
+/* Icons and submenu chevrons in the secondary color, except on colored and disabled items. */
 :where(.item:not([style*='color'], :disabled, [data-disabled])) :where(.itemSection :global(.tabler-icon), .chevron) {
   @mixin where-light {
     color: var(--ly-text-secondary);
   }
 }
 
-/* 12px medium tertiary labels, aligned with the item text; copy shows as written, in sentence case. */
+/* Group labels in 12px medium tertiary text, aligned with the items and not uppercased. */
 :where(.label) {
   padding-inline: var(--ly-menu-item-padding-x);
   font-size: var(--ly-caption-size);

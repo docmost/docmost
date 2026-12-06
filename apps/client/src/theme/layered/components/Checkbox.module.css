@@ -1,5 +1,5 @@
-/* Zero specificity throughout, so feature rules keep winning; geometry applies in both schemes, colors in light only.
-   The box size and checked color come from the theme vars; focus keeps Mantine's 2px accent outline. */
+/* Zero-specificity rules, so feature styles override them.
+   Colors are light only, and focus keeps Mantine's outline. */
 
 /* 10px between the box and its label at xs, sm and unsized; Mantine's gap is 12px. */
 :where(.compact[data-label-position='right']) {
@@ -44,7 +44,7 @@
   }
 }
 
-/* The label keeps Mantine's 14px at sm and unsized and 12px at xs, weight 400. */
+/* Only the label color changes. Size and weight stay Mantine's. */
 :where(.label) {
   @mixin where-light {
     color: var(--ly-text);

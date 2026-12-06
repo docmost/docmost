@@ -1,6 +1,7 @@
-/* Zero specificity throughout, so feature rules keep winning; type applies in both schemes, colors in light only. */
+/* Zero-specificity rules, so feature styles override them. Colors are light only. */
 
-/* Size props set these font sizes as inline variables, so font-size is set directly; the asterisk is --mantine-color-error. */
+/* Size props set the font size variables inline, so font-size is set directly.
+   The asterisk uses --mantine-color-error. */
 :where(.label) {
   font-size: var(--ly-label-size);
   font-weight: var(--ly-label-weight);

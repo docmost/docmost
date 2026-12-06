@@ -7,11 +7,11 @@ export interface SettingsRowProps extends Omit<SwitchProps, "label" | "descripti
   label: ReactNode;
   // One line under the label.
   description?: ReactNode;
-  // Fields the switch controls; pass them only while it is on, and the row becomes a card above them.
+  // Fields the switch controls, passed only while it's on. The row then becomes a card holding them.
   children?: ReactNode;
 }
 
-// A settings switch with its label and description on the left. Owns no state; every Switch prop and the ref pass through.
+// Stateless settings switch with a label and description. Switch props and the ref pass through.
 export function SettingsRow({ label, description, children, id, ...others }: SettingsRowProps) {
   const generatedId = useId();
   const switchId = id ?? generatedId;
@@ -23,7 +23,7 @@ export function SettingsRow({ label, description, children, id, ...others }: Set
   return (
     <div className={cx(classes.root, withCard && classes.card)} data-disabled={others.disabled || undefined}>
       <div className={classes.row}>
-        {/* Clicking the text toggles the switch; aria-labelledby keeps the description out of its name. */}
+        {/* Clicking the text toggles the switch. aria-labelledby keeps the description out of its name. */}
         <label htmlFor={switchId} className={classes.text}>
           <span id={labelId} className={classes.label}>
             {label}

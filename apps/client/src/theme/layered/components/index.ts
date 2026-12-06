@@ -24,7 +24,7 @@ import { layeredTable } from "./Table";
 import { layeredTabs } from "./Tabs";
 import { layeredTitle } from "./Title";
 
-// One Component.extend per migrated component, each with its own CSS module.
+// One Component.extend per restyled component, each with its own CSS module.
 export const layeredComponents: NonNullable<MantineThemeOverride["components"]> = {
   ActionIcon: layeredActionIcon,
   Autocomplete: layeredAutocomplete,

@@ -25,7 +25,7 @@ export interface TagProps
   children: string;
 }
 
-// Layered colors in light; today's gray or yellow light Badge in dark.
+// Layered colors in light, Mantine's gray or yellow light Badge in dark.
 const TAG_COLORS: Record<TagVariant, { background: string; color: string }> = {
   neutral: {
     background: lyColorVar("hoverGhost", "var(--mantine-color-gray-light)"),

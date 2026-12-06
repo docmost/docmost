@@ -1,7 +1,6 @@
-// UI kit only: shows hover and focus styles without a pointer or keyboard. Every rule that uses
-// :hover or :focus(-visible|-within) gets a copy right after it, in the same sheet, layer and
-// media block, that matches inside an element with data-ly-force="hover" or "focus".
-// The replacement :is([attr], [attr] *) has the specificity of the pseudo-class it replaces.
+// Shows hover and focus styles in the UI kit without a pointer or keyboard.
+// Each :hover or :focus rule gets a copy that matches inside data-ly-force="hover" or "focus".
+// The copy keeps the original's specificity.
 
 const STATE_PSEUDO = /(?<!:):(hover|focus-visible|focus-within|focus)(?![\w-])/g;
 

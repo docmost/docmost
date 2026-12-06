@@ -9,7 +9,7 @@ const ROLE_CLASSES: Partial<Record<LayeredButtonRole, string>> = {
   secondary: classes.secondary,
 };
 
-// The 32px default size is a class, never an inline --ai-size, so size props and feature rules keep winning.
+// The 32px default is a class, not an inline --ai-size, so size props and feature styles still override it.
 export const layeredActionIcon = ActionIcon.extend({
   classNames: (theme, props) => {
     if (props.unstyled) return {};

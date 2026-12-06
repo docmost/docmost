@@ -1,5 +1,4 @@
-/* The shared tag. Geometry applies in both schemes; the colors are the Badge variables the component sets,
-   Layered in light and today's gray or yellow light Badge in dark. */
+/* Colors come from the Badge variables set in tag.tsx. */
 
 .root {
   --badge-height: var(--ly-tag-height);

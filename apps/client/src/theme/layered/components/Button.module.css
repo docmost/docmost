@@ -1,4 +1,4 @@
-/* Zero specificity throughout, so feature rules keep winning; colors come from the theme vars. */
+/* Zero-specificity rules, so feature styles override them. Colors come from the theme vars. */
 
 :where(.root) {
   font-weight: var(--ly-label-weight);
@@ -16,14 +16,14 @@
   }
 }
 
-/* Neutral ghost: section icons one step quieter than the label. */
+/* Section icons of neutral ghost buttons use the secondary text color. */
 :where(.ghost:not(:disabled, [data-disabled])) :where(.section) {
   @mixin where-light {
     color: var(--ly-text-secondary);
   }
 }
 
-/* Disabled, any variant; Mantine's transparent border stays and loading keeps the variant. */
+/* Disabled buttons of any variant. Loading keeps the variant's look. */
 :where(.root:disabled:not([data-loading]), .root[data-disabled]:not([data-loading])) {
   @mixin where-light {
     background: var(--ly-disabled-bg);

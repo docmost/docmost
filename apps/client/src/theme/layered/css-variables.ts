@@ -37,7 +37,7 @@ type CSSVariables = Record<`--${string}`, string>;
 
 const kebab = (key: string) => key.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`);
 
-// A Layered color with the value used where it is undefined: the dark scheme keeps today's.
+// A Layered color variable, with a fallback for the dark scheme where it's undefined.
 export const lyColorVar = (token: keyof typeof lyColors, fallback: string) =>
   `var(--ly-${kebab(token)}, ${fallback})`;
 
@@ -114,14 +114,14 @@ export function layeredCssVariables(theme: MantineTheme): ConvertCSSVariablesInp
   };
 }
 
-// Light-scheme values for the Mantine semantic variables Layered remaps; dark keeps today's.
+// Light-scheme values for the Mantine semantic variables Layered remaps.
 export function layeredMantineRemaps(): CSSVariables {
   return Object.fromEntries(
     Object.entries(lyMantineRemaps).map(([name, token]) => [name, lyColors[token]]),
   );
 }
 
-// Light-scheme values for Mantine's xs to lg shadows; theme.shadows stays Mantine's, so the shared and dark values do.
+// Light-scheme values for Mantine's xs to lg shadows. theme.shadows stays Mantine's, so dark is unchanged.
 export function layeredMantineShadows(): CSSVariables {
   return Object.fromEntries(
     Object.entries(lyMantineShadows).map(([size, token]) => [`--mantine-shadow-${size}`, lyShadows[token]]),
