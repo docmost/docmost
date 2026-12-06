@@ -1,8 +1,16 @@
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { Editor, Node, type JSONContent } from "@tiptap/core";
 import { StarterKit } from "@tiptap/starter-kit";
-import { NodeSelection } from "@tiptap/pm/state";
-import { Tab, TabLabel, TabPanel, Tabs } from "@docmost/editor-ext";
+import { NodeSelection, TextSelection } from "@tiptap/pm/state";
+import {
+  Details,
+  DetailsContent,
+  DetailsSummary,
+  Tab,
+  TabLabel,
+  TabPanel,
+  Tabs,
+} from "@docmost/editor-ext";
 import GlobalDragHandle from "./drag-handle";
 
 let editor: Editor | null = null;
@@ -144,12 +152,13 @@ function dragEvent(type: string, dataTransfer: unknown) {
   return event;
 }
 
-function startHandleDrag(ed: Editor, blockPos: number) {
+// inside is the node position the browser reports under the handle's probe point, the block unless given
+function startHandleDrag(ed: Editor, blockPos: number, inside = blockPos) {
   const handle = element!.querySelector<HTMLElement>(".drag-handle")!;
   const blockDom = ed.view.nodeDOM(blockPos) as HTMLElement;
   const elementsFromPoint = document.elementsFromPoint;
   document.elementsFromPoint = () => [blockDom];
-  ed.view.posAtCoords = () => ({ pos: blockPos + 1, inside: blockPos });
+  ed.view.posAtCoords = () => ({ pos: inside + 1, inside });
   handle.dispatchEvent(dragEvent("dragstart", dragData()));
   document.elementsFromPoint = elementsFromPoint;
   return handle;
@@ -292,5 +301,150 @@ describe("drag handle drops into a tab panel", () => {
     endDrag(handle);
     expect(ed.state.doc).toBe(before);
     expect(drop.defaultPrevented).toBe(true);
+  });
+});
+
+describe("drag handle next to a toggle", () => {
+  const toggle = (title: string, ...content: JSONContent[]): JSONContent => ({
+    type: "details",
+    attrs: { open: true },
+    content: [
+      { type: "detailsSummary", content: [{ type: "text", text: title }] },
+      { type: "detailsContent", content },
+    ],
+  });
+
+  function setupToggle(content: JSONContent[]) {
+    element = document.createElement("div");
+    document.body.appendChild(element);
+    editor = new Editor({
+      element,
+      extensions: [
+        StarterKit,
+        Details,
+        DetailsSummary,
+        DetailsContent,
+        GlobalDragHandle,
+      ],
+      content: { type: "doc", content },
+    });
+    return editor;
+  }
+
+  function textblockPos(ed: Editor, value: string) {
+    let found = -1;
+    ed.state.doc.descendants((node, pos) => {
+      if (found === -1 && node.isTextblock && node.textContent === value) {
+        found = pos;
+      }
+      return found === -1;
+    });
+    return found;
+  }
+
+  it("moves only the body line whose handle was dragged", () => {
+    const ed = setupToggle([
+      toggle("T", paragraph("one"), paragraph("two")),
+      paragraph("after"),
+      paragraph("end"),
+    ]);
+    const handle = startHandleDrag(ed, textblockPos(ed, "two"));
+    dropAt(ed, textblockPos(ed, "end") + 1, dragData());
+    endDrag(handle);
+    expect(ed.getJSON().content).toEqual([
+      toggle("T", paragraph("one")),
+      paragraph("after"),
+      paragraph("two"),
+      paragraph("end"),
+    ]);
+  });
+
+  function startTextDrag(ed: Editor, from: number, to: number) {
+    ed.view.dispatch(
+      ed.state.tr.setSelection(TextSelection.create(ed.state.doc, from, to)),
+    );
+    ed.view.posAtCoords = () => ({ pos: from, inside: -1 });
+    ed.view.dom.dispatchEvent(dragEvent("dragstart", dragData()));
+  }
+
+  function loosePieces(ed: Editor) {
+    const out: string[] = [];
+    ed.state.doc.descendants((node, _pos, parent) => {
+      const piece = ["detailsSummary", "detailsContent"].includes(node.type.name);
+      if (piece && parent?.type.name !== "details") out.push(node.type.name);
+      return true;
+    });
+    return out;
+  }
+
+  it("drops text dragged from a toggle's title into its body as a toggle", () => {
+    const ed = setupToggle([
+      toggle("T", paragraph("one"), paragraph("two")),
+      paragraph("after"),
+      paragraph("end"),
+    ]);
+    startTextDrag(ed, textblockPos(ed, "T") + 1, textblockPos(ed, "one") + 3);
+    dropAt(ed, textblockPos(ed, "after") + 6, dragData());
+    endDrag(ed.view.dom);
+    expect(ed.getJSON().content).toEqual([
+      toggle("e", paragraph("two")),
+      paragraph("after"),
+      toggle("T", paragraph("on")),
+      paragraph("end"),
+    ]);
+  });
+
+  it("completes a nested toggle the drag cut through", () => {
+    const ed = setupToggle([
+      toggle("Outer", paragraph("one"), toggle("Inner", paragraph("deep"))),
+      paragraph("after"),
+      paragraph("end"),
+    ]);
+    startTextDrag(ed, textblockPos(ed, "Outer") + 1, textblockPos(ed, "Inner") + 3);
+    dropAt(ed, textblockPos(ed, "after") + 6, dragData());
+    endDrag(ed.view.dom);
+    expect(ed.getJSON().content!.at(-2)).toEqual(
+      toggle("Outer", paragraph("one"), {
+        type: "details",
+        attrs: { open: true },
+        content: [
+          { type: "detailsSummary", content: [{ type: "text", text: "In" }] },
+          { type: "detailsContent" },
+        ],
+      }),
+    );
+    expect(loosePieces(ed)).toEqual([]);
+  });
+
+  it("drops text dragged within a toggle's body as plain lines", () => {
+    const ed = setupToggle([
+      toggle("T", paragraph("one"), paragraph("two")),
+      paragraph("end"),
+    ]);
+    startTextDrag(ed, textblockPos(ed, "one") + 2, textblockPos(ed, "two") + 3);
+    dropAt(ed, textblockPos(ed, "end") + 4, dragData());
+    endDrag(ed.view.dom);
+    expect(ed.getJSON().content).toEqual([
+      toggle("T", paragraph("oo")),
+      paragraph("endne"),
+      paragraph("tw"),
+    ]);
+  });
+
+  it("moves the whole toggle when the handle's probe lands in its title", () => {
+    const ed = setupToggle([
+      paragraph("before"),
+      toggle("T", paragraph("body")),
+      paragraph("end"),
+    ]);
+    const toggleAt = childPos(ed, "details");
+    const handle = startHandleDrag(ed, toggleAt, toggleAt + 1);
+    dropAt(ed, textblockPos(ed, "before") + 1, dragData());
+    endDrag(handle);
+    expect(ed.getJSON().content).toEqual([
+      toggle("T", paragraph("body")),
+      paragraph("before"),
+      paragraph("end"),
+    ]);
   });
 });
