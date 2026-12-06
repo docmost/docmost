@@ -17,6 +17,7 @@ import {
   useUnlistedSpaceQuery,
 } from "@/features/space/queries/space-query";
 import type { ISpace } from "@/features/space/types/space.types";
+import { OptionCheck } from "@/components/ui/option-check";
 import { SpaceAvatar } from "../space-avatar";
 
 type SpaceIcon = Pick<ISpace, "name" | "logo">;
@@ -54,15 +55,18 @@ interface MultipleSpaceSelectProps extends Pick<
 
 function renderSpaceOption({
   option,
+  checked,
 }: {
   option: ComboboxItem & Partial<SpaceIcon>;
+  checked?: boolean;
 }) {
   return (
-    <Group gap="sm" wrap="nowrap">
+    <Group flex={1} miw={0} gap="sm" wrap="nowrap">
       <SpaceAvatar name={option.name ?? option.label} logo={option.logo} />
-      <Text size="sm" lineClamp={1}>
+      <Text size="sm" lineClamp={1} flex={1} fw={checked ? 500 : undefined}>
         {option.label}
       </Text>
+      {checked && <OptionCheck />}
     </Group>
   );
 }

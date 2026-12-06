@@ -156,7 +156,7 @@ export default function TemplateList() {
               <Card key={i} withBorder padding="md">
                 <Skeleton width={32} height={32} radius="sm" />
                 <Skeleton height={14} width="70%" mt="sm" />
-                <Skeleton height={22} width={64} radius="xs" mt="sm" />
+                <Skeleton height="var(--ly-tag-height)" width={64} radius="xs" mt="sm" />
               </Card>
             ))}
           </SimpleGrid>

@@ -23,6 +23,7 @@ import { useHasFeature } from "@/ee/hooks/use-feature";
 import { useUpgradeLabel } from "@/ee/hooks/use-upgrade-label";
 import { UpgradeBadge } from "@/ee/components/upgrade-badge";
 import { ModalFooter } from "@/components/ui/modal-footer";
+import { OptionCheck } from "@/components/ui/option-check";
 
 interface ExportModalProps {
   id: string;
@@ -217,7 +218,7 @@ function ExportFormatSelection({
       allowDeselect={false}
       withCheckIcon={false}
       aria-label={t("Select export format")}
-      renderOption={({ option }) =>
+      renderOption={({ option, checked }) =>
         option.value === "docx" && !docxEntitled ? (
           <div>
             <Text size="sm" c="dimmed">
@@ -226,7 +227,12 @@ function ExportFormatSelection({
             <UpgradeBadge mt={4} />
           </div>
         ) : (
-          <Text size="sm">{option.label}</Text>
+          <Group flex="1" gap="xs" wrap="nowrap" justify="space-between">
+            <Text size="sm" fw={checked ? 500 : undefined}>
+              {option.label}
+            </Text>
+            {checked && <OptionCheck />}
+          </Group>
         )
       }
     />

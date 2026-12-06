@@ -8,9 +8,10 @@ const MANTINE_COLOR_BY_STATUS_COLOR: Record<LyStatusColor, string> = {
   orange: "orange",
   green: "green",
   yellow: "yellow",
+  red: "red",
 };
 
-// Mantine colors a status Badge may use, by the status color that replaces them. Red has none.
+// Mantine colors a status Badge may use, by the status color that replaces them.
 const STATUS_COLOR_BY_MANTINE_COLOR: Record<string, LyStatusColor> = {
   gray: "neutral",
   blue: "blue",
@@ -21,6 +22,7 @@ const STATUS_COLOR_BY_MANTINE_COLOR: Record<string, LyStatusColor> = {
   green: "green",
   teal: "green",
   yellow: "yellow",
+  red: "red",
 };
 
 // The status color for a status Badge's Mantine color, or null when it keeps its Badge.

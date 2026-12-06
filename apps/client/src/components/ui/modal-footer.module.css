@@ -1,12 +1,10 @@
-/* The shared dialog footer. Geometry applies in both schemes and colors in light; dark keeps the dialog color and
-   Mantine's border, as the brief gives none. The confirm modal footer repeats these rules
-   (theme/layered/modals-provider.module.css). */
+/* Colors are light only. The confirm modal repeats these rules in theme/layered/modals-provider.module.css. */
 
-/* Sticky in the modal's scrolling content; the negative margins reach the edges through the body padding. */
+/* Sticks to the bottom of the scrolling body and spans its padding to reach the modal edges. */
 .root {
   position: sticky;
   bottom: 0;
-  z-index: 1;
+  z-index: 3;
   display: flex;
   flex-wrap: wrap;
   align-items: center;

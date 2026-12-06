@@ -55,6 +55,11 @@ describe("withLayeredCssVariables", () => {
     expect(resolved.light["--ly-destructive-hover"]).toBe("rgba(188, 39, 39, 0.06)");
   });
 
+  it("adds a red status color from the error text on the destructive hover tint", () => {
+    expect(resolved.light["--ly-status-red-bg"]).toBe("rgba(188, 39, 39, 0.06)");
+    expect(resolved.light["--ly-status-red-text"]).toBe("#bc2727");
+  });
+
   it("adds no Layered variable to the dark scheme", () => {
     expect(Object.keys(resolved.dark).filter((name) => name.startsWith("--ly-"))).toEqual([]);
   });

@@ -1,4 +1,4 @@
-import { Anchor, Group, Table, Text, Badge } from "@mantine/core";
+import { Anchor, Group, Table, Text } from "@mantine/core";
 import {
   useChangeMemberRoleMutation,
   useWorkspaceMembersQuery,
@@ -132,9 +132,7 @@ export default function WorkspaceMembersTable() {
                   </Table.Td>
                   <Table.Td>
                     {user.deletedAt ? (
-                      <Badge variant="light" color="red">
-                        {t("Deleted")}
-                      </Badge>
+                      <StatusPill color="red">{t("Deleted")}</StatusPill>
                     ) : user.deactivatedAt ? (
                       <StatusPill color="orange">{t("Deactivated")}</StatusPill>
                     ) : (

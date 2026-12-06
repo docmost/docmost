@@ -1,4 +1,4 @@
-import { Badge, Button, Group, Skeleton, Text } from "@mantine/core";
+import { Button, Group, Skeleton, Text } from "@mantine/core";
 import { IconMail } from "@tabler/icons-react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
@@ -59,9 +59,7 @@ export function UserCardContent({ userId }: UserCardContentProps) {
               {profile.name}
             </Text>
             {profile.deletedAt ? (
-              <Badge variant="light" color="red">
-                {t("Deleted")}
-              </Badge>
+              <StatusPill color="red">{t("Deleted")}</StatusPill>
             ) : profile.deactivatedAt ? (
               <StatusPill color="orange">{t("Deactivated")}</StatusPill>
             ) : null}

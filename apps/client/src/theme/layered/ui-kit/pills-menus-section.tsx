@@ -39,6 +39,7 @@ const STATUS_PILLS: { color: LyStatusColor; label: string }[] = [
   { color: "orange", label: "Deactivated" },
   { color: "green", label: "Healthy" },
   { color: "yellow", label: "Pending" },
+  { color: "red", label: "Expired" },
 ];
 
 // Colors the app passes to Badge, each with a label it could carry.

@@ -1,5 +1,5 @@
 import { ReactNode } from "react";
-import { Badge, Button, Group, Paper, Text, Title } from "@mantine/core";
+import { Button, Group, Paper, Text, Title } from "@mantine/core";
 import { notifications } from "@mantine/notifications";
 import { IconLink, IconMail, IconPencil } from "@tabler/icons-react";
 import { useAtomValue } from "jotai";
@@ -49,9 +49,7 @@ export function UserProfileHeader({ profile, actions }: UserProfileHeaderProps) 
             </Title>
             <Tag>{t(getUserRoleLabel(profile.role))}</Tag>
             {profile.deletedAt ? (
-              <Badge variant="light" color="red">
-                {t("Deleted")}
-              </Badge>
+              <StatusPill color="red">{t("Deleted")}</StatusPill>
             ) : profile.deactivatedAt ? (
               <StatusPill color="orange">{t("Deactivated")}</StatusPill>
             ) : null}

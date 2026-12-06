@@ -1,5 +1,6 @@
 import type { CodeBlockOptions } from '@tiptap/extension-code-block';
 import CodeBlock from '@tiptap/extension-code-block';
+import type { ResolvedPos } from '@tiptap/pm/model';
 import { Plugin, Selection, TextSelection } from '@tiptap/pm/state';
 import { GapCursor } from '@tiptap/pm/gapcursor';
 
@@ -43,6 +44,11 @@ export const CustomCodeBlock = CodeBlock.extend<CodeBlockLowlightOptions>({
   addKeyboardShortcuts() {
     const isMermaid = (node: any) =>
       node?.type === this.type && node.attrs.language === 'mermaid';
+    // prosemirror-gapcursor's own rule for where a gap cursor may sit; its typings leave it out.
+    const isGapCursorPos = ($pos: ResolvedPos): boolean =>
+      (GapCursor as unknown as { valid($pos: ResolvedPos): boolean }).valid(
+        $pos,
+      );
 
     return {
       ...this.parent?.(),
@@ -77,7 +83,8 @@ export const CustomCodeBlock = CodeBlock.extend<CodeBlockLowlightOptions>({
 
         if (
           nodeAfter?.type.spec.isolating &&
-          !nodeAfter.type.spec.atom
+          !nodeAfter.type.spec.atom &&
+          isGapCursorPos($after)
         ) {
           return editor.commands.command(({ tr }) => {
             tr.setSelection(new GapCursor(tr.doc.resolve(after)));
@@ -114,7 +121,8 @@ export const CustomCodeBlock = CodeBlock.extend<CodeBlockLowlightOptions>({
 
         if (
           nodeBefore?.type.spec.isolating &&
-          !nodeBefore.type.spec.atom
+          !nodeBefore.type.spec.atom &&
+          isGapCursorPos($before)
         ) {
           return editor.commands.command(({ tr }) => {
             tr.setSelection(new GapCursor(tr.doc.resolve(before)));

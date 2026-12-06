@@ -68,7 +68,7 @@ export default function TemplateCard({
             {t("Use")}
           </Button>
           {canManage && (
-            <Menu width={150} withArrow>
+            <Menu width={150} shadow="md" withArrow>
               <Menu.Target>
                 <ActionIcon
                   variant="subtle"

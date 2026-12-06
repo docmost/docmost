@@ -53,9 +53,7 @@ export default function LicenseDetails() {
             <Table.Td>
               {license.seatCount} ({workspace?.memberCount} used){" "}
               {isOverSeatLimit && (
-                <Badge color="red" variant="light">
-                  Over seat limit
-                </Badge>
+                <StatusPill color="red">Over seat limit</StatusPill>
               )}
             </Table.Td>
           </Table.Tr>
@@ -81,9 +79,7 @@ export default function LicenseDetails() {
             <Table.Th>Status</Table.Th>
             <Table.Td>
               {isLicenseExpired(license) ? (
-                <Badge color="red" variant="light">
-                  Expired
-                </Badge>
+                <StatusPill color="red">Expired</StatusPill>
               ) : (
                 <StatusPill color="blue">Valid</StatusPill>
               )}

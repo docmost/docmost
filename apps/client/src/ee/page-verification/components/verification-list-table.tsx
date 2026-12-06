@@ -4,7 +4,6 @@ import {
   Group,
   Skeleton,
   Anchor,
-  Badge,
   Avatar,
   Tooltip,
 } from "@mantine/core";
@@ -36,17 +35,8 @@ type VerificationListTableProps = {
 
 function statusBadge(status: VerificationStatus | null, t: (s: string) => string) {
   if (!status || status === "none") return null;
-  const color = getStatusBadgeColor(status);
-  const pillColor = toStatusPillColor(color);
-  // Red statuses have no Layered color and keep their Badge.
-  if (!pillColor) {
-    return (
-      <Badge color={color} variant="light" size="sm">
-        {getStatusLabel(status, t)}
-      </Badge>
-    );
-  }
-  return <StatusPill color={pillColor}>{getStatusLabel(status, t)}</StatusPill>;
+  const color = toStatusPillColor(getStatusBadgeColor(status)) ?? "neutral";
+  return <StatusPill color={color}>{getStatusLabel(status, t)}</StatusPill>;
 }
 
 function verifiedUntilText(

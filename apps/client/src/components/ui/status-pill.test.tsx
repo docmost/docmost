@@ -25,6 +25,7 @@ const MANTINE_FALLBACKS: Record<LyStatusColor, string> = {
   orange: "orange",
   green: "green",
   yellow: "yellow",
+  red: "red",
 };
 
 describe("StatusPill", () => {
@@ -85,6 +86,10 @@ describe("statusPillColors", () => {
       background: "var(--ly-status-orange-bg, var(--mantine-color-orange-light))",
       color: "var(--ly-status-orange-text, var(--mantine-color-orange-light-color))",
     });
+    expect(statusPillColors("red")).toEqual({
+      background: "var(--ly-status-red-bg, var(--mantine-color-red-light))",
+      color: "var(--ly-status-red-text, var(--mantine-color-red-light-color))",
+    });
   });
 });
 
@@ -99,10 +104,10 @@ describe("toStatusPillColor", () => {
     expect(toStatusPillColor("green")).toBe("green");
     expect(toStatusPillColor("teal")).toBe("green");
     expect(toStatusPillColor("yellow")).toBe("yellow");
+    expect(toStatusPillColor("red")).toBe("red");
   });
 
-  it("has no status color for red or other colors, which keep their Badge", () => {
-    expect(toStatusPillColor("red")).toBeNull();
+  it("has no status color for other colors, which keep their Badge", () => {
     expect(toStatusPillColor("pink")).toBeNull();
     expect(toStatusPillColor("var(--mantine-color-blue-5)")).toBeNull();
   });

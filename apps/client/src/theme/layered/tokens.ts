@@ -49,7 +49,7 @@ export const lyMantineRemaps = {
   "--mantine-primary-color-filled-hover": "accentHover",
 } as const satisfies Record<`--mantine-${string}`, keyof typeof lyColors>;
 
-export type LyStatusColor = "neutral" | "blue" | "violet" | "orange" | "green" | "yellow";
+export type LyStatusColor = "neutral" | "blue" | "violet" | "orange" | "green" | "yellow" | "red";
 
 export const lyStatusColors: Record<LyStatusColor, { bg: string; text: string }> = {
   neutral: { bg: "#eef0f3", text: "#5b616e" },
@@ -58,6 +58,8 @@ export const lyStatusColors: Record<LyStatusColor, { bg: string; text: string }>
   orange: { bg: "#fdf1e7", text: "#a63508" },
   green: { bg: "#ebf7ee", text: "#1b5e20" },
   yellow: { bg: "#fdf3cf", text: "#6b5300" },
+  // The error text on the destructive ghost hover tint.
+  red: { bg: lyColors.destructiveHover, text: lyColors.error },
 };
 
 export const lyShadows = {

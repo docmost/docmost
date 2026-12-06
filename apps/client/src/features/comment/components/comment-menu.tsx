@@ -96,6 +96,7 @@ function CommentMenu({
         </Menu.Item>
         {canManage && (
           <Menu.Item
+            color="red"
             leftSection={<IconTrash size={14} />}
             onClick={openDeleteModal}
           >

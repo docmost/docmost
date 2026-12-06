@@ -73,17 +73,9 @@ function SpaceTableHead() {
   );
 }
 
-// A status as feature tables show it: a status pill, or the red Badge for statuses without a Layered color.
+// A status as feature tables show it.
 function StatusCell({ label, color }: { label: string; color: MantineColor }) {
-  const pillColor = toStatusPillColor(color);
-  if (!pillColor) {
-    return (
-      <Badge variant="light" color={color}>
-        {label}
-      </Badge>
-    );
-  }
-  return <StatusPill color={pillColor}>{label}</StatusPill>;
+  return <StatusPill color={toStatusPillColor(color) ?? "neutral"}>{label}</StatusPill>;
 }
 
 // The cells after the first: a date, a number and a status, as feature tables map them.
@@ -223,9 +215,7 @@ export function TableSection() {
                 <Table.Td>
                   <Group gap="xs">
                     25
-                    <Badge color="red" variant="light">
-                      Over limit
-                    </Badge>
+                    <StatusPill color="red">Over limit</StatusPill>
                   </Group>
                 </Table.Td>
               </Table.Tr>

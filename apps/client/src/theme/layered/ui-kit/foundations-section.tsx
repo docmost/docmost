@@ -133,8 +133,9 @@ export function FoundationsSection() {
         <StateGrid
           cells={STATUS_COLORS.map((color) => {
             const { bg, text } = lyStatusColors[color];
+            const ratio = contrastRatio(text, bg);
             return {
-              label: `${capitalize(color)}: ${describeContrast(contrastRatio(text, bg))}`,
+              label: `${capitalize(color)}: ${ratio === null ? "no ratio for a translucent background" : describeContrast(ratio)}`,
               node: (
                 <span
                   className={classes.statusPill}
