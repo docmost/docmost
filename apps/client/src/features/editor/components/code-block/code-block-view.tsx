@@ -13,6 +13,8 @@ const MermaidView = lazyWithPrefetch(
   () => import("@/features/editor/components/code-block/mermaid-view.tsx"),
 );
 
+const AUTO_LANGUAGE = "auto";
+
 export default function CodeBlockView(props: NodeViewProps) {
   const { t } = useTranslation();
   const { node, updateAttributes, extension, editor, getPos } = props;
@@ -58,7 +60,8 @@ export default function CodeBlockView(props: NodeViewProps) {
     selector: ({ editor }) => editor?.isEditable ?? false,
   });
 
-  function changeLanguage(language: string) {
+  function changeLanguage(value: string | null) {
+    const language = value === AUTO_LANGUAGE ? null : value;
     setLanguageValue(language);
     updateAttributes({
       language: language,
@@ -83,9 +86,13 @@ export default function CodeBlockView(props: NodeViewProps) {
           aria-label={t("Language")}
           placeholder="auto"
           checkIconPosition="right"
-          data={extension.options.lowlight.listLanguages().sort()}
-          value={languageValue}
+          data={[
+            AUTO_LANGUAGE,
+            ...extension.options.lowlight.listLanguages().sort(),
+          ]}
+          value={languageValue ?? AUTO_LANGUAGE}
           onChange={changeLanguage}
+          allowDeselect={false}
           searchable
           size="xs"
           w={120}

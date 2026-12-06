@@ -1,7 +1,7 @@
 import { MantineProvider } from "@mantine/core";
-import { act, cleanup, render } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import type { NodeViewProps } from "@tiptap/react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import CodeBlockView from "./code-block-view";
 
 vi.mock("react-i18next", async (importOriginal) => ({
@@ -55,6 +55,7 @@ function createEditor(isEditable: boolean) {
 function renderView(language: string | null, { editable = true } = {}) {
   const editor = createEditor(editable);
   const getPos = vi.fn(() => BLOCK_POS);
+  const updateAttributes = vi.fn();
   const view = (nextLanguage: string | null) => (
     <MantineProvider>
       <CodeBlockView
@@ -66,7 +67,7 @@ function renderView(language: string | null, { editable = true } = {}) {
             nodeSize: BLOCK_SIZE,
             textContent: "graph TD; A-->B",
           },
-          updateAttributes: vi.fn(),
+          updateAttributes,
           extension: {
             options: {
               lowlight: { listLanguages: () => ["javascript", "mermaid"] },
@@ -81,6 +82,7 @@ function renderView(language: string | null, { editable = true } = {}) {
   return {
     editor,
     getPos,
+    updateAttributes,
     block: () => rendered.container.querySelector(".codeBlock"),
     source: () => rendered.container.querySelector("pre"),
     languagePicker: () =>
@@ -92,8 +94,17 @@ function renderView(language: string | null, { editable = true } = {}) {
 }
 
 describe("CodeBlockView", () => {
+  beforeAll(() => {
+    vi.stubGlobal("ResizeObserver", class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    });
+    Element.prototype.scrollIntoView ??= () => {};
+  });
   beforeEach(setMediaMatch);
   afterEach(cleanup);
+  afterAll(() => vi.unstubAllGlobals());
 
   it("shows the source of a mermaid block only while the selection is in it", () => {
     const { editor, source } = renderView("mermaid");
@@ -147,6 +158,22 @@ describe("CodeBlockView", () => {
     const { languagePicker } = renderView("javascript");
 
     expect(languagePicker().value).toBe("javascript");
+  });
+
+  it("shows auto as the chosen language when none is set", () => {
+    const { languagePicker } = renderView(null);
+
+    expect(languagePicker().value).toBe("auto");
+  });
+
+  it("switches the language back to auto", async () => {
+    const { languagePicker, updateAttributes } = renderView("javascript");
+
+    fireEvent.click(languagePicker());
+    fireEvent.click(await screen.findByRole("option", { name: "auto" }));
+
+    expect(updateAttributes).toHaveBeenCalledWith({ language: null });
+    expect(languagePicker().value).toBe("auto");
   });
 
   it("shows the language as text instead of a picker on read-only pages", () => {
