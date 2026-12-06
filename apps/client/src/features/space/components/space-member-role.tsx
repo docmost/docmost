@@ -1,31 +1,24 @@
-import { IconCheck } from "@tabler/icons-react";
 import { Group, Select, SelectProps, Text } from "@mantine/core";
 import React from "react";
 import { spaceRoleData } from "@/features/space/types/space-role-data.ts";
 import { useTranslation } from "react-i18next";
 import { IRoleData } from "@/lib/types.ts";
-
-const iconProps = {
-  stroke: 1.5,
-  color: "currentColor",
-  opacity: 0.6,
-  size: 18,
-};
+import { OptionCheck } from "@/components/ui/option-check";
 
 const renderSelectOption: SelectProps["renderOption"] = ({
   option,
   checked,
 }) => (
-  <Group flex="1" gap="xs">
+  <Group flex="1" gap="xs" justify="space-between">
     <div>
-      <Text size="sm">{option.label}</Text>
+      <Text size="sm" fw={checked ? 500 : undefined}>
+        {option.label}
+      </Text>
       <Text size="xs" opacity={0.65}>
         {option["description"]}
       </Text>
     </div>{" "}
-    {checked && (
-      <IconCheck style={{ marginInlineStart: "auto" }} {...iconProps} />
-    )}
+    {checked && <OptionCheck />}
   </Group>
 );
 

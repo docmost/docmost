@@ -1,0 +1,96 @@
+/* View tabs as a segmented control: the selected view raised in white on a gray track. Colors are light only. */
+.track {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  padding: var(--ly-segmented-track-padding);
+  border-radius: var(--ly-radius-track);
+
+  @mixin light {
+    background-color: var(--ly-canvas);
+  }
+}
+
+/* As tall as the track, so the add button stays beside the first row when the tabs wrap. */
+.addView {
+  display: flex;
+  align-items: center;
+  height: calc(var(--ly-segmented-item-height) + 2 * var(--ly-segmented-track-padding));
+}
+
+.tab {
+  display: inline-flex;
+  align-items: center;
+  height: var(--ly-segmented-item-height);
+  padding: 0 var(--ly-segmented-item-padding-x);
+  border-radius: var(--ly-radius-pill);
+  font-size: var(--ly-label-size);
+  font-weight: var(--ly-label-weight);
+
+  @mixin where-light {
+    color: var(--ly-text-secondary);
+  }
+}
+
+/* Dark inherits the surrounding text color as today, so only the unselected label is dimmed. */
+.tab:not([data-active]) .tabLabel {
+  @mixin where-dark {
+    color: var(--mantine-color-dimmed);
+  }
+}
+
+.tab[data-active] {
+  background-color: light-dark(var(--ly-panel), var(--mantine-color-dark-5));
+
+  @mixin where-light {
+    color: var(--mantine-color-text);
+  }
+
+  @mixin light {
+    box-shadow: var(--ly-shadow-selected);
+  }
+}
+
+.tab:not([data-active]):hover {
+  @mixin light {
+    color: var(--ly-text);
+  }
+}
+
+.tabIcon {
+  flex-shrink: 0;
+  width: var(--ly-icon-size);
+  height: var(--ly-icon-size);
+}
+
+/* Dark keeps today's faded icons on unselected views. */
+.tab:not([data-active]) .tabIcon {
+  @mixin dark {
+    opacity: 0.5;
+  }
+}
+
+/* Inline rename keeps the tab's size, styled as a focused field. */
+.renameField {
+  display: inline-flex;
+  align-items: center;
+  height: var(--ly-segmented-item-height);
+  padding: 0 var(--ly-segmented-item-padding-x);
+  border: 1px solid light-dark(var(--ly-accent), var(--mantine-color-default-border));
+  border-radius: var(--ly-radius-pill);
+
+  @mixin light {
+    background-color: var(--ly-panel);
+    box-shadow: 0 0 0 var(--ly-focus-ring) var(--ly-accent-ring);
+  }
+}
+
+.renameInput {
+  width: 100px;
+  height: auto;
+  min-height: 0;
+  padding: 0;
+  font-size: var(--ly-label-size);
+  font-weight: var(--ly-label-weight);
+  line-height: 1.2;
+}

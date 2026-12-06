@@ -330,7 +330,6 @@
 .selectOptionCheck {
   margin-left: auto;
   flex-shrink: 0;
-  color: light-dark(var(--mantine-color-gray-7), var(--mantine-color-dark-1));
 }
 
 /* Same dimming as a field that can't be hidden in the properties list. */

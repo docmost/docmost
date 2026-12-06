@@ -77,7 +77,7 @@ export default function GroupList() {
                     underline="never"
                     style={{
                       cursor: "pointer",
-                      color: "var(--mantine-color-text)",
+                      color: "var(--ly-text-secondary, var(--mantine-color-text))",
                       whiteSpace: "nowrap",
                     }}
                     component={Link}

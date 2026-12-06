@@ -11,12 +11,13 @@ import {
   UnstyledButton,
 } from "@mantine/core";
 import { useMediaQuery } from "@mantine/hooks";
-import { IconCheck, IconRestore } from "@tabler/icons-react";
+import { IconRestore } from "@tabler/icons-react";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import IconDrawio from "@/components/icons/icon-drawio";
 import IconExcalidraw from "@/components/icons/icon-excalidraw";
 import { CustomAvatar } from "@/components/ui/custom-avatar";
+import { OptionCheck } from "@/components/ui/option-check";
 import { Tag } from "@/components/ui/tag";
 import {
   diagramFileUrl,
@@ -218,7 +219,7 @@ export function DiagramHistoryModal({
                       item={revisionsById.get(option.value)!}
                       current={option.value === attachmentId}
                     />
-                    {checked && <IconCheck size={16} aria-hidden />}
+                    {checked && <OptionCheck />}
                   </>
                 )}
               />

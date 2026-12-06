@@ -204,14 +204,19 @@
   align-items: center;
   gap: 6px;
   padding: 5px 10px;
-  border: 1px solid light-dark(var(--mantine-color-gray-3), var(--mantine-color-dark-4));
-  border-radius: 7px;
+  border: 1px solid light-dark(var(--ly-field-border), var(--mantine-color-dark-4));
+  border-radius: var(--mantine-radius-sm);
   /* Single type-scale declaration; field content inherits. Matches the
      grid's .cell base so cell components render identically here. */
   font-size: var(--mantine-font-size-sm);
   line-height: 22px;
   background-color: light-dark(var(--mantine-color-white), var(--mantine-color-dark-7));
   transition: border-color 100ms ease, box-shadow 100ms ease;
+
+  /* The theme's field shadow, as on inputs; dark keeps today's look. */
+  @mixin light {
+    box-shadow: var(--ly-shadow-input);
+  }
 }
 
 .fieldShellTop {
@@ -234,11 +239,15 @@
 .fieldShell:focus-within,
 .fieldShellActive,
 .fieldShellActive:hover {
-  border-color: light-dark(var(--mantine-color-blue-5), var(--mantine-color-blue-5));
-  box-shadow: 0 0 0 3px light-dark(
-    rgba(34, 139, 230, 0.12),
-    rgba(34, 139, 230, 0.22)
-  );
+  border-color: light-dark(var(--ly-accent), var(--mantine-color-blue-5));
+  box-shadow: 0 0 0 3px rgba(34, 139, 230, 0.22);
+
+  /* Accent border and ring, as on the theme's inputs. */
+  @mixin light {
+    box-shadow:
+      0 0 0 var(--ly-focus-ring) var(--ly-accent-ring),
+      var(--ly-shadow-input);
+  }
 }
 
 .fieldShellLocked {

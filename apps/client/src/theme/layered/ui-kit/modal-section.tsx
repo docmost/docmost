@@ -32,7 +32,7 @@ const LONG_FORM = ["Name", "Slug", "Description", "Owner", "Default role", "Home
 
 export function ModalSection() {
   return (
-    <KitSection id="modals" title="Modals" step="Rollout step 8">
+    <KitSection id="modals" title="Modals">
       <KitGroup
         title="Dialogs"
         description="Each modal renders inside its frame. ModalTitle adds the caption; ModalFooter holds a destructive ghost on the left, then Cancel and the primary."

@@ -23,6 +23,13 @@
   flex: 1;
 }
 
+/* Shaped like the view tabs track. */
+.toolbarTabsTrack {
+  width: 168px;
+  height: calc(var(--ly-segmented-item-height) + 2 * var(--ly-segmented-track-padding));
+  border-radius: var(--ly-radius-track);
+}
+
 .toolbarActions {
   display: flex;
   gap: var(--mantine-spacing-xs);

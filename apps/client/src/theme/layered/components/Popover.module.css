@@ -1,12 +1,12 @@
-/* Popovers and hover cards; menus have their own module and select dropdowns keep Combobox.module.css. Zero
-   specificity, so feature rules keep winning. The radius applies in both schemes, the shadow and border color in light
-   only. Padding stays Mantine's: popovers hold forms and pickers sized for it. */
+/* Popovers and hover cards (menus and selects have their own modules).
+   Zero-specificity rules, so feature styles override them.
+   The shadow is light only, and padding stays Mantine's for the forms inside. */
 
-/* Radius 12; a radius prop sets --popover-radius inline and wins. */
+/* A radius prop still overrides this radius. */
 :where(.dropdown) {
   --popover-radius: var(--ly-radius-panel);
 
-  /* The popover shadow draws its own 1px ring, so the border goes; a feature's shadow prop gives way to it. */
+  /* The popover shadow draws its own ring, so the border goes. It replaces any shadow prop. */
   @mixin where-light {
     --popover-border-color: transparent;
     box-shadow: var(--ly-shadow-popover);

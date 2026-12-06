@@ -37,7 +37,7 @@ export default function UiKitPage() {
         <div>
           <Title order={1}>UI kit</Title>
           <Text size="sm" c="dimmed">
-            Dev only. Shows today's styles until each Layered step lands.
+            Dev only. The Layered tokens and each component in its states.
           </Text>
         </div>
         <Switch

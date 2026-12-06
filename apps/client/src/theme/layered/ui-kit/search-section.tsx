@@ -89,10 +89,10 @@ function ComboboxSearchDropdown({ focused }: { focused?: boolean }) {
 
 export function SearchSection() {
   return (
-    <KitSection id="search" title="Search fields" step="Rollout step 6">
+    <KitSection id="search" title="Search fields">
       <KitGroup
         title="SearchInput"
-        description="32px at every size, with 13px text and a 15px search icon. Search fields have no hover style, so Hover matches Default. Focus is forced on the field element. The key hint shows only where the field already responds to that key, which no field does yet."
+        description="32px at every size, with 13px text and a 15px search icon. Search fields have no hover style, so Hover matches Default. Focus is forced on the field element. The key hint only displays a key the field already responds to."
       >
         <KitMatrix
           label="SearchInput by state"
@@ -151,7 +151,7 @@ export function SearchSection() {
         </div>
       </KitGroup>
 
-      <KitGroup title="Unchanged" description="The header search is a button that opens search, so it keeps today's look.">
+      <KitGroup title="Header search" description="A button that opens search, not a field, so it keeps its own look.">
         <StateGrid
           cells={[
             { label: "Header search: default", node: <SearchControl /> },

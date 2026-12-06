@@ -70,7 +70,7 @@ const icon = <IconDots size={lyIcon.size} aria-hidden />;
 
 export function ButtonsSection() {
   return (
-    <KitSection id="buttons" title="Buttons" step="Rollout step 3">
+    <KitSection id="buttons" title="Buttons">
       <KitGroup title="Button variants" description="Default size (sm). The last column adds a 16px left icon.">
         <KitMatrix
           label="Button variants by state"

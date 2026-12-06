@@ -1,5 +1,5 @@
 import { Group, MultiSelect, Select, Text } from "@mantine/core";
-import { IconCheck } from "@tabler/icons-react";
+import { OptionCheck } from "@/components/ui/option-check";
 import { Choice } from "@/ee/base/types/base.types";
 import { choiceColor } from "@/ee/base/components/cells/choice-color";
 import { useTranslation } from "react-i18next";
@@ -50,11 +50,11 @@ export function DefaultValuePicker({
               }}
             />
           )}
-          <Text size="xs">{option.label}</Text>
+          <Text size="xs" fw={checked ? 500 : undefined}>
+            {option.label}
+          </Text>
         </Group>
-        {checked && (
-          <IconCheck size={14} color="var(--mantine-color-dimmed)" />
-        )}
+        {checked && <OptionCheck />}
       </Group>
     );
   };

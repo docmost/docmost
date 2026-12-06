@@ -9,22 +9,16 @@ export type ForcedState = "hover" | "focus" | "hover focus";
 interface KitSectionProps {
   id: string;
   title: string;
-  step: string;
   children: ReactNode;
 }
 
-export function KitSection({ id, title, step, children }: KitSectionProps) {
+export function KitSection({ id, title, children }: KitSectionProps) {
   const titleId = `${id}-title`;
   return (
     <section id={id} aria-labelledby={titleId} className={classes.section}>
-      <div className={classes.sectionHeader}>
-        <Title order={2} size="h3" id={titleId}>
-          {title}
-        </Title>
-        <Text size="sm" c="dimmed">
-          {step}
-        </Text>
-      </div>
+      <Title order={2} size="h3" id={titleId} className={classes.sectionTitle}>
+        {title}
+      </Title>
       {children}
     </section>
   );

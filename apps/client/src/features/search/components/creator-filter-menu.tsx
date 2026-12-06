@@ -1,10 +1,10 @@
 import { ReactNode, useMemo, useState } from "react";
 import { Divider, Group, Menu, ScrollArea, Text } from "@mantine/core";
 import { useDebouncedValue } from "@mantine/hooks";
-import { IconCheck } from "@tabler/icons-react";
 import { useTranslation } from "react-i18next";
 import { useSearchSuggestionsQuery } from "@/features/search/queries/search-query";
 import { RadioMenuItem } from "@/components/ui/radio-menu-item";
+import { OptionCheck } from "@/components/ui/option-check";
 import { SearchInput } from "@/components/ui/search-input";
 import { CustomAvatar } from "@/components/ui/custom-avatar.tsx";
 import { IUser } from "@/features/user/types/user.types.ts";
@@ -100,7 +100,7 @@ export function CreatorFilterMenu({
                   {t("Anyone")}
                 </Text>
               </div>
-              {!value && <IconCheck size={20} aria-hidden />}
+              {!value && <OptionCheck />}
             </Group>
           </Menu.Item>
 
@@ -141,7 +141,7 @@ export function CreatorFilterMenu({
                     </Text>
                   )}
                 </div>
-                {value === user.id && <IconCheck size={20} aria-hidden />}
+                {value === user.id && <OptionCheck />}
               </Group>
             </Menu.Item>
           ))}

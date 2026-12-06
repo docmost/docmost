@@ -1,4 +1,4 @@
-/* Chrome of the dev-only UI kit page. Components keep their own (Mantine, later Layered) styles. */
+/* Layout of the dev-only UI kit page. The components inside keep their own styles. */
 
 .page {
   display: grid;
@@ -95,11 +95,7 @@
   border-top: 0;
 }
 
-.sectionHeader {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  column-gap: var(--mantine-spacing-sm);
+.sectionTitle {
   margin-bottom: var(--mantine-spacing-xs);
 }
 

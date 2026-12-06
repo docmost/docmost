@@ -7,11 +7,11 @@ import {
   useComputedColorScheme,
 } from "@mantine/core";
 import { useDebouncedValue } from "@mantine/hooks";
-import { IconCheck } from "@tabler/icons-react";
 import { useTranslation } from "react-i18next";
 import { useWorkspaceLabelsQuery } from "@/features/label/queries/label-query.ts";
 import { getLabelColor } from "@/features/label/utils/label-colors.ts";
 import { CheckboxMenuItem } from "@/components/ui/checkbox-menu-item";
+import { OptionCheck } from "@/components/ui/option-check";
 import { SearchInput } from "@/components/ui/search-input";
 
 type LabelFilterMenuProps = {
@@ -113,7 +113,7 @@ export function LabelFilterMenu({
                   <Text size="sm" fw={500} style={{ flex: 1 }} truncate>
                     {label.name}
                   </Text>
-                  {isChecked && <IconCheck size={20} aria-hidden />}
+                  {isChecked && <OptionCheck />}
                 </Group>
               </Menu.Item>
             );

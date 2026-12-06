@@ -105,7 +105,7 @@ const THEME_SHADOWS = [...Object.entries(lyMantineShadows), ["xl", "Mantine's"]]
 
 export function FoundationsSection() {
   return (
-    <KitSection id="foundations" title="Foundations" step="Rollout steps 1 and 2, tokens used by every step">
+    <KitSection id="foundations" title="Foundations">
       <Text size="sm" c="dimmed">
         Colors, status colors and shadows exist in the light scheme only, so their samples are empty in dark mode.
       </Text>
@@ -120,7 +120,7 @@ export function FoundationsSection() {
 
       <KitGroup
         title="Mantine semantic colors"
-        description="Remapped to Layered colors in the light scheme; dark keeps today's values. The placeholder remap lands with the inputs step."
+        description="Remapped to Layered colors in the light scheme. Dark keeps Mantine's values."
       >
         <div className={classes.swatchGrid}>
           {Object.entries(lyMantineRemaps).map(([name, token]) => (

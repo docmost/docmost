@@ -4,7 +4,6 @@ import {
   Button,
   Menu,
   Text,
-  Group,
   ScrollArea,
   Switch,
   Tooltip,
@@ -15,7 +14,6 @@ import {
   IconBuilding,
   IconPlus,
   IconFileDescription,
-  IconCheck,
   IconUser,
   IconTag,
   IconLetterCase,
@@ -33,6 +31,7 @@ import { SpaceFilterMenu } from "@/features/space/components/space-filter-menu";
 import { CreatorFilterMenu } from "@/features/search/components/creator-filter-menu";
 import { RadioMenuItem } from "@/components/ui/radio-menu-item";
 import { CheckboxMenuItem } from "@/components/ui/checkbox-menu-item";
+import { OptionCheck } from "@/components/ui/option-check";
 import { useHasFeature } from "@/ee/hooks/use-feature";
 import { Feature } from "@/ee/features";
 import { UpgradeBadge } from "@/ee/components/upgrade-badge";
@@ -280,19 +279,19 @@ export function SearchSpotlightFilters({
               disabled={
                 option.disabled || (isAiMode && option.value === "attachment")
               }
+              rightSection={contentType === option.value ? <OptionCheck /> : null}
             >
-              <Group flex="1" gap="xs">
-                <div>
-                  <Text size="sm">{option.label}</Text>
-                  {option.disabled && <UpgradeBadge mt={4} />}
-                  {!option.disabled && isAiMode && option.value === "attachment" && (
-                    <Text size="xs" mt={4}>
-                      {t("AI Answers not available for attachments")}
-                    </Text>
-                  )}
-                </div>
-                {contentType === option.value && <IconCheck size={20} aria-hidden />}
-              </Group>
+              <div>
+                <Text size="sm" fw={contentType === option.value ? 500 : undefined}>
+                  {option.label}
+                </Text>
+                {option.disabled && <UpgradeBadge mt={4} />}
+                {!option.disabled && isAiMode && option.value === "attachment" && (
+                  <Text size="xs" mt={4}>
+                    {t("AI Answers not available for attachments")}
+                  </Text>
+                )}
+              </div>
             </Menu.Item>
           ))}
         </Menu.Dropdown>

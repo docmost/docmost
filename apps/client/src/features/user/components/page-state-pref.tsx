@@ -1,6 +1,5 @@
 import { Button, Menu, Select, Text } from "@mantine/core";
 import {
-  IconCheck,
   IconChevronDown,
   IconEye,
   IconPencil,
@@ -14,6 +13,7 @@ import { PageEditMode } from "@/features/user/types/user.types.ts";
 import { ResponsiveSettingsRow, ResponsiveSettingsContent, ResponsiveSettingsControl } from "@/components/ui/responsive-settings-row";
 import { usePageEditMode } from "@/ee/page-verification/hooks/use-page-edit-mode";
 import { RadioMenuItem } from "@/components/ui/radio-menu-item";
+import { OptionCheck } from "@/components/ui/option-check";
 import classes from "./page-state-pref.module.css";
 
 export default function PageStatePref() {
@@ -112,9 +112,8 @@ export function PageEditModeToggle({ pageId }: { pageId?: string }) {
             component={RadioMenuItem}
             aria-checked={editMode === value}
             leftSection={<Icon size={16} />}
-            rightSection={
-              editMode === value ? <IconCheck size={14} aria-hidden /> : null
-            }
+            rightSection={editMode === value ? <OptionCheck /> : null}
+            fw={editMode === value ? 500 : undefined}
             onClick={() => changeEditMode(value)}
           >
             {label}

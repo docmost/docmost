@@ -12,12 +12,12 @@ import {
 } from "@mantine/core";
 import {
   IconBell,
-  IconCheck,
   IconChecks,
   IconDots,
   IconFilter,
 } from "@tabler/icons-react";
 import { useTranslation } from "react-i18next";
+import { OptionCheck } from "@/components/ui/option-check";
 import { NotificationList } from "./notification-list";
 import {
   NotificationFilter,
@@ -115,17 +115,15 @@ export function NotificationPopover() {
                 <Menu.Label>{t("Filter")}</Menu.Label>
                 <Menu.Item
                   onClick={() => setFilter("all")}
-                  rightSection={
-                    filter === "all" ? <IconCheck size={14} /> : null
-                  }
+                  rightSection={filter === "all" ? <OptionCheck /> : null}
+                  fw={filter === "all" ? 500 : undefined}
                 >
                   {t("All notifications")}
                 </Menu.Item>
                 <Menu.Item
                   onClick={() => setFilter("unread")}
-                  rightSection={
-                    filter === "unread" ? <IconCheck size={14} /> : null
-                  }
+                  rightSection={filter === "unread" ? <OptionCheck /> : null}
+                  fw={filter === "unread" ? 500 : undefined}
                 >
                   {t("Unread only")}
                 </Menu.Item>

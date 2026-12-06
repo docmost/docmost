@@ -1,8 +1,9 @@
 import React, { forwardRef } from "react";
-import { IconCheck, IconChevronDown } from "@tabler/icons-react";
-import { Group, Text, Menu, Button } from "@mantine/core";
+import { IconChevronDown } from "@tabler/icons-react";
+import { Text, Menu, Button } from "@mantine/core";
 import { IRoleData } from "@/lib/types.ts";
 import { useTranslation } from "react-i18next";
+import { OptionCheck } from "@/components/ui/option-check";
 
 interface RoleButtonProps extends React.ComponentPropsWithoutRef<"button"> {
   name: string;
@@ -51,16 +52,16 @@ export default function RoleSelectMenu({
           <Menu.Item
             onClick={() => onChange && onChange(item.value)}
             key={item.value}
+            rightSection={item.label === roleName ? <OptionCheck /> : null}
           >
-            <Group flex="1" gap="xs">
-              <div>
-                <Text size="sm">{t(item.label)}</Text>
-                <Text size="xs" opacity={0.65}>
-                  {t(item.description)}
-                </Text>
-              </div>
-              {item.label === roleName && <IconCheck size={20} />}
-            </Group>
+            <div>
+              <Text size="sm" fw={item.label === roleName ? 500 : undefined}>
+                {t(item.label)}
+              </Text>
+              <Text size="xs" opacity={0.65}>
+                {t(item.description)}
+              </Text>
+            </div>
           </Menu.Item>
         ))}
       </Menu.Dropdown>

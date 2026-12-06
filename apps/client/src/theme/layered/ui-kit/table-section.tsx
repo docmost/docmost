@@ -134,10 +134,10 @@ function SpaceTable({ rows }: { rows: SpaceRow[] }) {
 
 export function TableSection() {
   return (
-    <KitSection id="tables" title="Tables" step="Rollout step 9">
+    <KitSection id="tables" title="Tables">
       <KitGroup
         title="List table"
-        description="Theme defaults: row hover and lines, no outer border, tabular numerals, 12px cells with 20px outer edges. Title sm / 500 with an xs dimmed caption; dates and numbers sm dimmed, since the brief's 13px has no Mantine size."
+        description="Theme defaults: row hover and lines, no outer border, tabular numerals, 12px cells with 20px outer edges. Title sm / 500 with an xs dimmed caption. Dates and numbers are sm dimmed, since Mantine has no 13px size."
       >
         <SpaceTable rows={ROWS} />
       </KitGroup>

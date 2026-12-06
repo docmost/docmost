@@ -13,7 +13,7 @@ import {
 import { Link, useParams } from "react-router-dom";
 import { getUserProfileUrl } from "@/lib/config.ts";
 import React from "react";
-import { IconDots } from "@tabler/icons-react";
+import { IconDots, IconTrash } from "@tabler/icons-react";
 import { modals } from "@mantine/modals";
 import { CustomAvatar } from "@/components/ui/custom-avatar.tsx";
 import { StatusPill } from "@/components/ui/status-pill";
@@ -123,7 +123,7 @@ export default function GroupMembersList() {
                         shadow="xl"
                         position="bottom-end"
                         offset={20}
-                        width={200}
+                        width={220}
                         withArrow
                         arrowPosition="center"
                       >
@@ -139,7 +139,11 @@ export default function GroupMembersList() {
                           </ActionIcon>
                         </Menu.Target>
                         <Menu.Dropdown>
-                          <Menu.Item onClick={() => openRemoveModal(user.id)}>
+                          <Menu.Item
+                            c="red"
+                            onClick={() => openRemoveModal(user.id)}
+                            leftSection={<IconTrash size={16} />}
+                          >
                             {t("Remove group member")}
                           </Menu.Item>
                         </Menu.Dropdown>

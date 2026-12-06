@@ -138,6 +138,10 @@
   cursor: not-allowed;
 }
 
+.menuCheck {
+  margin-inline-start: auto;
+}
+
 .visuallyHidden {
   position: absolute;
   width: 1px;

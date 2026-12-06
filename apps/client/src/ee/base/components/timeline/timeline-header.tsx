@@ -1,7 +1,6 @@
 import { memo, useSyncExternalStore } from "react";
 import { ActionIcon, Button, Menu, Tooltip } from "@mantine/core";
 import {
-  IconCheck,
   IconChevronDown,
   IconChevronLeft,
   IconChevronRight,
@@ -15,6 +14,7 @@ import {
 } from "@/ee/base/services/timeline-scale";
 import type { TimelineVisibleDays } from "@/ee/base/components/timeline/use-timeline-viewport";
 import { RadioMenuItem } from "@/components/ui/radio-menu-item";
+import { OptionCheck } from "@/components/ui/option-check";
 import classes from "@/ee/base/styles/calendar.module.css";
 
 type TimelineHeaderProps = {
@@ -76,7 +76,8 @@ export const TimelineHeader = memo(function TimelineHeader({
                 key={zoom}
                 component={RadioMenuItem}
                 aria-checked={zoom === scale.zoom}
-                rightSection={zoom === scale.zoom ? <IconCheck size={14} aria-hidden /> : null}
+                rightSection={zoom === scale.zoom ? <OptionCheck /> : null}
+                fw={zoom === scale.zoom ? 500 : undefined}
                 onClick={() => onZoomChange(zoom)}
               >
                 {zoomLabels[zoom]}

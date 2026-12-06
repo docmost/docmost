@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
+  Box,
   Stack,
   NumberInput,
   Select,
@@ -36,7 +37,7 @@ import {
   TIME_FORMAT_LABELS,
 } from "@/ee/base/utils/date-format";
 import { useViewerDateContext } from "@/ee/base/hooks/use-viewer-date-context";
-import { IconCheck } from "@tabler/icons-react";
+import { OptionCheck } from "@/components/ui/option-check";
 import { useTranslation } from "react-i18next";
 import { SettingsRow } from "@/components/ui/settings-row";
 
@@ -428,7 +429,7 @@ function DateOptions({
             justify="space-between"
             style={{ flex: 1 }}
           >
-            <Text size="xs" truncate>
+            <Text size="xs" truncate fw={checked ? 500 : undefined}>
               {option.label}
             </Text>
             <Group gap={6} wrap="nowrap">
@@ -443,11 +444,12 @@ function DateOptions({
                   },
                 )}
               </Text>
-              <IconCheck
-                size={14}
-                color="var(--mantine-color-dimmed)"
+              <Box
+                display="flex"
                 style={{ visibility: checked ? "visible" : "hidden" }}
-              />
+              >
+                <OptionCheck />
+              </Box>
             </Group>
           </Group>
         )}

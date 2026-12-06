@@ -1,21 +1,19 @@
-/* Select-like dropdowns (Select, MultiSelect, Autocomplete, TagsInput, custom Combobox). Zero specificity throughout,
-   so feature rules keep winning; geometry applies in both schemes, colors in light only. */
+/* Select-like dropdowns. Zero-specificity rules, so feature styles override them. Colors are light only. */
 
-/* 6px padding; a dropdownPadding prop sets --combobox-padding inline and wins. */
+/* A dropdownPadding prop still overrides this padding. */
 :where(.dropdown) {
   --combobox-padding: var(--ly-select-dropdown-padding);
 }
 
-/* The Layered popover shadow, like the theme's xs to lg in light, draws its own 1px ring; xl and custom shadows keep
-   Mantine's border. */
+/* The popover shadow and the theme's xs to lg shadows draw their own 1px ring, so the border goes.
+   xl and custom shadows keep it. */
 :where(.ringShadow) {
   @mixin where-light {
     --popover-border-color: transparent;
   }
 }
 
-/* Combobox.Search gets the search field look inside the dropdown padding, full width, instead of Mantine's
-   edge-to-edge strip. The class sits on the input, so wrapper variables are set through :has(). */
+/* Combobox.Search as a padded search field. The class sits on the input, so wrapper variables go through :has(). */
 :where(.search) {
   margin: 0 0 var(--combobox-padding);
   width: 100%;
@@ -29,7 +27,7 @@
   }
 }
 
-/* 32px, 13px text, 12px end padding and a 32px start padding for the icon at xs and sm; larger sizes keep Mantine's. */
+/* Search field size at xs and sm. Larger sizes keep Mantine's. */
 :where(:global(.mantine-Input-wrapper):is([data-size='xs'], [data-size='sm']):has(> .search)) {
   --input-height-xs: var(--ly-control-height-xs);
   --input-height-sm: var(--ly-control-height-xs);
@@ -54,7 +52,7 @@
   }
 }
 
-/* Mantine keeps the border gray on focus; the field turns it accent and adds the ring, as other fields do. */
+/* Accent border and ring on focus, like other fields. */
 :where(.search:focus) {
   @mixin where-light {
     border-color: var(--ly-accent);
@@ -65,7 +63,7 @@
   }
 }
 
-/* xs, sm and unsized: 32px tall, 8px side padding, 14px text, 10px between icon, label and check. */
+/* Options at xs, sm and unsized. */
 :where(.compactOption) {
   min-height: var(--ly-select-option-height);
   padding: calc((var(--ly-select-option-height) - 1lh) / 2) var(--ly-select-option-padding-x);
@@ -106,15 +104,16 @@
   }
 }
 
-/* Mantine's check, at full opacity. */
+/* Mantine's check at full opacity in both schemes, as OptionCheck draws it; accent in light. */
 :where(.option[data-checked]) > :where(svg) {
+  opacity: 1;
+
   @mixin where-light {
     color: var(--ly-accent);
-    opacity: 1;
   }
 }
 
-/* No 0.35 fade: disabled options keep readable text. */
+/* Disabled options keep readable text instead of fading. */
 :where(.option[data-combobox-disabled]) {
   @mixin where-light {
     color: var(--ly-disabled-text);
@@ -158,13 +157,13 @@
   font-size: var(--ly-select-empty-font-size);
 }
 
-/* 16px at xs and sm; the size prop picks one of these, and sidebar selects keep today's size. */
+/* 16px chevrons at xs and sm. Sidebar selects keep Mantine's size. */
 :where(.chevron:not(:global(.mantine-AppShell-navbar) *)) {
   --combobox-chevron-size-xs: var(--ly-icon-size);
   --combobox-chevron-size-sm: var(--ly-icon-size);
 }
 
-/* A chevronColor prop sets the color inline and wins; an error keeps Mantine's error color. */
+/* A chevronColor prop still overrides this color, and errors keep Mantine's. */
 :where(.chevron:not([data-error])) {
   @mixin where-light {
     --combobox-chevron-color: var(--ly-text-tertiary);
@@ -177,7 +176,7 @@
   }
 }
 
-/* MultiSelect and TagsInput values: 20px, 12px medium text, 6px radius at xs and sm; a radius prop wins. */
+/* MultiSelect and TagsInput value pills at xs and sm. A radius prop still overrides the radius. */
 :where(.pill) {
   --pill-height-xs: var(--ly-select-pill-height);
   --pill-height-sm: var(--ly-select-pill-height);

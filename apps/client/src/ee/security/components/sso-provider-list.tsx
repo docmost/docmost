@@ -46,7 +46,7 @@ export default function SsoProviderList() {
   }
 
   if (data?.items.length === 0) {
-    return <EmptyState icon={IconLock} title={t("No SSO providers found.")} />;
+    return <EmptyState compact icon={IconLock} title={t("No SSO providers found.")} />;
   }
 
   const handleEdit = (provider: IAuthProvider) => {

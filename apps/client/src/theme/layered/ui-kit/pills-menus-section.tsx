@@ -55,8 +55,8 @@ const BADGE_COLORS: { color: MantineColor; label: string }[] = [
 const BADGE_VARIANTS: { variant: BadgeVariant; label: string }[] = [
   { variant: "light", label: "light (most badges)" },
   { variant: "filled", label: "filled (no variant prop)" },
-  { variant: "outline", label: "outline, not used today" },
-  { variant: "dot", label: "dot, not used today" },
+  { variant: "outline", label: "outline, not used in the app" },
+  { variant: "dot", label: "dot, not used in the app" },
 ];
 
 const BADGE_SIZES: { size: MantineSize; label: string }[] = [
@@ -175,7 +175,7 @@ const surfaceBody = (
 const SEGMENT_SIZES: { size?: MantineSize; label: string }[] = [
   { label: "Unsized, same as sm (members settings)" },
   { size: "xs", label: "xs (most controls)" },
-  { size: "md", label: "md, Mantine's dimensions (not used today)" },
+  { size: "md", label: "md, Mantine's dimensions (not used in the app)" },
 ];
 
 const segmentedControl = (size?: MantineSize, disabledDay = false) => (
@@ -213,7 +213,7 @@ const TABS_SAMPLES: { caption: string; color?: MantineColor; fw?: number; tabs: 
 
 export function PillsMenusSection() {
   return (
-    <KitSection id="pills-menus" title="Pills, menus and cards" step="Rollout step 10">
+    <KitSection id="pills-menus" title="Pills, menus and cards">
       <KitGroup
         title="Status pills and tags"
         description="An item's state is a status pill with a dot; a label on an item is a tag. Both always carry text."
@@ -230,7 +230,7 @@ export function PillsMenusSection() {
         />
       </KitGroup>
 
-      <KitGroup title="Badges" description="Every other badge keeps today's look and carries a text label.">
+      <KitGroup title="Badges" description="Every other badge keeps Mantine's look and carries a text label.">
         <KitMatrix
           label="Badge variants by color"
           rowHeader="Variant"
@@ -283,11 +283,11 @@ export function PillsMenusSection() {
 
       <KitGroup
         title="Paper and card"
-        description="withBorder turns into the card: radius 10 and the card shadow, no border. A shadow prop keeps its shadow; dark keeps today's border."
+        description="withBorder turns into the card: radius 10 and the card shadow, no border. A shadow prop keeps its shadow, and dark keeps Mantine's border."
       >
         <StateGrid
           cells={[
-            { label: "Paper, plain (unchanged)", node: <Paper p="md" className={classes.surface}>{surfaceBody}</Paper> },
+            { label: "Paper, plain (no card look)", node: <Paper p="md" className={classes.surface}>{surfaceBody}</Paper> },
             {
               label: "Paper withBorder: the card",
               node: (

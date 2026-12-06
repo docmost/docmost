@@ -44,9 +44,55 @@
 }
 
 /* same 8px hover inset as the space rows */
-a.recentRow {
+.recentList > .recentRow {
   margin: 0 -8px;
-  padding-inline: 8px;
+  padding: var(--ly-space-cell) 8px;
+}
+
+/* divider drawn inside the hover inset so it stays straight under the rounded rows */
+.recentList > .recentRow + .recentRow {
+  position: relative;
+  border-top-color: transparent;
+}
+
+.recentList > .recentRow + .recentRow::before {
+  content: "";
+  position: absolute;
+  top: -1px;
+  left: 8px;
+  right: 8px;
+  border-top: 1px solid
+    light-dark(var(--ly-line-row), var(--mantine-color-dark-5));
+}
+
+.recentList > .recentRow:hover::before,
+.recentList > .recentRow:hover + .recentRow::before {
+  border-top-color: transparent;
+}
+
+.recentList > a.recentRow:hover {
+  @mixin light {
+    background-color: var(--ly-hover-secondary);
+  }
+}
+
+.recentRow .recentTitle {
+  font-size: var(--ly-body-size);
+}
+
+/* lines the icon up with the 14px title */
+.recentRow .pageIcon {
+  margin-top: 0;
+}
+
+/* the space and time line is a caption under the title */
+.recentRow .recentMeta,
+.recentRow .recentMeta > span {
+  font-size: var(--ly-caption-size);
+
+  @mixin light {
+    color: var(--ly-text-tertiary);
+  }
 }
 
 /* rows reach into the card padding so icons line up with the heading */
@@ -60,14 +106,14 @@ a.recentRow {
   gap: 10px;
   height: 36px;
   padding: 0 8px;
-  border-radius: 4px;
-  color: var(--mantine-color-bright);
+  border-radius: var(--mantine-radius-sm);
+  color: light-dark(var(--ly-text), var(--mantine-color-bright));
   text-decoration: none;
 }
 
 a.spaceRow:hover {
   background-color: light-dark(
-    var(--mantine-color-gray-0),
+    var(--ly-hover-secondary),
     var(--mantine-color-dark-6)
   );
 }

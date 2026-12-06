@@ -3,9 +3,9 @@ import {
   IconChevronDown,
   IconLock,
   IconShieldLock,
-  IconCheck,
 } from "@tabler/icons-react";
 import { useTranslation } from "react-i18next";
+import { OptionCheck } from "@/components/ui/option-check";
 import classes from "./page-permission.module.css";
 
 type AccessLevel = "open" | "restricted";
@@ -94,12 +94,12 @@ export function GeneralAccessSelect({
             key={option.value}
             onClick={() => onChange(option.value)}
             leftSection={<option.icon size={16} stroke={1.5} />}
-            rightSection={
-              option.value === value ? <IconCheck size={16} /> : null
-            }
+            rightSection={option.value === value ? <OptionCheck /> : null}
           >
             <div>
-              <Text size="sm">{option.label}</Text>
+              <Text size="sm" fw={option.value === value ? 500 : undefined}>
+                {option.label}
+              </Text>
               <Text size="xs" c="dimmed">
                 {option.description}
               </Text>

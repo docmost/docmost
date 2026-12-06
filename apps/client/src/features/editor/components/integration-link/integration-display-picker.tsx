@@ -1,13 +1,13 @@
 import { Menu, Tooltip, UnstyledButton } from "@mantine/core";
 import {
   IconAt,
-  IconCheck,
   IconChevronDown,
   IconLink,
   type IconProps,
 } from "@tabler/icons-react";
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import { useTranslation } from "react-i18next";
+import { OptionCheck } from "@/components/ui/option-check";
 import type { IntegrationDisplay } from "./integration-display";
 import classes from "./integration-display-picker.module.css";
 
@@ -331,6 +331,7 @@ export function IntegrationDisplayMenu({
               aria-describedby={unavailable ? cardReasonId : undefined}
               disabled={unavailable}
               className={classes.menuItem}
+              fw={selected ? 500 : undefined}
               onMouseDown={(event) => {
                 event.preventDefault();
                 event.stopPropagation();
@@ -345,7 +346,7 @@ export function IntegrationDisplayMenu({
               <Icon size={18} stroke={1.75} aria-hidden="true" />
               <span>{labels[value]}</span>
               {selected ? (
-                <IconCheck size={16} stroke={2} aria-hidden="true" />
+                <OptionCheck className={classes.menuCheck} />
               ) : (
                 <span aria-hidden="true" />
               )}

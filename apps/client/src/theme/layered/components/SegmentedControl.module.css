@@ -1,8 +1,6 @@
-/* Segmented controls. Zero specificity throughout, so feature rules keep winning; geometry and type apply in both
-   schemes, colors in light only. Item padding, font size, the track radius and the selected shadow are theme vars;
-   focus keeps Mantine's 2px accent outline. */
+/* Zero-specificity rules, so feature styles override them. Colors are light only. */
 
-/* 3px track padding at xs, sm and unsized; the line height makes the 28px items. */
+/* The line height sets the 28px item height. */
 :where(.compact) {
   padding: var(--ly-segmented-track-padding);
 }
@@ -23,7 +21,7 @@
   border-radius: var(--ly-radius-pill);
 }
 
-/* The selected item is white; a color prop sets --sc-color inline and wins. */
+/* White selected item, unless a color prop is set. */
 :where(.indicator) {
   @mixin where-light {
     background-color: var(--sc-color, var(--ly-panel));
@@ -36,7 +34,7 @@
   }
 }
 
-/* Medium labels in secondary text; hovered and active ones in the text color, disabled ones in the disabled text. */
+/* Secondary labels, with hovered and active ones in the text color. */
 :where(.label) {
   font-weight: var(--ly-label-weight);
 

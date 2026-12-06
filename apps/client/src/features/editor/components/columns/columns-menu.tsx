@@ -24,6 +24,7 @@ import type { WidthMode, ColumnsLayout } from "@docmost/editor-ext";
 import { useTranslation } from "react-i18next";
 import classes from "../common/toolbar-menu.module.css";
 import { copyNodeToClipboard } from "@/features/editor/utils";
+import { OptionCheck } from "@/components/ui/option-check";
 
 type LayoutPreset = {
   layout: ColumnsLayout;
@@ -258,9 +259,7 @@ export function ColumnsMenu({ editor }: EditorMenuProps) {
                   color={n === columnCount ? "blue" : "dark"}
                   justify="space-between"
                   fullWidth
-                  rightSection={
-                    n === columnCount ? <IconCheck size={14} /> : null
-                  }
+                  rightSection={n === columnCount ? <OptionCheck /> : null}
                   onClick={() => setColumnCount(n)}
                   size="xs"
                 >

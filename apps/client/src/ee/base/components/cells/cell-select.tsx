@@ -1,7 +1,6 @@
 import { useState, useRef, useEffect, useCallback, useMemo } from "react";
 import { Popover } from "@mantine/core";
 import { useTranslation } from "react-i18next";
-import { IconCheck } from "@tabler/icons-react";
 import clsx from "clsx";
 import {
   IBaseProperty,
@@ -13,6 +12,7 @@ import { ChoiceBadge } from "@/ee/base/components/cells/choice-badge";
 import { useUpdatePropertyMutation } from "@/ee/base/queries/base-property-query";
 import { generateBaseChoiceId } from "@/ee/base/utils/generate-base-id";
 import { SearchInput } from "@/components/ui/search-input";
+import { OptionCheck } from "@/components/ui/option-check";
 import cellClasses from "@/ee/base/styles/cells.module.css";
 import { useListKeyboardNav } from "@/ee/base/hooks/use-list-keyboard-nav";
 
@@ -209,7 +209,7 @@ export function CellSelect({
                     {choice.name}
                   </span>
                   {isSelected && (
-                    <IconCheck size={14} aria-hidden className={cellClasses.selectOptionCheck} />
+                    <OptionCheck className={cellClasses.selectOptionCheck} />
                   )}
                 </div>
               );

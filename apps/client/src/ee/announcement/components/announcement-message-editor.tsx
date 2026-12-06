@@ -36,6 +36,7 @@ import {
 import { createAnnouncementEditorExtensions } from "@/ee/announcement/components/announcement-editor-extensions";
 import type { IAnnouncementContent } from "@/ee/announcement/types/announcement.types";
 import toolbarClasses from "@/features/editor/components/fixed-toolbar/fixed-toolbar.module.css";
+import { lyColorVar } from "@/theme/layered/css-variables";
 import classes from "./announcement-message-editor.module.css";
 
 const COUNTER_THRESHOLD = 400;
@@ -206,7 +207,11 @@ export function AnnouncementMessageEditor({
             }
             icon={<IconMoodSmile size={16} aria-hidden />}
             readOnly={!editor}
-            actionIconProps={{ size: "md", variant: "subtle", c: "dark" }}
+            actionIconProps={{
+              size: "md",
+              variant: "subtle",
+              c: lyColorVar("text", "var(--mantine-color-dark-text)"),
+            }}
           />
 
           {textLength >= COUNTER_THRESHOLD && (

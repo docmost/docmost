@@ -30,9 +30,7 @@ export function BaseTableSkeleton({
     <div className={classes.root}>
       <div className={classes.toolbar}>
         <div className={classes.toolbarTabs}>
-          <Skeleton height={22} width={44} radius="sm" />
-          <Skeleton height={22} width={64} radius="sm" />
-          <Skeleton height={22} width={48} radius="sm" />
+          <Skeleton className={classes.toolbarTabsTrack} />
         </div>
         <div className={classes.toolbarActions}>
           <Skeleton height={22} width={22} circle />

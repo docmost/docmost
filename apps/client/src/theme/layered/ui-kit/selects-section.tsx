@@ -14,13 +14,13 @@ import {
 import type { InputVariant, MantineSize } from "@mantine/core";
 import {
   IconCalendar,
-  IconCheck,
   IconHash,
   IconLetterT,
   IconMathFunction,
   IconProgressCheck,
   IconUsers,
 } from "@tabler/icons-react";
+import { OptionCheck } from "@/components/ui/option-check";
 import { KitGroup, KitMatrix, KitSection, OverlayFrame } from "./kit-primitives";
 import type { KitColumn } from "./kit-primitives";
 import { FORCE_FOCUS_INPUT, INLINE_FLOATING, noop } from "./kit-utils";
@@ -158,7 +158,7 @@ const ROWS: SelectRow[] = [
   },
   {
     key: "nativeselect",
-    label: rowLabel("NativeSelect", "default, sm; the field only, not used today"),
+    label: rowLabel("NativeSelect", "default, sm; the field only, not used in the app"),
     // A native select has no placeholder and no read-only state.
     render: (state) =>
       hasValue(state) && state !== "readOnly" ? (
@@ -229,7 +229,7 @@ function OptionStatesDropdown() {
           <Combobox.Group label="Advanced">
             <Combobox.Option value="status" className={classes.optionRow} active aria-selected>
               {option(<IconProgressCheck size={16} aria-hidden />, "Status (current value)")}
-              <IconCheck size={16} aria-hidden />
+              <OptionCheck />
             </Combobox.Option>
             <Combobox.Option value="formula" className={classes.optionRow} disabled>
               {option(<IconMathFunction size={16} aria-hidden />, "Formula (disabled)")}
@@ -297,7 +297,7 @@ const GROUPED_ROLES = [
 
 export function SelectsSection() {
   return (
-    <KitSection id="selects" title="Selects" step="Rollout step 5">
+    <KitSection id="selects" title="Selects">
       <KitGroup
         title="Closed"
         description="Fields have no hover style, so Hover matches Default. Focus is forced on the field element; an open dropdown gives the field the same look (see below). Dropdowns of these open in the usual portal when clicked."

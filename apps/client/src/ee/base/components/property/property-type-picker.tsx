@@ -1,5 +1,5 @@
 import { UnstyledButton, Group, Text } from "@mantine/core";
-import { IconCheck } from "@tabler/icons-react";
+import { OptionCheck } from "@/components/ui/option-check";
 import { BasePropertyType } from "@/ee/base/types/base.types";
 import { propertyTypes } from "@/ee/base/property-types/property-type.registry";
 import { useTranslation } from "react-i18next";
@@ -55,15 +55,14 @@ export function PropertyTypePicker({
           key={type}
           className={classes.menuItem}
           onClick={() => onSelect(type)}
-          style={{
-            fontWeight: type === currentType ? 600 : 400,
-          }}
         >
           <Group gap={8} wrap="nowrap" style={{ flex: 1 }}>
             <Icon size={14} />
-            <Text size="sm">{t(labelKey)}</Text>
+            <Text size="sm" fw={type === currentType ? 500 : undefined}>
+              {t(labelKey)}
+            </Text>
           </Group>
-          {type === currentType && <IconCheck size={14} />}
+          {type === currentType && <OptionCheck />}
         </UnstyledButton>
       ))}
     </>

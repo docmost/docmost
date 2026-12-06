@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import {
   ActionIcon,
-  CheckIcon,
   Combobox,
   Group,
   InputBase,
@@ -12,6 +11,7 @@ import {
 } from "@mantine/core";
 import { IconPlus } from "@tabler/icons-react";
 import { useTranslation } from "react-i18next";
+import { OptionCheck } from "@/components/ui/option-check";
 import { PROPERTY_TYPE_REGISTRY } from "@/ee/base/property-types/property-type.registry";
 import { IBaseProperty } from "@/ee/base/types/base.types";
 import { MAX_PROPERTY_NAME_LENGTH } from "@/ee/base/csv-import/csv-import.constants";
@@ -223,10 +223,15 @@ export function OptionLabel({
   return (
     <Group gap={8} wrap="nowrap" style={{ flex: 1, minWidth: 0 }}>
       {icon}
-      <Text size="xs" truncate style={{ flex: 1 }}>
+      <Text
+        size="xs"
+        truncate
+        fw={checked ? 500 : undefined}
+        style={{ flex: 1 }}
+      >
         {label}
       </Text>
-      {checked && <CheckIcon className={classes.optionCheck} />}
+      {checked && <OptionCheck />}
     </Group>
   );
 }

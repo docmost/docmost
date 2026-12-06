@@ -9,7 +9,6 @@ import {
   useComputedColorScheme,
 } from "@mantine/core";
 import {
-  IconCheck,
   IconDownload,
   IconPlayerPauseFilled,
   IconPlayerPlayFilled,
@@ -21,6 +20,7 @@ import { getFileUrl } from "@/lib/config.ts";
 import { formatBytes } from "@/lib";
 import { getAudioFileName, isInternalFileUrl } from "@docmost/editor-ext";
 import { RadioMenuItem } from "@/components/ui/radio-menu-item";
+import { OptionCheck } from "@/components/ui/option-check";
 import classes from "./audio-view.module.css";
 import { useTranslation } from "react-i18next";
 
@@ -229,9 +229,8 @@ export default function AudioView(props: NodeViewProps) {
                   component={RadioMenuItem}
                   aria-checked={value === rate}
                   onClick={() => changeRate(value)}
-                  rightSection={
-                    value === rate ? <IconCheck size={14} aria-hidden /> : null
-                  }
+                  rightSection={value === rate ? <OptionCheck /> : null}
+                  fw={value === rate ? 500 : undefined}
                 >
                   {value}×
                 </Menu.Item>

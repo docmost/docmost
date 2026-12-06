@@ -97,10 +97,10 @@ const SETTINGS = [
 
 export function TogglesSection() {
   return (
-    <KitSection id="toggles" title="Checkbox and switch" step="Rollout step 7">
+    <KitSection id="toggles" title="Checkbox and switch">
       <KitGroup
-        title="Checkbox (for review)"
-        description="Derived from the tokens, not designed yet: built and flagged for review. A 16px box with a 10px gap to the label at sm and xs; md and up keep Mantine's sizes. Hover has no style, as the brief gives none. Focus is forced on the input."
+        title="Checkbox"
+        description="A 16px box with a 10px gap to the label at sm and xs; md and up keep Mantine's sizes. Hover has no style. Focus is forced on the input."
       >
         <KitMatrix
           label="Checkbox by state"
@@ -130,8 +130,8 @@ export function TogglesSection() {
       </KitGroup>
 
       <KitGroup
-        title="Settings page rows (unchanged)"
-        description="ResponsiveSettingsRow, today's settings page pattern; the switch picks up the new look. A follow-up candidate for SettingsRow."
+        title="Settings page rows"
+        description="ResponsiveSettingsRow, the settings page pattern, with the Layered switch."
       >
         <div className={classes.settingsDemo}>
           {SETTINGS.map(({ title, description, checked }, index) => (

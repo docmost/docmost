@@ -88,7 +88,7 @@ const ROLES = ["Owner", "Admin", "Member"];
 
 export function InputsSection() {
   return (
-    <KitSection id="inputs" title="Form inputs" step="Rollout step 4">
+    <KitSection id="inputs" title="Form inputs">
       <KitGroup
         title="TextInput"
         description="Inputs have no hover style, so Hover matches Default. Focus is forced on the field element. The read-only lock is a right section the feature passes."

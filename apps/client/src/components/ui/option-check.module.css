@@ -1,0 +1,18 @@
+/* The select check's 0.8em size at full strength: accent in light, the item's text color in dark. */
+.check {
+  flex-shrink: 0;
+  width: 0.8em;
+  min-width: 0.8em;
+  height: 0.8em;
+
+  @mixin where-light {
+    color: var(--ly-accent);
+  }
+}
+
+/* Disabled Menu.Item, button or Combobox.Option: the check takes the item's disabled color. */
+:where([data-disabled], :disabled, [data-combobox-disabled]) .check {
+  @mixin where-light {
+    color: inherit;
+  }
+}

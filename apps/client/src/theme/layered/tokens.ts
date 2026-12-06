@@ -1,4 +1,4 @@
-// Layered design tokens (light scheme). Values come from the Layered brief.
+// Layered design tokens for the light scheme.
 import { DEFAULT_THEME } from "@mantine/core";
 
 export const lyColors = {
@@ -14,7 +14,7 @@ export const lyColors = {
   lineRow: "#f0f1f4",
   lineHeader: "#eef0f3",
   surfaceSubtle: "#fafbfc",
-  // Below the 3:1 non-text contrast WCAG asks of input borders; an open decision in the brief.
+  // Below WCAG's 3:1 non-text contrast for input borders.
   fieldBorder: "#d4d7dd",
   buttonBorder: "#e3e5e9",
   hoverGhost: "#f3f4f6",
@@ -36,8 +36,8 @@ export const lyColors = {
   overlay: "rgba(17, 19, 24, 0.36)",
 } as const;
 
-// Mantine semantic variables the light scheme takes from Layered colors. The placeholder is
-// 4.83:1 on white fields; filled fields are white from the inputs step on.
+// Mantine semantic variables the light scheme takes from Layered colors.
+// The placeholder is 4.83:1 on the white fields of both variants.
 export const lyMantineRemaps = {
   "--mantine-color-text": "text",
   "--mantine-color-dimmed": "textSecondary",
@@ -117,9 +117,9 @@ export const lyType: Record<
 
 export const lyFontFamily = "Inter Variable";
 export const lyFontFeatures = "'cv11'";
-// App UI font: Inter, then today's system stack as the fallback.
+// Inter for the app UI, with the system stack as fallback.
 export const lyFontStack = `"${lyFontFamily}", ${DEFAULT_THEME.fontFamily}`;
-// Editor content keeps today's system stack in this phase.
+// Editor content keeps the system stack.
 export const lyEditorFontFamily = DEFAULT_THEME.fontFamily;
 
 // Pixels, by Mantine size: xs for toolbars, sm (the default) for forms.
@@ -177,7 +177,7 @@ export const lySwitch = {
   thumbSize: 16,
 } as const;
 
-// Pixels: the shared SettingsRow. The card padding is the brief's; the two gaps are not in the brief.
+// Pixels: the shared SettingsRow.
 export const lySettingsRow = {
   gap: 12,
   textGap: 2,
@@ -185,8 +185,7 @@ export const lySettingsRow = {
   cardPaddingX: 14,
 } as const;
 
-// Pixels: dialog header (top, end, bottom) and footer (block) padding; the header's start and the footer's
-// inline padding are the modal spacing. The caption gap is not in the brief.
+// Pixels: dialog header and footer padding. The header's start and the footer's sides use the modal spacing.
 export const lyModal = {
   headerPadding: 16,
   footerPaddingY: 12,
@@ -199,14 +198,14 @@ export const lyTable = {
   headerPaddingY: 8,
 } as const;
 
-// Pixels: menu dropdowns and items. The brief gives no item side padding; 8px matches select options.
+// Pixels: menu dropdowns and items. Item side padding matches select options.
 export const lyMenu = {
   dropdownPadding: 6,
   itemHeight: 32,
   itemPaddingX: 8,
 } as const;
 
-// Pixels: the shared StatusPill. The dot gap is not in the brief; 6px matches the kit's status color samples.
+// Pixels: the shared StatusPill. The dot gap matches the kit's status samples.
 export const lyStatusPill = {
   height: 22,
   paddingStart: 7,
@@ -215,14 +214,14 @@ export const lyStatusPill = {
   dotGap: 6,
 } as const;
 
-// Pixels: the shared Tag. The icon size is not in the brief.
+// Pixels: the shared Tag.
 export const lyTag = {
   height: 20,
   paddingX: 6,
   iconSize: 12,
 } as const;
 
-// Pixels: the segmented control at xs, sm and unsized. The brief gives no item side padding; 10px is Mantine's sm.
+// Pixels: the segmented control at xs, sm and unsized. Item side padding is Mantine's sm.
 export const lySegmented = {
   trackPadding: 3,
   itemHeight: 28,

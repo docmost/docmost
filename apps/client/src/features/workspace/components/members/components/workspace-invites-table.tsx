@@ -22,7 +22,7 @@ export default function WorkspaceInvitesTable() {
 
   return (
     <>
-      <Alert variant="light" color="blue" icon={<IconInfoCircle />}>
+      <Alert variant="light" color="blue" icon={<IconInfoCircle />} mb="md">
         {t(
           "Invited members who are yet to accept their invitation will appear here.",
         )}
@@ -57,7 +57,9 @@ export default function WorkspaceInvitesTable() {
 
                 <Table.Td>
                   <Group gap="xs" wrap="nowrap">
-                    {timeAgo(invitation.createdAt)}
+                    <Text fz="sm" c="var(--ly-text-secondary)" style={{ whiteSpace: "nowrap" }}>
+                      {timeAgo(invitation.createdAt)}
+                    </Text>
                     {new Date(invitation.expiresAt) < new Date() && (
                       <StatusPill color="orange">{t("Expired")}</StatusPill>
                     )}
