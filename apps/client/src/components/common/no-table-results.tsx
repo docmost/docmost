@@ -11,7 +11,7 @@ export default function NoTableResults({ colSpan, text }: NoTableResultsProps) {
   return (
     <Table.Tr>
       <Table.Td colSpan={colSpan}>
-        <Text fw={500} c="dimmed" ta="center">
+        <Text fz="var(--ly-body-size)" c="dimmed" ta="center">
           {text || t("No results found...")}
         </Text>
       </Table.Td>

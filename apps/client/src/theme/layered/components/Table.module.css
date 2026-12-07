@@ -18,9 +18,9 @@
 
 /* Every header cell, including a vertical table's row headers. */
 :where(.th) {
-  font-size: var(--ly-caption-size);
+  font-size: var(--ly-body-size);
   font-weight: var(--ly-label-weight);
-  line-height: var(--ly-caption-line-height);
+  line-height: var(--ly-body-line-height);
 
   @mixin where-light {
     color: var(--ly-text-tertiary);

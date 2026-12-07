@@ -10,6 +10,7 @@ import { useTranslation } from "react-i18next";
 import { formattedDate, timeAgo } from "@/lib/time.ts";
 import { ISiemDestination, SiemDestinationType } from "@/ee/siem/types/siem.types";
 import { DestinationStatusBadge } from "./destination-status-badge";
+import NoTableResults from "@/components/common/no-table-results";
 
 export const DESTINATION_TYPE_LABELS: Record<SiemDestinationType, string> = {
   splunk_hec: "Splunk HEC",
@@ -139,13 +140,7 @@ export function DestinationTable({
             ))
           ) : (
             !isLoading && (
-              <Table.Tr>
-                <Table.Td colSpan={7}>
-                  <Text fz="sm" c="dimmed" ta="center" py="md">
-                    {t("No destinations yet")}
-                  </Text>
-                </Table.Td>
-              </Table.Tr>
+              <NoTableResults colSpan={7} text={t("No destinations yet")} />
             )
           )}
         </Table.Tbody>

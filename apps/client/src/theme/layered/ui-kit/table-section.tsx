@@ -167,7 +167,7 @@ export function TableSection() {
         </Table.ScrollContainer>
       </KitGroup>
 
-      <KitGroup title="Empty state" description="NoTableResults, the shared empty row.">
+      <KitGroup title="Empty state" description="NoTableResults, the shared empty row, in secondary text at the header's 14px.">
         <Table.ScrollContainer minWidth={560}>
           <Table>
             <SpaceTableHead />
