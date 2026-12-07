@@ -14,8 +14,6 @@ import {
   IconPaperclip,
   IconPresentation,
   IconPrinter,
-  IconStar,
-  IconStarFilled,
   IconTrash,
   IconWifiOff,
 } from "@tabler/icons-react";
@@ -59,6 +57,7 @@ import {
   useAddFavoriteMutation,
   useRemoveFavoriteMutation,
 } from "@/features/favorite/queries/favorite-query";
+import { FavoriteIcon } from "@/features/favorite/components/favorite-icon";
 import {
   useWatchStatusQuery,
   useWatchPageMutation,
@@ -297,13 +296,7 @@ function PageActionMenu({ readOnly }: PageActionMenuProps) {
           )}
 
           <Menu.Item
-            leftSection={
-              isFavorited ? (
-                <IconStarFilled size={16} color="var(--mantine-color-yellow-5)" />
-              ) : (
-                <IconStar size={16} />
-              )
-            }
+            leftSection={<FavoriteIcon favorited={isFavorited} />}
             onClick={handleToggleFavorite}
           >
             {isFavorited ? t("Remove from favorites") : t("Add to favorites")}
