@@ -27,7 +27,7 @@ import { AppErrorBoundary } from "@/components/ui/app-error-boundary.tsx";
 import posthog from "posthog-js";
 import { DatesLocaleProvider } from "@/components/dates-locale-provider";
 import { docmostModalsProviderProps } from "@/theme/modals-provider";
-import { docmostNotificationsProps } from "@/theme/notifications";
+import { docmostNotificationsProps, keepErrorsOpen } from "@/theme/notifications";
 
 export const queryClient = new QueryClient({
   defaultOptions: {
@@ -50,6 +50,7 @@ if (isCloud() && isPostHogEnabled) {
 }
 
 installChunkLoadRecovery();
+keepErrorsOpen();
 
 const container = document.getElementById("root") as HTMLElement;
 const root = (container as any).__reactRoot ??= ReactDOM.createRoot(container);

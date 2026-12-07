@@ -1,10 +1,17 @@
 import { MantineProvider } from "@mantine/core";
-import { Notifications, notifications } from "@mantine/notifications";
+import {
+  Notifications,
+  createNotificationsStore,
+  notifications,
+  notificationsStore,
+  showNotification,
+  updateNotification,
+} from "@mantine/notifications";
 import type { NotificationData } from "@mantine/notifications";
 import { IconCheck } from "@tabler/icons-react";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { docmostNotificationsProps } from "./notifications";
+import { docmostNotificationsProps, holdError, keepErrorsOpen } from "./notifications";
 import classes from "./notifications.module.css";
 
 vi.mock("react-i18next", () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
@@ -127,5 +134,68 @@ describe("docmostNotificationsProps", () => {
     expect(docmostNotificationsProps.classNames).toEqual({ root: classes.root, notification: classes.notification });
     show({ message: "Link copied" });
     expect(alertWith("Link copied").classList.contains(classes.notification)).toBe(true);
+  });
+});
+
+describe("holdError", () => {
+  it("keeps an error with no timer of its own open", () => {
+    expect(holdError({ message: "Failed to move page", color: "red" }).autoClose).toBe(false);
+    expect(holdError({ message: "Failed to move page", color: "red.7" }).autoClose).toBe(false);
+  });
+
+  it("leaves an error's own timer and every other tone alone", () => {
+    const kept: NotificationData[] = [
+      { message: "a", color: "red", autoClose: 8000 },
+      { message: "b", color: "red", autoClose: true },
+      { message: "c" },
+      { message: "d", color: "teal" },
+      { message: "e", color: "yellow" },
+      { message: "f", color: "gray" },
+    ];
+    for (const data of kept) expect(holdError(data)).toBe(data);
+  });
+});
+
+describe("keepErrorsOpen", () => {
+  it("holds errors as they are shown, queued or updated, until unsubscribed", () => {
+    const store = createNotificationsStore();
+    store.setState({ ...store.getState(), limit: 1 });
+    const stop = keepErrorsOpen(store);
+    const item = (id: string) => [...store.getState().notifications, ...store.getState().queue].find((n) => n.id === id);
+
+    showNotification({ id: "copied", message: "Link copied" }, store);
+    showNotification({ id: "move", message: "Failed to move page", color: "red" }, store);
+    showNotification({ id: "save", message: "Saving", color: "teal" }, store);
+    updateNotification({ id: "save", message: "Failed to save", color: "red", autoClose: undefined }, store);
+    expect(store.getState().queue.map((n) => n.id)).toEqual(["move", "save"]);
+    expect(item("copied")?.autoClose).toBeUndefined();
+    expect(item("move")?.autoClose).toBe(false);
+    expect(item("save")?.autoClose).toBe(false);
+
+    stop();
+    showNotification({ id: "later", message: "Failed again", color: "red" }, store);
+    expect(item("later")?.autoClose).toBeUndefined();
+  });
+});
+
+describe("keepErrorsOpen on the app's notifications", () => {
+  let stop = () => {};
+  beforeEach(() => {
+    vi.useFakeTimers();
+    stop = keepErrorsOpen();
+  });
+  afterEach(() => {
+    stop();
+    vi.useRealTimers();
+  });
+
+  it("keeps an error open past the timer that closes a success, with a close button", () => {
+    show({ message: "Failed to move page", color: "red" });
+    show({ message: "Link copied" });
+    act(() => {
+      vi.advanceTimersByTime(10_000);
+    });
+    expect(notificationsStore.getState().notifications.map((n) => n.message)).toEqual(["Failed to move page"]);
+    expect(within(alertWith("Failed to move page")).getByRole("button", { name: "Close" })).toBeTruthy();
   });
 });

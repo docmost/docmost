@@ -3,6 +3,7 @@ import { notifications } from "@mantine/notifications";
 import type { NotificationData } from "@mantine/notifications";
 import { IconCheck } from "@tabler/icons-react";
 import { DocmostNotification } from "../docmost-notification";
+import { holdError } from "../notifications";
 import { KitGroup, KitSection, StateGrid } from "./kit-primitives";
 import classes from "./ui-kit.module.css";
 
@@ -66,11 +67,11 @@ export function NotificationsSection() {
     <KitSection id="notifications" title="Notifications">
       <KitGroup
         title="Snackbars"
-        description="Untitled notifications: as wide as their text up to 400px. No color means success and gets the tick, red and yellow get their own icon, gray gets none, and a close button shows only when they stay open."
+        description="Untitled notifications: as wide as their text up to 400px. No color means success and gets the tick, red and yellow get their own icon, gray gets none. Errors stay open until closed, and a close button shows only when a snackbar stays open."
       >
         <div className={classes.noticeStack}>
           {Object.entries(SNACKBARS).map(([key, data]) => (
-            <DocmostNotification key={key} data={data} />
+            <DocmostNotification key={key} data={holdError(data)} />
           ))}
         </div>
       </KitGroup>
@@ -91,7 +92,7 @@ export function NotificationsSection() {
       <KitGroup title="Cards" description="Titled notifications keep a 400px card with the same surface and no bar.">
         <div className={classes.noticeStack}>
           {Object.entries(CARDS).map(([key, data]) => (
-            <DocmostNotification key={key} data={data} />
+            <DocmostNotification key={key} data={holdError(data)} />
           ))}
         </div>
       </KitGroup>

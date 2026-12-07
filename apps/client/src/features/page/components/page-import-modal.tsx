@@ -323,7 +323,6 @@ function ImportFormatSelection({ spaceId, onClose }: ImportFormatSelection) {
         message: t("Unable to import pages. Please try again."),
         icon: <IconX size={18} />,
         loading: false,
-        autoClose: 5000,
       });
     }
   };
