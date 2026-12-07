@@ -96,7 +96,6 @@ describe("withLayeredCssVariables", () => {
     expect(resolved.variables["--ly-control-height-xs"]).toBe(rem(32));
     expect(resolved.variables["--ly-control-height-sm"]).toBe(rem(36));
     expect(resolved.variables["--ly-font-family"]).toBe(`"Inter Variable", ${DEFAULT_THEME.fontFamily}`);
-    expect(resolved.variables["--ly-editor-font-family"]).toBe(DEFAULT_THEME.fontFamily);
     expect(resolved.variables["--ly-font-features"]).toBe("'cv11'");
     expect(resolved.variables["--ly-body-tracking"]).toBe(rem(14 * -0.006));
   });

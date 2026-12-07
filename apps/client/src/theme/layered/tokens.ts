@@ -121,10 +121,8 @@ export const lyType: Record<
 
 export const lyFontFamily = "Inter Variable";
 export const lyFontFeatures = "'cv11'";
-// Inter for the app UI, with the system stack as fallback.
+// Inter for the app UI and editor content, with the system stack as fallback.
 export const lyFontStack = `"${lyFontFamily}", ${DEFAULT_THEME.fontFamily}`;
-// Editor content keeps the system stack.
-export const lyEditorFontFamily = DEFAULT_THEME.fontFamily;
 
 // Pixels, by Mantine size: xs for toolbars, sm (the default) for forms.
 export const lyControlHeight = {

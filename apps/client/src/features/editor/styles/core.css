@@ -20,9 +20,6 @@
   font-size: var(--mantine-font-size-md);
   line-height: var(--mantine-line-height-xl);
   font-weight: 400;
-  /* Mantine's antialiased smoothing thins text on macOS; keep the system rendering for content */
-  -webkit-font-smoothing: auto;
-  -moz-osx-font-smoothing: auto;
   width: 100%;
 
   padding-left: 3rem;

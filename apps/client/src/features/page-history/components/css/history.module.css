@@ -39,13 +39,6 @@
     padding: 0 !important;
   }
 
-  /* The page title keeps the editor's typography. */
-  & > h1 {
-    font-family: var(--ly-editor-font-family);
-    font-feature-settings: normal;
-    letter-spacing: normal;
-  }
-
   & :global(.history-diff-added) {
     background: light-dark(#e1f3f2, #01654a) !important;
     color: light-dark(#007b69, #cafff7) !important;

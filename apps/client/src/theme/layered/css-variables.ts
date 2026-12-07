@@ -8,7 +8,6 @@ import {
   lyCheckbox,
   lyColors,
   lyControlHeight,
-  lyEditorFontFamily,
   lyField,
   lyFocus,
   lyFontFeatures,
@@ -71,7 +70,6 @@ export function layeredCssVariables(theme: MantineTheme): ConvertCSSVariablesInp
   return {
     variables: {
       "--ly-font-family": lyFontStack,
-      "--ly-editor-font-family": lyEditorFontFamily,
       "--ly-font-features": lyFontFeatures,
       // Body letter-spacing at the 14px body size, as a length so descendants inherit it unscaled.
       "--ly-body-tracking": rem(lyType.body.size * parseFloat(lyType.body.letterSpacing ?? "0")),

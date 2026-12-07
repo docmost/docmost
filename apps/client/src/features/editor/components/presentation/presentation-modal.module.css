@@ -90,10 +90,6 @@
 }
 
 .titleSlideText {
-  /* The title slide keeps the editor's typography, like the content slides. */
-  font-family: var(--ly-editor-font-family);
-  font-feature-settings: normal;
-  letter-spacing: normal;
   font-size: 3.5rem;
   font-weight: 700;
   overflow-wrap: anywhere;
