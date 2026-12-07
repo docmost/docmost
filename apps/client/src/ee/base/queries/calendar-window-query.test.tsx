@@ -323,6 +323,7 @@ describe("useCalendarWindowQuery", () => {
     vi.mocked(listCalendarRows).mockResolvedValue(page(["r1"], { timeZone: "Europe/Berlin" }));
     await load({ ...november, kind: "datetime", filter: undefined });
     expect(notifications.show).toHaveBeenCalledWith({
+      color: "gray",
       id: "base-rows-zone:p1",
       message: "This calendar uses Europe/Berlin, not your time zone",
     });

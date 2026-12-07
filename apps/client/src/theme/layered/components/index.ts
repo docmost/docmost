@@ -15,6 +15,7 @@ import { layeredInput, layeredInputPlaceholder } from "./Input";
 import { layeredInputWrapper } from "./InputWrapper";
 import { layeredMenu } from "./Menu";
 import { layeredModal } from "./Modal";
+import { layeredNotification } from "./Notification";
 import { layeredNumberInput } from "./NumberInput";
 import { layeredPaper } from "./Paper";
 import { layeredHoverCard, layeredPopover } from "./Popover";
@@ -41,6 +42,7 @@ export const layeredComponents: NonNullable<MantineThemeOverride["components"]> 
   Menu: layeredMenu,
   Modal: layeredModal,
   MultiSelect: layeredMultiSelect,
+  Notification: layeredNotification,
   NumberInput: layeredNumberInput,
   Paper: layeredPaper,
   Popover: layeredPopover,

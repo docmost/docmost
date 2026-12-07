@@ -1,0 +1,101 @@
+/* Snackbars (untitled) and cards (titled), told apart by data-shape and data-tone on the root.
+   Zero-specificity rules, so feature styles override them. */
+
+:where(.root) {
+  --notification-radius: var(--ly-radius-card);
+
+  align-items: flex-start;
+  gap: rem(8px);
+  padding: rem(10px) rem(14px);
+  /* Mantine's 200px item limit now sits on the wrapper, so the root clips as before. */
+  max-height: rem(200px);
+
+  @mixin where-light {
+    background-color: var(--ly-panel);
+    box-shadow: var(--ly-shadow-popover);
+  }
+}
+
+/* No color bar, in both schemes. */
+:where(.root)::before {
+  display: none;
+}
+
+:where(.root[data-shape='snackbar']) {
+  width: fit-content;
+  max-width: min(rem(400px), 100%);
+}
+
+:where(.root[data-shape='card']) {
+  width: rem(400px);
+  max-width: 100%;
+}
+
+:where(.icon) {
+  width: rem(20px);
+  height: rem(20px);
+  margin-inline-end: 0;
+
+  @mixin where-light {
+    background-color: transparent;
+    color: var(--notification-color);
+  }
+}
+
+:where(.root[data-tone='error'] .icon) {
+  @mixin where-light {
+    color: var(--ly-error);
+  }
+}
+
+:where(.root[data-tone='warning'] .icon) {
+  @mixin where-light {
+    color: var(--ly-status-yellow-text);
+  }
+}
+
+:where(.root[data-tone='success'] .icon) {
+  @mixin where-light {
+    color: var(--ly-status-green-text);
+  }
+}
+
+/* A 16px loader on a 20px line. */
+:where(.loader) {
+  margin-inline-end: 0;
+  margin-block: rem(2px);
+}
+
+/* The root's gap spaces the parts. */
+:where(.body) {
+  margin-inline-end: 0;
+}
+
+:where(.title) {
+  line-height: rem(20px);
+
+  @mixin where-light {
+    color: var(--ly-text);
+  }
+}
+
+:where(.description) {
+  line-height: rem(20px);
+  overflow-wrap: anywhere;
+
+  @mixin where-light {
+    color: var(--ly-text);
+  }
+}
+
+:where(.description[data-with-title]) {
+  @mixin where-light {
+    color: var(--ly-text-secondary);
+  }
+}
+
+/* The 24px button keeps a one-line snackbar 40px tall. */
+:where(.closeButton) {
+  margin-block: rem(-2px);
+  margin-inline-end: rem(-4px);
+}

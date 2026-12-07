@@ -328,6 +328,8 @@ function TimelineView({
                 // a notice already showing would keep the earlier task's title
                 notifications.hide(loopNoticeId);
                 notifications.show({
+                  // a notice, not a success, so no tick
+                  color: "gray",
                   id: loopNoticeId,
                   message: t("These tasks wait on each other in a loop, so only {{title}} moved.", { title }),
                 });

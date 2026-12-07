@@ -182,6 +182,15 @@
   min-width: 0;
 }
 
+/* Inline notification samples, stacked like the live container. */
+
+.noticeStack {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: rem(8px);
+}
+
 /* Overlay frames: room for dropdowns, tooltips and inline modals. */
 
 .frames {

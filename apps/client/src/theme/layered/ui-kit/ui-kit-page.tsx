@@ -5,6 +5,7 @@ import { installForcedStates } from "./force-states";
 import { FoundationsSection } from "./foundations-section";
 import { InputsSection } from "./inputs-section";
 import { ModalSection } from "./modal-section";
+import { NotificationsSection } from "./notifications-section";
 import { PillsMenusSection } from "./pills-menus-section";
 import { SearchSection } from "./search-section";
 import { SelectsSection } from "./selects-section";
@@ -21,6 +22,7 @@ const SECTIONS = [
   { id: "search", label: "Search fields" },
   { id: "toggles", label: "Checkbox and switch" },
   { id: "modals", label: "Modals" },
+  { id: "notifications", label: "Notifications" },
   { id: "tables", label: "Tables" },
   { id: "pills-menus", label: "Pills, menus and cards" },
 ];
@@ -67,6 +69,7 @@ export default function UiKitPage() {
         <SearchSection />
         <TogglesSection />
         <ModalSection />
+        <NotificationsSection />
         <TableSection />
         <PillsMenusSection />
       </main>
