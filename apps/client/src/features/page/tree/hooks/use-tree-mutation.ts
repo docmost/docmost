@@ -172,7 +172,13 @@ export function useTreeMutation(spaceId: string): UseTreeMutation {
 
       setData((prev) =>
         updateSpaceRoots(prev, spaceId, (roots) =>
-          treeModel.insert(roots, parentId, newNode, lastIndex),
+          treeModel.insert(
+            roots,
+            parentId,
+            // this user's edit right; other tabs get the node without it
+            { ...newNode, canEdit: createdPage.permissions?.canEdit },
+            lastIndex,
+          ),
         ),
       );
 

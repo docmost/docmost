@@ -275,7 +275,15 @@ const MentionList = forwardRef<any, MentionListProps>((props, ref) => {
 
       const lastIndex = data.length;
 
-      setData(treeModel.insert(data, parentId, newNode, lastIndex));
+      setData(
+        treeModel.insert(
+          data,
+          parentId,
+          // this user's edit right; other tabs get the node without it
+          { ...newNode, canEdit: createdPage.permissions?.canEdit },
+          lastIndex,
+        ),
+      );
 
       props.command({
         id: uuid7(),

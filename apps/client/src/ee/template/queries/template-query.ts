@@ -215,7 +215,14 @@ export function useUseTemplateMutation() {
 
       setTreeData((prev) =>
         updateSpaceRoots(prev, page.spaceId, (roots) =>
-          treeModel.insert(roots, parentId, newNode, lastIndex),
+          treeModel.insert(
+            roots,
+            parentId,
+            // using a template takes edit rights where the page lands; other
+            // tabs get the node without them
+            { ...newNode, canEdit: true },
+            lastIndex,
+          ),
         ),
       );
 
