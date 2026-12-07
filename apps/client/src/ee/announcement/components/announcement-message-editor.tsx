@@ -36,7 +36,7 @@ import {
 import { createAnnouncementEditorExtensions } from "@/ee/announcement/components/announcement-editor-extensions";
 import type { IAnnouncementContent } from "@/ee/announcement/types/announcement.types";
 import toolbarClasses from "@/features/editor/components/fixed-toolbar/fixed-toolbar.module.css";
-import { lyColorVar } from "@/theme/layered/css-variables";
+import { docmostColorVar } from "@/theme/css-variables";
 import classes from "./announcement-message-editor.module.css";
 
 const COUNTER_THRESHOLD = 400;
@@ -210,7 +210,7 @@ export function AnnouncementMessageEditor({
             actionIconProps={{
               size: "md",
               variant: "subtle",
-              c: lyColorVar("text", "var(--mantine-color-dark-text)"),
+              c: docmostColorVar("text", "var(--mantine-color-dark-text)"),
             }}
           />
 

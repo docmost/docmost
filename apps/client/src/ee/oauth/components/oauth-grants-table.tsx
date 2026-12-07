@@ -122,13 +122,13 @@ export function OAuthGrantsTable({ grants, isLoading }: OAuthGrantsTableProps) {
                 </Table.Td>
 
                 <Table.Td>
-                  <Text fz="sm" c="var(--ly-text-secondary)" style={{ whiteSpace: "nowrap" }}>
+                  <Text fz="sm" c="var(--docmost-text-secondary)" style={{ whiteSpace: "nowrap" }}>
                     {formatDate(grant.createdAt)}
                   </Text>
                 </Table.Td>
 
                 <Table.Td>
-                  <Text fz="sm" c="var(--ly-text-secondary)" style={{ whiteSpace: "nowrap" }}>
+                  <Text fz="sm" c="var(--docmost-text-secondary)" style={{ whiteSpace: "nowrap" }}>
                     {formatDate(grant.lastUsedAt)}
                   </Text>
                 </Table.Td>

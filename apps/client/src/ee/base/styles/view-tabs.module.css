@@ -3,11 +3,11 @@
   display: inline-flex;
   flex-wrap: wrap;
   align-items: center;
-  padding: var(--ly-segmented-track-padding);
-  border-radius: var(--ly-radius-track);
+  padding: var(--docmost-segmented-track-padding);
+  border-radius: var(--docmost-radius-track);
 
   @mixin light {
-    background-color: var(--ly-canvas);
+    background-color: var(--docmost-canvas);
   }
 }
 
@@ -15,20 +15,20 @@
 .addView {
   display: flex;
   align-items: center;
-  height: calc(var(--ly-segmented-item-height) + 2 * var(--ly-segmented-track-padding));
+  height: calc(var(--docmost-segmented-item-height) + 2 * var(--docmost-segmented-track-padding));
 }
 
 .tab {
   display: inline-flex;
   align-items: center;
-  height: var(--ly-segmented-item-height);
-  padding: 0 var(--ly-segmented-item-padding-x);
-  border-radius: var(--ly-radius-pill);
-  font-size: var(--ly-label-size);
-  font-weight: var(--ly-label-weight);
+  height: var(--docmost-segmented-item-height);
+  padding: 0 var(--docmost-segmented-item-padding-x);
+  border-radius: var(--docmost-radius-pill);
+  font-size: var(--docmost-label-size);
+  font-weight: var(--docmost-label-weight);
 
   @mixin where-light {
-    color: var(--ly-text-secondary);
+    color: var(--docmost-text-secondary);
   }
 }
 
@@ -40,27 +40,27 @@
 }
 
 .tab[data-active] {
-  background-color: light-dark(var(--ly-panel), var(--mantine-color-dark-5));
+  background-color: light-dark(var(--docmost-panel), var(--mantine-color-dark-5));
 
   @mixin where-light {
     color: var(--mantine-color-text);
   }
 
   @mixin light {
-    box-shadow: var(--ly-shadow-selected);
+    box-shadow: var(--docmost-shadow-selected);
   }
 }
 
 .tab:not([data-active]):hover {
   @mixin light {
-    color: var(--ly-text);
+    color: var(--docmost-text);
   }
 }
 
 .tabIcon {
   flex-shrink: 0;
-  width: var(--ly-icon-size);
-  height: var(--ly-icon-size);
+  width: var(--docmost-icon-size);
+  height: var(--docmost-icon-size);
 }
 
 /* Dark keeps today's faded icons on unselected views. */
@@ -74,14 +74,14 @@
 .renameField {
   display: inline-flex;
   align-items: center;
-  height: var(--ly-segmented-item-height);
-  padding: 0 var(--ly-segmented-item-padding-x);
-  border: 1px solid light-dark(var(--ly-accent), var(--mantine-color-default-border));
-  border-radius: var(--ly-radius-pill);
+  height: var(--docmost-segmented-item-height);
+  padding: 0 var(--docmost-segmented-item-padding-x);
+  border: 1px solid light-dark(var(--docmost-accent), var(--mantine-color-default-border));
+  border-radius: var(--docmost-radius-pill);
 
   @mixin light {
-    background-color: var(--ly-panel);
-    box-shadow: 0 0 0 var(--ly-focus-ring) var(--ly-accent-ring);
+    background-color: var(--docmost-panel);
+    box-shadow: 0 0 0 var(--docmost-focus-ring) var(--docmost-accent-ring);
   }
 }
 
@@ -90,7 +90,7 @@
   height: auto;
   min-height: 0;
   padding: 0;
-  font-size: var(--ly-label-size);
-  font-weight: var(--ly-label-weight);
+  font-size: var(--docmost-label-size);
+  font-weight: var(--docmost-label-weight);
   line-height: 1.2;
 }

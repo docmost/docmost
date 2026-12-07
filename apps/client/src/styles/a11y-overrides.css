@@ -11,13 +11,13 @@
  * still feels subdued vs. active items but is comfortably readable
  * (~7.56:1 on white).
  */
-/* Applies in dark only; light is styled by the Layered Menu module. */
+/* Applies in dark only; light is styled by the Docmost Menu module. */
 :where([data-mantine-color-scheme='dark']) .mantine-Menu-item[data-disabled] {
   opacity: 1;
   color: var(--mantine-color-dimmed);
 }
 
-/* The input rules below apply in dark only; light is styled by the Layered Input module. */
+/* The input rules below apply in dark only; light is styled by the Docmost Input module. */
 
 /* Mantine variant="default" inputs ship with --mantine-color-default-border
  * = gray.4 (#ced4da), which on white is only 1.49:1 — fails WCAG AA 3:1

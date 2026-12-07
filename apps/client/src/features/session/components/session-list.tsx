@@ -129,7 +129,7 @@ export default function SessionList() {
                   </Group>
                 </Table.Td>
                 <Table.Td>
-                  <Text size="sm" c="var(--ly-text-secondary)">
+                  <Text size="sm" c="var(--docmost-text-secondary)">
                     {session?.isCurrentDevice
                       ? t("Now")
                       : formattedDate(new Date(session.lastActiveAt))}

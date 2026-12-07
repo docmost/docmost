@@ -19,9 +19,9 @@ describe("Tag", () => {
   it("is neutral by default: the ghost background and secondary text, today's gray light Badge in dark", () => {
     renderTag(<Tag>Archived</Tag>);
     const root = rootOf("Archived");
-    expect(root.style.getPropertyValue("--badge-bg")).toBe("var(--ly-hover-ghost, var(--mantine-color-gray-light))");
+    expect(root.style.getPropertyValue("--badge-bg")).toBe("var(--docmost-hover-ghost, var(--mantine-color-gray-light))");
     expect(root.style.getPropertyValue("--badge-color")).toBe(
-      "var(--ly-text-secondary, var(--mantine-color-gray-light-color))",
+      "var(--docmost-text-secondary, var(--mantine-color-gray-light-color))",
     );
     expect(root.textContent).toBe("Archived");
   });
@@ -35,10 +35,10 @@ describe("Tag", () => {
     renderTag(<Tag variant="internal">Internal</Tag>);
     const root = rootOf("Internal");
     expect(root.style.getPropertyValue("--badge-bg")).toBe(
-      "var(--ly-status-yellow-bg, var(--mantine-color-yellow-light))",
+      "var(--docmost-status-yellow-bg, var(--mantine-color-yellow-light))",
     );
     expect(root.style.getPropertyValue("--badge-color")).toBe(
-      "var(--ly-status-yellow-text, var(--mantine-color-yellow-light-color))",
+      "var(--docmost-status-yellow-text, var(--mantine-color-yellow-light-color))",
     );
   });
 

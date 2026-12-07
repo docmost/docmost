@@ -3,7 +3,7 @@
 .root {
   display: flex;
   flex-direction: column;
-  gap: var(--ly-modal-caption-gap);
+  gap: var(--docmost-modal-caption-gap);
   min-width: 0;
 }
 
@@ -13,13 +13,13 @@
 
 .caption {
   display: block;
-  font-size: var(--ly-description-size);
-  font-weight: var(--ly-description-weight);
-  line-height: var(--ly-description-line-height);
-  letter-spacing: var(--ly-body-tracking);
+  font-size: var(--docmost-description-size);
+  font-weight: var(--docmost-description-weight);
+  line-height: var(--docmost-description-line-height);
+  letter-spacing: var(--docmost-body-tracking);
 
   @mixin where-light {
-    color: var(--ly-text-tertiary);
+    color: var(--docmost-text-tertiary);
   }
 
   @mixin where-dark {

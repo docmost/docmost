@@ -1,4 +1,4 @@
-/* A Layered card that lifts to the next shadow on hover; its actions show on hover or keyboard focus. */
+/* A Docmost card that lifts to the next shadow on hover; its actions show on hover or keyboard focus. */
 .card {
   display: flex;
   flex-direction: column;
@@ -20,17 +20,17 @@
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  width: var(--ly-icon-button-size);
-  height: var(--ly-icon-button-size);
-  border-radius: var(--ly-radius-control);
+  width: var(--docmost-icon-button-size);
+  height: var(--docmost-icon-button-size);
+  border-radius: var(--docmost-radius-control);
   font-size: 18px;
   line-height: 1;
   background-color: light-dark(var(--mantine-color-gray-1), var(--mantine-color-dark-5));
   color: light-dark(var(--mantine-color-gray-5), var(--mantine-color-dark-3));
 
   @mixin where-light {
-    background-color: var(--ly-canvas);
-    color: var(--ly-text-secondary);
+    background-color: var(--docmost-canvas);
+    color: var(--docmost-text-secondary);
   }
 }
 
@@ -46,10 +46,10 @@
 
 .title {
   margin-top: var(--mantine-spacing-sm);
-  font-size: var(--ly-section-title-size);
-  font-weight: var(--ly-section-title-weight);
-  line-height: var(--ly-section-title-line-height);
-  letter-spacing: var(--ly-section-title-letter-spacing);
+  font-size: var(--docmost-section-title-size);
+  font-weight: var(--docmost-section-title-weight);
+  line-height: var(--docmost-section-title-line-height);
+  letter-spacing: var(--docmost-section-title-letter-spacing);
   color: light-dark(var(--mantine-color-gray-9), var(--mantine-color-gray-0));
   display: -webkit-box;
   -webkit-line-clamp: 2;
@@ -58,7 +58,7 @@
   word-break: break-word;
 
   @mixin where-light {
-    color: var(--ly-text);
+    color: var(--docmost-text);
   }
 }
 

@@ -122,7 +122,7 @@ export default function SpaceList() {
                   </Group>
                 </Table.Td>
                 <Table.Td>
-                  <Text size="sm" c="var(--ly-text-secondary)" style={{ whiteSpace: "nowrap" }}>
+                  <Text size="sm" c="var(--docmost-text-secondary)" style={{ whiteSpace: "nowrap" }}>
                     {formatMemberCount(space.memberCount, t)}
                   </Text>
                 </Table.Td>

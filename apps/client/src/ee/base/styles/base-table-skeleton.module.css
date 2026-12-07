@@ -26,8 +26,8 @@
 /* Shaped like the view tabs track. */
 .toolbarTabsTrack {
   width: 168px;
-  height: calc(var(--ly-segmented-item-height) + 2 * var(--ly-segmented-track-padding));
-  border-radius: var(--ly-radius-track);
+  height: calc(var(--docmost-segmented-item-height) + 2 * var(--docmost-segmented-track-padding));
+  border-radius: var(--docmost-radius-track);
 }
 
 .toolbarActions {

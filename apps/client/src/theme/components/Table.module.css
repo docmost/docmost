@@ -1,0 +1,56 @@
+/* Zero-specificity rules, so feature styles override them. Colors and lines are light only.
+   Cell spacing comes from Table's default props. */
+
+/* Row border and hover colors. borderColor and highlightOnHoverColor props still override them. */
+:where(.table) {
+  @mixin where-light {
+    --table-border-color: var(--docmost-line-row);
+    --table-hover-color: var(--docmost-hover-secondary);
+  }
+}
+
+/* The header row's bottom line is Mantine's row border (an inset shadow under a sticky header). */
+:where(.thead) {
+  @mixin where-light {
+    --table-border-color: var(--docmost-line-header);
+  }
+}
+
+/* Every header cell, including a vertical table's row headers. */
+:where(.th) {
+  font-size: var(--docmost-body-size);
+  font-weight: var(--docmost-label-weight);
+  line-height: var(--docmost-body-line-height);
+
+  @mixin where-light {
+    color: var(--docmost-text-tertiary);
+    background-color: var(--docmost-surface-subtle);
+  }
+}
+
+/* The top line is light only: a transparent one in dark would win over a withTableBorder border and hide it. */
+:where(.thead .th) {
+  padding-block: var(--docmost-table-header-padding-y);
+
+  @mixin where-light {
+    border-top: rem(1px) solid var(--docmost-line-header);
+  }
+}
+
+/* Collapsed borders stay behind when the header sticks, so the top line joins Mantine's inset bottom shadow. */
+:where(.thead[data-sticky] [data-with-row-border] .th) {
+  @mixin where-light {
+    border-top: none;
+    box-shadow:
+      inset 0 rem(1px) 0 var(--docmost-line-header),
+      inset 0 rem(-1px) 0 var(--table-border-color);
+  }
+}
+
+:where(.th:first-child, .td:first-child) {
+  padding-inline-start: var(--docmost-space-cell-edge);
+}
+
+:where(.th:last-child, .td:last-child) {
+  padding-inline-end: var(--docmost-space-cell-edge);
+}

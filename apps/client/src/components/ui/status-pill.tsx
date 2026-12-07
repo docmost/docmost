@@ -1,6 +1,6 @@
 import { Badge, type BadgeProps } from "@mantine/core";
 import cx from "clsx";
-import type { LyStatusColor } from "@/theme/layered/tokens";
+import type { DocmostStatusColor } from "@/theme/tokens";
 import { statusPillColors } from "./status-pill.utils";
 import classes from "./status-pill.module.css";
 
@@ -19,7 +19,7 @@ export interface StatusPillProps
     | "classNames"
     | "vars"
   > {
-  color: LyStatusColor;
+  color: DocmostStatusColor;
   // Status in words, so it never shows by color alone.
   children: string;
 }

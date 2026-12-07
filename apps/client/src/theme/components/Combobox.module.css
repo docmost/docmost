@@ -1,0 +1,202 @@
+/* Select-like dropdowns. Zero-specificity rules, so feature styles override them. Colors are light only. */
+
+/* A dropdownPadding prop still overrides this padding. */
+:where(.dropdown) {
+  --combobox-padding: var(--docmost-select-dropdown-padding);
+}
+
+/* The popover shadow and the theme's xs to lg shadows draw their own 1px ring, so the border goes.
+   xl and custom shadows keep it. */
+:where(.ringShadow) {
+  @mixin where-light {
+    --popover-border-color: transparent;
+  }
+}
+
+/* Combobox.Search as a padded search field. The class sits on the input, so wrapper variables go through :has(). */
+:where(.search) {
+  margin: 0 0 var(--combobox-padding);
+  width: 100%;
+  border-width: rem(1px);
+  border-radius: var(--docmost-radius-control);
+
+  @mixin where-light {
+    --input-placeholder-color: var(--docmost-text-secondary);
+    border-color: transparent;
+    background-color: var(--docmost-canvas);
+  }
+}
+
+/* Search field size at xs and sm. Larger sizes keep Mantine's. */
+:where(:global(.mantine-Input-wrapper):is([data-size='xs'], [data-size='sm']):has(> .search)) {
+  --input-height-xs: var(--docmost-control-height-xs);
+  --input-height-sm: var(--docmost-control-height-xs);
+  --input-padding: var(--docmost-field-padding-x);
+  --input-left-section-width: var(--docmost-search-padding-start);
+}
+
+:where(:global(.mantine-Input-wrapper):is([data-size='xs'], [data-size='sm'])) > :where(.search) {
+  --input-fz: var(--docmost-field-font-size-xs);
+}
+
+:where(:global(.mantine-Input-wrapper):is([data-size='xs'], [data-size='sm']):has(> .search))
+  :where([data-position='left'] :global(.tabler-icon-search)) {
+  width: var(--docmost-search-icon-size);
+  height: var(--docmost-search-icon-size);
+  stroke-width: var(--docmost-icon-stroke);
+}
+
+:where(:global(.mantine-Input-wrapper):has(> .search)) :where([data-position='left'] :global(.tabler-icon-search)) {
+  @mixin where-light {
+    color: var(--docmost-text-tertiary);
+  }
+}
+
+/* Accent border and ring on focus, like other fields. */
+:where(.search:focus) {
+  @mixin where-light {
+    border-color: var(--docmost-accent);
+    background-color: var(--docmost-panel);
+    box-shadow:
+      0 0 0 var(--docmost-focus-ring) var(--docmost-accent-ring),
+      var(--docmost-shadow-input);
+  }
+}
+
+/* Options at xs, sm and unsized. */
+:where(.compactOption) {
+  min-height: var(--docmost-select-option-height);
+  padding: calc((var(--docmost-select-option-height) - 1lh) / 2) var(--docmost-select-option-padding-x);
+  font-size: var(--docmost-body-size);
+  gap: var(--docmost-select-option-gap);
+}
+
+/* Hover and the keyboard-highlighted option (data-combobox-selected) share the ghost background. */
+:where(.option:not([data-combobox-disabled])) {
+  @mixin where-hover {
+    @mixin where-light {
+      background-color: var(--docmost-hover-ghost);
+    }
+  }
+}
+
+:where(.option[data-combobox-selected]) {
+  @mixin where-light {
+    background-color: var(--docmost-hover-ghost);
+    color: inherit;
+  }
+}
+
+/* The current value: Select and MultiSelect mark it active and checked, custom comboboxes active. */
+:where(.option[data-combobox-active]) {
+  font-weight: var(--docmost-label-weight);
+}
+
+:where(.option) :where(:global(.tabler-icon)) {
+  @mixin where-light {
+    color: var(--docmost-text-secondary);
+  }
+}
+
+:where(.option[data-combobox-active]) :where(:global(.tabler-icon)) {
+  @mixin where-light {
+    color: var(--docmost-accent);
+  }
+}
+
+/* Mantine's check at full opacity in both schemes, as OptionCheck draws it; accent in light. */
+:where(.option[data-checked]) > :where(svg) {
+  opacity: 1;
+
+  @mixin where-light {
+    color: var(--docmost-accent);
+  }
+}
+
+/* Disabled options keep readable text instead of fading. */
+:where(.option[data-combobox-disabled]) {
+  @mixin where-light {
+    color: var(--docmost-disabled-text);
+    opacity: 1;
+  }
+}
+
+:where(.option[data-combobox-disabled]) :where(:global(.tabler-icon)) {
+  @mixin where-light {
+    color: var(--docmost-disabled-text);
+  }
+}
+
+:where(.groupLabel) {
+  @mixin where-light {
+    color: var(--docmost-text-tertiary);
+  }
+}
+
+:where(.groupLabel)::after {
+  @mixin where-light {
+    background-color: var(--docmost-line-section);
+  }
+}
+
+:where(.compactGroupLabel) {
+  padding: var(--docmost-select-group-label-padding-top) var(--docmost-select-option-padding-x)
+    var(--docmost-select-group-label-padding-bottom);
+  font-size: var(--docmost-caption-size);
+  font-weight: var(--docmost-label-weight);
+}
+
+:where(.empty) {
+  @mixin where-light {
+    color: var(--docmost-text-tertiary);
+  }
+}
+
+:where(.compactEmpty) {
+  padding: var(--docmost-select-empty-padding);
+  font-size: var(--docmost-select-empty-font-size);
+}
+
+/* 16px chevrons at xs and sm. Sidebar selects keep Mantine's size. */
+:where(.chevron:not(:global(.mantine-AppShell-navbar) *)) {
+  --combobox-chevron-size-xs: var(--docmost-icon-size);
+  --combobox-chevron-size-sm: var(--docmost-icon-size);
+}
+
+/* A chevronColor prop still overrides this color, and errors keep Mantine's. */
+:where(.chevron:not([data-error])) {
+  @mixin where-light {
+    --combobox-chevron-color: var(--docmost-text-tertiary);
+  }
+}
+
+:where(:global(.mantine-Input-wrapper)[data-disabled] .chevron) {
+  @mixin where-light {
+    --combobox-chevron-color: var(--docmost-disabled-text);
+  }
+}
+
+/* MultiSelect and TagsInput value pills at xs and sm. A radius prop still overrides the radius. */
+:where(.pill) {
+  --pill-height-xs: var(--docmost-select-pill-height);
+  --pill-height-sm: var(--docmost-select-pill-height);
+  --pill-fz-xs: var(--docmost-caption-size);
+  --pill-fz-sm: var(--docmost-caption-size);
+  --pill-radius: var(--docmost-radius-pill);
+  font-weight: var(--docmost-label-weight);
+
+  @mixin where-light {
+    background-color: var(--docmost-hover-ghost);
+    color: var(--docmost-text-secondary);
+  }
+}
+
+:where(.pill) > :where(:global(.mantine-Pill-remove)) {
+  --cb-icon-size: var(--docmost-select-pill-remove-icon-size);
+}
+
+:where(.pill[data-disabled]) {
+  @mixin where-light {
+    color: var(--docmost-disabled-text);
+  }
+}

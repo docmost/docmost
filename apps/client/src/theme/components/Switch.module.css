@@ -1,0 +1,45 @@
+/* Zero-specificity rules, so feature styles override them. Colors are light only. */
+
+/* Centers the xs label on the track. */
+:where(.compact) {
+  --label-lh-xs: var(--docmost-switch-height);
+}
+
+/* Off track. Mantine's checked and disabled tracks would lose to it, so both are repeated below. */
+:where(.track) {
+  @mixin where-light {
+    --switch-bg: var(--docmost-switch-off);
+  }
+}
+
+:where(.input:checked + .track) {
+  @mixin where-light {
+    --switch-bg: var(--switch-color);
+  }
+}
+
+:where(.input:disabled + .track, .input[data-disabled] + .track) {
+  @mixin where-light {
+    --switch-bg: var(--docmost-disabled-bg);
+  }
+}
+
+/* The shadow keeps the thumb visible on a disabled track. */
+:where(.thumb) {
+  @mixin where-light {
+    box-shadow: var(--docmost-shadow-switch-thumb);
+  }
+}
+
+/* Only the label color changes. Size and weight stay Mantine's. */
+:where(.label) {
+  @mixin where-light {
+    color: var(--docmost-text);
+  }
+}
+
+:where(fieldset:disabled .label, .label[data-disabled]) {
+  @mixin where-light {
+    color: var(--docmost-disabled-text);
+  }
+}

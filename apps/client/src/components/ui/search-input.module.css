@@ -3,17 +3,17 @@
 /* 32px tall at every size. Mantine sets the height inline per size, so each size is overridden.
    A leftSectionWidth prop still overrides the start padding. */
 .wrapper {
-  --input-height-xs: var(--ly-control-height-xs);
-  --input-height-sm: var(--ly-control-height-xs);
-  --input-height-md: var(--ly-control-height-xs);
-  --input-height-lg: var(--ly-control-height-xs);
-  --input-height-xl: var(--ly-control-height-xs);
-  --input-padding: var(--ly-field-padding-x);
-  --input-left-section-width: var(--ly-search-padding-start);
+  --input-height-xs: var(--docmost-control-height-xs);
+  --input-height-sm: var(--docmost-control-height-xs);
+  --input-height-md: var(--docmost-control-height-xs);
+  --input-height-lg: var(--docmost-control-height-xs);
+  --input-height-xl: var(--docmost-control-height-xs);
+  --input-padding: var(--docmost-field-padding-x);
+  --input-left-section-width: var(--docmost-search-padding-start);
 
   @mixin where-light {
-    --input-bg: var(--ly-canvas);
-    --input-placeholder-color: var(--ly-text-secondary);
+    --input-bg: var(--docmost-canvas);
+    --input-placeholder-color: var(--docmost-text-secondary);
   }
 }
 
@@ -26,7 +26,7 @@
 
 /* 13px text on the field, since the size prop sets --input-fz inline on the wrapper. No shadow at rest. */
 .input {
-  --input-fz: var(--ly-field-font-size-xs);
+  --input-fz: var(--docmost-field-font-size-xs);
 
   @mixin where-light {
     box-shadow: none;
@@ -36,26 +36,26 @@
 /* White on focus, with Mantine's accent border plus the field's ring and shadow. */
 .input:is(:focus, :focus-within, [data-expanded]) {
   @mixin where-light {
-    --input-bg: var(--ly-panel);
+    --input-bg: var(--docmost-panel);
     box-shadow:
-      0 0 0 var(--ly-focus-ring) var(--ly-accent-ring),
-      var(--ly-shadow-input);
+      0 0 0 var(--docmost-focus-ring) var(--docmost-accent-ring),
+      var(--docmost-shadow-input);
   }
 }
 
 .icon {
-  width: var(--ly-search-icon-size);
-  height: var(--ly-search-icon-size);
-  stroke-width: var(--ly-icon-stroke);
+  width: var(--docmost-search-icon-size);
+  height: var(--docmost-search-icon-size);
+  stroke-width: var(--docmost-icon-stroke);
 
   @mixin where-light {
-    color: var(--ly-text-tertiary);
+    color: var(--docmost-text-tertiary);
   }
 }
 
 :where(.wrapper[data-disabled]) .icon {
   @mixin where-light {
-    color: var(--ly-disabled-text);
+    color: var(--docmost-disabled-text);
   }
 }
 
@@ -63,16 +63,16 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: var(--ly-search-key-hint-size);
-  height: var(--ly-search-key-hint-size);
-  border-radius: var(--ly-radius-key-hint);
+  min-width: var(--docmost-search-key-hint-size);
+  height: var(--docmost-search-key-hint-size);
+  border-radius: var(--docmost-radius-key-hint);
   font-family: inherit;
-  font-size: var(--ly-search-key-hint-font-size);
-  font-weight: var(--ly-label-weight);
+  font-size: var(--docmost-search-key-hint-font-size);
+  font-weight: var(--docmost-label-weight);
 
   @mixin where-light {
-    background-color: var(--ly-panel);
-    box-shadow: 0 0 0 rem(1px) var(--ly-key-hint-ring);
-    color: var(--ly-text-tertiary);
+    background-color: var(--docmost-panel);
+    box-shadow: 0 0 0 rem(1px) var(--docmost-key-hint-ring);
+    color: var(--docmost-text-tertiary);
   }
 }

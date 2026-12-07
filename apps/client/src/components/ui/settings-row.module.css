@@ -9,14 +9,14 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--ly-settings-row-gap);
+  gap: var(--docmost-settings-row-gap);
 }
 
 .text {
   display: flex;
   flex: 1 1 rem(192px);
   flex-direction: column;
-  gap: var(--ly-settings-row-text-gap);
+  gap: var(--docmost-settings-row-text-gap);
   min-width: 0;
 }
 
@@ -40,18 +40,18 @@
   flex-wrap: wrap;
   align-items: center;
   gap: var(--mantine-spacing-xs);
-  font-size: var(--ly-body-size);
-  font-weight: var(--ly-body-weight);
-  line-height: var(--ly-body-line-height);
+  font-size: var(--docmost-body-size);
+  font-weight: var(--docmost-body-weight);
+  line-height: var(--docmost-body-line-height);
 
   @mixin where-light {
-    color: var(--ly-text);
+    color: var(--docmost-text);
   }
 }
 
 .root[data-disabled] .label {
   @mixin where-light {
-    color: var(--ly-disabled-text);
+    color: var(--docmost-disabled-text);
   }
 
   @mixin where-dark {
@@ -60,11 +60,11 @@
 }
 
 .description {
-  font-size: var(--ly-description-size);
-  line-height: var(--ly-description-line-height);
+  font-size: var(--docmost-description-size);
+  line-height: var(--docmost-description-line-height);
 
   @mixin where-light {
-    color: var(--ly-text-tertiary);
+    color: var(--docmost-text-tertiary);
   }
 
   @mixin where-dark {
@@ -73,18 +73,18 @@
 }
 
 .dependents {
-  padding-inline-start: var(--ly-settings-row-dependent-indent);
+  padding-inline-start: var(--docmost-settings-row-dependent-indent);
 }
 
 /* Card with dependent fields. The 1px margin keeps the shadow ring visible in scroll areas that clip. */
 .card {
   margin: rem(1px);
-  padding: var(--ly-settings-row-card-padding-y) var(--ly-settings-row-card-padding-x);
-  border-radius: var(--ly-radius-card);
+  padding: var(--docmost-settings-row-card-padding-y) var(--docmost-settings-row-card-padding-x);
+  border-radius: var(--docmost-radius-card);
 
   @mixin where-light {
-    background-color: var(--ly-panel);
-    box-shadow: var(--ly-shadow-card);
+    background-color: var(--docmost-panel);
+    box-shadow: var(--docmost-shadow-card);
   }
 
   @mixin where-dark {
@@ -94,12 +94,12 @@
 
 /* The dependent fields sit below a divider, spaced like the card padding. */
 .dependent {
-  margin-top: var(--ly-settings-row-card-padding-y);
-  padding-top: var(--ly-settings-row-card-padding-y);
+  margin-top: var(--docmost-settings-row-card-padding-y);
+  padding-top: var(--docmost-settings-row-card-padding-y);
   border-top: rem(1px) solid transparent;
 
   @mixin where-light {
-    border-top-color: var(--ly-line-row);
+    border-top-color: var(--docmost-line-row);
   }
 
   @mixin where-dark {

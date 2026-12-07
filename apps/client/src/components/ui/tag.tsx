@@ -1,7 +1,7 @@
 import { Badge, type BadgeProps } from "@mantine/core";
 import { IconEyeOff } from "@tabler/icons-react";
 import cx from "clsx";
-import { lyColorVar } from "@/theme/layered/css-variables";
+import { docmostColorVar } from "@/theme/css-variables";
 import classes from "./tag.module.css";
 
 export type TagVariant = "neutral" | "internal";
@@ -25,15 +25,15 @@ export interface TagProps
   children: string;
 }
 
-// Layered colors in light, Mantine's gray or yellow light Badge in dark.
+// Docmost colors in light, Mantine's gray or yellow light Badge in dark.
 const TAG_COLORS: Record<TagVariant, { background: string; color: string }> = {
   neutral: {
-    background: lyColorVar("hoverGhost", "var(--mantine-color-gray-light)"),
-    color: lyColorVar("textSecondary", "var(--mantine-color-gray-light-color)"),
+    background: docmostColorVar("hoverGhost", "var(--mantine-color-gray-light)"),
+    color: docmostColorVar("textSecondary", "var(--mantine-color-gray-light-color)"),
   },
   internal: {
-    background: "var(--ly-status-yellow-bg, var(--mantine-color-yellow-light))",
-    color: "var(--ly-status-yellow-text, var(--mantine-color-yellow-light-color))",
+    background: "var(--docmost-status-yellow-bg, var(--mantine-color-yellow-light))",
+    color: "var(--docmost-status-yellow-text, var(--mantine-color-yellow-light-color))",
   },
 };
 

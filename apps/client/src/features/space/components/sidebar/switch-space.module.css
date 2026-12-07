@@ -7,7 +7,7 @@
 /* The space list sits in the panel under the search field instead of floating as a second panel. */
 .dropdown :global(.mantine-Select-dropdown) {
   position: static;
-  margin-top: var(--ly-select-dropdown-padding);
+  margin-top: var(--docmost-select-dropdown-padding);
   border: 0;
   border-radius: 0;
   box-shadow: none;

@@ -1,0 +1,65 @@
+/* Zero-specificity rules, so feature styles override them. Colors are light only. */
+
+/* The line height sets the 28px item height. */
+:where(.compact) {
+  padding: var(--docmost-segmented-track-padding);
+}
+
+:where(.compact) :where(.label) {
+  line-height: var(--docmost-segmented-item-height);
+}
+
+:where(.root) {
+  @mixin where-light {
+    background-color: var(--docmost-hover-ghost);
+  }
+}
+
+/* Radius 6 items, including the active label's background drawn before the indicator mounts. */
+:where(.itemRadius),
+:where(.itemRadius[data-active])::before {
+  border-radius: var(--docmost-radius-pill);
+}
+
+/* White selected item, unless a color prop is set. */
+:where(.indicator) {
+  @mixin where-light {
+    background-color: var(--sc-color, var(--docmost-panel));
+  }
+}
+
+:where(.label[data-active])::before {
+  @mixin where-light {
+    background-color: var(--sc-color, var(--docmost-panel));
+  }
+}
+
+/* Secondary labels, with hovered and active ones in the text color. */
+:where(.label) {
+  font-weight: var(--docmost-label-weight);
+
+  @mixin where-light {
+    color: var(--docmost-text-secondary);
+  }
+}
+
+:where(.label:not([data-disabled], [data-active], [data-read-only])) {
+  @mixin where-hover {
+    @mixin where-light {
+      color: var(--docmost-text);
+    }
+  }
+}
+
+/* A color prop sets the active label's contrast color inline as --sc-label-color. */
+:where(.label[data-active]) {
+  @mixin where-light {
+    color: var(--sc-label-color, var(--docmost-text));
+  }
+}
+
+:where(fieldset:disabled .label, .label[data-disabled]) {
+  @mixin where-light {
+    color: var(--docmost-disabled-text);
+  }
+}

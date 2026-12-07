@@ -1,0 +1,62 @@
+/* Zero-specificity rules, so feature styles override them. Colors and the shadow are light only. */
+
+/* Body padding, which ModalFooter also spans to reach the edges. A padding prop still overrides it. */
+:where(.root) {
+  --mb-padding: var(--docmost-space-modal);
+}
+
+/* The sticky header's top corners follow the container; full-screen dialogs stay square. */
+:where(.root:not([data-full-screen])) {
+  --modal-radius: var(--docmost-radius-panel);
+}
+
+/* An overlayProps color or blur still wins inline. */
+:where(.overlay) {
+  @mixin where-light {
+    --overlay-bg: var(--docmost-overlay);
+    --overlay-filter: blur(var(--docmost-modal-overlay-blur));
+  }
+}
+
+/* Content scrolls under the sticky header and footer.
+   A radius prop still overrides the radius, and full screen stays square. */
+:where(.content) {
+  --paper-radius: var(--docmost-radius-panel);
+
+  @mixin where-light {
+    background-color: var(--docmost-panel);
+    box-shadow: var(--docmost-shadow-modal);
+  }
+}
+
+:where(.header) {
+  padding: var(--docmost-modal-header-padding) var(--docmost-modal-header-padding) var(--docmost-modal-header-padding)
+    var(--docmost-space-modal);
+  border-bottom: rem(1px) solid transparent;
+
+  @mixin where-light {
+    background-color: var(--docmost-panel);
+    border-bottom-color: var(--docmost-line-header);
+  }
+}
+
+:where(.title) {
+  font-size: var(--docmost-dialog-title-size);
+  font-weight: var(--docmost-dialog-title-weight);
+  line-height: var(--docmost-dialog-title-line-height);
+  letter-spacing: var(--docmost-dialog-title-letter-spacing);
+
+  @mixin where-light {
+    color: var(--docmost-text);
+  }
+}
+
+/* Size and colors come from CloseButton.module.css. This keeps it on the header's edge. */
+:where(.close) {
+  flex-shrink: 0;
+}
+
+/* Every side, including the top Mantine drops under a header: the header's border now separates them. */
+:where(.body) {
+  padding: var(--mb-padding);
+}

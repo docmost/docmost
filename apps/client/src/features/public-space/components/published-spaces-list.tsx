@@ -94,7 +94,7 @@ export default function PublishedSpacesList() {
                   </Group>
                 </Table.Td>
                 <Table.Td>
-                  <Text fz="sm" c="var(--ly-text-secondary)" style={{ whiteSpace: "nowrap" }}>
+                  <Text fz="sm" c="var(--docmost-text-secondary)" style={{ whiteSpace: "nowrap" }}>
                     {formatLocalized(
                       item.createdAt,
                       "MMM dd, yyyy",

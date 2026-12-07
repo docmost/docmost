@@ -196,7 +196,7 @@ export default function VerificationListTable({
                   </Table.Td>
 
                   <Table.Td>
-                    <Text fz="sm" c="var(--ly-text-secondary)" style={{ whiteSpace: "nowrap" }}>
+                    <Text fz="sm" c="var(--docmost-text-secondary)" style={{ whiteSpace: "nowrap" }}>
                       {verifiedUntilText(item, t, locale)}
                     </Text>
                   </Table.Td>

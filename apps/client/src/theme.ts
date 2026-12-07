@@ -12,7 +12,8 @@ import {
   Tooltip,
   v8CssVariablesResolver,
 } from "@mantine/core";
-import { layeredThemeOverride, withLayeredCssVariables } from "@/theme/layered";
+import { withDocmostCssVariables } from "@/theme/css-variables";
+import { docmostThemeOverride } from "@/theme/theme-override";
 
 // Without a target every Portal finds the shared node with a document-wide
 // querySelector, and each closed tooltip and popover on a page mounts one.
@@ -118,7 +119,7 @@ const docmostTheme = createTheme({
   ***/
 });
 
-export const theme = mergeThemeOverrides(docmostTheme, layeredThemeOverride);
+export const theme = mergeThemeOverrides(docmostTheme, docmostThemeOverride);
 
 const docmostCssResolver: CSSVariablesResolver = (theme) => ({
   variables: {
@@ -171,4 +172,4 @@ const docmostCssResolver: CSSVariablesResolver = (theme) => ({
   },
 });
 
-export const mantineCssResolver = withLayeredCssVariables(docmostCssResolver);
+export const mantineCssResolver = withDocmostCssVariables(docmostCssResolver);

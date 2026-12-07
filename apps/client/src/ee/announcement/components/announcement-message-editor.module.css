@@ -1,40 +1,40 @@
 /* Same field box as the theme's inputs in light; dark keeps today's colors. */
 .root {
   border: 1px solid
-    light-dark(var(--ly-field-border), var(--mantine-color-dark-4));
+    light-dark(var(--docmost-field-border), var(--mantine-color-dark-4));
   border-radius: var(--mantine-radius-sm);
   background-color: light-dark(
-    var(--ly-panel),
+    var(--docmost-panel),
     var(--mantine-color-dark-6)
   );
   transition: border-color 100ms ease;
 
   @mixin light {
-    box-shadow: var(--ly-shadow-input);
+    box-shadow: var(--docmost-shadow-input);
   }
 
   &[data-error] {
     margin-bottom: calc(var(--mantine-spacing-xs) / 2);
-    border-color: light-dark(var(--ly-error), var(--mantine-color-error));
+    border-color: light-dark(var(--docmost-error), var(--mantine-color-error));
   }
 
   &:focus-within {
     border-color: light-dark(
-      var(--ly-accent),
+      var(--docmost-accent),
       var(--mantine-primary-color-filled)
     );
 
     @mixin light {
       box-shadow:
-        0 0 0 var(--ly-focus-ring) var(--ly-accent-ring),
-        var(--ly-shadow-input);
+        0 0 0 var(--docmost-focus-ring) var(--docmost-accent-ring),
+        var(--docmost-shadow-input);
     }
   }
 
   /* An error keeps its border on focus, as other fields do. */
   &[data-error]:focus-within {
     @mixin light {
-      border-color: var(--ly-error);
+      border-color: var(--docmost-error);
     }
   }
 }
@@ -45,7 +45,7 @@
   gap: 4px;
   padding: 4px;
   border-bottom: 1px solid
-    light-dark(var(--ly-line-section), var(--mantine-color-dark-4));
+    light-dark(var(--docmost-line-section), var(--mantine-color-dark-4));
 }
 
 /* Enabled icons in the text color, as in the page editor's toolbar; element-only specificity lets the active mark keep its color. */
@@ -57,7 +57,7 @@
       )
   ) {
   @mixin where-light {
-    color: var(--ly-text);
+    color: var(--docmost-text);
   }
 }
 

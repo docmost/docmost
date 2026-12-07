@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { MantineProvider } from "@mantine/core";
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import type { LyStatusColor } from "@/theme/layered/tokens";
+import type { DocmostStatusColor } from "@/theme/tokens";
 import { StatusPill } from "./status-pill";
 import { statusPillColors, toStatusPillColor } from "./status-pill.utils";
 import classes from "./status-pill.module.css";
@@ -18,7 +18,7 @@ const renderPill = (node: ReactNode) => render(<MantineProvider env="test">{node
 const rootOf = (label: string) => screen.getByText(label).closest(`.${classes.root}`) as HTMLElement;
 
 // Each status color and the Mantine color of the light Badge it replaces, which dark mode keeps.
-const MANTINE_FALLBACKS: Record<LyStatusColor, string> = {
+const MANTINE_FALLBACKS: Record<DocmostStatusColor, string> = {
   neutral: "gray",
   blue: "blue",
   violet: "violet",
@@ -50,15 +50,15 @@ describe("StatusPill", () => {
   });
 
   it.each(Object.entries(MANTINE_FALLBACKS))(
-    "colors %s from its Layered status color, falling back to the light %s Badge in dark",
+    "colors %s from its Docmost status color, falling back to the light %s Badge in dark",
     (color, mantine) => {
-      renderPill(<StatusPill color={color as LyStatusColor}>Status</StatusPill>);
+      renderPill(<StatusPill color={color as DocmostStatusColor}>Status</StatusPill>);
       const root = rootOf("Status");
       expect(root.style.getPropertyValue("--badge-bg")).toBe(
-        `var(--ly-status-${color}-bg, var(--mantine-color-${mantine}-light))`,
+        `var(--docmost-status-${color}-bg, var(--mantine-color-${mantine}-light))`,
       );
       expect(root.style.getPropertyValue("--badge-color")).toBe(
-        `var(--ly-status-${color}-text, var(--mantine-color-${mantine}-light-color))`,
+        `var(--docmost-status-${color}-text, var(--mantine-color-${mantine}-light-color))`,
       );
     },
   );
@@ -79,16 +79,16 @@ describe("StatusPill", () => {
 describe("statusPillColors", () => {
   it("builds the light value with the dark fallback for each color", () => {
     expect(statusPillColors("neutral")).toEqual({
-      background: "var(--ly-status-neutral-bg, var(--mantine-color-gray-light))",
-      color: "var(--ly-status-neutral-text, var(--mantine-color-gray-light-color))",
+      background: "var(--docmost-status-neutral-bg, var(--mantine-color-gray-light))",
+      color: "var(--docmost-status-neutral-text, var(--mantine-color-gray-light-color))",
     });
     expect(statusPillColors("orange")).toEqual({
-      background: "var(--ly-status-orange-bg, var(--mantine-color-orange-light))",
-      color: "var(--ly-status-orange-text, var(--mantine-color-orange-light-color))",
+      background: "var(--docmost-status-orange-bg, var(--mantine-color-orange-light))",
+      color: "var(--docmost-status-orange-text, var(--mantine-color-orange-light-color))",
     });
     expect(statusPillColors("red")).toEqual({
-      background: "var(--ly-status-red-bg, var(--mantine-color-red-light))",
-      color: "var(--ly-status-red-text, var(--mantine-color-red-light-color))",
+      background: "var(--docmost-status-red-bg, var(--mantine-color-red-light))",
+      color: "var(--docmost-status-red-text, var(--mantine-color-red-light-color))",
     });
   });
 });

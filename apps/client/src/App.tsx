@@ -104,7 +104,7 @@ const Connections = lazyWithPrefetch(
 );
 // Dev-only component gallery; production builds drop it.
 const UiKitPage = import.meta.env.DEV
-  ? lazy(() => import("@/theme/layered/ui-kit/ui-kit-page"))
+  ? lazy(() => import("@/theme/ui-kit/ui-kit-page"))
   : null;
 
 export default function App() {

@@ -6,7 +6,7 @@
   height: 0.8em;
 
   @mixin where-light {
-    color: var(--ly-accent);
+    color: var(--docmost-accent);
   }
 }
 

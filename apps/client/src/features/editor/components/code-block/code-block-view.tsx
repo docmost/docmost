@@ -106,7 +106,7 @@ export default function CodeBlockView(props: NodeViewProps) {
             span
             fz="xs"
             px={6}
-            c="var(--ly-text-tertiary, var(--mantine-color-dimmed))"
+            c="var(--docmost-text-tertiary, var(--mantine-color-dimmed))"
           >
             {language}
           </Text>

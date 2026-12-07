@@ -12,9 +12,9 @@ import { workspaceAtom } from "@/features/user/atoms/current-user-atom.ts";
 import { DocumentTitle } from "@/components/ui/document-title.tsx";
 import { useWorkspaceInvitationsQuery } from "@/features/workspace/queries/workspace-query.ts";
 
-// The segmented control's count, at the Layered 12px; the text stays "(n)".
+// The segmented control's count, at the Docmost 12px; the text stays "(n)".
 const segmentCount = (count: number | string | undefined) => (
-  <Box component="span" fz="var(--ly-segmented-count-size)" lh={1}>
+  <Box component="span" fz="var(--docmost-segmented-count-size)" lh={1}>
     {`(${count})`}
   </Box>
 );

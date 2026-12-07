@@ -52,7 +52,7 @@
 }
 
 .card:hover {
-  border-color: light-dark(var(--ly-accent), var(--mantine-color-gray-3));
+  border-color: light-dark(var(--docmost-accent), var(--mantine-color-gray-3));
   transform: translateY(-2px);
   box-shadow:
     0 1px 0 0
@@ -70,9 +70,9 @@
 
 .card:focus-visible {
   outline: none;
-  border-color: light-dark(var(--ly-accent), var(--mantine-color-gray-3));
+  border-color: light-dark(var(--docmost-accent), var(--mantine-color-gray-3));
   box-shadow: 0 0 0 3px
-    light-dark(var(--ly-accent-ring), rgba(255, 255, 255, 0.12));
+    light-dark(var(--docmost-accent-ring), rgba(255, 255, 255, 0.12));
 }
 
 .titleRow {
@@ -105,7 +105,7 @@
 }
 
 .card:hover .iconStamp {
-  background: light-dark(var(--ly-accent), var(--mantine-color-gray-1));
+  background: light-dark(var(--docmost-accent), var(--mantine-color-gray-1));
   color: light-dark(
     var(--mantine-color-gray-0),
     var(--mantine-color-dark-9)
@@ -209,7 +209,7 @@
 
 .card:hover .arrow {
   transform: translateX(4px);
-  color: light-dark(var(--ly-accent), var(--mantine-color-gray-0));
+  color: light-dark(var(--docmost-accent), var(--mantine-color-gray-0));
 }
 
 .backButton {
