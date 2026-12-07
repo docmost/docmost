@@ -13,9 +13,9 @@
 
 .caption {
   display: block;
-  font-size: var(--ly-caption-size);
-  font-weight: var(--ly-caption-weight);
-  line-height: var(--ly-caption-line-height);
+  font-size: var(--ly-description-size);
+  font-weight: var(--ly-description-weight);
+  line-height: var(--ly-description-line-height);
   letter-spacing: var(--ly-body-tracking);
 
   @mixin where-light {

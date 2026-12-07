@@ -10,8 +10,8 @@
 }
 
 :where(.description) {
-  font-size: var(--ly-caption-size);
-  line-height: var(--ly-caption-line-height);
+  font-size: var(--ly-description-size);
+  line-height: var(--ly-description-line-height);
 
   @mixin where-light {
     color: var(--ly-text-tertiary);
@@ -20,6 +20,6 @@
 
 /* The color is --mantine-color-error, the Layered error color in light. */
 :where(.error) {
-  font-size: var(--ly-caption-size);
-  line-height: var(--ly-caption-line-height);
+  font-size: var(--ly-description-size);
+  line-height: var(--ly-description-line-height);
 }

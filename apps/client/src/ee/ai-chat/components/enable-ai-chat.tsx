@@ -1,4 +1,4 @@
-import { Group, Text, Switch, Tooltip } from "@mantine/core";
+import { Switch, Tooltip } from "@mantine/core";
 import { useAtom } from "jotai";
 import { workspaceAtom } from "@/features/user/atoms/current-user-atom.ts";
 import { useState } from "react";
@@ -9,26 +9,25 @@ import { useHasFeature } from "@/ee/hooks/use-feature";
 import { Feature } from "@/ee/features";
 import { useUpgradeLabel } from "@/ee/hooks/use-upgrade-label";
 import { Tag } from "@/components/ui/tag";
+import { SettingsRow } from "@/components/ui/settings-row";
 
 export default function EnableAiChat() {
   const { t } = useTranslation();
 
   return (
-    <Group justify="space-between" wrap="nowrap" gap="xl">
-      <div>
-        <Group gap="xs" align="center">
-          <Text size="md">{t("AI Chat")}</Text>
+    <SettingsRow
+      label={
+        <>
+          {t("AI Chat")}
           <Tag>{t("Beta")}</Tag>
-        </Group>
-        <Text size="sm" c="dimmed">
-          {t(
-            "Enable AI Chat to allow users to have multi-turn conversations with AI about your workspace content.",
-          )}
-        </Text>
-      </div>
-
+        </>
+      }
+      description={t(
+        "Enable AI Chat to allow users to have multi-turn conversations with AI about your workspace content.",
+      )}
+    >
       <AiChatToggle />
-    </Group>
+    </SettingsRow>
   );
 }
 

@@ -5,6 +5,7 @@ import {
   Group,
   Indicator,
   Popover,
+  Stack,
   Switch,
   Text,
   TextInput,
@@ -29,6 +30,7 @@ import useTrial from "@/ee/hooks/use-trial.tsx";
 import { useAtom } from "jotai";
 import { workspaceAtom } from "@/features/user/atoms/current-user-atom.ts";
 import { useSpaceQuery } from "@/features/space/queries/space-query.ts";
+import { SettingsRow } from "@/components/ui/settings-row";
 
 interface ShareModalProps {
   readOnly: boolean;
@@ -228,17 +230,14 @@ export default function ShareModal({ readOnly }: ShareModalProps) {
           </>
         ) : (
           <>
-            <Group justify="space-between" wrap="nowrap" gap="xl">
-              <div>
-                <Text size="sm">
-                  {isPagePublic ? t("Shared to web") : t("Share to web")}
-                </Text>
-                <Text size="xs" c="dimmed">
-                  {isPagePublic
-                    ? t("Anyone with the link can view this page")
-                    : t("Make this page publicly accessible")}
-                </Text>
-              </div>
+            <SettingsRow
+              label={isPagePublic ? t("Shared to web") : t("Share to web")}
+              description={
+                isPagePublic
+                  ? t("Anyone with the link can view this page")
+                  : t("Make this page publicly accessible")
+              }
+            >
               <Switch
                 aria-label={isPagePublic ? t("Shared to web") : t("Share to web")}
                 onChange={handleChange}
@@ -246,42 +245,37 @@ export default function ShareModal({ readOnly }: ShareModalProps) {
                 disabled={readOnly}
                 size="xs"
               />
-            </Group>
+            </SettingsRow>
 
             {pageIsShared && (
               <>
                 {shareLink}
-                <Group justify="space-between" wrap="nowrap" gap="xl">
-                  <div>
-                    <Text size="sm">{t("Include sub-pages")}</Text>
-                    <Text size="xs" c="dimmed">
-                      {t("Make sub-pages public too")}
-                    </Text>
-                  </div>
-
-                  <Switch
-                    aria-label={t("Include sub-pages")}
-                    onChange={handleSubPagesChange}
-                    checked={share.includeSubPages}
-                    size="xs"
-                    disabled={readOnly}
-                  />
-                </Group>
-                <Group justify="space-between" wrap="nowrap" gap="xl" mt="sm">
-                  <div>
-                    <Text size="sm">{t("Search engine indexing")}</Text>
-                    <Text size="xs" c="dimmed">
-                      {t("Allow search engines to index page")}
-                    </Text>
-                  </div>
-                  <Switch
-                    aria-label={t("Search engine indexing")}
-                    onChange={handleIndexSearchChange}
-                    checked={share.searchIndexing}
-                    size="xs"
-                    disabled={readOnly}
-                  />
-                </Group>
+                <Stack gap="sm">
+                  <SettingsRow
+                    label={t("Include sub-pages")}
+                    description={t("Make sub-pages public too")}
+                  >
+                    <Switch
+                      aria-label={t("Include sub-pages")}
+                      onChange={handleSubPagesChange}
+                      checked={share.includeSubPages}
+                      size="xs"
+                      disabled={readOnly}
+                    />
+                  </SettingsRow>
+                  <SettingsRow
+                    label={t("Search engine indexing")}
+                    description={t("Allow search engines to index page")}
+                  >
+                    <Switch
+                      aria-label={t("Search engine indexing")}
+                      onChange={handleIndexSearchChange}
+                      checked={share.searchIndexing}
+                      size="xs"
+                      disabled={readOnly}
+                    />
+                  </SettingsRow>
+                </Stack>
               </>
             )}
           </>

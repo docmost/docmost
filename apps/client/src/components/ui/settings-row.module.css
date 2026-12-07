@@ -1,33 +1,48 @@
-/* Colors are light only. */
+/* Settings rows: a label and description, with the control beside them. Colors are light only. */
 
 .root {
   min-width: 0;
 }
 
+/* The control drops below the text once the text would be narrower than 192px. */
 .row {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--ly-settings-row-gap);
 }
 
-/* Label and description; the cursor matches Mantine's switch labels. */
 .text {
   display: flex;
-  flex: 1;
+  flex: 1 1 rem(192px);
   flex-direction: column;
   gap: var(--ly-settings-row-text-gap);
   min-width: 0;
+}
+
+.control {
+  flex: none;
+  max-width: 100%;
+}
+
+/* The switch row's text toggles its switch; the cursor matches Mantine's switch labels. */
+.switchText {
   cursor: var(--mantine-cursor-type);
 }
 
-.root[data-disabled] .text {
+.root[data-disabled] .switchText {
   cursor: not-allowed;
 }
 
+/* Badges and tags sit beside the label text. */
 .label {
-  font-size: var(--ly-label-size);
-  font-weight: var(--ly-label-weight);
-  line-height: var(--ly-label-line-height);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mantine-spacing-xs);
+  font-size: var(--ly-body-size);
+  font-weight: var(--ly-body-weight);
+  line-height: var(--ly-body-line-height);
 
   @mixin where-light {
     color: var(--ly-text);
@@ -45,8 +60,8 @@
 }
 
 .description {
-  font-size: var(--ly-caption-size);
-  line-height: var(--ly-caption-line-height);
+  font-size: var(--ly-description-size);
+  line-height: var(--ly-description-line-height);
 
   @mixin where-light {
     color: var(--ly-text-tertiary);
@@ -55,6 +70,10 @@
   @mixin where-dark {
     color: var(--mantine-color-dimmed);
   }
+}
+
+.dependents {
+  padding-inline-start: var(--ly-settings-row-dependent-indent);
 }
 
 /* Card with dependent fields. The 1px margin keeps the shadow ring visible in scroll areas that clip. */

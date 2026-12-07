@@ -1,26 +1,21 @@
 import {
-  Group,
-  Text,
   useMantineColorScheme,
   Select,
   MantineColorScheme,
 } from "@mantine/core";
 import { useTranslation } from "react-i18next";
+import { SettingsRow } from "@/components/ui/settings-row";
 
 export default function AccountTheme() {
   const { t } = useTranslation();
 
   return (
-    <Group justify="space-between" wrap="nowrap" gap="xl">
-      <div>
-        <Text size="md">{t("Theme")}</Text>
-        <Text size="sm" c="dimmed">
-          {t("Choose your preferred color scheme.")}
-        </Text>
-      </div>
-
+    <SettingsRow
+      label={t("Theme")}
+      description={t("Choose your preferred color scheme.")}
+    >
       <ThemeSwitcher />
-    </Group>
+    </SettingsRow>
   );
 }
 
@@ -34,7 +29,7 @@ function ThemeSwitcher() {
 
   return (
     <Select
-      label={t("Select theme")}
+      aria-label={t("Theme")}
       data={[
         { value: "light", label: t("Light") },
         { value: "dark", label: t("Dark") },

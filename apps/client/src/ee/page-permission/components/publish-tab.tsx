@@ -23,6 +23,7 @@ import {
   useUpdateShareMutation,
 } from "@/features/share/queries/share-query";
 import useTrial from "@/ee/hooks/use-trial";
+import { SettingsRow } from "@/components/ui/settings-row";
 
 type PublishTabProps = {
   pageId: string;
@@ -199,17 +200,14 @@ export function PublishTab({ pageId, readOnly, isRestricted, workspaceSharingDis
 
   return (
     <Stack gap="sm">
-      <Group justify="space-between" wrap="nowrap" gap="xl">
-        <div>
-          <Text size="sm">
-            {isPagePublic ? t("Shared to web") : t("Share to web")}
-          </Text>
-          <Text size="xs" c="dimmed">
-            {isPagePublic
-              ? t("Anyone with the link can view this page")
-              : t("Make this page publicly accessible")}
-          </Text>
-        </div>
+      <SettingsRow
+        label={isPagePublic ? t("Shared to web") : t("Share to web")}
+        description={
+          isPagePublic
+            ? t("Anyone with the link can view this page")
+            : t("Make this page publicly accessible")
+        }
+      >
         <Switch
           aria-label={isPagePublic ? t("Shared to web") : t("Share to web")}
           onChange={handleChange}
@@ -217,18 +215,15 @@ export function PublishTab({ pageId, readOnly, isRestricted, workspaceSharingDis
           disabled={readOnly}
           size="xs"
         />
-      </Group>
+      </SettingsRow>
 
       {pageIsShared && (
         <>
           {shareLink}
-          <Group justify="space-between" wrap="nowrap" gap="xl">
-            <div>
-              <Text size="sm">{t("Include sub-pages")}</Text>
-              <Text size="xs" c="dimmed">
-                {t("Make sub-pages public too")}
-              </Text>
-            </div>
+          <SettingsRow
+            label={t("Include sub-pages")}
+            description={t("Make sub-pages public too")}
+          >
             <Switch
               aria-label={t("Include sub-pages")}
               onChange={handleSubPagesChange}
@@ -236,14 +231,11 @@ export function PublishTab({ pageId, readOnly, isRestricted, workspaceSharingDis
               size="xs"
               disabled={readOnly}
             />
-          </Group>
-          <Group justify="space-between" wrap="nowrap" gap="xl">
-            <div>
-              <Text size="sm">{t("Search engine indexing")}</Text>
-              <Text size="xs" c="dimmed">
-                {t("Allow search engines to index page")}
-              </Text>
-            </div>
+          </SettingsRow>
+          <SettingsRow
+            label={t("Search engine indexing")}
+            description={t("Allow search engines to index page")}
+          >
             <Switch
               aria-label={t("Search engine indexing")}
               onChange={handleIndexSearchChange}
@@ -251,7 +243,7 @@ export function PublishTab({ pageId, readOnly, isRestricted, workspaceSharingDis
               size="xs"
               disabled={readOnly}
             />
-          </Group>
+          </SettingsRow>
         </>
       )}
     </Stack>

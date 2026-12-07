@@ -39,7 +39,7 @@ import {
 import { useViewerDateContext } from "@/ee/base/hooks/use-viewer-date-context";
 import { OptionCheck } from "@/components/ui/option-check";
 import { useTranslation } from "react-i18next";
-import { SettingsRow } from "@/components/ui/settings-row";
+import { SettingsSwitchRow } from "@/components/ui/settings-switch-row";
 
 type PropertyOptionsProps = {
   property: IBaseProperty;
@@ -454,7 +454,7 @@ function DateOptions({
           </Group>
         )}
       />
-      <SettingsRow
+      <SettingsSwitchRow
         ref={includeTimeRef}
         label={t("Include time")}
         description={t("Applies to every date in this property")}
@@ -478,7 +478,7 @@ function DateOptions({
             }}
           />
         )}
-      </SettingsRow>
+      </SettingsSwitchRow>
       {!hideButtons && (
         <OptionsFooter isDirty={isDirty} onCancel={cancel} onSave={handleSave} />
       )}
@@ -513,7 +513,7 @@ function PersonOptions({
 
   return (
     <Stack gap="xs">
-      <SettingsRow
+      <SettingsSwitchRow
         label={t("Allow multiple people")}
         checked={allowMultiple}
         onChange={(e) => handleAllowMultipleChange(e.currentTarget.checked)}
@@ -629,7 +629,7 @@ function CheckboxOptions({
 
   return (
     <Stack gap="xs">
-      <SettingsRow
+      <SettingsSwitchRow
         label={t("Checked by default")}
         checked={draft.defaultValue === true}
         onChange={(e) =>

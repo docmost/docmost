@@ -1,6 +1,4 @@
 import {
-  Group,
-  Text,
   Switch,
   MantineSize,
   Title,
@@ -15,23 +13,20 @@ import { notifications } from "@mantine/notifications";
 import { useHasFeature } from "@/ee/hooks/use-feature.ts";
 import { Feature } from "@/ee/features.ts";
 import { useUpgradeLabel } from "@/ee/hooks/use-upgrade-label.ts";
+import { SettingsRow } from "@/components/ui/settings-row";
 
 export default function EnforceMfa() {
   const { t } = useTranslation();
 
   return (
-    <Group justify="space-between" wrap="nowrap" gap="xl">
-      <div>
-        <Text size="md">{t("Enforce two-factor authentication")}</Text>
-        <Text size="sm" c="dimmed">
-          {t(
-            "Once enforced, all members must enable two-factor authentication to access the workspace.",
-          )}
-        </Text>
-      </div>
-
+    <SettingsRow
+      label={t("Enforce two-factor authentication")}
+      description={t(
+        "Once enforced, all members must enable two-factor authentication to access the workspace.",
+      )}
+    >
       <EnforceMfaToggle />
-    </Group>
+    </SettingsRow>
   );
 }
 

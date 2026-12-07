@@ -1,6 +1,7 @@
-import { Button, Group, Text } from "@mantine/core";
+import { Button } from "@mantine/core";
 import React from "react";
 import { getBillingPortalLink } from "@/ee/billing/services/billing-service.ts";
+import { SettingsRow } from "@/components/ui/settings-row";
 
 export default function ManageBilling() {
   const handleBillingPortal = async () => {
@@ -14,21 +15,14 @@ export default function ManageBilling() {
 
   return (
     <>
-      <Group justify="space-between" wrap="wrap" gap="xl">
-        <div style={{ flex: 1, minWidth: "200px" }}>
-          <Text size="md" fw={500}>
-            Manage subscription
-          </Text>
-          <Text size="sm" c="dimmed">
-            Manage your your subscription, invoices, update payment details, and
-            more.
-          </Text>
-        </div>
-
+      <SettingsRow
+        label="Manage subscription"
+        description="Manage your your subscription, invoices, update payment details, and more."
+      >
         <Button style={{ flexShrink: 0 }} onClick={handleBillingPortal}>
           Manage
         </Button>
-      </Group>
+      </SettingsRow>
     </>
   );
 }

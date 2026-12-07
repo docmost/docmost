@@ -3,7 +3,7 @@ import { Switch, type SwitchProps } from "@mantine/core";
 import cx from "clsx";
 import classes from "./settings-row.module.css";
 
-export interface SettingsRowProps extends Omit<SwitchProps, "label" | "description" | "children"> {
+export interface SettingsSwitchRowProps extends Omit<SwitchProps, "label" | "description" | "children"> {
   label: ReactNode;
   // One line under the label.
   description?: ReactNode;
@@ -12,7 +12,7 @@ export interface SettingsRowProps extends Omit<SwitchProps, "label" | "descripti
 }
 
 // Stateless settings switch with a label and description. Switch props and the ref pass through.
-export function SettingsRow({ label, description, children, id, ...others }: SettingsRowProps) {
+export function SettingsSwitchRow({ label, description, children, id, ...others }: SettingsSwitchRowProps) {
   const generatedId = useId();
   const switchId = id ?? generatedId;
   const labelId = `${switchId}-label`;
@@ -24,7 +24,7 @@ export function SettingsRow({ label, description, children, id, ...others }: Set
     <div className={cx(classes.root, withCard && classes.card)} data-disabled={others.disabled || undefined}>
       <div className={classes.row}>
         {/* Clicking the text toggles the switch. aria-labelledby keeps the description out of its name. */}
-        <label htmlFor={switchId} className={classes.text}>
+        <label htmlFor={switchId} className={cx(classes.text, classes.switchText)}>
           <span id={labelId} className={classes.label}>
             {label}
           </span>
@@ -34,7 +34,9 @@ export function SettingsRow({ label, description, children, id, ...others }: Set
             </span>
           )}
         </label>
-        <Switch aria-labelledby={labelId} {...others} id={switchId} aria-describedby={describedBy} />
+        <div className={classes.control}>
+          <Switch aria-labelledby={labelId} {...others} id={switchId} aria-describedby={describedBy} />
+        </div>
       </div>
       {withCard && <div className={classes.dependent}>{children}</div>}
     </div>

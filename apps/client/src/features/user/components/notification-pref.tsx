@@ -1,15 +1,11 @@
 import { userAtom } from "@/features/user/atoms/current-user-atom.ts";
 import { updateUser } from "@/features/user/services/user-service.ts";
 import { IUser, IUserSettings } from "@/features/user/types/user.types.ts";
-import { Switch, Text, Title, Stack } from "@mantine/core";
+import { Divider, Title } from "@mantine/core";
 import { useAtom } from "jotai";
-import React, { useId, useState } from "react";
+import React, { Fragment, useState } from "react";
 import { useTranslation } from "react-i18next";
-import {
-  ResponsiveSettingsRow,
-  ResponsiveSettingsContent,
-  ResponsiveSettingsControl,
-} from "@/components/ui/responsive-settings-row";
+import { SettingsSwitchRow } from "@/components/ui/settings-switch-row";
 
 type NotificationKey = keyof NonNullable<IUserSettings["notifications"]>;
 
@@ -64,8 +60,6 @@ function NotificationToggle({
   description: string;
 }) {
   const { t } = useTranslation();
-  const switchId = useId();
-  const descriptionId = useId();
   const [user, setUser] = useAtom(userAtom);
   const [checked, setChecked] = useState(
     user.settings?.notifications?.[settingKey] !== false,
@@ -83,25 +77,12 @@ function NotificationToggle({
   };
 
   return (
-    <ResponsiveSettingsRow>
-      <ResponsiveSettingsContent>
-        <Text component="label" htmlFor={switchId} size="md" style={{ cursor: "pointer" }}>
-          {t(label)}
-        </Text>
-        <Text id={descriptionId} size="sm" c="dimmed">
-          {t(description)}
-        </Text>
-      </ResponsiveSettingsContent>
-
-      <ResponsiveSettingsControl>
-        <Switch
-          id={switchId}
-          checked={checked}
-          onChange={handleChange}
-          aria-describedby={descriptionId}
-        />
-      </ResponsiveSettingsControl>
-    </ResponsiveSettingsRow>
+    <SettingsSwitchRow
+      label={t(label)}
+      description={t(description)}
+      checked={checked}
+      onChange={handleChange}
+    />
   );
 }
 
@@ -109,18 +90,20 @@ export default function NotificationPref() {
   const { t } = useTranslation();
 
   return (
-    <Stack gap="xs">
-      <Title order={2} size="h5">{t("Email notifications")}</Title>
+    <div>
+      <Title order={2} size="h5" mb="lg">{t("Email notifications")}</Title>
 
-      {notificationItems.map((item) => (
-        <NotificationToggle
-          key={item.key}
-          settingKey={item.key}
-          dtoField={item.dtoField}
-          label={item.label}
-          description={item.description}
-        />
+      {notificationItems.map((item, index) => (
+        <Fragment key={item.key}>
+          {index > 0 && <Divider my="lg" />}
+          <NotificationToggle
+            settingKey={item.key}
+            dtoField={item.dtoField}
+            label={item.label}
+            description={item.description}
+          />
+        </Fragment>
       ))}
-    </Stack>
+    </div>
   );
 }

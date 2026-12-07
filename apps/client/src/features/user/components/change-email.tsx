@@ -3,7 +3,6 @@ import {
   TextInput,
   Button,
   Text,
-  Group,
   PasswordInput,
 } from "@mantine/core";
 import { z } from "zod/v4";
@@ -16,6 +15,7 @@ import { useForm } from "@mantine/form";
 import { zod4Resolver } from "mantine-form-zod-resolver";
 import { useTranslation } from "react-i18next";
 import { ModalFooter } from "@/components/ui/modal-footer";
+import { SettingsRow } from "@/components/ui/settings-row";
 
 export default function ChangeEmail() {
   const { t } = useTranslation();
@@ -23,19 +23,14 @@ export default function ChangeEmail() {
   const [opened, { open, close }] = useDisclosure(false);
 
   return (
-    <Group justify="space-between" wrap="nowrap" gap="xl">
-      <div style={{ minWidth: 0, flex: 1 }}>
-        <Text size="md">{t("Email")}</Text>
-        <Text size="sm" c="dimmed">
-          {currentUser?.user.email}
-        </Text>
-      </div>
-
-      {/*
-      <Button onClick={open} variant="default" style={{ whiteSpace: "nowrap" }}>
-        {t("Change email")}
-      </Button>
-      */}
+    <>
+      <SettingsRow label={t("Email")} description={currentUser?.user.email}>
+        {/*
+        <Button onClick={open} variant="default" style={{ whiteSpace: "nowrap" }}>
+          {t("Change email")}
+        </Button>
+        */}
+      </SettingsRow>
 
       <Modal
         opened={opened}
@@ -51,7 +46,7 @@ export default function ChangeEmail() {
         </Text>
         <ChangeEmailForm />
       </Modal>
-    </Group>
+    </>
   );
 }
 

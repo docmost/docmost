@@ -7,6 +7,7 @@ import {
   Switch,
   Divider,
   Tooltip,
+  Stack,
 } from "@mantine/core";
 import {
   exportPage,
@@ -24,6 +25,7 @@ import { useUpgradeLabel } from "@/ee/hooks/use-upgrade-label";
 import { UpgradeBadge } from "@/ee/components/upgrade-badge";
 import { ModalFooter } from "@/components/ui/modal-footer";
 import { OptionCheck } from "@/components/ui/option-check";
+import { SettingsRow } from "@/components/ui/settings-row";
 
 interface ExportModalProps {
   id: string;
@@ -102,47 +104,40 @@ export default function ExportModal({
           <Modal.CloseButton aria-label={t("Close")} />
         </Modal.Header>
         <Modal.Body>
-          <Group justify="space-between" wrap="nowrap">
-            <div>
-              <Text size="md">{t("Format")}</Text>
-            </div>
+          <SettingsRow label={t("Format")}>
             <ExportFormatSelection
               format={format}
               onChange={handleChange}
               includeDocx={type === "page"}
               docxEntitled={docxEntitled}
             />
-          </Group>
+          </SettingsRow>
 
           {type === "page" && !isDocx && (
             <>
               <Divider my="sm" />
 
-              <Group justify="space-between" wrap="nowrap">
-                <div>
-                  <Text size="md">{t("Include subpages")}</Text>
-                </div>
-                <Switch
-                  aria-label={t("Include subpages")}
-                  onChange={(event) =>
-                    setIncludeChildren(event.currentTarget.checked)
-                  }
-                  checked={includeChildren}
-                />
-              </Group>
+              <Stack gap="md">
+                <SettingsRow label={t("Include subpages")}>
+                  <Switch
+                    aria-label={t("Include subpages")}
+                    onChange={(event) =>
+                      setIncludeChildren(event.currentTarget.checked)
+                    }
+                    checked={includeChildren}
+                  />
+                </SettingsRow>
 
-              <Group justify="space-between" wrap="nowrap" mt="md">
-                <div>
-                  <Text size="md">{t("Include attachments")}</Text>
-                </div>
-                <Switch
-                  aria-label={t("Include attachments")}
-                  onChange={(event) =>
-                    setIncludeAttachments(event.currentTarget.checked)
-                  }
-                  checked={includeAttachments}
-                />
-              </Group>
+                <SettingsRow label={t("Include attachments")}>
+                  <Switch
+                    aria-label={t("Include attachments")}
+                    onChange={(event) =>
+                      setIncludeAttachments(event.currentTarget.checked)
+                    }
+                    checked={includeAttachments}
+                  />
+                </SettingsRow>
+              </Stack>
             </>
           )}
 
@@ -150,10 +145,7 @@ export default function ExportModal({
             <>
               <Divider my="sm" />
 
-              <Group justify="space-between" wrap="nowrap">
-                <div>
-                  <Text size="md">{t("Include attachments")}</Text>
-                </div>
+              <SettingsRow label={t("Include attachments")}>
                 <Switch
                   aria-label={t("Include attachments")}
                   onChange={(event) =>
@@ -161,7 +153,7 @@ export default function ExportModal({
                   }
                   checked={includeAttachments}
                 />
-              </Group>
+              </SettingsRow>
             </>
           )}
 

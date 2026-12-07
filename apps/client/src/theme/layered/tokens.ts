@@ -103,7 +103,7 @@ export const lyRadiusScale = {
   xl: 32,
 } as const;
 
-export type LyTypeRole = "pageTitle" | "sectionTitle" | "dialogTitle" | "body" | "label" | "caption";
+export type LyTypeRole = "pageTitle" | "sectionTitle" | "dialogTitle" | "body" | "label" | "description" | "caption";
 
 export const lyType: Record<
   LyTypeRole,
@@ -114,6 +114,8 @@ export const lyType: Record<
   dialogTitle: { size: 16, weight: 600, lineHeight: 1.35, letterSpacing: "-0.01em" },
   body: { size: 14, weight: 400, lineHeight: 1.45, letterSpacing: "-0.006em" },
   label: { size: 13, weight: 500, lineHeight: 1.45 },
+  // Secondary text under a label: settings rows, field descriptions and errors, dialog captions.
+  description: { size: 13, weight: 400, lineHeight: 1.45 },
   caption: { size: 12, weight: 400, lineHeight: 1.4 },
 };
 
@@ -179,12 +181,13 @@ export const lySwitch = {
   thumbSize: 16,
 } as const;
 
-// Pixels: the shared SettingsRow.
+// Pixels: the shared settings rows.
 export const lySettingsRow = {
-  gap: 12,
+  gap: 16,
   textGap: 2,
   cardPaddingY: 12,
   cardPaddingX: 14,
+  dependentIndent: 24,
 } as const;
 
 // Pixels: dialog header and footer padding. The header's start and the footer's sides use the modal spacing.

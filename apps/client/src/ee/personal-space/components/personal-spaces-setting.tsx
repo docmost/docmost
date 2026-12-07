@@ -1,4 +1,4 @@
-import { Group, Text, Switch, Tooltip } from "@mantine/core";
+import { Switch, Tooltip } from "@mantine/core";
 import { useAtom } from "jotai";
 import { workspaceAtom } from "@/features/user/atoms/current-user-atom.ts";
 import { useState } from "react";
@@ -8,21 +8,18 @@ import { notifications } from "@mantine/notifications";
 import { useHasFeature } from "@/ee/hooks/use-feature";
 import { Feature } from "@/ee/features";
 import { useUpgradeLabel } from "@/ee/hooks/use-upgrade-label.ts";
+import { SettingsRow } from "@/components/ui/settings-row";
 
 export default function PersonalSpacesSetting() {
   const { t } = useTranslation();
 
   return (
-    <Group justify="space-between" wrap="nowrap" gap="xl">
-      <div>
-        <Text size="md">{t("Allow personal spaces")}</Text>
-        <Text size="sm" c="dimmed">
-          {t("Members can create their own personal space.")}
-        </Text>
-      </div>
-
+    <SettingsRow
+      label={t("Allow personal spaces")}
+      description={t("Members can create their own personal space.")}
+    >
       <PersonalSpacesToggle />
-    </Group>
+    </SettingsRow>
   );
 }
 

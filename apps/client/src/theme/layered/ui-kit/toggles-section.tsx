@@ -1,11 +1,8 @@
-import { Checkbox, Divider, Select, Switch, Text } from "@mantine/core";
+import type { ReactNode } from "react";
+import { Button, Checkbox, Divider, Select, Switch } from "@mantine/core";
 import type { MantineSize } from "@mantine/core";
-import {
-  ResponsiveSettingsContent,
-  ResponsiveSettingsControl,
-  ResponsiveSettingsRow,
-} from "@/components/ui/responsive-settings-row";
 import { SettingsRow } from "@/components/ui/settings-row";
+import { SettingsSwitchRow } from "@/components/ui/settings-switch-row";
 import { KitGroup, KitMatrix, KitSection, StateGrid } from "./kit-primitives";
 import type { KitCell, KitColumn } from "./kit-primitives";
 import { FORCE_FOCUS_INPUT, noop } from "./kit-utils";
@@ -66,14 +63,14 @@ const switchCells = (size: MantineSize) => [
 // The date property's Include time row, as in the property popover.
 function IncludeTimeRow({ on }: { on: boolean }) {
   return (
-    <SettingsRow
+    <SettingsSwitchRow
       label="Include time"
       description="Applies to every date in this property"
       checked={on}
       onChange={noop}
     >
       {on && <Select size="xs" label="Time format" data={["12-hour", "24-hour"]} defaultValue="12-hour" />}
-    </SettingsRow>
+    </SettingsSwitchRow>
   );
 }
 
@@ -81,18 +78,31 @@ const SETTINGS_ROW_CELLS: KitCell[] = [
   {
     label: "Plain",
     node: (
-      <SettingsRow label="Full page width" description="Choose your preferred page width." checked onChange={noop} />
+      <SettingsSwitchRow label="Full page width" description="Choose your preferred page width." checked onChange={noop} />
     ),
   },
-  { label: "Label only", node: <SettingsRow label="Allow multiple people" checked={false} onChange={noop} /> },
+  { label: "Label only", node: <SettingsSwitchRow label="Allow multiple people" checked={false} onChange={noop} /> },
   { label: "Dependent field, on", node: <IncludeTimeRow on /> },
   { label: "Same row, off", node: <IncludeTimeRow on={false} /> },
-  { label: "Disabled", node: <SettingsRow label="Checked by default" checked disabled onChange={noop} /> },
+  { label: "Disabled", node: <SettingsSwitchRow label="Checked by default" checked disabled onChange={noop} /> },
 ].map(({ label, node }) => ({ label, node: <div className={classes.settingsRowSample}>{node}</div> }));
 
-const SETTINGS = [
-  { title: "Full page width", description: "Choose your preferred page width.", checked: true },
-  { title: "Spell check", description: "Underline misspelled words while you type.", checked: false },
+const SETTINGS: { title: string; description: string; control: ReactNode }[] = [
+  {
+    title: "Full page width",
+    description: "Choose your preferred page width.",
+    control: <Switch defaultChecked aria-label="Full page width" />,
+  },
+  {
+    title: "Theme",
+    description: "Choose your preferred color scheme.",
+    control: <Select aria-label="Theme" data={["Light", "Dark", "System settings"]} defaultValue="Light" />,
+  },
+  {
+    title: "Export space",
+    description: "Export all pages and attachments in this space.",
+    control: <Button variant="default">Export</Button>,
+  },
 ];
 
 export function TogglesSection() {
@@ -123,31 +133,23 @@ export function TogglesSection() {
       </KitGroup>
 
       <KitGroup
-        title="SettingsRow"
-        description="Label and one-line description on the left, the switch on the right. Fields the switch controls sit in a card below a divider, passed only while the switch is on. Shown at the property popover's content width."
+        title="SettingsSwitchRow"
+        description="A SettingsRow that owns its switch: clicking the text toggles it. Fields the switch controls sit in a card below a divider, passed only while the switch is on. Shown at the property popover's content width."
       >
         <StateGrid cells={SETTINGS_ROW_CELLS} />
       </KitGroup>
 
       <KitGroup
-        title="Settings page rows"
-        description="ResponsiveSettingsRow, the settings page pattern, with the Layered switch."
+        title="SettingsRow"
+        description="Every settings row: a 14px label and a 13px description, with any control beside them. The control drops below the text once the text would be narrower than 192px."
       >
         <div className={classes.settingsDemo}>
-          {SETTINGS.map(({ title, description, checked }, index) => (
+          {SETTINGS.map(({ title, description, control }, index) => (
             <div key={title}>
               {index > 0 && <Divider my="md" />}
-              <ResponsiveSettingsRow>
-                <ResponsiveSettingsContent>
-                  <Text size="md">{title}</Text>
-                  <Text size="sm" c="dimmed">
-                    {description}
-                  </Text>
-                </ResponsiveSettingsContent>
-                <ResponsiveSettingsControl>
-                  <Switch defaultChecked={checked} aria-label={`Toggle ${title.toLowerCase()}`} />
-                </ResponsiveSettingsControl>
-              </ResponsiveSettingsRow>
+              <SettingsRow label={title} description={description}>
+                {control}
+              </SettingsRow>
             </div>
           ))}
         </div>

@@ -1,4 +1,4 @@
-import { Group, Text, Switch, MantineSize, Tooltip } from "@mantine/core";
+import { Switch, MantineSize, Tooltip } from "@mantine/core";
 import { useAtom } from "jotai";
 import { workspaceAtom } from "@/features/user/atoms/current-user-atom.ts";
 import React, { useState } from "react";
@@ -8,23 +8,20 @@ import { notifications } from "@mantine/notifications";
 import { useHasFeature } from "@/ee/hooks/use-feature.ts";
 import { Feature } from "@/ee/features.ts";
 import { useUpgradeLabel } from "@/ee/hooks/use-upgrade-label.ts";
+import { SettingsRow } from "@/components/ui/settings-row";
 
 export default function EnforceSso() {
   const { t } = useTranslation();
 
   return (
-    <Group justify="space-between" wrap="nowrap" gap="xl">
-      <div>
-        <Text size="md">{t("Enforce SSO")}</Text>
-        <Text size="sm" c="dimmed">
-          {t(
-            "Once enforced, members will not be able to login with email and password.",
-          )}
-        </Text>
-      </div>
-
+    <SettingsRow
+      label={t("Enforce SSO")}
+      description={t(
+        "Once enforced, members will not be able to login with email and password.",
+      )}
+    >
       <EnforceSsoToggle />
-    </Group>
+    </SettingsRow>
   );
 }
 

@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { MantineProvider, TextInput } from "@mantine/core";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import { SettingsRow } from "./settings-row";
+import { SettingsSwitchRow } from "./settings-switch-row";
 import classes from "./settings-row.module.css";
 
 beforeAll(() => {
@@ -16,10 +16,10 @@ const renderRow = (node: ReactNode) => render(<MantineProvider env="test">{node}
 
 const rootOf = (element: HTMLElement) => element.closest(`.${classes.root}`) as HTMLElement;
 
-describe("SettingsRow", () => {
+describe("SettingsSwitchRow", () => {
   it("renders the label, the description and a switch named by the label alone", () => {
     renderRow(
-      <SettingsRow
+      <SettingsSwitchRow
         label="Include time"
         description="Applies to every date in this property"
         checked={false}
@@ -35,8 +35,8 @@ describe("SettingsRow", () => {
   it("links the description to the switch, after any description the caller links", () => {
     renderRow(
       <>
-        <SettingsRow label="Include time" description="Applies to every date in this property" />
-        <SettingsRow label="Show weekends" aria-describedby="weekend-help" />
+        <SettingsSwitchRow label="Include time" description="Applies to every date in this property" />
+        <SettingsSwitchRow label="Show weekends" aria-describedby="weekend-help" />
         <p id="weekend-help">Saturday and Sunday</p>
       </>,
     );
@@ -51,7 +51,7 @@ describe("SettingsRow", () => {
 
   it("toggles from a click on the label or the description", () => {
     const onChange = vi.fn();
-    renderRow(<SettingsRow label="Include time" description="Applies to every date" onChange={onChange} />);
+    renderRow(<SettingsSwitchRow label="Include time" description="Applies to every date" onChange={onChange} />);
     fireEvent.click(screen.getByText("Include time"));
     fireEvent.click(screen.getByText("Applies to every date"));
     expect(onChange).toHaveBeenCalledTimes(2);
@@ -59,7 +59,7 @@ describe("SettingsRow", () => {
 
   it("owns no state: a controlled switch stays as the caller sets it", () => {
     const onChange = vi.fn();
-    renderRow(<SettingsRow label="Include time" checked={false} onChange={onChange} />);
+    renderRow(<SettingsSwitchRow label="Include time" checked={false} onChange={onChange} />);
     const toggle = screen.getByRole("switch", { name: "Include time" }) as HTMLInputElement;
     fireEvent.click(toggle);
     expect(onChange).toHaveBeenCalledTimes(1);
@@ -68,16 +68,16 @@ describe("SettingsRow", () => {
   });
 
   it("puts dependent content in a card below the row only when the caller passes it", () => {
-    const { rerender } = renderRow(<SettingsRow label="Include time" checked={false} />);
+    const { rerender } = renderRow(<SettingsSwitchRow label="Include time" checked={false} />);
     const plain = rootOf(screen.getByRole("switch", { name: "Include time" }));
     expect(plain.classList).not.toContain(classes.card);
     expect(plain.querySelector(`.${classes.dependent}`)).toBeNull();
 
     rerender(
       <MantineProvider env="test">
-        <SettingsRow label="Include time" checked>
+        <SettingsSwitchRow label="Include time" checked>
           <TextInput label="Time format" />
-        </SettingsRow>
+        </SettingsSwitchRow>
       </MantineProvider>,
     );
     const card = rootOf(screen.getByRole("switch", { name: "Include time" }));
@@ -87,9 +87,9 @@ describe("SettingsRow", () => {
 
     rerender(
       <MantineProvider env="test">
-        <SettingsRow label="Include time" checked={false}>
+        <SettingsSwitchRow label="Include time" checked={false}>
           {false}
-        </SettingsRow>
+        </SettingsSwitchRow>
       </MantineProvider>,
     );
     expect(rootOf(screen.getByRole("switch", { name: "Include time" })).classList).not.toContain(classes.card);
@@ -98,7 +98,7 @@ describe("SettingsRow", () => {
   it("forwards its ref and the switch props", () => {
     const ref = createRef<HTMLInputElement>();
     renderRow(
-      <SettingsRow ref={ref} label="Checked by default" checked disabled name="default-value" data-testid="toggle" />,
+      <SettingsSwitchRow ref={ref} label="Checked by default" checked disabled name="default-value" data-testid="toggle" />,
     );
     const toggle = screen.getByRole("switch", { name: "Checked by default" }) as HTMLInputElement;
     expect(ref.current).toBe(toggle);
@@ -111,9 +111,9 @@ describe("SettingsRow", () => {
   it("uses the caller's id and keeps a caller's aria-labelledby", () => {
     renderRow(
       <>
-        <SettingsRow id="include-time" label="Include time" />
+        <SettingsSwitchRow id="include-time" label="Include time" />
         <span id="custom-name">Show times</span>
-        <SettingsRow label="Ignored for the name" aria-labelledby="custom-name" />
+        <SettingsSwitchRow label="Ignored for the name" aria-labelledby="custom-name" />
       </>,
     );
     expect(screen.getByRole("switch", { name: "Include time" }).id).toBe("include-time");

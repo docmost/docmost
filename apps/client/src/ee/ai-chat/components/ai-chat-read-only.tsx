@@ -1,4 +1,4 @@
-import { Group, Text, Switch, Tooltip } from "@mantine/core";
+import { Switch, Tooltip } from "@mantine/core";
 import { useAtom } from "jotai";
 import { workspaceAtom } from "@/features/user/atoms/current-user-atom.ts";
 import { useState } from "react";
@@ -9,27 +9,26 @@ import { useHasFeature } from "@/ee/hooks/use-feature";
 import { Feature } from "@/ee/features";
 import { useUpgradeLabel } from "@/ee/hooks/use-upgrade-label";
 import { UpgradeBadge } from "@/ee/components/upgrade-badge";
+import { SettingsRow } from "@/components/ui/settings-row";
 
 export default function AiChatReadOnly() {
   const { t } = useTranslation();
   const hasAccess = useHasFeature(Feature.AI_CONTROLS);
 
   return (
-    <Group justify="space-between" wrap="nowrap" gap="xl">
-      <div>
-        <Group gap="xs" align="center">
-          <Text size="md">{t("Read-only mode")}</Text>
+    <SettingsRow
+      label={
+        <>
+          {t("Read-only mode")}
           {!hasAccess && <UpgradeBadge />}
-        </Group>
-        <Text size="sm" c="dimmed">
-          {t(
-            "AI Chat can search and read workspace content, but cannot create or edit pages.",
-          )}
-        </Text>
-      </div>
-
+        </>
+      }
+      description={t(
+        "AI Chat can search and read workspace content, but cannot create or edit pages.",
+      )}
+    >
       <AiChatReadOnlyToggle />
-    </Group>
+    </SettingsRow>
   );
 }
 

@@ -1,4 +1,4 @@
-import { Group, Text, Switch, MantineSize, Tooltip } from "@mantine/core";
+import { Switch, MantineSize, Tooltip } from "@mantine/core";
 import { useAtom } from "jotai";
 import { workspaceAtom } from "@/features/user/atoms/current-user-atom.ts";
 import React, { useState } from "react";
@@ -8,24 +8,21 @@ import { notifications } from "@mantine/notifications";
 import { useHasFeature } from "@/ee/hooks/use-feature";
 import { Feature } from "@/ee/features";
 import { useUpgradeLabel } from "@/ee/hooks/use-upgrade-label";
+import { SettingsRow } from "@/components/ui/settings-row";
 
 export default function EnableAiSearch() {
   const { t } = useTranslation();
 
   return (
     <>
-      <Group justify="space-between" wrap="nowrap" gap="xl">
-        <div>
-          <Text size="md">{t("AI-powered search (AI Answers)")}</Text>
-          <Text size="sm" c="dimmed">
-            {t(
-              "AI search uses vector embeddings to provide semantic search capabilities across your workspace content.",
-            )}
-          </Text>
-        </div>
-
+      <SettingsRow
+        label={t("AI-powered search (AI Answers)")}
+        description={t(
+          "AI search uses vector embeddings to provide semantic search capabilities across your workspace content.",
+        )}
+      >
         <AiSearchToggle />
-      </Group>
+      </SettingsRow>
     </>
   );
 }

@@ -142,10 +142,11 @@ describe("withLayeredCssVariables", () => {
     expect(resolved.variables["--ly-switch-height"]).toBe(rem(20));
     expect(resolved.variables["--ly-switch-thumb-size"]).toBe(rem(16));
     expect(resolved.variables["--ly-switch-thumb-inset"]).toBe(rem(2));
-    expect(resolved.variables["--ly-settings-row-gap"]).toBe(rem(12));
+    expect(resolved.variables["--ly-settings-row-gap"]).toBe(rem(16));
     expect(resolved.variables["--ly-settings-row-text-gap"]).toBe(rem(2));
     expect(resolved.variables["--ly-settings-row-card-padding-y"]).toBe(rem(12));
     expect(resolved.variables["--ly-settings-row-card-padding-x"]).toBe(rem(14));
+    expect(resolved.variables["--ly-settings-row-dependent-indent"]).toBe(rem(24));
     expect(resolved.light["--ly-switch-off"]).toBe("#c4c8cf");
     expect(resolved.light["--ly-shadow-switch-thumb"]).toBe("0 1px 2px rgba(17, 19, 24, 0.2)");
     expect(resolved.dark["--ly-shadow-switch-thumb"]).toBeUndefined();

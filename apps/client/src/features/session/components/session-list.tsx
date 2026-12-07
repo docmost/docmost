@@ -17,6 +17,7 @@ import {
   useRevokeAllSessionsMutation,
 } from "@/features/session/queries/session-query";
 import { formattedDate } from "@/lib/time";
+import { SettingsRow } from "@/components/ui/settings-row";
 
 const PAGE_SIZE = 5;
 
@@ -74,25 +75,19 @@ export default function SessionList() {
     <Stack>
       {otherSessions.length > 0 && (
         <>
-          <div>
-            <Text fw={500}>{t("Log out of all devices")}</Text>
-            <Group justify="space-between" align="center" mt={4}>
-              <Text size="sm" c="dimmed">
-                {t(
-                  "Log out of all sessions except this device",
-                )}
-              </Text>
-              <Button
-                variant="outline"
-                color="red"
-                size="xs"
-                loading={revokeAllSessionsMutation.isPending}
-                onClick={() => revokeAllSessionsMutation.mutate()}
-              >
-                {t("Log out of all devices")}
-              </Button>
-            </Group>
-          </div>
+          <SettingsRow
+            label={t("Log out of all devices")}
+            description={t("Log out of all sessions except this device")}
+          >
+            <Button
+              variant="outline"
+              color="red"
+              loading={revokeAllSessionsMutation.isPending}
+              onClick={() => revokeAllSessionsMutation.mutate()}
+            >
+              {t("Log out of all devices")}
+            </Button>
+          </SettingsRow>
           <Divider />
         </>
       )}
@@ -142,7 +137,7 @@ export default function SessionList() {
                   <Table.Td>
                     {!session?.isCurrentDevice && (
                       <Button
-                        variant="outline"
+                        variant="default"
                         size="xs"
                         loading={revokeSessionMutation.isPending}
                         onClick={() =>
