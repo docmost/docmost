@@ -8,6 +8,7 @@ import {
   Table,
   Text,
   VisuallyHidden,
+  useMantineTheme,
 } from "@mantine/core";
 import { IconDevices } from "@tabler/icons-react";
 import { useTranslation } from "react-i18next";
@@ -23,6 +24,7 @@ const PAGE_SIZE = 5;
 
 export default function SessionList() {
   const { t } = useTranslation();
+  const theme = useMantineTheme();
   const { data: sessions, isLoading } = useGetSessionsQuery();
   const revokeSessionMutation = useRevokeSessionMutation();
   const revokeAllSessionsMutation = useRevokeAllSessionsMutation();
@@ -119,7 +121,7 @@ export default function SessionList() {
                         {session.deviceName || t("Unknown device")}
                       </Text>
                       {session?.isCurrentDevice && (
-                        <Text size="xs" c="blue">
+                        <Text size="xs" c={theme.primaryColor}>
                           {t("This Device")}
                         </Text>
                       )}

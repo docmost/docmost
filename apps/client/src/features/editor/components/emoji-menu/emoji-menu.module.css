@@ -74,7 +74,7 @@
 }
 
 .catTabFocused {
-  outline: 1px solid var(--mantine-color-blue-filled);
+  outline: 1px solid var(--mantine-primary-color-filled);
   outline-offset: -1px;
 }
 

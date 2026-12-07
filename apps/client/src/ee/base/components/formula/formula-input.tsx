@@ -30,11 +30,11 @@ export const FormulaInput = forwardRef<HTMLTextAreaElement, Props>(
             backgroundColor: "var(--mantine-color-gray-0)",
             borderColor: hasError
               ? "var(--mantine-color-red-6)"
-              : "var(--mantine-color-blue-6)",
+              : "var(--mantine-primary-color-6)",
             borderWidth: 1.5,
             boxShadow: hasError
               ? "0 0 0 3px var(--mantine-color-red-1)"
-              : "0 0 0 3px var(--mantine-color-blue-1)",
+              : "0 0 0 3px var(--mantine-primary-color-1)",
           },
         }}
       />

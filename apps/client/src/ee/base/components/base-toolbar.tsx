@@ -1,6 +1,6 @@
 import { useState, useCallback, useMemo } from "react";
 import { useAtom, useSetAtom } from "jotai";
-import { ActionIcon, Button, Tooltip, Badge } from "@mantine/core";
+import { ActionIcon, Button, Tooltip, Badge, useMantineTheme } from "@mantine/core";
 import { Table } from "@tanstack/react-table";
 import {
   IconSortAscending,
@@ -80,6 +80,7 @@ export function BaseToolbar({
   getViewShareUrl,
 }: BaseToolbarProps) {
   const { t } = useTranslation();
+  const theme = useMantineTheme();
   const { exportDisabled, exportDisabledLabel } = useExportDisabled(
     base.spaceId,
   );
@@ -219,7 +220,7 @@ export function BaseToolbar({
                 aria-label={t("Filter")}
                 variant="subtle"
                 size="sm"
-                color={conditions.length > 0 ? "blue" : "gray"}
+                color={conditions.length > 0 ? theme.primaryColor : "gray"}
                 onClick={() => openToolbar("filter")}
               >
                 <IconFilter size={16} />
@@ -227,7 +228,6 @@ export function BaseToolbar({
                   <Badge
                     size="xs"
                     circle
-                    color="blue"
                     className={toolbarClasses.badgeDot}
                   >
                     {conditions.length}
@@ -294,7 +294,7 @@ export function BaseToolbar({
                   aria-label={t("Sort")}
                   variant="subtle"
                   size="sm"
-                  color={sorts.length > 0 ? "blue" : "gray"}
+                  color={sorts.length > 0 ? theme.primaryColor : "gray"}
                   onClick={() => openToolbar("sort")}
                 >
                   <IconSortAscending size={16} />
@@ -302,7 +302,6 @@ export function BaseToolbar({
                     <Badge
                       size="xs"
                       circle
-                      color="blue"
                       className={toolbarClasses.badgeDot}
                     >
                       {sorts.length}
@@ -325,7 +324,7 @@ export function BaseToolbar({
                     aria-label={t("Hide properties")}
                     variant="subtle"
                     size="sm"
-                    color={hiddenPropertyCount > 0 ? "blue" : "gray"}
+                    color={hiddenPropertyCount > 0 ? theme.primaryColor : "gray"}
                     onClick={() => openToolbar("properties")}
                   >
                     <IconEye size={16} />
@@ -333,7 +332,6 @@ export function BaseToolbar({
                       <Badge
                         size="xs"
                         circle
-                        color="blue"
                         className={toolbarClasses.badgeDot}
                       >
                         {hiddenPropertyCount}

@@ -129,8 +129,8 @@ button[aria-expanded="false"] .chevron {
 
 .node:focus-visible {
     outline: 2px solid light-dark(
-        var(--mantine-color-blue-5),
-        var(--mantine-color-blue-4)
+        var(--mantine-primary-color-5),
+        var(--mantine-primary-color-4)
     );
     outline-offset: -2px;
 }
@@ -157,12 +157,12 @@ button[aria-expanded="false"] .chevron {
 
 .node[data-receiving-drop="make-child"] {
     background-color: light-dark(
-        var(--mantine-color-blue-1),
+        var(--mantine-primary-color-1),
         rgba(56, 139, 253, 0.15)
     );
     outline: 2px solid light-dark(
-        var(--mantine-color-blue-5),
-        var(--mantine-color-blue-7)
+        var(--mantine-primary-color-5),
+        var(--mantine-primary-color-7)
     );
     outline-offset: -1px;
 }
@@ -180,8 +180,8 @@ button[aria-expanded="false"] .chevron {
     right: 8px;
     height: 2px;
     background: light-dark(
-        var(--mantine-color-blue-5),
-        var(--mantine-color-blue-4)
+        var(--mantine-primary-color-5),
+        var(--mantine-primary-color-4)
     );
     pointer-events: none;
     z-index: 1;
@@ -197,8 +197,8 @@ button[aria-expanded="false"] .chevron {
     border: 2px solid currentColor;
     border-radius: 50%;
     color: light-dark(
-        var(--mantine-color-blue-5),
-        var(--mantine-color-blue-4)
+        var(--mantine-primary-color-5),
+        var(--mantine-primary-color-4)
     );
     background: var(--mantine-color-body);
 }

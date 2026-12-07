@@ -121,7 +121,7 @@ export default function BillingPlans() {
               />
               <Text size="md">
                 Annually
-                <Badge component="span" variant="light" color="blue">
+                <Badge component="span" variant="light">
                   15% OFF
                 </Badge>
               </Text>

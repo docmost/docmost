@@ -8,6 +8,7 @@ import {
   Switch,
   Tooltip,
   getDefaultZIndex,
+  useMantineTheme,
 } from "@mantine/core";
 import {
   IconChevronDown,
@@ -55,6 +56,7 @@ export function SearchSpotlightFilters({
   isAiMode = false,
 }: SearchSpotlightFiltersProps) {
   const { t } = useTranslation();
+  const theme = useMantineTheme();
   const hasAttachmentIndexing = useHasFeature(Feature.ATTACHMENT_INDEXING);
   const hasPageVerification = useHasFeature(Feature.PAGE_VERIFICATION);
   const upgradeLabel = useUpgradeLabel();
@@ -202,7 +204,6 @@ export function SearchSpotlightFilters({
             onChange={(event) => onAskClick()}
             label={t("AI Answers")}
             size="sm"
-            color="blue"
             labelPosition="left"
             styles={{
               root: {
@@ -300,7 +301,7 @@ export function SearchSpotlightFilters({
       {!isAiMode && (
         <Button
           variant={titleOnly ? "light" : "subtle"}
-          color={titleOnly ? "blue" : "gray"}
+          color={titleOnly ? theme.primaryColor : "gray"}
           size="sm"
           radius="xl"
           leftSection={<IconLetterCase size={16} />}
@@ -386,7 +387,6 @@ export function SearchSpotlightFilters({
       {!isAiMode && verifiedOnlyActive && (
         <Button
           variant="light"
-          color="blue"
           size="sm"
           radius="xl"
           leftSection={<IconRosetteDiscountCheck size={16} />}
@@ -406,7 +406,6 @@ export function SearchSpotlightFilters({
       {!isAiMode && includeArchived && (
         <Button
           variant="light"
-          color="blue"
           size="sm"
           radius="xl"
           leftSection={<IconArchive size={16} />}

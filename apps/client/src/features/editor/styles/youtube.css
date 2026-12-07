@@ -10,7 +10,7 @@
         }
 
         &.ProseMirror-selectednode iframe {
-            outline: 1px solid var(--mantine-color-blue-6);
+            outline: 1px solid var(--mantine-primary-color-6);
             transition: outline 0.15s;
         }
 

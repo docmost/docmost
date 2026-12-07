@@ -20,6 +20,7 @@ import {
   Title,
   Tooltip,
   VisuallyHidden,
+  useMantineTheme,
 } from "@mantine/core";
 import {
   IconAlertTriangle,
@@ -177,6 +178,7 @@ function PresentationDeck({
   onClose,
 }: PresentationDeckProps) {
   const { t } = useTranslation();
+  const theme = useMantineTheme();
   const [deck, setDeck] = useState<DeckState>({
     slides: null,
     nodes: [],
@@ -473,7 +475,7 @@ function PresentationDeck({
             <ActionIcon
               className={classes.controlButton}
               variant="subtle"
-              color={laserPointerEnabled ? "blue" : "dark"}
+              color={laserPointerEnabled ? theme.primaryColor : "dark"}
               size="lg"
               radius="xl"
               aria-label={t("Laser pointer")}

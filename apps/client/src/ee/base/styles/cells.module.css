@@ -90,7 +90,7 @@
 }
 
 .urlLink {
-  color: light-dark(var(--mantine-color-blue-6), var(--mantine-color-blue-4));
+  color: light-dark(var(--mantine-primary-color-6), var(--mantine-primary-color-4));
   text-decoration: none;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -103,7 +103,7 @@
 }
 
 .emailLink {
-  color: light-dark(var(--mantine-color-blue-6), var(--mantine-color-blue-4));
+  color: light-dark(var(--mantine-primary-color-6), var(--mantine-primary-color-4));
   text-decoration: none;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -458,7 +458,7 @@
 
 /* Active-edit border on the long-text popover dropdown. */
 .longTextDropdown {
-  border: 2px solid var(--mantine-color-blue-3);
+  border: 2px solid var(--mantine-primary-color-3);
 }
 
 /* Inline name span inside CellSystemUser. */

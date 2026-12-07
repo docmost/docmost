@@ -77,8 +77,8 @@
 
 .titleInput:focus-visible {
   box-shadow: 0 0 0 2px light-dark(
-    rgba(34, 139, 230, 0.35),
-    rgba(34, 139, 230, 0.45)
+    color-mix(in srgb, var(--mantine-primary-color-6) 35%, transparent),
+    color-mix(in srgb, var(--mantine-primary-color-6) 45%, transparent)
   );
 }
 
@@ -239,8 +239,8 @@
 .fieldShell:focus-within,
 .fieldShellActive,
 .fieldShellActive:hover {
-  border-color: light-dark(var(--ly-accent), var(--mantine-color-blue-5));
-  box-shadow: 0 0 0 3px rgba(34, 139, 230, 0.22);
+  border-color: light-dark(var(--ly-accent), var(--mantine-primary-color-5));
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--mantine-primary-color-6) 22%, transparent);
 
   /* Accent border and ring, as on the theme's inputs. */
   @mixin light {
@@ -376,7 +376,7 @@
 }
 
 .fieldTrailing:hover {
-  color: light-dark(var(--mantine-color-blue-6), var(--mantine-color-blue-4));
+  color: light-dark(var(--mantine-primary-color-6), var(--mantine-primary-color-4));
   background-color: light-dark(var(--mantine-color-gray-1), var(--mantine-color-dark-5));
 }
 

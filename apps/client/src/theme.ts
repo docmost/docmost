@@ -52,6 +52,7 @@ const docmostTheme = createTheme({
     blue,
     red,
   },
+  primaryColor: "blue",
   defaultRadius: 'sm',
   components: {
     Portal: Portal.extend({

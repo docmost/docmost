@@ -422,7 +422,6 @@ const EditorAiMenu = ({ editor }: EditorAiMenuProps): JSX.Element | null => {
               <ActionIcon
                 disabled={!prompt || isLoading}
                 variant="filled"
-                color="blue"
                 radius="xl"
                 size="sm"
                 aria-label={t("Send")}

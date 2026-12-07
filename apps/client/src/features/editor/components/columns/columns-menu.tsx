@@ -6,7 +6,7 @@ import {
   EditorMenuProps,
   ShouldShowProps,
 } from "@/features/editor/components/table/types/types.ts";
-import { ActionIcon, Tooltip, Popover, Button } from "@mantine/core";
+import { ActionIcon, Tooltip, Popover, Button, useMantineTheme } from "@mantine/core";
 import clsx from "clsx";
 import {
   IconChevronDown,
@@ -69,6 +69,7 @@ function getPresetsForCount(count: number): LayoutPreset[] {
 
 export function ColumnsMenu({ editor }: EditorMenuProps) {
   const { t } = useTranslation();
+  const theme = useMantineTheme();
   const [isCountOpen, setIsCountOpen] = useState(false);
   const [copied, setCopied] = useState(false);
   const copyTimerRef = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -256,7 +257,7 @@ export function ColumnsMenu({ editor }: EditorMenuProps) {
                 <Button
                   key={n}
                   variant={n === columnCount ? "light" : "subtle"}
-                  color={n === columnCount ? "blue" : "dark"}
+                  color={n === columnCount ? theme.primaryColor : "dark"}
                   justify="space-between"
                   fullWidth
                   rightSection={n === columnCount ? <OptionCheck /> : null}

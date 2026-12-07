@@ -177,12 +177,12 @@
 
 .badgeAccent {
   background: light-dark(
-    var(--mantine-color-blue-0),
-    var(--mantine-color-blue-9)
+    var(--mantine-primary-color-0),
+    var(--mantine-primary-color-9)
   );
   color: light-dark(
-    var(--mantine-color-blue-7),
-    var(--mantine-color-blue-2)
+    var(--mantine-primary-color-7),
+    var(--mantine-primary-color-2)
   );
 }
 

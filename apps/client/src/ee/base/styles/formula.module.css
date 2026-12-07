@@ -9,8 +9,8 @@
   border-radius: 5px;
   display: grid;
   place-items: center;
-  background: var(--mantine-color-blue-0);
-  color: var(--mantine-color-blue-6);
+  background: var(--mantine-primary-color-0);
+  color: var(--mantine-primary-color-6);
 }
 
 .fnChip {
@@ -21,7 +21,7 @@
   border-radius: 5px;
   font-family: ui-monospace, SFMono-Regular, Menlo, 'JetBrains Mono', monospace;
   font-size: 12.5px;
-  color: var(--mantine-color-blue-7);
+  color: var(--mantine-primary-color-7);
   background: var(--mantine-color-white);
   border: 1px solid var(--mantine-color-gray-3);
   cursor: pointer;
@@ -39,8 +39,8 @@
   font-size: 12.5px;
   font-weight: 500;
   line-height: 1.4;
-  background: var(--mantine-color-blue-0);
-  border: 1px solid var(--mantine-color-blue-2);
-  color: var(--mantine-color-blue-7);
+  background: var(--mantine-primary-color-0);
+  border: 1px solid var(--mantine-primary-color-2);
+  color: var(--mantine-primary-color-7);
   cursor: pointer;
 }

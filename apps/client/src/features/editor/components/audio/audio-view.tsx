@@ -7,6 +7,7 @@ import {
   Text,
   UnstyledButton,
   useComputedColorScheme,
+  useMantineTheme,
 } from "@mantine/core";
 import {
   IconDownload,
@@ -44,6 +45,7 @@ function formatTime(seconds: number): string {
 
 export default function AudioView(props: NodeViewProps) {
   const { t } = useTranslation();
+  const theme = useMantineTheme();
   const { node } = props;
   const { src, name, size, placeholder } = node.attrs;
   const colorScheme = useComputedColorScheme("light");
@@ -202,7 +204,7 @@ export default function AudioView(props: NodeViewProps) {
                 label={formatTime}
                 disabled={!canPlay || !hasDuration}
                 thumbLabel={t("Seek")}
-                color={colorScheme === "dark" ? "blue.4" : "blue.6"}
+                color={colorScheme === "dark" ? `${theme.primaryColor}.4` : `${theme.primaryColor}.6`}
               />
               <Text component="span" size="xs" c="dimmed" className={classes.time}>
                 {hasDuration ? formatTime(duration) : "--:--"}

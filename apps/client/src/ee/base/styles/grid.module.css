@@ -169,7 +169,7 @@
 
 .resizeHandle:hover::after,
 .resizeHandleActive::after {
-  background-color: var(--mantine-color-blue-5);
+  background-color: var(--mantine-primary-color-5);
 }
 
 .rowContainer {
@@ -240,28 +240,28 @@
 }
 
 .cellEditing {
-  outline: 2px solid var(--mantine-color-blue-5);
+  outline: 2px solid var(--mantine-primary-color-5);
   outline-offset: -2px;
   z-index: 1;
   padding: 0;
 }
 
 .bodyGrid:focus .cellFocused {
-  outline: 2px solid var(--mantine-color-blue-5);
+  outline: 2px solid var(--mantine-primary-color-5);
   outline-offset: -2px;
   z-index: 1;
 }
 
 @media (hover: none) {
   .cellFocused {
-    outline: 2px solid var(--mantine-color-blue-5);
+    outline: 2px solid var(--mantine-primary-color-5);
     outline-offset: -2px;
     z-index: 1;
   }
 }
 
 .headerCell:focus-visible {
-  outline: 2px solid var(--mantine-color-blue-5);
+  outline: 2px solid var(--mantine-primary-color-5);
   outline-offset: -2px;
   z-index: 1;
 }
@@ -285,11 +285,11 @@
 }
 
 .rowDropAbove .cell {
-  box-shadow: inset 0 2px 0 0 var(--mantine-color-blue-5);
+  box-shadow: inset 0 2px 0 0 var(--mantine-primary-color-5);
 }
 
 .rowDropBelow .cell {
-  box-shadow: inset 0 -2px 0 0 var(--mantine-color-blue-5);
+  box-shadow: inset 0 -2px 0 0 var(--mantine-primary-color-5);
 }
 
 .rowDragPreview {
@@ -507,7 +507,7 @@
 @media (hover: hover) {
   .rowExpandButton:hover {
     background-color: light-dark(var(--mantine-color-gray-2), var(--mantine-color-dark-5));
-    color: light-dark(var(--mantine-color-blue-6), var(--mantine-color-blue-4));
+    color: light-dark(var(--mantine-primary-color-6), var(--mantine-primary-color-4));
   }
 }
 
@@ -542,13 +542,13 @@
   }
 }
 .rowSelected .cell {
-  background: light-dark(var(--mantine-color-blue-0), var(--mantine-color-dark-6));
+  background: light-dark(var(--mantine-primary-color-0), var(--mantine-color-dark-6));
 }
 
 @media (hover: hover) {
   .row.rowSelected:hover .cell,
   .row.rowSelected:hover .cellPinned {
-    background-color: light-dark(var(--mantine-color-blue-1), var(--mantine-color-dark-5));
+    background-color: light-dark(var(--mantine-primary-color-1), var(--mantine-color-dark-5));
   }
 }
 
@@ -673,8 +673,8 @@
 .dropEdgeLine {
   position: absolute;
   background: light-dark(
-    var(--mantine-color-blue-5),
-    var(--mantine-color-blue-4)
+    var(--mantine-primary-color-5),
+    var(--mantine-primary-color-4)
   );
   pointer-events: none;
   z-index: 2;

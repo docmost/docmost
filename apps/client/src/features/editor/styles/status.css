@@ -11,7 +11,7 @@
     }
 
     &.ProseMirror-selectednode .status-badge {
-        box-shadow: 0 0 0 2px light-dark(var(--mantine-color-blue-4), var(--mantine-color-blue-7));
+        box-shadow: 0 0 0 2px light-dark(var(--mantine-primary-color-4), var(--mantine-primary-color-7));
         border-radius: 3px;
     }
 }

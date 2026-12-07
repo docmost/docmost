@@ -248,7 +248,7 @@ export function NotificationItem({
           {isUnread && (
             <IconPointFilled
               size={12}
-              color="var(--mantine-color-blue-filled)"
+              color="var(--mantine-primary-color-filled)"
               style={{ flexShrink: 0 }}
             />
           )}

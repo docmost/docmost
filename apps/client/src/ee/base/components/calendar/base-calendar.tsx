@@ -12,6 +12,7 @@ import { useTranslation } from "react-i18next";
 import { ErrorBoundary } from "react-error-boundary";
 import { useQueryClient } from "@tanstack/react-query";
 import * as liveRegion from "@atlaskit/pragmatic-drag-and-drop-live-region";
+import { useMantineTheme } from "@mantine/core";
 import { useMediaQuery } from "@mantine/hooks";
 import type { DayOfWeek, ScheduleEventData, ScheduleLabelsOverride } from "@mantine/schedule";
 import {
@@ -70,6 +71,7 @@ type BaseCalendarProps = {
 
 export function BaseCalendar({ base, view, pageId, embedded, viewFilter }: BaseCalendarProps) {
   const { t, i18n } = useTranslation();
+  const theme = useMantineTheme();
   const editable = useBaseEditable();
   const queryClient = useQueryClient();
   const updateCalendarConfig = useUpdateCalendarConfig(pageId, view.id);
@@ -139,9 +141,10 @@ export function BaseCalendar({ base, view, pageId, embedded, viewFilter }: BaseC
             window: calendarWindow,
             timeZone: viewer.timeZone,
             untitledLabel,
+            color: theme.primaryColor,
           })
         : [],
-    [rows, dateProperty, primaryPropertyId, calendarWindow, viewer.timeZone, untitledLabel],
+    [rows, dateProperty, primaryPropertyId, calendarWindow, viewer.timeZone, untitledLabel, theme.primaryColor],
   );
 
   const eventsByRowId = useMemo(

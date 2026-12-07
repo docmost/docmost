@@ -35,8 +35,8 @@
     position: absolute;
     border-radius: 1px;
     background-color: light-dark(
-      var(--mantine-color-blue-4),
-      var(--mantine-color-blue-5)
+      var(--mantine-primary-color-4),
+      var(--mantine-primary-color-5)
     );
     transition: background-color 0.15s ease;
   }
@@ -54,8 +54,8 @@
   &:hover::before,
   &:hover::after {
     background-color: light-dark(
-      var(--mantine-color-blue-6),
-      var(--mantine-color-blue-4)
+      var(--mantine-primary-color-6),
+      var(--mantine-primary-color-4)
     );
   }
 }
@@ -148,15 +148,15 @@
   border-radius: 2px;
   transition: background-color 0.15s ease;
   background-color: light-dark(
-    var(--mantine-color-blue-4),
-    var(--mantine-color-blue-5)
+    var(--mantine-primary-color-4),
+    var(--mantine-primary-color-5)
   );
 }
 
 .resizeHandleBottom:hover .resizeBar {
   background-color: light-dark(
-    var(--mantine-color-blue-6),
-    var(--mantine-color-blue-4)
+    var(--mantine-primary-color-6),
+    var(--mantine-primary-color-4)
   );
 }
 
@@ -172,15 +172,15 @@
 .resizing .cornerHandle::before,
 .resizing .cornerHandle::after {
   background-color: light-dark(
-    var(--mantine-color-blue-6),
-    var(--mantine-color-blue-4)
+    var(--mantine-primary-color-6),
+    var(--mantine-primary-color-4)
   );
 }
 
 .resizing .resizeBar {
   background-color: light-dark(
-    var(--mantine-color-blue-6),
-    var(--mantine-color-blue-4)
+    var(--mantine-primary-color-6),
+    var(--mantine-primary-color-4)
   );
 }
 

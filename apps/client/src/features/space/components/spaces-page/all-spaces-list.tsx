@@ -9,6 +9,7 @@ import {
   Anchor,
   Tooltip,
   VisuallyHidden,
+  useMantineTheme,
 } from "@mantine/core";
 import { IconDots, IconSettings, IconEye, IconEyeOff } from "@tabler/icons-react";
 import StarButton from "@/features/favorite/components/star-button";
@@ -40,6 +41,7 @@ import { Tag } from "@/components/ui/tag";
 
 function WatchButton({ spaceId, watchedIds, size = 16 }: { spaceId: string; watchedIds: Set<string>; size?: number }) {
   const { t } = useTranslation();
+  const theme = useMantineTheme();
   const watchMutation = useWatchSpaceMutation();
   const unwatchMutation = useUnwatchSpaceMutation();
   const isWatching = watchedIds.has(spaceId);
@@ -61,7 +63,7 @@ function WatchButton({ spaceId, watchedIds, size = 16 }: { spaceId: string; watc
     <Tooltip label={label} openDelay={250} withArrow>
       <ActionIcon
         variant="subtle"
-        color={isWatching ? "blue" : "gray"}
+        color={isWatching ? theme.primaryColor : "gray"}
         aria-label={label}
         aria-pressed={isWatching}
         onClick={handleToggle}
