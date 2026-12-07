@@ -80,13 +80,13 @@ export function ScimTokenTable({
                 )}
 
                 <Table.Td>
-                  <Text fz="sm" c="var(--docmost-text-secondary)" style={{ whiteSpace: "nowrap" }}>
+                  <Text fz="sm" c="var(--dds-text-secondary)" style={{ whiteSpace: "nowrap" }}>
                     {formatDate(token.lastUsedAt)}
                   </Text>
                 </Table.Td>
 
                 <Table.Td>
-                  <Text fz="sm" c="var(--docmost-text-secondary)" style={{ whiteSpace: "nowrap" }}>
+                  <Text fz="sm" c="var(--dds-text-secondary)" style={{ whiteSpace: "nowrap" }}>
                     {formatDate(token.createdAt)}
                   </Text>
                 </Table.Td>

@@ -252,9 +252,9 @@
   gap: rem(6px);
   height: rem(22px);
   padding-inline: rem(7px) rem(8px);
-  border-radius: var(--docmost-radius-pill);
-  font-size: var(--docmost-caption-size);
-  font-weight: var(--docmost-label-weight);
+  border-radius: var(--dds-radius-pill);
+  font-size: var(--dds-caption-size);
+  font-weight: var(--dds-label-weight);
   white-space: nowrap;
 }
 
@@ -268,8 +268,8 @@
 .typeSample {
   margin: 0;
   color: var(--mantine-color-text);
-  font-family: var(--docmost-font-family);
-  font-feature-settings: var(--docmost-font-features);
+  font-family: var(--dds-font-family);
+  font-feature-settings: var(--dds-font-features);
 }
 
 .radiusBox {
@@ -282,14 +282,14 @@
 .shadowStage {
   padding: var(--mantine-spacing-lg);
   border-radius: var(--mantine-radius-md);
-  background-color: var(--docmost-canvas);
+  background-color: var(--dds-canvas);
 }
 
 .shadowCard {
   width: rem(150px);
   height: rem(72px);
-  border-radius: var(--docmost-radius-card);
-  background-color: var(--docmost-panel);
+  border-radius: var(--dds-radius-card);
+  background-color: var(--dds-panel);
 }
 
 .spaceRow {
@@ -307,12 +307,12 @@
 .focusField {
   width: rem(220px);
   padding: rem(7px) rem(12px);
-  border: rem(1px) solid var(--docmost-accent);
-  border-radius: var(--docmost-radius-control);
-  background-color: var(--docmost-panel);
-  box-shadow: 0 0 0 var(--docmost-focus-ring) var(--docmost-accent-ring);
-  color: var(--docmost-text);
-  font-size: var(--docmost-body-size);
+  border: rem(1px) solid var(--dds-accent);
+  border-radius: var(--dds-radius-control);
+  background-color: var(--dds-panel);
+  box-shadow: 0 0 0 var(--dds-focus-ring) var(--dds-accent-ring);
+  color: var(--dds-text);
+  font-size: var(--dds-body-size);
 }
 
 .focusButton {
@@ -320,14 +320,14 @@
   align-items: center;
   height: rem(36px);
   padding-inline: rem(14px);
-  border: rem(1px) solid var(--docmost-button-border);
-  border-radius: var(--docmost-radius-control);
-  background-color: var(--docmost-panel);
-  color: var(--docmost-text);
-  font-size: var(--docmost-body-size);
-  font-weight: var(--docmost-label-weight);
-  outline: var(--docmost-focus-outline) solid var(--docmost-accent);
-  outline-offset: var(--docmost-focus-offset);
+  border: rem(1px) solid var(--dds-button-border);
+  border-radius: var(--dds-radius-control);
+  background-color: var(--dds-panel);
+  color: var(--dds-text);
+  font-size: var(--dds-body-size);
+  font-weight: var(--dds-label-weight);
+  outline: var(--dds-focus-outline) solid var(--dds-accent);
+  outline-offset: var(--dds-focus-offset);
 }
 
 .iconRow {

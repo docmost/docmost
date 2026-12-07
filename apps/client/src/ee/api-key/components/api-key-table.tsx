@@ -81,7 +81,7 @@ export function ApiKeyTable({
                 </Table.Td>
 
                 <Table.Td>
-                  <Text fz="sm" c="var(--docmost-text-secondary)" style={{ whiteSpace: "nowrap" }}>
+                  <Text fz="sm" c="var(--dds-text-secondary)" style={{ whiteSpace: "nowrap" }}>
                     {formatDate(apiKey.lastUsedAt)}
                   </Text>
                 </Table.Td>
@@ -89,23 +89,23 @@ export function ApiKeyTable({
                 <Table.Td>
                   {apiKey.expiresAt ? (
                     isExpired(apiKey.expiresAt) ? (
-                      <Text fz="sm" c="var(--docmost-text-secondary)" style={{ whiteSpace: "nowrap" }}>
+                      <Text fz="sm" c="var(--dds-text-secondary)" style={{ whiteSpace: "nowrap" }}>
                         {t("Expired")}
                       </Text>
                     ) : (
-                      <Text fz="sm" c="var(--docmost-text-secondary)" style={{ whiteSpace: "nowrap" }}>
+                      <Text fz="sm" c="var(--dds-text-secondary)" style={{ whiteSpace: "nowrap" }}>
                         {formatDate(apiKey.expiresAt)}
                       </Text>
                     )
                   ) : (
-                    <Text fz="sm" c="var(--docmost-text-secondary)" style={{ whiteSpace: "nowrap" }}>
+                    <Text fz="sm" c="var(--dds-text-secondary)" style={{ whiteSpace: "nowrap" }}>
                       {t("Never")}
                     </Text>
                   )}
                 </Table.Td>
 
                 <Table.Td>
-                  <Text fz="sm" c="var(--docmost-text-secondary)" style={{ whiteSpace: "nowrap" }}>
+                  <Text fz="sm" c="var(--dds-text-secondary)" style={{ whiteSpace: "nowrap" }}>
                     {formatDate(apiKey.createdAt)}
                   </Text>
                 </Table.Td>

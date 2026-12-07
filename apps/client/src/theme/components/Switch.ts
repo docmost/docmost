@@ -6,10 +6,10 @@ import classes from "./Switch.module.css";
 
 // The 34x20 track and 16px thumb at xs, sm and unsized; the thumb inset is Mantine's track label padding.
 const DOCMOST_TRACK = {
-  "--switch-width": "var(--docmost-switch-width)",
-  "--switch-height": "var(--docmost-switch-height)",
-  "--switch-thumb-size": "var(--docmost-switch-thumb-size)",
-  "--switch-track-label-padding": "var(--docmost-switch-thumb-inset)",
+  "--switch-width": "var(--dds-switch-width)",
+  "--switch-height": "var(--dds-switch-height)",
+  "--switch-thumb-size": "var(--dds-switch-thumb-size)",
+  "--switch-track-label-padding": "var(--dds-switch-thumb-inset)",
 };
 
 export const switchTheme = Switch.extend({

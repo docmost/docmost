@@ -3,7 +3,7 @@
 /* The list line in the section line color, also under a hovered tab. */
 :where(.list) {
   @mixin where-light {
-    --tab-border-color: var(--docmost-line-section);
+    --tab-border-color: var(--dds-line-section);
   }
 }
 
@@ -14,18 +14,18 @@
 
 /* Secondary text with no hover background. Hovered and selected tabs use the text color. */
 :where(.tab) {
-  font-weight: var(--docmost-label-weight);
+  font-weight: var(--dds-label-weight);
 
   @mixin where-light {
     --tab-hover-color: transparent;
-    color: var(--docmost-text-secondary);
+    color: var(--dds-text-secondary);
   }
 }
 
 :where(.tab:not([data-active], [data-disabled], :disabled)) {
   @mixin where-hover {
     @mixin where-light {
-      color: var(--docmost-text);
+      color: var(--dds-text);
     }
   }
 }
@@ -33,7 +33,7 @@
 /* The selected tab's underline is always the accent, even when a feature passes a color. */
 :where(.tab[data-active]) {
   @mixin where-light {
-    color: var(--docmost-text);
-    border-color: var(--docmost-accent);
+    color: var(--dds-text);
+    border-color: var(--dds-accent);
   }
 }

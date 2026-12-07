@@ -47,51 +47,51 @@ describe("docmostButtonColors", () => {
   it("gives primary the accent, with today's blue as the fallback", () => {
     for (const kind of ["button", "icon"] as const) {
       expect(docmostButtonColors({ theme }, kind)).toEqual({
-        background: "var(--docmost-accent, var(--mantine-color-blue-filled))",
-        hover: "var(--docmost-accent-hover, var(--mantine-color-blue-filled-hover))",
+        background: "var(--dds-accent, var(--mantine-color-blue-filled))",
+        hover: "var(--dds-accent-hover, var(--mantine-color-blue-filled-hover))",
       });
     }
   });
 
   it("gives secondary the panel, button border and text; icons take the tertiary color", () => {
     expect(docmostButtonColors({ theme, variant: "default" }, "button")).toEqual({
-      background: "var(--docmost-panel, var(--mantine-color-default))",
-      hover: "var(--docmost-hover-secondary, var(--mantine-color-default-hover))",
-      color: "var(--docmost-text, var(--mantine-color-default-color))",
-      border: `${rem(1)} solid var(--docmost-button-border, var(--mantine-color-default-border))`,
+      background: "var(--dds-panel, var(--mantine-color-default))",
+      hover: "var(--dds-hover-secondary, var(--mantine-color-default-hover))",
+      color: "var(--dds-text, var(--mantine-color-default-color))",
+      border: `${rem(1)} solid var(--dds-button-border, var(--mantine-color-default-border))`,
     });
     expect(docmostButtonColors({ theme, variant: "default" }, "icon").color).toBe(
-      "var(--docmost-text-tertiary, var(--mantine-color-default-color))",
+      "var(--dds-text-tertiary, var(--mantine-color-default-color))",
     );
   });
 
   it("gives neutral ghosts the ghost hover with text labels and tertiary icons", () => {
     expect(docmostButtonColors({ theme, variant: "subtle", color: "gray" }, "button")).toEqual({
-      hover: "var(--docmost-hover-ghost, var(--mantine-color-gray-light-hover))",
-      color: "var(--docmost-text, var(--mantine-color-gray-light-color))",
+      hover: "var(--dds-hover-ghost, var(--mantine-color-gray-light-hover))",
+      color: "var(--dds-text, var(--mantine-color-gray-light-color))",
     });
     expect(docmostButtonColors({ theme, variant: "subtle", color: "dark" }, "icon")).toEqual({
-      hover: "var(--docmost-hover-ghost, var(--mantine-color-dark-light-hover))",
-      color: "var(--docmost-text-tertiary, var(--mantine-color-dark-light-color))",
+      hover: "var(--dds-hover-ghost, var(--mantine-color-dark-light-hover))",
+      color: "var(--dds-text-tertiary, var(--mantine-color-dark-light-color))",
     });
   });
 
   it("keeps the accent on primary-color ghost buttons; icon buttons take the tertiary icon", () => {
     expect(docmostButtonColors({ theme, variant: "subtle" }, "button")).toEqual({
-      hover: "var(--docmost-hover-ghost, var(--mantine-color-blue-light-hover))",
-      color: "var(--docmost-accent, var(--mantine-color-blue-light-color))",
+      hover: "var(--dds-hover-ghost, var(--mantine-color-blue-light-hover))",
+      color: "var(--dds-accent, var(--mantine-color-blue-light-color))",
     });
     expect(docmostButtonColors({ theme, variant: "subtle" }, "icon")).toEqual({
-      hover: "var(--docmost-hover-ghost, var(--mantine-color-blue-light-hover))",
-      color: "var(--docmost-text-tertiary, var(--mantine-color-blue-light-color))",
+      hover: "var(--dds-hover-ghost, var(--mantine-color-blue-light-hover))",
+      color: "var(--dds-text-tertiary, var(--mantine-color-blue-light-color))",
     });
   });
 
   it("gives red ghosts the error color and the destructive hover", () => {
     for (const kind of ["button", "icon"] as const) {
       expect(docmostButtonColors({ theme, variant: "subtle", color: "red" }, kind)).toEqual({
-        hover: "var(--docmost-destructive-hover, var(--mantine-color-red-light-hover))",
-        color: "var(--docmost-error, var(--mantine-color-red-light-color))",
+        hover: "var(--dds-destructive-hover, var(--mantine-color-red-light-hover))",
+        color: "var(--dds-error, var(--mantine-color-red-light-color))",
       });
     }
   });
@@ -104,12 +104,12 @@ describe("docmostButtonColors", () => {
       }),
     );
     expect(docmostButtonColors({ theme: custom }, "button")).toEqual({
-      background: "var(--docmost-accent, bg)",
-      hover: "var(--docmost-accent-hover, hover)",
+      background: "var(--dds-accent, bg)",
+      hover: "var(--dds-accent-hover, hover)",
     });
     expect(docmostButtonColors({ theme: custom, variant: "subtle", color: "gray" }, "icon")).toEqual({
-      hover: "var(--docmost-hover-ghost, hover)",
-      color: "var(--docmost-text-tertiary, fg)",
+      hover: "var(--dds-hover-ghost, hover)",
+      color: "var(--dds-text-tertiary, fg)",
     });
   });
 
@@ -123,8 +123,8 @@ describe("docmostButtonColors", () => {
 describe("docmostButtonSize", () => {
   it("makes xs the 32px / 13px toolbar size", () => {
     expect(docmostButtonSize("xs")).toEqual({
-      "--button-height": "var(--docmost-control-height-xs)",
-      "--button-fz": "var(--docmost-label-size)",
+      "--button-height": "var(--dds-control-height-xs)",
+      "--button-fz": "var(--dds-label-size)",
     });
   });
 

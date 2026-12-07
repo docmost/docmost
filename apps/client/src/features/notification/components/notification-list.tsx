@@ -99,7 +99,7 @@ export function NotificationList({
           <Text
             size="xs"
             fw={500}
-            c="var(--docmost-text-tertiary, var(--mantine-color-dimmed))"
+            c="var(--dds-text-tertiary, var(--mantine-color-dimmed))"
             className={classes.groupLabel}
           >
             {group.label}

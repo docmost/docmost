@@ -2,51 +2,51 @@
 
 /* The line height sets the 28px item height. */
 :where(.compact) {
-  padding: var(--docmost-segmented-track-padding);
+  padding: var(--dds-segmented-track-padding);
 }
 
 :where(.compact) :where(.label) {
-  line-height: var(--docmost-segmented-item-height);
+  line-height: var(--dds-segmented-item-height);
 }
 
 :where(.root) {
   @mixin where-light {
-    background-color: var(--docmost-hover-ghost);
+    background-color: var(--dds-hover-ghost);
   }
 }
 
 /* Radius 6 items, including the active label's background drawn before the indicator mounts. */
 :where(.itemRadius),
 :where(.itemRadius[data-active])::before {
-  border-radius: var(--docmost-radius-pill);
+  border-radius: var(--dds-radius-pill);
 }
 
 /* White selected item, unless a color prop is set. */
 :where(.indicator) {
   @mixin where-light {
-    background-color: var(--sc-color, var(--docmost-panel));
+    background-color: var(--sc-color, var(--dds-panel));
   }
 }
 
 :where(.label[data-active])::before {
   @mixin where-light {
-    background-color: var(--sc-color, var(--docmost-panel));
+    background-color: var(--sc-color, var(--dds-panel));
   }
 }
 
 /* Secondary labels, with hovered and active ones in the text color. */
 :where(.label) {
-  font-weight: var(--docmost-label-weight);
+  font-weight: var(--dds-label-weight);
 
   @mixin where-light {
-    color: var(--docmost-text-secondary);
+    color: var(--dds-text-secondary);
   }
 }
 
 :where(.label:not([data-disabled], [data-active], [data-read-only])) {
   @mixin where-hover {
     @mixin where-light {
-      color: var(--docmost-text);
+      color: var(--dds-text);
     }
   }
 }
@@ -54,12 +54,12 @@
 /* A color prop sets the active label's contrast color inline as --sc-label-color. */
 :where(.label[data-active]) {
   @mixin where-light {
-    color: var(--sc-label-color, var(--docmost-text));
+    color: var(--sc-label-color, var(--dds-text));
   }
 }
 
 :where(fieldset:disabled .label, .label[data-disabled]) {
   @mixin where-light {
-    color: var(--docmost-disabled-text);
+    color: var(--dds-disabled-text);
   }
 }

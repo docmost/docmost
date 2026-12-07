@@ -196,7 +196,7 @@ const segmentedControl = (size?: MantineSize, disabledDay = false) => (
 const segmentLabel = (label: string, count: number) => (
   <>
     {label}{" "}
-    <Box component="span" fz="var(--docmost-segmented-count-size)" lh={1}>
+    <Box component="span" fz="var(--dds-segmented-count-size)" lh={1}>
       {`(${count})`}
     </Box>
   </>

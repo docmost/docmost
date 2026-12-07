@@ -76,7 +76,7 @@
 /* Enabled icons in the text color, so only disabled ones look dimmed. */
 .inner :global(.mantine-ActionIcon-root[data-variant="subtle"]):not(:disabled, .active) {
   @mixin light {
-    color: var(--docmost-text);
+    color: var(--dds-text);
   }
 }
 

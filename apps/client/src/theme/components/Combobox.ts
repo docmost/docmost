@@ -5,7 +5,7 @@ import { docmostSelectDropdownOffset } from "../tokens";
 import classes from "./Combobox.module.css";
 
 // The popover shadow carries its own 1px ring, so dropdowns with it drop Mantine's border.
-export const DOCMOST_DROPDOWN_SHADOW = "var(--docmost-shadow-popover, none)";
+export const DOCMOST_DROPDOWN_SHADOW = "var(--dds-shadow-popover, none)";
 
 // So do the theme's xs to lg shadows, which are Docmost shadows in light; xl and custom shadows keep the border.
 const RING_SHADOWS = new Set<unknown>([DOCMOST_DROPDOWN_SHADOW, "xs", "sm", "md", "lg"]);
@@ -33,7 +33,7 @@ export function docmostComboboxClassNames({ unstyled, size, shadow }: DocmostCom
 export const comboboxTheme = Combobox.extend({
   defaultProps: {
     shadow: DOCMOST_DROPDOWN_SHADOW,
-    radius: "var(--docmost-radius-panel)",
+    radius: "var(--dds-radius-panel)",
     offset: docmostSelectDropdownOffset,
   },
   // Custom comboboxes only; Select and the others style the dropdown under their own names.

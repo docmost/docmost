@@ -2,52 +2,52 @@
 
 /* Body padding, which ModalFooter also spans to reach the edges. A padding prop still overrides it. */
 :where(.root) {
-  --mb-padding: var(--docmost-space-modal);
+  --mb-padding: var(--dds-space-modal);
 }
 
 /* The sticky header's top corners follow the container; full-screen dialogs stay square. */
 :where(.root:not([data-full-screen])) {
-  --modal-radius: var(--docmost-radius-panel);
+  --modal-radius: var(--dds-radius-panel);
 }
 
 /* An overlayProps color or blur still wins inline. */
 :where(.overlay) {
   @mixin where-light {
-    --overlay-bg: var(--docmost-overlay);
-    --overlay-filter: blur(var(--docmost-modal-overlay-blur));
+    --overlay-bg: var(--dds-overlay);
+    --overlay-filter: blur(var(--dds-modal-overlay-blur));
   }
 }
 
 /* Content scrolls under the sticky header and footer.
    A radius prop still overrides the radius, and full screen stays square. */
 :where(.content) {
-  --paper-radius: var(--docmost-radius-panel);
+  --paper-radius: var(--dds-radius-panel);
 
   @mixin where-light {
-    background-color: var(--docmost-panel);
-    box-shadow: var(--docmost-shadow-modal);
+    background-color: var(--dds-panel);
+    box-shadow: var(--dds-shadow-modal);
   }
 }
 
 :where(.header) {
-  padding: var(--docmost-modal-header-padding) var(--docmost-modal-header-padding) var(--docmost-modal-header-padding)
-    var(--docmost-space-modal);
+  padding: var(--dds-modal-header-padding) var(--dds-modal-header-padding) var(--dds-modal-header-padding)
+    var(--dds-space-modal);
   border-bottom: rem(1px) solid transparent;
 
   @mixin where-light {
-    background-color: var(--docmost-panel);
-    border-bottom-color: var(--docmost-line-header);
+    background-color: var(--dds-panel);
+    border-bottom-color: var(--dds-line-header);
   }
 }
 
 :where(.title) {
-  font-size: var(--docmost-dialog-title-size);
-  font-weight: var(--docmost-dialog-title-weight);
-  line-height: var(--docmost-dialog-title-line-height);
-  letter-spacing: var(--docmost-dialog-title-letter-spacing);
+  font-size: var(--dds-dialog-title-size);
+  font-weight: var(--dds-dialog-title-weight);
+  line-height: var(--dds-dialog-title-line-height);
+  letter-spacing: var(--dds-dialog-title-letter-spacing);
 
   @mixin where-light {
-    color: var(--docmost-text);
+    color: var(--dds-text);
   }
 }
 

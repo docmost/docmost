@@ -31,18 +31,18 @@ describe("segmentedControlTheme", () => {
   it("sets 28px items with 13px text at xs, sm and unsized", () => {
     for (const size of [undefined, "xs", "sm"]) {
       expect(vars({ size })).toEqual({
-        "--sc-radius": "var(--docmost-radius-track)",
+        "--sc-radius": "var(--dds-radius-track)",
         "--sc-shadow": DOCMOST_SEGMENT_SHADOW,
-        "--sc-padding": "0 var(--docmost-segmented-item-padding-x)",
-        "--sc-font-size": "var(--docmost-label-size)",
+        "--sc-padding": "0 var(--dds-segmented-item-padding-x)",
+        "--sc-font-size": "var(--dds-label-size)",
       });
     }
-    expect(DOCMOST_SEGMENT_SHADOW).toBe("var(--docmost-shadow-selected, var(--mantine-shadow-xs))");
+    expect(DOCMOST_SEGMENT_SHADOW).toBe("var(--dds-shadow-selected, var(--mantine-shadow-xs))");
   });
 
   it("keeps Mantine's padding and font size from md up, a radius prop and a color prop's flat indicator", () => {
     expect(vars({ size: "md" })).toEqual({
-      "--sc-radius": "var(--docmost-radius-track)",
+      "--sc-radius": "var(--dds-radius-track)",
       "--sc-shadow": DOCMOST_SEGMENT_SHADOW,
       "--sc-padding": undefined,
       "--sc-font-size": undefined,
@@ -76,8 +76,8 @@ describe("segmentedControlTheme", () => {
     );
     const compact = screen.getByRole("radiogroup", { name: "Layout" });
     expect(compact.classList.contains(classes.compact)).toBe(true);
-    expect(compact.style.getPropertyValue("--sc-padding")).toBe("0 var(--docmost-segmented-item-padding-x)");
-    expect(compact.style.getPropertyValue("--sc-radius")).toBe("var(--docmost-radius-track)");
+    expect(compact.style.getPropertyValue("--sc-padding")).toBe("0 var(--dds-segmented-item-padding-x)");
+    expect(compact.style.getPropertyValue("--sc-radius")).toBe("var(--dds-radius-track)");
     expect(screen.getAllByText("Week")[0].closest("label")?.classList.contains(classes.itemRadius)).toBe(true);
 
     const large = screen.getByRole("radiogroup", { name: "Large layout" });

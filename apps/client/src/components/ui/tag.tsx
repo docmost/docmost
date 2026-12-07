@@ -32,8 +32,8 @@ const TAG_COLORS: Record<TagVariant, { background: string; color: string }> = {
     color: docmostColorVar("textSecondary", "var(--mantine-color-gray-light-color)"),
   },
   internal: {
-    background: "var(--docmost-status-yellow-bg, var(--mantine-color-yellow-light))",
-    color: "var(--docmost-status-yellow-text, var(--mantine-color-yellow-light-color))",
+    background: "var(--dds-status-yellow-bg, var(--mantine-color-yellow-light))",
+    color: "var(--dds-status-yellow-text, var(--mantine-color-yellow-light-color))",
   },
 };
 

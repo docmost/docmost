@@ -3,11 +3,11 @@
 
 /* 10px between the box and its label at xs, sm and unsized; Mantine's gap is 12px. */
 :where(.compact[data-label-position='right']) {
-  --label-offset-start: var(--docmost-checkbox-label-gap);
+  --label-offset-start: var(--dds-checkbox-label-gap);
 }
 
 :where(.compact[data-label-position='left']) {
-  --label-offset-end: var(--docmost-checkbox-label-gap);
+  --label-offset-end: var(--dds-checkbox-label-gap);
 }
 
 /* Centers the box on the first line of its label (20px at sm and unsized, 16px at xs). */
@@ -18,63 +18,63 @@
 /* Unchecked: white with the field border. Checked and indeterminate keep Mantine's fill in --checkbox-color. */
 :where(.input:not(:checked, [data-indeterminate])) {
   @mixin where-light {
-    background-color: var(--docmost-panel);
-    border-color: var(--docmost-field-border);
+    background-color: var(--dds-panel);
+    border-color: var(--dds-field-border);
   }
 }
 
 /* Mantine's error border loses to the rule above, so it is repeated. */
 :where(.input[data-with-error-styles][data-error]:not(:checked, [data-indeterminate])) {
   @mixin where-light {
-    border-color: var(--docmost-error);
+    border-color: var(--dds-error);
   }
 }
 
 /* Disabled, checked or not. */
 :where(.input:disabled) {
   @mixin where-light {
-    background-color: var(--docmost-disabled-bg);
-    border-color: var(--docmost-button-border);
+    background-color: var(--dds-disabled-bg);
+    border-color: var(--dds-button-border);
   }
 }
 
 :where(.input:disabled + .icon) {
   @mixin where-light {
-    color: var(--docmost-disabled-text);
+    color: var(--dds-disabled-text);
   }
 }
 
 /* Only the label color changes. Size and weight stay Mantine's. */
 :where(.label) {
   @mixin where-light {
-    color: var(--docmost-text);
+    color: var(--dds-text);
   }
 }
 
 :where(fieldset:disabled .label, .label[data-disabled]) {
   @mixin where-light {
-    color: var(--docmost-disabled-text);
+    color: var(--dds-disabled-text);
   }
 }
 
 /* Checkbox.Indicator: the same box, with data attributes instead of the input's states. */
 :where(.indicator:not([data-checked])) {
   @mixin where-light {
-    background-color: var(--docmost-panel);
-    border-color: var(--docmost-field-border);
+    background-color: var(--dds-panel);
+    border-color: var(--dds-field-border);
   }
 }
 
 :where(.indicator[data-disabled]) {
   @mixin where-light {
-    background-color: var(--docmost-disabled-bg);
-    border-color: var(--docmost-button-border);
+    background-color: var(--dds-disabled-bg);
+    border-color: var(--dds-button-border);
   }
 }
 
 /* Unchecked icons are hidden with a transparent color, so only a checked one gets the disabled color. */
 :where(.indicator[data-disabled][data-checked] > .indicatorIcon) {
   @mixin where-light {
-    color: var(--docmost-disabled-text);
+    color: var(--dds-disabled-text);
   }
 }

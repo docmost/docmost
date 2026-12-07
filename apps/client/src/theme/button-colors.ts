@@ -80,7 +80,7 @@ export function docmostButtonColors(input: DocmostButtonInput, kind: "button" | 
 export function docmostButtonSize(size: ButtonProps["size"]) {
   if (size !== "xs") return {};
   return {
-    "--button-height": "var(--docmost-control-height-xs)",
-    "--button-fz": "var(--docmost-label-size)",
+    "--button-height": "var(--dds-control-height-xs)",
+    "--button-fz": "var(--dds-label-size)",
   } as const;
 }

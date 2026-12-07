@@ -1,12 +1,12 @@
 /* Inter's character variants and body tracking for the app UI. */
 body {
-  font-feature-settings: var(--docmost-font-features);
-  letter-spacing: var(--docmost-body-tracking);
+  font-feature-settings: var(--dds-font-features);
+  letter-spacing: var(--dds-body-tracking);
 }
 
 /* ProseMirror's own "liga" 0 replaces the inherited font features, so editor content adds Inter's back. */
 .ProseMirror:not(.public-typography *) {
-  font-feature-settings: "liga" 0, var(--docmost-font-features);
+  font-feature-settings: "liga" 0, var(--dds-font-features);
 }
 
 /* Public pages and share links keep their own Inter setup. */
@@ -16,5 +16,5 @@ body {
 
 /* Tabler icons at the default stroke of 2, passed or not, draw at 1.75. Other stroke props stay. */
 :where(.tabler-icon[stroke-width='2']) {
-  stroke-width: var(--docmost-icon-stroke);
+  stroke-width: var(--dds-icon-stroke);
 }

@@ -91,7 +91,7 @@ export function DestinationTable({
                     )}
                 </Table.Td>
                 <Table.Td>
-                  <Text fz="sm" c="var(--docmost-text-secondary)" style={{ whiteSpace: "nowrap" }}>
+                  <Text fz="sm" c="var(--dds-text-secondary)" style={{ whiteSpace: "nowrap" }}>
                     {destination.lastDeliveredAt
                       ? timeAgo(new Date(destination.lastDeliveredAt))
                       : t("Never")}

@@ -47,7 +47,7 @@ function ColorSwatch({ name, value }: { name: string; value: string }) {
           {name}
         </Text>
         <Text size="xs" ff="monospace">
-          --docmost-{kebab(name)}: {value}
+          --dds-{kebab(name)}: {value}
         </Text>
         <Text size="xs" c="dimmed">
           {ratio === null ? "Shown on panel, no ratio for a translucent color" : `${describeContrast(ratio)} on panel`}
@@ -79,7 +79,7 @@ function SemanticSwatch({ name, token }: { name: string; token: keyof typeof doc
 }
 
 function typeStyle(role: DocmostTypeRole): CSSProperties {
-  const name = `--docmost-${kebab(role)}`;
+  const name = `--dds-${kebab(role)}`;
   return {
     fontSize: `var(${name}-size)`,
     fontWeight: `var(${name}-weight)`,
@@ -139,7 +139,7 @@ export function FoundationsSection() {
               node: (
                 <span
                   className={classes.statusPill}
-                  style={{ backgroundColor: `var(--docmost-status-${color}-bg)`, color: `var(--docmost-status-${color}-text)` }}
+                  style={{ backgroundColor: `var(--dds-status-${color}-bg)`, color: `var(--dds-status-${color}-text)` }}
                 >
                   <span className={classes.statusDot} aria-hidden />
                   {capitalize(color)}
@@ -192,7 +192,7 @@ export function FoundationsSection() {
         <StateGrid
           cells={Object.entries(docmostRadius).map(([key, px]) => ({
             label: `${key}: ${px}px`,
-            node: <div className={classes.radiusBox} style={{ borderRadius: `var(--docmost-radius-${kebab(key)})` }} />,
+            node: <div className={classes.radiusBox} style={{ borderRadius: `var(--dds-radius-${kebab(key)})` }} />,
           }))}
         />
       </KitGroup>
@@ -214,7 +214,7 @@ export function FoundationsSection() {
           <StateGrid
             cells={Object.keys(docmostShadows).map((key) => ({
               label: key,
-              node: <div className={classes.shadowCard} style={{ boxShadow: `var(--docmost-shadow-${kebab(key)})` }} />,
+              node: <div className={classes.shadowCard} style={{ boxShadow: `var(--dds-shadow-${kebab(key)})` }} />,
             }))}
           />
         </div>
@@ -238,7 +238,7 @@ export function FoundationsSection() {
         <Stack gap="xs">
           {Object.entries(docmostSpacing).map(([key, px]) => (
             <div key={key} className={classes.spaceRow}>
-              <div className={classes.spaceBar} style={{ width: `var(--docmost-space-${kebab(key)})` }} />
+              <div className={classes.spaceBar} style={{ width: `var(--dds-space-${kebab(key)})` }} />
               <Text size="xs">
                 {key}: {px}px
               </Text>

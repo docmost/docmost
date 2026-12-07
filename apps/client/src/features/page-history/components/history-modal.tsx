@@ -36,7 +36,7 @@ export default function HistoryModal({ pageId, pageTitle }: Props) {
           </Modal.Header>
           <Modal.Body
             p={0}
-            style={{ height: "calc(100vh - var(--docmost-modal-header-height))", overflow: "hidden" }}
+            style={{ height: "calc(100vh - var(--dds-modal-header-height))", overflow: "hidden" }}
           >
             <HistoryModalMobile pageId={pageId} pageTitle={pageTitle} />
           </Modal.Body>

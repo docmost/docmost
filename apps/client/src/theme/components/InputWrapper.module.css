@@ -3,23 +3,23 @@
 /* Size props set the font size variables inline, so font-size is set directly.
    The asterisk uses --mantine-color-error. */
 :where(.label) {
-  font-size: var(--docmost-label-size);
-  font-weight: var(--docmost-label-weight);
-  line-height: var(--docmost-label-line-height);
-  margin-bottom: var(--docmost-space-label);
+  font-size: var(--dds-label-size);
+  font-weight: var(--dds-label-weight);
+  line-height: var(--dds-label-line-height);
+  margin-bottom: var(--dds-space-label);
 }
 
 :where(.description) {
-  font-size: var(--docmost-description-size);
-  line-height: var(--docmost-description-line-height);
+  font-size: var(--dds-description-size);
+  line-height: var(--dds-description-line-height);
 
   @mixin where-light {
-    color: var(--docmost-text-tertiary);
+    color: var(--dds-text-tertiary);
   }
 }
 
 /* The color is --mantine-color-error, the Docmost error color in light. */
 :where(.error) {
-  font-size: var(--docmost-description-size);
-  line-height: var(--docmost-description-line-height);
+  font-size: var(--dds-description-size);
+  line-height: var(--dds-description-line-height);
 }

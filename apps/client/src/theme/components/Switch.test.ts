@@ -8,12 +8,12 @@ const vars = (props: SwitchProps) => switchTheme.vars(theme, props, undefined).r
 const classNames = (props: SwitchProps) => switchTheme.classNames(theme, props, undefined);
 
 const DOCMOST_TRACK = {
-  "--switch-width": "var(--docmost-switch-width)",
-  "--switch-height": "var(--docmost-switch-height)",
-  "--switch-thumb-size": "var(--docmost-switch-thumb-size)",
-  "--switch-track-label-padding": "var(--docmost-switch-thumb-inset)",
+  "--switch-width": "var(--dds-switch-width)",
+  "--switch-height": "var(--dds-switch-height)",
+  "--switch-thumb-size": "var(--dds-switch-thumb-size)",
+  "--switch-track-label-padding": "var(--dds-switch-thumb-inset)",
 };
-const ACCENT = "var(--docmost-accent, var(--mantine-primary-color-filled))";
+const ACCENT = "var(--dds-accent, var(--mantine-primary-color-filled))";
 
 describe("switchTheme", () => {
   it("gives xs, sm and unsized switches the 34x20 track and the 16px thumb", () => {

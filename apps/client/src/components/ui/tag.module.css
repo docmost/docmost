@@ -1,17 +1,17 @@
 /* Colors come from the Badge variables set in tag.tsx. */
 
 .root {
-  --badge-height: var(--docmost-tag-height);
-  --badge-fz: var(--docmost-caption-size);
-  --badge-radius: var(--docmost-radius-pill);
-  --badge-padding-x: var(--docmost-tag-padding-x);
-  font-weight: var(--docmost-label-weight);
+  --badge-height: var(--dds-tag-height);
+  --badge-fz: var(--dds-caption-size);
+  --badge-radius: var(--dds-radius-pill);
+  --badge-padding-x: var(--dds-tag-padding-x);
+  font-weight: var(--dds-label-weight);
   letter-spacing: inherit;
   text-transform: none;
 }
 
 .icon {
-  width: var(--docmost-tag-icon-size);
-  height: var(--docmost-tag-icon-size);
-  stroke-width: var(--docmost-icon-stroke);
+  width: var(--dds-tag-icon-size);
+  height: var(--dds-tag-icon-size);
+  stroke-width: var(--dds-icon-stroke);
 }

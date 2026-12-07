@@ -10,14 +10,14 @@ const classNames = (props: ActionIconProps) => actionIconTheme.classNames(theme,
 describe("actionIconTheme", () => {
   it("sets the icon colors of each role, leaving the radius to the theme default", () => {
     expect(vars({ variant: "subtle", color: "gray" })).toEqual({
-      "--ai-hover": "var(--docmost-hover-ghost, var(--mantine-color-gray-light-hover))",
-      "--ai-color": "var(--docmost-text-tertiary, var(--mantine-color-gray-light-color))",
+      "--ai-hover": "var(--dds-hover-ghost, var(--mantine-color-gray-light-hover))",
+      "--ai-color": "var(--dds-text-tertiary, var(--mantine-color-gray-light-color))",
     });
     expect(vars({ variant: "default" })["--ai-color"]).toBe(
-      "var(--docmost-text-tertiary, var(--mantine-color-default-color))",
+      "var(--dds-text-tertiary, var(--mantine-color-default-color))",
     );
     expect(vars({ variant: "subtle" })["--ai-color"]).toBe(
-      "var(--docmost-text-tertiary, var(--mantine-color-blue-light-color))",
+      "var(--dds-text-tertiary, var(--mantine-color-blue-light-color))",
     );
   });
 

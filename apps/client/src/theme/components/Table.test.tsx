@@ -48,8 +48,8 @@ describe("tableTheme", () => {
       withRowBorders: true,
       withTableBorder: false,
       tabularNums: true,
-      verticalSpacing: "var(--docmost-space-cell)",
-      horizontalSpacing: "var(--docmost-space-cell)",
+      verticalSpacing: "var(--dds-space-cell)",
+      horizontalSpacing: "var(--dds-space-cell)",
     });
   });
 
@@ -64,8 +64,8 @@ describe("tableTheme", () => {
   it("renders a plain Table with the defaults and the module classes", () => {
     const { table, header, row, cell } = renderTable();
     expect(table.classList.contains(classes.table)).toBe(true);
-    expect(table.style.getPropertyValue("--table-vertical-spacing")).toBe("var(--docmost-space-cell)");
-    expect(table.style.getPropertyValue("--table-horizontal-spacing")).toBe("var(--docmost-space-cell)");
+    expect(table.style.getPropertyValue("--table-vertical-spacing")).toBe("var(--dds-space-cell)");
+    expect(table.style.getPropertyValue("--table-horizontal-spacing")).toBe("var(--dds-space-cell)");
     expect(table.hasAttribute("data-tabular-nums")).toBe(true);
     expect(table.hasAttribute("data-with-table-border")).toBe(false);
     expect(row.hasAttribute("data-hover")).toBe(true);
@@ -83,7 +83,7 @@ describe("tableTheme", () => {
       withRowBorders: false,
     });
     expect(table.style.getPropertyValue("--table-vertical-spacing")).toBe("var(--mantine-spacing-xs)");
-    expect(table.style.getPropertyValue("--table-horizontal-spacing")).toBe("var(--docmost-space-cell)");
+    expect(table.style.getPropertyValue("--table-horizontal-spacing")).toBe("var(--dds-space-cell)");
     expect(table.hasAttribute("data-with-table-border")).toBe(true);
     expect(row.hasAttribute("data-hover")).toBe(false);
     expect(row.hasAttribute("data-with-row-border")).toBe(false);

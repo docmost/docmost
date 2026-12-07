@@ -46,7 +46,7 @@
 /* same 8px hover inset as the space rows */
 .recentList > .recentRow {
   margin: 0 -8px;
-  padding: var(--docmost-space-cell) 8px;
+  padding: var(--dds-space-cell) 8px;
 }
 
 /* divider drawn inside the hover inset so it stays straight under the rounded rows */
@@ -62,7 +62,7 @@
   left: 8px;
   right: 8px;
   border-top: 1px solid
-    light-dark(var(--docmost-line-row), var(--mantine-color-dark-5));
+    light-dark(var(--dds-line-row), var(--mantine-color-dark-5));
 }
 
 .recentList > .recentRow:hover::before,
@@ -72,12 +72,12 @@
 
 .recentList > a.recentRow:hover {
   @mixin light {
-    background-color: var(--docmost-hover-secondary);
+    background-color: var(--dds-hover-secondary);
   }
 }
 
 .recentRow .recentTitle {
-  font-size: var(--docmost-body-size);
+  font-size: var(--dds-body-size);
 }
 
 /* lines the icon up with the 14px title */
@@ -88,10 +88,10 @@
 /* the space and time line is a caption under the title */
 .recentRow .recentMeta,
 .recentRow .recentMeta > span {
-  font-size: var(--docmost-caption-size);
+  font-size: var(--dds-caption-size);
 
   @mixin light {
-    color: var(--docmost-text-tertiary);
+    color: var(--dds-text-tertiary);
   }
 }
 
@@ -107,13 +107,13 @@
   height: 36px;
   padding: 0 8px;
   border-radius: var(--mantine-radius-sm);
-  color: light-dark(var(--docmost-text), var(--mantine-color-bright));
+  color: light-dark(var(--dds-text), var(--mantine-color-bright));
   text-decoration: none;
 }
 
 a.spaceRow:hover {
   background-color: light-dark(
-    var(--docmost-hover-secondary),
+    var(--dds-hover-secondary),
     var(--mantine-color-dark-6)
   );
 }

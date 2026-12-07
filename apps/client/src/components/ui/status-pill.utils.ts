@@ -34,7 +34,7 @@ export function toStatusPillColor(mantineColor: string): DocmostStatusColor | nu
 export function statusPillColors(color: DocmostStatusColor) {
   const mantine = MANTINE_COLOR_BY_STATUS_COLOR[color];
   return {
-    background: `var(--docmost-status-${color}-bg, var(--mantine-color-${mantine}-light))`,
-    color: `var(--docmost-status-${color}-text, var(--mantine-color-${mantine}-light-color))`,
+    background: `var(--dds-status-${color}-bg, var(--mantine-color-${mantine}-light))`,
+    color: `var(--dds-status-${color}-text, var(--mantine-color-${mantine}-light-color))`,
   };
 }

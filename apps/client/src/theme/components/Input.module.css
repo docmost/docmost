@@ -2,52 +2,52 @@
 
 /* 36px at sm and 32px at xs. Other sizes and sidebar fields keep Mantine's. */
 :where(.wrapper:not(:global(.mantine-AppShell-navbar) *)) {
-  --input-height-xs: var(--docmost-control-height-xs);
-  --input-height-sm: var(--docmost-control-height-sm);
+  --input-height-xs: var(--dds-control-height-xs);
+  --input-height-sm: var(--dds-control-height-sm);
 }
 
 :where(.wrapper:is([data-size='xs'], [data-size='sm']):not(:global(.mantine-AppShell-navbar) *)) {
-  --input-padding: var(--docmost-field-padding-x);
+  --input-padding: var(--dds-field-padding-x);
 }
 
 /* xs text size on the field, since the size prop sets --input-fz inline on the wrapper. */
 :where(.wrapper[data-size='xs']:not(:global(.mantine-AppShell-navbar) *)) > :where(.input) {
-  --input-fz: var(--docmost-field-font-size-xs);
+  --input-fz: var(--dds-field-font-size-xs);
 }
 
 /* Textarea and JsonInput. */
 :where(.wrapper:is([data-size='xs'], [data-size='sm']):not(:global(.mantine-AppShell-navbar) *)) > :where(.textarea) {
-  --input-padding-y: var(--docmost-field-textarea-padding-y);
-  --input-line-height: var(--docmost-field-textarea-line-height);
+  --input-padding-y: var(--dds-field-textarea-padding-y);
+  --input-line-height: var(--dds-field-textarea-line-height);
 }
 
 /* Text, placeholder and section colors are set on every field, so an error only turns the border and message red. */
 :where(.wrapper) {
   @mixin where-light {
-    --input-bd: var(--docmost-field-border);
-    --input-bg: var(--docmost-panel);
-    --input-bd-focus: var(--docmost-accent);
-    --input-color: var(--docmost-text);
+    --input-bd: var(--dds-field-border);
+    --input-bg: var(--dds-panel);
+    --input-bd-focus: var(--dds-accent);
+    --input-color: var(--dds-text);
     --input-placeholder-color: var(--mantine-color-placeholder);
-    --input-section-color: var(--docmost-text-secondary);
-    --input-disabled-bg: var(--docmost-disabled-bg);
-    --input-disabled-color: var(--docmost-disabled-text);
+    --input-section-color: var(--dds-text-secondary);
+    --input-disabled-bg: var(--dds-disabled-bg);
+    --input-disabled-color: var(--dds-disabled-text);
   }
 }
 
 /* Focus still turns the border accent, so keyboard users see where they are. */
 :where(.readOnly) {
   @mixin where-light {
-    --input-bd: var(--docmost-readonly-border);
-    --input-bg: var(--docmost-readonly-bg);
-    --input-color: var(--docmost-readonly-text);
+    --input-bd: var(--dds-readonly-border);
+    --input-bg: var(--dds-readonly-bg);
+    --input-color: var(--dds-readonly-text);
   }
 }
 
 /* Error and success borders, repeated because Mantine's sit in a lower layer. */
 :where(.wrapper[data-error]) {
   @mixin where-light {
-    --input-bd: var(--docmost-error);
+    --input-bd: var(--dds-error);
   }
 }
 
@@ -59,14 +59,14 @@
 
 :where(.wrapper[data-disabled]) {
   @mixin where-light {
-    --input-section-color: var(--docmost-disabled-text);
+    --input-section-color: var(--dds-disabled-text);
   }
 }
 
 /* Spotlight's search field keeps its own look. */
 :where(.input:not(:global(.mantine-Spotlight-search))) {
   @mixin where-light {
-    box-shadow: var(--docmost-shadow-input);
+    box-shadow: var(--dds-shadow-input);
   }
 }
 
@@ -78,8 +78,8 @@
   ) {
   @mixin where-light {
     box-shadow:
-      0 0 0 var(--docmost-focus-ring) var(--docmost-accent-ring),
-      var(--docmost-shadow-input);
+      0 0 0 var(--dds-focus-ring) var(--dds-accent-ring),
+      var(--dds-shadow-input);
   }
 }
 
@@ -94,7 +94,7 @@
 :where(.input:is(:disabled, [data-disabled], :has(input:disabled))) {
   @mixin where-light {
     opacity: 1;
-    -webkit-text-fill-color: var(--docmost-disabled-text);
+    -webkit-text-fill-color: var(--dds-disabled-text);
   }
 }
 
@@ -107,11 +107,11 @@
 
 /* variant="inline", the borderless select in table rows. */
 :where(.inline) {
-  --input-height-xs: var(--docmost-select-inline-height);
-  --input-height-sm: var(--docmost-select-inline-height);
+  --input-height-xs: var(--dds-select-inline-height);
+  --input-height-sm: var(--dds-select-inline-height);
 
   @mixin where-light {
-    --input-bg: var(--docmost-hover-ghost);
+    --input-bg: var(--dds-hover-ghost);
   }
 }
 
@@ -136,8 +136,8 @@
 }
 
 :where(.inlineInput) {
-  --input-fz: var(--docmost-label-size);
-  font-weight: var(--docmost-label-weight);
+  --input-fz: var(--dds-label-size);
+  font-weight: var(--dds-label-weight);
 
   @mixin where-light {
     box-shadow: none;
@@ -146,6 +146,6 @@
 
 :where(.inlineInput:is(:focus, :focus-within, [data-expanded])) {
   @mixin where-light {
-    box-shadow: 0 0 0 var(--docmost-focus-ring) var(--docmost-accent-ring);
+    box-shadow: 0 0 0 var(--dds-focus-ring) var(--dds-accent-ring);
   }
 }

@@ -3,26 +3,26 @@
 /* Applies without a size prop, which sets --ai-size inline.
    Sidebar buttons keep Mantine's size so navigation rows keep their height. */
 :where(.defaultSize:not(:global(.mantine-AppShell-navbar) *)) {
-  --ai-size: var(--docmost-icon-button-size);
+  --ai-size: var(--dds-icon-button-size);
 }
 
 :where(.primary) {
   @mixin where-light {
-    box-shadow: var(--docmost-shadow-button-primary);
+    box-shadow: var(--dds-shadow-button-primary);
   }
 }
 
 :where(.secondary) {
   @mixin where-light {
-    box-shadow: var(--docmost-shadow-button-secondary);
+    box-shadow: var(--dds-shadow-button-secondary);
   }
 }
 
 /* Disabled buttons of any variant. Loading keeps the variant's look. */
 :where(.root:disabled:not([data-loading]), .root[data-disabled]:not([data-loading])) {
   @mixin where-light {
-    background: var(--docmost-disabled-bg);
-    color: var(--docmost-disabled-text);
+    background: var(--dds-disabled-bg);
+    color: var(--dds-disabled-text);
     box-shadow: none;
   }
 }

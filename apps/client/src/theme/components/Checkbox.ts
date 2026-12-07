@@ -4,7 +4,7 @@ import cx from "clsx";
 import { docmostColorVar } from "../css-variables";
 import classes from "./Checkbox.module.css";
 
-const DOCMOST_RADIUS = "var(--docmost-radius-checkbox)";
+const DOCMOST_RADIUS = "var(--dds-radius-checkbox)";
 
 // Checkbox and Switch get the Docmost dimensions at xs, sm and unsized; md and up keep Mantine's.
 export function isDocmostToggleSize(size: string | number | undefined) {
@@ -18,7 +18,7 @@ type DocmostCheckboxProps = { color?: MantineColor; variant?: string; size?: str
 function docmostCheckboxVars(theme: MantineTheme, { color, variant, size }: DocmostCheckboxProps) {
   const filled = variant === undefined || variant === "filled";
   return {
-    "--checkbox-size": isDocmostToggleSize(size) ? "var(--docmost-checkbox-size)" : undefined,
+    "--checkbox-size": isDocmostToggleSize(size) ? "var(--dds-checkbox-size)" : undefined,
     "--checkbox-color": filled && !color ? docmostColorVar("accent", getThemeColor(undefined, theme)) : undefined,
   };
 }

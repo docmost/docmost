@@ -2,13 +2,13 @@
 
 /* Centers the xs label on the track. */
 :where(.compact) {
-  --label-lh-xs: var(--docmost-switch-height);
+  --label-lh-xs: var(--dds-switch-height);
 }
 
 /* Off track. Mantine's checked and disabled tracks would lose to it, so both are repeated below. */
 :where(.track) {
   @mixin where-light {
-    --switch-bg: var(--docmost-switch-off);
+    --switch-bg: var(--dds-switch-off);
   }
 }
 
@@ -20,26 +20,26 @@
 
 :where(.input:disabled + .track, .input[data-disabled] + .track) {
   @mixin where-light {
-    --switch-bg: var(--docmost-disabled-bg);
+    --switch-bg: var(--dds-disabled-bg);
   }
 }
 
 /* The shadow keeps the thumb visible on a disabled track. */
 :where(.thumb) {
   @mixin where-light {
-    box-shadow: var(--docmost-shadow-switch-thumb);
+    box-shadow: var(--dds-shadow-switch-thumb);
   }
 }
 
 /* Only the label color changes. Size and weight stay Mantine's. */
 :where(.label) {
   @mixin where-light {
-    color: var(--docmost-text);
+    color: var(--dds-text);
   }
 }
 
 :where(fieldset:disabled .label, .label[data-disabled]) {
   @mixin where-light {
-    color: var(--docmost-disabled-text);
+    color: var(--dds-disabled-text);
   }
 }

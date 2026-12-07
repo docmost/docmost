@@ -15,7 +15,7 @@ export const INLINE_FLOATING = {
 // Same naming as css-variables.ts: camelCase token keys become kebab-case variable names.
 export const kebab = (key: string) => key.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`);
 
-export const docmostVar = (name: string) => `var(--docmost-${kebab(name)})`;
+export const docmostVar = (name: string) => `var(--dds-${kebab(name)})`;
 
 export function hexToRgb(value: string): [number, number, number] | null {
   const match = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(value.trim());

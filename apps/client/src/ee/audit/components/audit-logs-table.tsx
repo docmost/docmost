@@ -302,7 +302,7 @@ export default function AuditLogsTable({
                     </Table.Td>
 
                     <Table.Td>
-                      <Text fz="sm" c="var(--docmost-text-secondary)" style={{ whiteSpace: "nowrap" }}>
+                      <Text fz="sm" c="var(--dds-text-secondary)" style={{ whiteSpace: "nowrap" }}>
                         {formattedDate(new Date(entry.createdAt))}
                       </Text>
                     </Table.Td>

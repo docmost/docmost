@@ -340,11 +340,11 @@
 
 /* Same as the theme's select group labels. */
 .selectCategoryLabel {
-  font-size: var(--docmost-caption-size);
-  font-weight: var(--docmost-label-weight);
-  color: light-dark(var(--docmost-text-tertiary), var(--mantine-color-dark-3));
-  padding: var(--docmost-select-group-label-padding-top) var(--docmost-select-option-padding-x)
-    var(--docmost-select-group-label-padding-bottom);
+  font-size: var(--dds-caption-size);
+  font-weight: var(--dds-label-weight);
+  color: light-dark(var(--dds-text-tertiary), var(--mantine-color-dark-3));
+  padding: var(--dds-select-group-label-padding-top) var(--dds-select-option-padding-x)
+    var(--dds-select-group-label-padding-bottom);
 }
 
 .menuItem {

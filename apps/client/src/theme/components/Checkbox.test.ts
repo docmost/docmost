@@ -24,17 +24,17 @@ describe("isDocmostToggleSize", () => {
 
 describe("checkboxTheme", () => {
   it("gives xs, sm and unsized checkboxes the 16px box; md and up keep Mantine's", () => {
-    expect(vars({})["--checkbox-size"]).toBe("var(--docmost-checkbox-size)");
-    expect(vars({ size: "xs" })["--checkbox-size"]).toBe("var(--docmost-checkbox-size)");
-    expect(vars({ size: "sm" })["--checkbox-size"]).toBe("var(--docmost-checkbox-size)");
+    expect(vars({})["--checkbox-size"]).toBe("var(--dds-checkbox-size)");
+    expect(vars({ size: "xs" })["--checkbox-size"]).toBe("var(--dds-checkbox-size)");
+    expect(vars({ size: "sm" })["--checkbox-size"]).toBe("var(--dds-checkbox-size)");
     expect(vars({ size: "md" })["--checkbox-size"]).toBeUndefined();
     expect(vars({ size: "lg" })["--checkbox-size"]).toBeUndefined();
   });
 
   it("fills checked boxes with the accent, keeping a color prop and the other variants", () => {
-    expect(vars({})["--checkbox-color"]).toBe("var(--docmost-accent, var(--mantine-color-blue-filled))");
+    expect(vars({})["--checkbox-color"]).toBe("var(--dds-accent, var(--mantine-color-blue-filled))");
     expect(vars({ variant: "filled", size: "md" })["--checkbox-color"]).toBe(
-      "var(--docmost-accent, var(--mantine-color-blue-filled))",
+      "var(--dds-accent, var(--mantine-color-blue-filled))",
     );
     expect(vars({ color: "dark" })["--checkbox-color"]).toBeUndefined();
     expect(vars({ variant: "outline" })["--checkbox-color"]).toBeUndefined();
@@ -42,10 +42,10 @@ describe("checkboxTheme", () => {
   });
 
   it("defaults to the Docmost radius, which Mantine passes through and a radius prop replaces", () => {
-    expect(checkboxTheme.defaultProps).toEqual({ radius: "var(--docmost-radius-checkbox)" });
-    expect(Checkbox.varsResolver(theme, { radius: "var(--docmost-radius-checkbox)" }, undefined).root).toHaveProperty(
+    expect(checkboxTheme.defaultProps).toEqual({ radius: "var(--dds-radius-checkbox)" });
+    expect(Checkbox.varsResolver(theme, { radius: "var(--dds-radius-checkbox)" }, undefined).root).toHaveProperty(
       "--checkbox-radius",
-      "var(--docmost-radius-checkbox)",
+      "var(--dds-radius-checkbox)",
     );
   });
 
@@ -66,11 +66,11 @@ describe("checkboxTheme", () => {
 describe("checkboxIndicatorTheme", () => {
   it("matches the checkbox: 16px at xs, sm and unsized, accent fill, Docmost radius", () => {
     expect(indicatorVars({ size: "sm" })).toEqual({
-      "--checkbox-size": "var(--docmost-checkbox-size)",
-      "--checkbox-color": "var(--docmost-accent, var(--mantine-color-blue-filled))",
+      "--checkbox-size": "var(--dds-checkbox-size)",
+      "--checkbox-color": "var(--dds-accent, var(--mantine-color-blue-filled))",
     });
     expect(indicatorVars({ size: "lg", color: "red" })).toEqual({});
-    expect(checkboxIndicatorTheme.defaultProps).toEqual({ radius: "var(--docmost-radius-checkbox)" });
+    expect(checkboxIndicatorTheme.defaultProps).toEqual({ radius: "var(--dds-radius-checkbox)" });
   });
 
   it("adds the state classes unless unstyled", () => {

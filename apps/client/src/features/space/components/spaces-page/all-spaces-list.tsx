@@ -188,7 +188,7 @@ export default function AllSpacesList({
                     </Anchor>
                   </Table.Td>
                   <Table.Td>
-                    <Text size="sm" c="var(--docmost-text-secondary)" style={{ whiteSpace: "nowrap" }}>
+                    <Text size="sm" c="var(--dds-text-secondary)" style={{ whiteSpace: "nowrap" }}>
                       {formatMemberCount(space.memberCount, t)}
                     </Text>
                   </Table.Td>

@@ -101,11 +101,11 @@ describe("docmostComboboxClassNames", () => {
 describe("comboboxTheme", () => {
   it("sets the dropdown radius, shadow and offset as defaults a feature can override", () => {
     expect(comboboxTheme.defaultProps).toEqual({
-      shadow: "var(--docmost-shadow-popover, none)",
-      radius: "var(--docmost-radius-panel)",
+      shadow: "var(--dds-shadow-popover, none)",
+      radius: "var(--dds-radius-panel)",
       offset: 6,
     });
-    expect(DOCMOST_DROPDOWN_SHADOW).toBe("var(--docmost-shadow-popover, none)");
+    expect(DOCMOST_DROPDOWN_SHADOW).toBe("var(--dds-shadow-popover, none)");
   });
 
   it("adds the search part for custom comboboxes", () => {
@@ -155,7 +155,7 @@ describe("in a rendered Select", () => {
       <Select aria-label="Role" data={["Admin", "Member"]} dropdownOpened comboboxProps={{ width: 200 }} />,
     );
     const dropdown = dropdownOf(container, "Select");
-    expect(dropdown.style.getPropertyValue("--popover-radius")).toBe("var(--docmost-radius-panel)");
+    expect(dropdown.style.getPropertyValue("--popover-radius")).toBe("var(--dds-radius-panel)");
     expect(dropdown.style.getPropertyValue("--popover-shadow")).toBe(DOCMOST_DROPDOWN_SHADOW);
     expect(dropdown.classList).toContain(classes.ringShadow);
   });

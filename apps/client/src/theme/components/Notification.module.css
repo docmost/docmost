@@ -2,7 +2,7 @@
    Zero-specificity rules, so feature styles override them. */
 
 :where(.root) {
-  --notification-radius: var(--docmost-radius-card);
+  --notification-radius: var(--dds-radius-card);
 
   align-items: flex-start;
   gap: rem(8px);
@@ -11,8 +11,8 @@
   max-height: rem(200px);
 
   @mixin where-light {
-    background-color: var(--docmost-panel);
-    box-shadow: var(--docmost-shadow-popover);
+    background-color: var(--dds-panel);
+    box-shadow: var(--dds-shadow-popover);
   }
 }
 
@@ -44,19 +44,19 @@
 
 :where(.root[data-tone='error'] .icon) {
   @mixin where-light {
-    color: var(--docmost-error);
+    color: var(--dds-error);
   }
 }
 
 :where(.root[data-tone='warning'] .icon) {
   @mixin where-light {
-    color: var(--docmost-status-yellow-text);
+    color: var(--dds-status-yellow-text);
   }
 }
 
 :where(.root[data-tone='success'] .icon) {
   @mixin where-light {
-    color: var(--docmost-status-green-text);
+    color: var(--dds-status-green-text);
   }
 }
 
@@ -75,7 +75,7 @@
   line-height: rem(20px);
 
   @mixin where-light {
-    color: var(--docmost-text);
+    color: var(--dds-text);
   }
 }
 
@@ -84,13 +84,13 @@
   overflow-wrap: anywhere;
 
   @mixin where-light {
-    color: var(--docmost-text);
+    color: var(--dds-text);
   }
 }
 
 :where(.description[data-with-title]) {
   @mixin where-light {
-    color: var(--docmost-text-secondary);
+    color: var(--dds-text-secondary);
   }
 }
 

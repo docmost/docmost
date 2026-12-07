@@ -3,12 +3,12 @@
 
 /* A radius prop still overrides this radius. */
 :where(.card) {
-  --paper-radius: var(--docmost-radius-card);
+  --paper-radius: var(--dds-radius-card);
 
   /* The card shadow draws its own ring, so the border turns transparent but keeps its width.
      A shadow prop still overrides it. */
   @mixin where-light {
     --paper-border-color: transparent;
-    --paper-shadow: var(--docmost-shadow-card);
+    --paper-shadow: var(--dds-shadow-card);
   }
 }

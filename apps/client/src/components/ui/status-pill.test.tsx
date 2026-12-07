@@ -55,10 +55,10 @@ describe("StatusPill", () => {
       renderPill(<StatusPill color={color as DocmostStatusColor}>Status</StatusPill>);
       const root = rootOf("Status");
       expect(root.style.getPropertyValue("--badge-bg")).toBe(
-        `var(--docmost-status-${color}-bg, var(--mantine-color-${mantine}-light))`,
+        `var(--dds-status-${color}-bg, var(--mantine-color-${mantine}-light))`,
       );
       expect(root.style.getPropertyValue("--badge-color")).toBe(
-        `var(--docmost-status-${color}-text, var(--mantine-color-${mantine}-light-color))`,
+        `var(--dds-status-${color}-text, var(--mantine-color-${mantine}-light-color))`,
       );
     },
   );
@@ -79,16 +79,16 @@ describe("StatusPill", () => {
 describe("statusPillColors", () => {
   it("builds the light value with the dark fallback for each color", () => {
     expect(statusPillColors("neutral")).toEqual({
-      background: "var(--docmost-status-neutral-bg, var(--mantine-color-gray-light))",
-      color: "var(--docmost-status-neutral-text, var(--mantine-color-gray-light-color))",
+      background: "var(--dds-status-neutral-bg, var(--mantine-color-gray-light))",
+      color: "var(--dds-status-neutral-text, var(--mantine-color-gray-light-color))",
     });
     expect(statusPillColors("orange")).toEqual({
-      background: "var(--docmost-status-orange-bg, var(--mantine-color-orange-light))",
-      color: "var(--docmost-status-orange-text, var(--mantine-color-orange-light-color))",
+      background: "var(--dds-status-orange-bg, var(--mantine-color-orange-light))",
+      color: "var(--dds-status-orange-text, var(--mantine-color-orange-light-color))",
     });
     expect(statusPillColors("red")).toEqual({
-      background: "var(--docmost-status-red-bg, var(--mantine-color-red-light))",
-      color: "var(--docmost-status-red-text, var(--mantine-color-red-light-color))",
+      background: "var(--dds-status-red-bg, var(--mantine-color-red-light))",
+      color: "var(--dds-status-red-text, var(--mantine-color-red-light-color))",
     });
   });
 });

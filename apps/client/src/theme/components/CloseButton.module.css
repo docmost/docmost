@@ -9,20 +9,20 @@
         :global(.mantine-Notification-closeButton)
       )
   ) {
-  --cb-size: var(--docmost-icon-button-size);
-  --cb-icon-size: var(--docmost-icon-size);
+  --cb-size: var(--dds-icon-button-size);
+  --cb-icon-size: var(--dds-icon-size);
 }
 
 :where(.root[data-variant='subtle']) {
   @mixin where-light {
-    color: var(--docmost-text-tertiary);
+    color: var(--dds-text-tertiary);
   }
 }
 
 :where(.root[data-variant='subtle']:not([data-disabled], :disabled)) {
   @mixin where-hover {
     @mixin where-light {
-      background-color: var(--docmost-hover-ghost);
+      background-color: var(--dds-hover-ghost);
     }
   }
 }
@@ -30,8 +30,8 @@
 /* Disabled like every button; dark keeps Mantine's 0.6 opacity. */
 :where(.root[data-variant='subtle']:is(:disabled, [data-disabled])) {
   @mixin where-light {
-    background-color: var(--docmost-disabled-bg);
-    color: var(--docmost-disabled-text);
+    background-color: var(--dds-disabled-bg);
+    color: var(--dds-disabled-text);
     opacity: 1;
   }
 }

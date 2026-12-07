@@ -4,7 +4,7 @@ import { isDocmostCompactSize } from "./Combobox";
 import classes from "./SegmentedControl.module.css";
 
 // The selected item's shadow; Mantine's dark rule draws none, and a color prop keeps its flat colored indicator.
-export const DOCMOST_SEGMENT_SHADOW = "var(--docmost-shadow-selected, var(--mantine-shadow-xs))";
+export const DOCMOST_SEGMENT_SHADOW = "var(--dds-shadow-selected, var(--mantine-shadow-xs))";
 
 // Radius 9 track with radius 6 items unless a radius prop is set, then Mantine derives the items from it.
 export const segmentedControlTheme = SegmentedControl.extend({
@@ -22,10 +22,10 @@ export const segmentedControlTheme = SegmentedControl.extend({
     const compact = isDocmostCompactSize(props.size);
     return {
       root: {
-        "--sc-radius": props.radius === undefined ? "var(--docmost-radius-track)" : undefined,
+        "--sc-radius": props.radius === undefined ? "var(--dds-radius-track)" : undefined,
         "--sc-shadow": props.color ? undefined : DOCMOST_SEGMENT_SHADOW,
-        "--sc-padding": compact ? "0 var(--docmost-segmented-item-padding-x)" : undefined,
-        "--sc-font-size": compact ? "var(--docmost-label-size)" : undefined,
+        "--sc-padding": compact ? "0 var(--dds-segmented-item-padding-x)" : undefined,
+        "--sc-font-size": compact ? "var(--dds-label-size)" : undefined,
       },
     };
   },

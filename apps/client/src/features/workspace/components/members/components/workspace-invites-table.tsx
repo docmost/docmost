@@ -57,7 +57,7 @@ export default function WorkspaceInvitesTable() {
 
                 <Table.Td>
                   <Group gap="xs" wrap="nowrap">
-                    <Text fz="sm" c="var(--docmost-text-secondary)" style={{ whiteSpace: "nowrap" }}>
+                    <Text fz="sm" c="var(--dds-text-secondary)" style={{ whiteSpace: "nowrap" }}>
                       {timeAgo(invitation.createdAt)}
                     </Text>
                     {new Date(invitation.expiresAt) < new Date() && (

@@ -83,12 +83,12 @@ function SpaceCells({ row }: { row: SpaceRow }) {
   return (
     <>
       <Table.Td>
-        <Text size="sm" c="var(--docmost-text-secondary)" style={{ whiteSpace: "nowrap" }}>
+        <Text size="sm" c="var(--dds-text-secondary)" style={{ whiteSpace: "nowrap" }}>
           {row.updated}
         </Text>
       </Table.Td>
       <Table.Td>
-        <Text size="sm" c="var(--docmost-text-secondary)">
+        <Text size="sm" c="var(--dds-text-secondary)">
           {row.pages.toLocaleString("en-US")}
         </Text>
       </Table.Td>

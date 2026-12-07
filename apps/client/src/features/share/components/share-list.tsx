@@ -82,7 +82,7 @@ export default function ShareList() {
                   </Group>
                 </Table.Td>
                 <Table.Td>
-                  <Text fz="sm" c="var(--docmost-text-secondary)" style={{ whiteSpace: "nowrap" }}>
+                  <Text fz="sm" c="var(--dds-text-secondary)" style={{ whiteSpace: "nowrap" }}>
                     {formatLocalized(
                       share.createdAt,
                       "MMM dd, yyyy",

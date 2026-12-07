@@ -8,8 +8,8 @@ export const tableTheme = Table.extend({
     withRowBorders: true,
     withTableBorder: false,
     tabularNums: true,
-    verticalSpacing: "var(--docmost-space-cell)",
-    horizontalSpacing: "var(--docmost-space-cell)",
+    verticalSpacing: "var(--dds-space-cell)",
+    horizontalSpacing: "var(--dds-space-cell)",
   },
   classNames: (_theme, props) => {
     if (props.unstyled) return {};

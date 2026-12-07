@@ -5,14 +5,14 @@
   position: sticky;
   bottom: 0;
   z-index: 3;
-  margin-inline: calc(var(--mb-padding, var(--docmost-space-modal)) * -1);
-  margin-bottom: calc(var(--mb-padding, var(--docmost-space-modal)) * -1);
-  padding: var(--docmost-modal-footer-padding-y) var(--mb-padding, var(--docmost-space-modal));
+  margin-inline: calc(var(--mb-padding, var(--dds-space-modal)) * -1);
+  margin-bottom: calc(var(--mb-padding, var(--dds-space-modal)) * -1);
+  padding: var(--dds-modal-footer-padding-y) var(--mb-padding, var(--dds-space-modal));
   border-top: rem(1px) solid transparent;
 
   @mixin where-light {
-    background-color: var(--docmost-surface-subtle);
-    border-top-color: var(--docmost-line-header);
+    background-color: var(--dds-surface-subtle);
+    border-top-color: var(--dds-line-header);
   }
 
   @mixin where-dark {

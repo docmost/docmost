@@ -167,13 +167,13 @@ export function AnnouncementTable({
                     </Text>
                   </Table.Td>
                   <Table.Td>
-                    <Text fz="sm" c="var(--docmost-text-secondary)" style={{ whiteSpace: "nowrap" }}>
+                    <Text fz="sm" c="var(--dds-text-secondary)" style={{ whiteSpace: "nowrap" }}>
                       {formatAnnouncementTime(
                         announcement.startsAt,
                         i18n.language,
                       )}
                     </Text>
-                    <Text fz="sm" c="var(--docmost-text-secondary)" style={{ whiteSpace: "nowrap" }}>
+                    <Text fz="sm" c="var(--dds-text-secondary)" style={{ whiteSpace: "nowrap" }}>
                       {announcement.endsAt
                         ? formatAnnouncementTime(
                             announcement.endsAt,

@@ -10,23 +10,23 @@ const classNames = (props: ButtonProps) => buttonTheme.classNames(theme, props, 
 describe("buttonTheme", () => {
   it("sets the xs size and the role colors, leaving the radius to the theme default", () => {
     expect(vars({ variant: "default", size: "xs" })).toEqual({
-      "--button-height": "var(--docmost-control-height-xs)",
-      "--button-fz": "var(--docmost-label-size)",
-      "--button-bg": "var(--docmost-panel, var(--mantine-color-default))",
-      "--button-hover": "var(--docmost-hover-secondary, var(--mantine-color-default-hover))",
-      "--button-color": "var(--docmost-text, var(--mantine-color-default-color))",
-      "--button-bd": `${rem(1)} solid var(--docmost-button-border, var(--mantine-color-default-border))`,
+      "--button-height": "var(--dds-control-height-xs)",
+      "--button-fz": "var(--dds-label-size)",
+      "--button-bg": "var(--dds-panel, var(--mantine-color-default))",
+      "--button-hover": "var(--dds-hover-secondary, var(--mantine-color-default-hover))",
+      "--button-color": "var(--dds-text, var(--mantine-color-default-color))",
+      "--button-bd": `${rem(1)} solid var(--dds-button-border, var(--mantine-color-default-border))`,
     });
     expect(vars({})).toEqual({
-      "--button-bg": "var(--docmost-accent, var(--mantine-color-blue-filled))",
-      "--button-hover": "var(--docmost-accent-hover, var(--mantine-color-blue-filled-hover))",
+      "--button-bg": "var(--dds-accent, var(--mantine-color-blue-filled))",
+      "--button-hover": "var(--dds-accent-hover, var(--mantine-color-blue-filled-hover))",
     });
   });
 
   it("gives filled in other colors the Docmost height but Mantine's colors", () => {
     expect(vars({ variant: "filled", color: "red", size: "xs" })).toEqual({
-      "--button-height": "var(--docmost-control-height-xs)",
-      "--button-fz": "var(--docmost-label-size)",
+      "--button-height": "var(--dds-control-height-xs)",
+      "--button-fz": "var(--dds-label-size)",
     });
   });
 
@@ -35,8 +35,8 @@ describe("buttonTheme", () => {
     expect(vars({ variant: "default", size: "xs" })).not.toHaveProperty("--button-radius");
     expect(vars({ variant: "default", size: "md" })).not.toHaveProperty("--button-height");
     expect(vars({ variant: "light", size: "xs" })).toEqual({
-      "--button-height": "var(--docmost-control-height-xs)",
-      "--button-fz": "var(--docmost-label-size)",
+      "--button-height": "var(--dds-control-height-xs)",
+      "--button-fz": "var(--dds-label-size)",
     });
     expect(vars({ variant: "outline", radius: 0, size: "compact-sm" })).toEqual({});
   });

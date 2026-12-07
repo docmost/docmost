@@ -14,7 +14,7 @@ import { useWorkspaceInvitationsQuery } from "@/features/workspace/queries/works
 
 // The segmented control's count, at the Docmost 12px; the text stays "(n)".
 const segmentCount = (count: number | string | undefined) => (
-  <Box component="span" fz="var(--docmost-segmented-count-size)" lh={1}>
+  <Box component="span" fz="var(--dds-segmented-count-size)" lh={1}>
     {`(${count})`}
   </Box>
 );
