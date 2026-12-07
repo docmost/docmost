@@ -47,6 +47,7 @@ export function EnforceMfaToggle({ size, label }: EnforceMfaToggleProps) {
       const updatedWorkspace = await updateWorkspace({ enforceMfa: value });
       setChecked(value);
       setWorkspace(updatedWorkspace);
+      notifications.show({ message: t("Updated successfully") });
     } catch (err) {
       notifications.show({
         message: err?.response?.data?.message,

@@ -41,6 +41,7 @@ function DefaultLanguageSelect() {
         defaultLocale: newValue,
       });
       setWorkspace(updatedWorkspace);
+      notifications.show({ message: t("Updated successfully") });
     } catch (err) {
       setValue(prevValue);
       notifications.show({

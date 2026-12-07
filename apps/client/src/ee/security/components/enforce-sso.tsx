@@ -42,6 +42,7 @@ export function EnforceSsoToggle({ size, label }: EnforceSsoToggleProps) {
       const updatedWorkspace = await updateWorkspace({ enforceSso: value });
       setChecked(value);
       setWorkspace(updatedWorkspace);
+      notifications.show({ message: t("Updated successfully") });
     } catch (err) {
       notifications.show({
         message: err?.response?.data?.message,

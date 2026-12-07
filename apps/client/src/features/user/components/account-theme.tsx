@@ -4,6 +4,7 @@ import {
   MantineColorScheme,
 } from "@mantine/core";
 import { useTranslation } from "react-i18next";
+import { notifications } from "@mantine/notifications";
 import { SettingsRow } from "@/components/ui/settings-row";
 
 export default function AccountTheme() {
@@ -25,6 +26,7 @@ function ThemeSwitcher() {
 
   const handleChange = (value: MantineColorScheme) => {
     setColorScheme(value);
+    notifications.show({ message: t("Updated successfully") });
   };
 
   return (

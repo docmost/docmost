@@ -23,6 +23,7 @@ export default function EnableScim() {
       const updatedWorkspace = await updateWorkspace({ isScimEnabled: value });
       setChecked(value);
       setWorkspace(updatedWorkspace);
+      notifications.show({ message: t("Updated successfully") });
     } catch (err) {
       notifications.show({
         message: err?.response?.data?.message,

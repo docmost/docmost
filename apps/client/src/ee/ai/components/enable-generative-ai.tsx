@@ -23,6 +23,7 @@ export default function EnableGenerativeAi() {
       const updatedWorkspace = await updateWorkspace({ generativeAi: value });
       setChecked(value);
       setWorkspace(updatedWorkspace);
+      notifications.show({ message: t("Updated successfully") });
     } catch (err) {
       notifications.show({
         message: err?.response?.data?.message,

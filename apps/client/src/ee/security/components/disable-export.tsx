@@ -40,6 +40,7 @@ function DisableExportToggle() {
         disableExport: value,
       });
       setWorkspace(updatedWorkspace);
+      notifications.show({ message: t("Updated successfully") });
     } catch (err) {
       notifications.show({
         message: getApiErrorMessage(err, t("Failed to update setting")),

@@ -1,5 +1,6 @@
 import { Select } from "@mantine/core";
 import { useTranslation } from "react-i18next";
+import { notifications } from "@mantine/notifications";
 import { updateUser } from "../services/user-service";
 import { useAtom } from "jotai";
 import { userAtom } from "../atoms/current-user-atom";
@@ -33,7 +34,9 @@ function LanguageSwitcher() {
     setLanguage(value);
     setUser(updatedUser);
 
-    i18n.changeLanguage(value);
+    // after the switch, so the notice reads in the new language
+    await i18n.changeLanguage(value);
+    notifications.show({ message: t("Updated successfully") });
   };
 
   return (

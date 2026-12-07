@@ -4,6 +4,7 @@ import { MantineSize, Switch } from "@mantine/core";
 import { useAtom } from "jotai/index";
 import React, { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { notifications } from "@mantine/notifications";
 import { SettingsRow } from "@/components/ui/settings-row";
 
 export default function PageWidthPref() {
@@ -37,6 +38,7 @@ export function PageWidthToggle({ size, label }: PageWidthToggleProps) {
     try {
       const updatedUser = await updateUser({ fullPageWidth: value });
       setUser(updatedUser);
+      notifications.show({ message: t("Updated successfully") });
     } catch {
       setChecked(!value);
     }

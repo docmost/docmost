@@ -4,6 +4,7 @@ import { Switch } from "@mantine/core";
 import { useAtom } from "jotai";
 import React, { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { notifications } from "@mantine/notifications";
 import { SettingsRow } from "@/components/ui/settings-row";
 
 export default function FixedToolbarPref() {
@@ -19,6 +20,7 @@ export default function FixedToolbarPref() {
     try {
       const updatedUser = await updateUser({ editorToolbar: value });
       setUser(updatedUser);
+      notifications.show({ message: t("Updated successfully") });
     } catch {
       setChecked(!value);
     }

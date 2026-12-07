@@ -49,6 +49,7 @@ function AiChatReadOnlyToggle() {
       });
       setChecked(value);
       setWorkspace(updatedWorkspace);
+      notifications.show({ message: t("Updated successfully") });
     } catch (err: any) {
       notifications.show({
         message: err?.response?.data?.message,

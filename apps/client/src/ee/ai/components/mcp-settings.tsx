@@ -41,6 +41,7 @@ export default function McpSettings() {
       const updatedWorkspace = await updateWorkspace({ mcpEnabled: value });
       setChecked(value);
       setWorkspace(updatedWorkspace);
+      notifications.show({ message: t("Updated successfully") });
     } catch (err) {
       notifications.show({
         message: err?.response?.data?.message,
@@ -183,6 +184,7 @@ function McpEnforceOauthSetting() {
       const updatedWorkspace = await updateWorkspace({ enforceMcpOauth: value });
       setChecked(value);
       setWorkspace(updatedWorkspace);
+      notifications.show({ message: t("Updated successfully") });
     } catch (err) {
       notifications.show({
         message: err?.response?.data?.message,

@@ -9,6 +9,7 @@ import { userAtom } from "@/features/user/atoms/current-user-atom.ts";
 import { updateUser } from "@/features/user/services/user-service.ts";
 import React, { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { notifications } from "@mantine/notifications";
 import { PageEditMode } from "@/features/user/types/user.types.ts";
 import { SettingsRow } from "@/components/ui/settings-row";
 import { usePageEditMode } from "@/ee/page-verification/hooks/use-page-edit-mode";
@@ -43,11 +44,12 @@ function PageEditModeSelect() {
       try {
         const updatedUser = await updateUser({ pageEditMode: newValue });
         setUser(updatedUser);
+        notifications.show({ message: t("Updated successfully") });
       } catch {
         setValue(prevValue);
       }
     },
-    [value, setUser],
+    [value, setUser, t],
   );
 
   useEffect(() => {

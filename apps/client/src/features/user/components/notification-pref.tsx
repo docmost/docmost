@@ -5,6 +5,7 @@ import { Divider, Title } from "@mantine/core";
 import { useAtom } from "jotai";
 import React, { Fragment, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { notifications } from "@mantine/notifications";
 import { SettingsSwitchRow } from "@/components/ui/settings-switch-row";
 
 type NotificationKey = keyof NonNullable<IUserSettings["notifications"]>;
@@ -71,6 +72,7 @@ function NotificationToggle({
     try {
       const updatedUser = await updateUser({ [dtoField]: value } as any);
       setUser(updatedUser);
+      notifications.show({ message: t("Updated successfully") });
     } catch {
       setChecked(!value);
     }
