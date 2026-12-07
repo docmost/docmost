@@ -49,10 +49,24 @@
 .menuGroup {
     font-family: var(--mantine-font-family);
     user-select: none;
+    /* opacity, not display: the floated controls keep their space so the first line never rewraps */
+    opacity: 0;
+    transition: opacity 0.15s ease;
+
+    @media (hover: none) {
+        opacity: 1;
+    }
 
     @media print {
         display: none;
     }
+}
+
+:global(.codeBlock):hover .menuGroup,
+:global(.ProseMirror-focused .node-codeBlock.has-focus) .menuGroup,
+:global(.node-codeBlock.ProseMirror-selectednode) .menuGroup,
+.menuGroup:focus-within {
+    opacity: 1;
 }
 
 /* 6px from the block's corner: the pre's 12px 16px padding, less 6px */

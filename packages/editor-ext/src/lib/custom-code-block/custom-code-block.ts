@@ -1,7 +1,9 @@
+import { findParentNode } from '@tiptap/core';
 import type { CodeBlockOptions } from '@tiptap/extension-code-block';
 import CodeBlock from '@tiptap/extension-code-block';
 import type { ResolvedPos } from '@tiptap/pm/model';
-import { Plugin, Selection, TextSelection } from '@tiptap/pm/state';
+import { Plugin, PluginKey, Selection, TextSelection } from '@tiptap/pm/state';
+import { Decoration, DecorationSet } from '@tiptap/pm/view';
 import { GapCursor } from '@tiptap/pm/gapcursor';
 
 import { LowlightPlugin } from './lowlight-plugin.js';
@@ -180,12 +182,31 @@ export const CustomCodeBlock = CodeBlock.extend<CodeBlockLowlightOptions>({
 
   addProseMirrorPlugins() {
     const codeBlockType = this.type;
+    const editor = this.editor;
     return [
       ...(this.parent?.() || []),
       LowlightPlugin({
         name: this.name,
         lowlight: this.options.lowlight,
         defaultLanguage: this.options.defaultLanguage,
+      }),
+      // the code block holding the selection shows its controls while editing
+      new Plugin({
+        key: new PluginKey('codeBlockFocus'),
+        props: {
+          decorations: (state) => {
+            if (!editor.isEditable) return DecorationSet.empty;
+            const parent = findParentNode(
+              (node) => node.type === codeBlockType,
+            )(state.selection);
+            if (!parent) return DecorationSet.empty;
+            return DecorationSet.create(state.doc, [
+              Decoration.node(parent.pos, parent.pos + parent.node.nodeSize, {
+                class: 'has-focus',
+              }),
+            ]);
+          },
+        },
       }),
       // Mermaid hides its <pre> when unselected, so the browser's native
       // vertical caret movement skips past it. Land the cursor inside the
