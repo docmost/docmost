@@ -1398,7 +1398,6 @@
   "Delete equation": "Удалить уравнение",
   "Invite actions": "Действия с приглашением",
   "Get started": "Начать",
-  "* indicates required fields": "* обозначает обязательные поля",
   "List of spaces in this workspace": "Список пространств в этом рабочем пространстве",
   "Active sessions": "Активные сеансы",
   "Add {{name}} to favorites": "Добавить {{name}} в избранное",
@@ -2628,5 +2627,6 @@
   "This group has no members.": "В этой группе нет участников.",
   "Change default value?": "Изменить значение по умолчанию?",
   "Rows without a value will get the new default. Rows that already have one won't change.": "Строки без значения получат новое значение по умолчанию. Строки, у которых уже есть значение, не изменятся.",
-  "Change default": "Изменить значение по умолчанию"
+  "Change default": "Изменить значение по умолчанию",
+  "Basic": "Basic"
 }
