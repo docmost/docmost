@@ -1,8 +1,9 @@
 import { ReactNode } from "react";
-import { Button, Skeleton, TextInput } from "@mantine/core";
+import { Button, Skeleton } from "@mantine/core";
 import { IconAlertTriangle, IconSearch } from "@tabler/icons-react";
 import { useTranslation } from "react-i18next";
 import { EmptyState } from "@/components/ui/empty-state";
+import { SearchInput } from "@/components/ui/search-input";
 import classes from "./access-overview.module.css";
 
 type AccessListProps = {
@@ -42,14 +43,13 @@ export function AccessList({
 
   return (
     <>
-      <TextInput
+      <SearchInput
         mt="md"
         mb="sm"
         value={query}
         onChange={(event) => onQueryChange(event.currentTarget.value)}
         placeholder={searchPlaceholder}
         aria-label={searchPlaceholder}
-        leftSection={<IconSearch size={16} />}
       />
       {isPending ? (
         <div

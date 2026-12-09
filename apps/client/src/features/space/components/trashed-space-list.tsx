@@ -1,7 +1,6 @@
 import {
   ActionIcon,
   Alert,
-  Badge,
   Group,
   Menu,
   Skeleton,
@@ -21,6 +20,7 @@ import Paginate from "@/components/common/paginate.tsx";
 import NoTableResults from "@/components/common/no-table-results.tsx";
 import { UserInfo } from "@/components/common/user-info.tsx";
 import { AutoTooltipText } from "@/components/ui/auto-tooltip-text.tsx";
+import { Tag } from "@/components/ui/tag";
 import { CustomAvatar } from "@/components/ui/custom-avatar.tsx";
 import { AvatarIconType } from "@/features/attachments/types/attachment.types.ts";
 import PermanentlyDeleteSpaceModal from "@/features/space/components/permanently-delete-space-modal.tsx";
@@ -59,7 +59,12 @@ export default function TrashedSpaceList({
 
   return (
     <>
-      <Alert icon={<IconInfoCircle size={16} />} variant="light" color="red">
+      <Alert
+        icon={<IconInfoCircle size={16} />}
+        variant="light"
+        color="red"
+        mb="md"
+      >
         <Text size="sm" lh={1.35}>
           {t("Spaces in trash are permanently deleted after {{count}} days.", {
             count: retentionDays,
@@ -68,7 +73,7 @@ export default function TrashedSpaceList({
       </Alert>
 
       <Table.ScrollContainer minWidth={500}>
-        <Table highlightOnHover verticalSpacing="sm" layout="fixed">
+        <Table highlightOnHover layout="fixed">
           <Table.Thead>
             <Table.Tr>
               <Table.Th w="40%">{t("Space")}</Table.Th>
@@ -122,24 +127,10 @@ export default function TrashedSpaceList({
                             {space.name}
                           </AutoTooltipText>
                           {space.isPersonal && (
-                            <Badge
-                              variant="light"
-                              size="xs"
-                              color="gray"
-                              style={{ flexShrink: 0 }}
-                            >
-                              {t("Personal space")}
-                            </Badge>
+                            <Tag style={{ flexShrink: 0 }}>{t("Personal space")}</Tag>
                           )}
                           {space.archivedAt && (
-                            <Badge
-                              variant="light"
-                              size="xs"
-                              color="gray"
-                              style={{ flexShrink: 0 }}
-                            >
-                              {t("Archived")}
-                            </Badge>
+                            <Tag style={{ flexShrink: 0 }}>{t("Archived")}</Tag>
                           )}
                         </Group>
                         <Text fz="xs" c="dimmed" lineClamp={2}>
@@ -162,7 +153,6 @@ export default function TrashedSpaceList({
                       c="dimmed"
                       style={{ whiteSpace: "nowrap" }}
                       size="xs"
-                      fw={500}
                     >
                       {formattedDate(space.deletedAt)}
                     </Text>

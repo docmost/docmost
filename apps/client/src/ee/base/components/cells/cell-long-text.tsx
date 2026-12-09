@@ -25,6 +25,7 @@ const normalize = (s: string) => {
 
 export function CellLongText({
   value,
+  property,
   isEditing,
   onCommit,
   onValueChange,
@@ -104,6 +105,7 @@ export function CellLongText({
             </Group>
             <Textarea
               ref={textareaRef}
+              aria-label={property.name}
               data-autofocus
               autosize
               minRows={3}

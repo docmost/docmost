@@ -14,7 +14,6 @@ import {
   Tooltip,
 } from "@mantine/core";
 import {
-  IconCheck,
   IconDots,
   IconEdit,
   IconExternalLink,
@@ -38,6 +37,7 @@ import {
   sanitizeUrl,
 } from "@docmost/editor-ext";
 import { RadioMenuItem } from "@/components/ui/radio-menu-item";
+import { OptionCheck } from "@/components/ui/option-check";
 import { ResizableWrapper } from "../common/resizable-wrapper";
 import { EmbedProviderIcon } from "./embed-provider-icon";
 import classes from "./embed-view.module.css";
@@ -215,10 +215,9 @@ export default function EmbedView(props: NodeViewProps) {
                             aria-checked={align === value}
                             leftSection={<Icon size={14} />}
                             rightSection={
-                              align === value ? (
-                                <IconCheck size={14} aria-hidden />
-                              ) : null
+                              align === value ? <OptionCheck /> : null
                             }
+                            fw={align === value ? 500 : undefined}
                             onClick={() => updateAttributes({ align: value })}
                           >
                             {t(label)}
@@ -334,6 +333,7 @@ function EmbedLinkForm({
     <form onSubmit={form.onSubmit(({ url }) => onSubmit(url))}>
       <FocusTrap active={true}>
         <TextInput
+          aria-label={placeholder}
           placeholder={placeholder}
           key={form.key("url")}
           {...form.getInputProps("url")}

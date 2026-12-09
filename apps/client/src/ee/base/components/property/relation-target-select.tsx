@@ -8,10 +8,11 @@ import {
   useCombobox,
 } from "@mantine/core";
 import { useDebouncedValue } from "@mantine/hooks";
-import { IconCheck, IconSearch, IconTable } from "@tabler/icons-react";
+import { IconSearch, IconTable } from "@tabler/icons-react";
 import { useTranslation } from "react-i18next";
 import clsx from "clsx";
 import { AutoTooltipText } from "@/components/ui/auto-tooltip-text";
+import { OptionCheck } from "@/components/ui/option-check";
 import { useRelationTargetsQuery } from "@/ee/base/queries/base-relation-query";
 import {
   useHydrateResolvedPage,
@@ -187,8 +188,7 @@ function RelationTargetLabel({
         </AutoTooltipText>
       )}
       {checked !== undefined && (
-        <IconCheck
-          size={14}
+        <OptionCheck
           className={clsx(
             classes.relationTargetCheck,
             checked && classes.relationTargetChecked,

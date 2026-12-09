@@ -4,6 +4,7 @@ import { Popover, TextInput, Group, Box } from "@mantine/core";
 import { useDebouncedCallback } from "@mantine/hooks";
 import { IconCheck } from "@tabler/icons-react";
 import clsx from "clsx";
+import { useTranslation } from "react-i18next";
 import classes from "./status.module.css";
 import { STATUS_COLORS, type StatusColor } from "@docmost/editor-ext";
 
@@ -18,6 +19,7 @@ const colorClassMap: Record<StatusColor, string> = {
 
 export default function StatusView(props: NodeViewProps) {
   const { node, updateAttributes, deleteNode, editor, getPos } = props;
+  const { t } = useTranslation();
   const { text, color } = node.attrs as {
     text: string;
     color: StatusColor;
@@ -102,6 +104,7 @@ export default function StatusView(props: NodeViewProps) {
         <Popover.Dropdown>
           <TextInput
             ref={inputRef}
+            aria-label={t("Status")}
             value={inputValue}
             onChange={(e) =>
               handleTextChange(e.currentTarget.value.toUpperCase())

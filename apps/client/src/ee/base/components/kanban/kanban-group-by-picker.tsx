@@ -57,6 +57,7 @@ export function KanbanGroupByPicker({ base, view, pageId, children }: KanbanGrou
           <Select
             size="xs"
             placeholder={t("Select a property")}
+            aria-label={t("Group by")}
             data={data}
             value={view.config?.groupByPropertyId ?? null}
             onChange={handleChange}
@@ -96,6 +97,7 @@ export function KanbanGroupByPicker({ base, view, pageId, children }: KanbanGrou
                         </Text>
                       </Group>
                       <Switch
+                        aria-label={g.isNoValue ? t("No value") : g.name}
                         size="xs"
                         checked={!g.hidden}
                         onChange={() => {}}

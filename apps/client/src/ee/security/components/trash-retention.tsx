@@ -1,7 +1,6 @@
 import { useState, useEffect } from "react";
 import {
   Group,
-  Text,
   NumberInput,
   Select,
   Button,
@@ -15,6 +14,7 @@ import { notifications } from "@mantine/notifications";
 import { useHasFeature } from "@/ee/hooks/use-feature";
 import { Feature } from "@/ee/features";
 import { useUpgradeLabel } from "@/ee/hooks/use-upgrade-label.ts";
+import { SettingsRow } from "@/components/ui/settings-row";
 
 type RetentionUnit = "days" | "months" | "years";
 
@@ -102,14 +102,17 @@ export default function TrashRetention() {
 
   return (
     <div>
-      <Text size="md">{t("Trash retention")}</Text>
-      <Text size="sm" c="dimmed" mb="sm">
-        {t("Pages and spaces in trash will be permanently deleted after this period.")}
-      </Text>
+      <SettingsRow
+        label={t("Trash retention")}
+        description={t(
+          "Pages and spaces in trash will be permanently deleted after this period.",
+        )}
+      />
 
       <Tooltip label={upgradeLabel} disabled={hasRetention}>
-        <Group gap="xs" wrap="nowrap" maw={320}>
+        <Group gap="xs" wrap="nowrap" maw={320} mt="sm">
           <NumberInput
+            aria-label={t("Trash retention")}
             value={retentionAmount}
             onChange={(val) => setRetentionAmount(val)}
             min={1}
@@ -119,6 +122,7 @@ export default function TrashRetention() {
             disabled={!hasRetention}
           />
           <Select
+            aria-label={t("Trash retention")}
             data={[
               { value: "days", label: t("days") },
               { value: "months", label: t("months") },

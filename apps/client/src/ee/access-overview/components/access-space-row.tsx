@@ -1,6 +1,7 @@
 import { Badge, Group, Text } from "@mantine/core";
 import { useTranslation } from "react-i18next";
 import { CustomAvatar } from "@/components/ui/custom-avatar";
+import { Tag } from "@/components/ui/tag";
 import { AvatarIconType } from "@/features/attachments/types/attachment.types";
 import { getSpaceRoleLabel } from "@/features/space/types/space-role-data";
 import { IAccessSpace } from "@/ee/access-overview/types/access-overview.types";
@@ -29,14 +30,10 @@ export function AccessSpaceRow({ space, description }: AccessSpaceRowProps) {
         <Group gap={6} wrap="nowrap">
           <span className={classes.rowName}>{space.name}</span>
           {space.isPersonal && (
-            <Badge variant="light" color="gray" size="sm">
-              {t("Personal space")}
-            </Badge>
+            <Tag>{t("Personal space")}</Tag>
           )}
           {space.archivedAt && (
-            <Badge variant="light" color="gray" size="sm">
-              {t("Archived")}
-            </Badge>
+            <Tag>{t("Archived")}</Tag>
           )}
         </Group>
         {description && (

@@ -1,7 +1,6 @@
 import { useId } from "react";
 import { Button, Menu } from "@mantine/core";
 import {
-  IconCheck,
   IconChevronDown,
   IconTrash,
   IconUserCheck,
@@ -11,6 +10,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 import { RadioMenuItem } from "@/components/ui/radio-menu-item";
+import { OptionCheck } from "@/components/ui/option-check";
 import { IUserProfile } from "@/features/user/types/user.types";
 import { useMemberActions } from "@/features/workspace/hooks/use-member-actions";
 import { useChangeMemberRoleMutation } from "@/features/workspace/queries/workspace-query";
@@ -80,7 +80,8 @@ export function UserProfileManageMenu({ profile }: UserProfileManageMenuProps) {
                   !canManage || (!isOwner && role.value === UserRole.OWNER)
                 }
                 onClick={() => handleRoleChange(role.value)}
-                rightSection={checked && <IconCheck size={20} aria-hidden />}
+                rightSection={checked && <OptionCheck />}
+                fw={checked ? 500 : undefined}
               >
                 {t(role.label)}
               </Menu.Item>

@@ -142,9 +142,10 @@ export function toCalendarEvents(
     window: CalendarWindow;
     timeZone: string;
     untitledLabel: string;
+    color: CalendarEvent["color"];
   },
 ): CalendarEvent[] {
-  const { property, primaryPropertyId, window, timeZone, untitledLabel } = options;
+  const { property, primaryPropertyId, window, timeZone, untitledLabel, color } = options;
   const kind = dateKindOfProperty(property.type, property.typeOptions);
   if (!kind || !isCalendarDateSourceType(property.type)) return [];
   const readOnly = !isEditableCalendarSource(property);
@@ -175,7 +176,7 @@ export function toCalendarEvents(
       title: typeof title === "string" && title.trim() ? title : untitledLabel,
       start,
       end,
-      color: "blue",
+      color,
       payload: { rowId: row.id, kind, value, readOnly },
     });
   }

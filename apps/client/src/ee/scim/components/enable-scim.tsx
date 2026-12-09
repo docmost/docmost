@@ -1,4 +1,4 @@
-import { Group, Text, Switch, Tooltip } from "@mantine/core";
+import { Switch, Tooltip } from "@mantine/core";
 import { useAtom } from "jotai";
 import { workspaceAtom } from "@/features/user/atoms/current-user-atom.ts";
 import React, { useState } from "react";
@@ -8,6 +8,7 @@ import { notifications } from "@mantine/notifications";
 import { useHasFeature } from "@/ee/hooks/use-feature.ts";
 import { Feature } from "@/ee/features.ts";
 import { useUpgradeLabel } from "@/ee/hooks/use-upgrade-label.ts";
+import { SettingsRow } from "@/components/ui/settings-row";
 
 export default function EnableScim() {
   const { t } = useTranslation();
@@ -22,6 +23,7 @@ export default function EnableScim() {
       const updatedWorkspace = await updateWorkspace({ isScimEnabled: value });
       setChecked(value);
       setWorkspace(updatedWorkspace);
+      notifications.show({ message: t("Updated successfully") });
     } catch (err) {
       notifications.show({
         message: err?.response?.data?.message,
@@ -31,16 +33,12 @@ export default function EnableScim() {
   };
 
   return (
-    <Group justify="space-between" wrap="nowrap" gap="xl">
-      <div>
-        <Text size="md">{t("Enable SCIM")}</Text>
-        <Text size="sm" c="dimmed">
-          {t(
-            "Automatically provision users and groups from your identity provider via SCIM.",
-          )}
-        </Text>
-      </div>
-
+    <SettingsRow
+      label={t("Enable SCIM")}
+      description={t(
+        "Automatically provision users and groups from your identity provider via SCIM.",
+      )}
+    >
       <Tooltip label={upgradeLabel} disabled={hasAccess} refProp="rootRef">
         <Switch
           labelPosition="left"
@@ -50,6 +48,6 @@ export default function EnableScim() {
           aria-label={t("Toggle SCIM provisioning")}
         />
       </Tooltip>
-    </Group>
+    </SettingsRow>
   );
 }

@@ -9,6 +9,7 @@ import { IAuthProvider } from "@/ee/security/types/security.types.ts";
 import CopyTextButton from "@/components/common/copy.tsx";
 import { useTranslation } from "react-i18next";
 import { useUpdateSsoProviderMutation } from "@/ee/security/queries/security-query.ts";
+import { ModalFooter } from "@/components/ui/modal-footer";
 
 const ssoSchema = z.object({
   name: z.string().min(1, "Display name is required"),
@@ -119,6 +120,7 @@ export function SsoOIDCForm({ provider, onClose }: SsoFormProps) {
           <Group justify="space-between">
             <div>{t("Group sync")}</div>
             <Switch
+              aria-label={t("Group sync")}
               className={classes.switch}
               checked={form.values.groupSync}
               {...form.getInputProps("groupSync")}
@@ -128,6 +130,7 @@ export function SsoOIDCForm({ provider, onClose }: SsoFormProps) {
           <Group justify="space-between">
             <div>{t("Allow signup")}</div>
             <Switch
+              aria-label={t("Allow signup")}
               className={classes.switch}
               checked={form.values.allowSignup}
               {...form.getInputProps("allowSignup")}
@@ -137,18 +140,18 @@ export function SsoOIDCForm({ provider, onClose }: SsoFormProps) {
           <Group justify="space-between">
             <div>{t("Enabled")}</div>
             <Switch
+              aria-label={t("Enabled")}
               className={classes.switch}
               checked={form.values.isEnabled}
               {...form.getInputProps("isEnabled")}
             />
           </Group>
-
-          <Group mt="md" justify="flex-end">
-            <Button type="submit" disabled={!form.isDirty()}>
-              {t("Save")}
-            </Button>
-          </Group>
         </Stack>
+        <ModalFooter>
+          <Button type="submit" disabled={!form.isDirty()}>
+            {t("Save")}
+          </Button>
+        </ModalFooter>
       </form>
     </Box>
   );

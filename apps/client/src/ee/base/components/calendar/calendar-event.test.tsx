@@ -67,6 +67,7 @@ function eventOf(value: DateCell, kind: DateKind, timeZone: string) {
     window: { from: "0100-01-01", to: "9999-12-31" },
     timeZone,
     untitledLabel: "Untitled",
+    color: "blue",
   })[0];
 }
 

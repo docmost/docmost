@@ -237,7 +237,6 @@ function IntegrationMentionView(props: any) {
         <HoverCard
           position="bottom-start"
           shadow="md"
-          radius="md"
           openDelay={150}
           closeDelay={150}
         >
@@ -253,7 +252,6 @@ function IntegrationMentionView(props: any) {
               <Button
                 size="xs"
                 variant="filled"
-                color="dark"
                 leftSection={getIntegrationIcon(provider, 16)}
                 loading={connecting}
                 onClick={handleConnect}

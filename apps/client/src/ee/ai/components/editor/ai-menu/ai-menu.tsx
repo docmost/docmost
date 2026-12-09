@@ -29,12 +29,14 @@ import { marked } from "marked";
 import { DOMSerializer } from "@tiptap/pm/model";
 import { copyToClipboard, htmlToMarkdown, isEditorReady } from "@docmost/editor-ext";
 import { useLocation } from "react-router-dom";
+import { useTranslation } from "react-i18next";
 
 interface EditorAiMenuProps {
   editor: Editor | null;
 }
 
 const EditorAiMenu = ({ editor }: EditorAiMenuProps): JSX.Element | null => {
+  const { t } = useTranslation();
   const aiGenerateStreamMutation = useAiGenerateStreamMutation();
   const location = useLocation();
   const isSmBreakpoint = useMediaQuery("(max-width: 48em)");
@@ -408,6 +410,7 @@ const EditorAiMenu = ({ editor }: EditorAiMenuProps): JSX.Element | null => {
           onSubmenuChange={handleSubmenuChange}
         >
           <TextInput
+            aria-label={t("Ask AI")}
             ref={inputRef}
             className={classes.aiInput}
             placeholder="Ask AI..."
@@ -419,9 +422,9 @@ const EditorAiMenu = ({ editor }: EditorAiMenuProps): JSX.Element | null => {
               <ActionIcon
                 disabled={!prompt || isLoading}
                 variant="filled"
-                color="blue"
                 radius="xl"
                 size="sm"
+                aria-label={t("Send")}
                 onClick={() => handleGenerate()}
               >
                 <IconArrowUp size={14} stroke={2.5} />

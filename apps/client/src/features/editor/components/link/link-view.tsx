@@ -539,6 +539,7 @@ export default function LinkView(props: MarkViewProps) {
         {t("Link title")}
       </Text>
       <TextInput
+        aria-label={t("Link title")}
         ref={titleInputRef}
         classNames={{ input: classes.linkInput }}
         value={linkTitle}
@@ -681,6 +682,7 @@ export default function LinkView(props: MarkViewProps) {
             ) : (
               <>
                 <TextInput
+                  aria-label={t("Page or URL")}
                   leftSection={
                     <IconWorld
                       size={16}

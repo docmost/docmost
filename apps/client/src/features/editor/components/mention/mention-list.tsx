@@ -275,7 +275,15 @@ const MentionList = forwardRef<any, MentionListProps>((props, ref) => {
 
       const lastIndex = data.length;
 
-      setData(treeModel.insert(data, parentId, newNode, lastIndex));
+      setData(
+        treeModel.insert(
+          data,
+          parentId,
+          // this user's edit right; other tabs get the node without it
+          { ...newNode, canEdit: createdPage.permissions?.canEdit },
+          lastIndex,
+        ),
+      );
 
       props.command({
         id: uuid7(),
@@ -355,7 +363,6 @@ const MentionList = forwardRef<any, MentionListProps>((props, ref) => {
         scrollbars={"y"}
         scrollbarSize={6}
         overscrollBehavior={"contain"}
-        styles={{ content: { minWidth: 0 } }}
       >
         {renderItems?.map((item, index) => {
           if (item.entityType === "header") {
@@ -370,7 +377,6 @@ const MentionList = forwardRef<any, MentionListProps>((props, ref) => {
                   px="sm"
                   pt={isFirst ? 2 : 4}
                   pb={4}
-                  tt="uppercase"
                   style={{ userSelect: "none" }}
                 >
                   {item.label}

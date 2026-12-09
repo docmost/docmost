@@ -482,7 +482,6 @@ function IntegrationCardView(props: any) {
             <Button
               size="xs"
               variant="filled"
-              color="dark"
               loading={connecting}
               onClick={handleConnect}
               style={{ flexShrink: 0 }}

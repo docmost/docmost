@@ -4,11 +4,12 @@ import { useForm } from "@mantine/form";
 import { zod4Resolver } from "mantine-form-zod-resolver";
 import { workspaceAtom } from "@/features/user/atoms/current-user-atom.ts";
 import React, { useState } from "react";
-import { Button, Text, TagsInput } from "@mantine/core";
+import { Button, TagsInput } from "@mantine/core";
 import { notifications } from "@mantine/notifications";
 import { useTranslation } from "react-i18next";
 import { updateWorkspace } from "@/features/workspace/services/workspace-service.ts";
 import { IWorkspace } from "@/features/workspace/types/workspace.types.ts";
+import { SettingsRow } from "@/components/ui/settings-row";
 
 const formSchema = z.object({
   emailDomains: z.array(z.string()),
@@ -55,16 +56,15 @@ export default function AllowedDomains() {
 
   return (
     <>
-      <div>
-        <Text size="md">{t("Allowed email domains")}</Text>
-        <Text size="sm" c="dimmed">
-          {t(
-            "Only users with email addresses from these domains can signup via SSO.",
-          )}
-        </Text>
-      </div>
+      <SettingsRow
+        label={t("Allowed email domains")}
+        description={t(
+          "Only users with email addresses from these domains can signup via SSO.",
+        )}
+      />
       <form onSubmit={form.onSubmit(handleSubmit)}>
         <TagsInput
+          aria-label={t("Allowed email domains")}
           mt="sm"
           description={t(
             "Enter valid domain names separated by comma or space",

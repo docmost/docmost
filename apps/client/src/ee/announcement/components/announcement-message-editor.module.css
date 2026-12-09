@@ -1,20 +1,41 @@
+/* Same field box as the theme's inputs in light; dark keeps today's colors. */
 .root {
   border: 1px solid
-    light-dark(var(--mantine-color-gray-4), var(--mantine-color-dark-4));
+    light-dark(var(--dds-field-border), var(--mantine-color-dark-4));
   border-radius: var(--mantine-radius-sm);
   background-color: light-dark(
-    var(--mantine-color-white),
+    var(--dds-panel),
     var(--mantine-color-dark-6)
   );
   transition: border-color 100ms ease;
 
+  @mixin light {
+    box-shadow: var(--dds-shadow-input);
+  }
+
   &[data-error] {
     margin-bottom: calc(var(--mantine-spacing-xs) / 2);
-    border-color: var(--mantine-color-error);
+    border-color: light-dark(var(--dds-error), var(--mantine-color-error));
   }
 
   &:focus-within {
-    border-color: var(--mantine-primary-color-filled);
+    border-color: light-dark(
+      var(--dds-accent),
+      var(--mantine-primary-color-filled)
+    );
+
+    @mixin light {
+      box-shadow:
+        0 0 0 var(--dds-focus-ring) var(--dds-accent-ring),
+        var(--dds-shadow-input);
+    }
+  }
+
+  /* An error keeps its border on focus, as other fields do. */
+  &[data-error]:focus-within {
+    @mixin light {
+      border-color: var(--dds-error);
+    }
   }
 }
 
@@ -24,7 +45,20 @@
   gap: 4px;
   padding: 4px;
   border-bottom: 1px solid
-    light-dark(var(--mantine-color-gray-3), var(--mantine-color-dark-4));
+    light-dark(var(--dds-line-section), var(--mantine-color-dark-4));
+}
+
+/* Enabled icons in the text color, as in the page editor's toolbar; element-only specificity lets the active mark keep its color. */
+:where(.toolbar)
+  button:where(
+    :global(.mantine-ActionIcon-root[data-variant="subtle"]):not(
+        :disabled,
+        [data-disabled]
+      )
+  ) {
+  @mixin where-light {
+    color: var(--dds-text);
+  }
 }
 
 .counter {

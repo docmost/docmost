@@ -19,23 +19,23 @@ export default function AccountPreferences() {
 
       <AccountTheme />
 
-      <Divider my={"md"} />
+      <Divider my="lg" />
 
       <AccountLanguage />
 
-      <Divider my={"md"} />
+      <Divider my="lg" />
 
       <PageWidthPref />
       
-      <Divider my={"md"} />
+      <Divider my="lg" />
 
       <PageEditPref />
 
-      <Divider my={"md"} />
+      <Divider my="lg" />
 
       <FixedToolbarPref />
 
-      <Divider my={"md"} />
+      <Divider my="lg" />
 
       <NotificationPref />
     </>

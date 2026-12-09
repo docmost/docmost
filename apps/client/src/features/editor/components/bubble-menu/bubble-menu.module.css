@@ -41,6 +41,7 @@
 [data-fixed-toolbar] .control,
 .menuItem {
   border: none;
+  box-shadow: none;
   border-radius: 5px;
   background-color: transparent;
   color: light-dark(#37352f, var(--mantine-color-dark-0));
@@ -103,7 +104,7 @@
 
 .bubbleMenu .active,
 .bubbleMenu .active:hover {
-  color: light-dark(var(--mantine-color-blue-8), var(--mantine-color-blue-3));
+  color: light-dark(var(--mantine-primary-color-8), var(--mantine-primary-color-3));
 }
 
 .menuLabel {
@@ -164,7 +165,7 @@
     outline: none;
     box-shadow:
       0 0 0 2px var(--swatch-gap),
-      0 0 0 4px var(--mantine-color-blue-6);
+      0 0 0 4px var(--mantine-primary-color-6);
   }
 }
 

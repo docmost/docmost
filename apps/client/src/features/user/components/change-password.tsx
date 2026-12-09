@@ -1,4 +1,4 @@
-import { Button, Group, Text, Modal, PasswordInput } from "@mantine/core";
+import { Button, Text, Modal, PasswordInput } from "@mantine/core";
 import { z } from "zod/v4";
 import { useState } from "react";
 import { useDisclosure } from "@mantine/hooks";
@@ -8,23 +8,23 @@ import { zod4Resolver } from "mantine-form-zod-resolver";
 import { changePassword } from "@/features/auth/services/auth-service.ts";
 import { notifications } from "@mantine/notifications";
 import { useTranslation } from "react-i18next";
+import { ModalFooter } from "@/components/ui/modal-footer";
+import { SettingsRow } from "@/components/ui/settings-row";
 
 export default function ChangePassword() {
   const { t } = useTranslation();
   const [opened, { open, close }] = useDisclosure(false);
 
   return (
-    <Group justify="space-between" wrap="nowrap" gap="xl">
-      <div style={{ minWidth: 0, flex: 1 }}>
-        <Text size="md">{t("Password")}</Text>
-        <Text size="sm" c="dimmed">
-          {t("You can change your password here.")}
-        </Text>
-      </div>
-
-      <Button onClick={open} variant="default" style={{ whiteSpace: "nowrap" }}>
-        {t("Change password")}
-      </Button>
+    <>
+      <SettingsRow
+        label={t("Password")}
+        description={t("You can change your password here.")}
+      >
+        <Button onClick={open} variant="default" style={{ whiteSpace: "nowrap" }}>
+          {t("Change password")}
+        </Button>
+      </SettingsRow>
 
       <Modal
         opened={opened}
@@ -37,7 +37,7 @@ export default function ChangePassword() {
         </Text>
         <ChangePasswordForm onClose={close} />
       </Modal>
-    </Group>
+    </>
   );
 }
 
@@ -116,11 +116,11 @@ function ChangePasswordForm({ onClose }: ChangePasswordFormProps) {
         {...form.getInputProps("newPassword")}
       />
 
-      <Group justify="flex-end" mt="md">
+      <ModalFooter>
         <Button type="submit" disabled={isLoading} loading={isLoading}>
           {t("Change password")}
         </Button>
-      </Group>
+      </ModalFooter>
     </form>
   );
 }

@@ -121,7 +121,7 @@ export function KanbanCardProperties({
               {title ?? t("Card properties")}
             </Text>
           </Group>
-          <ScrollArea.Autosize mah="min(60vh, 420px)" scrollbarSize={6} offsetScrollbars>
+          <ScrollArea.Autosize mah="min(60vh, 420px)" scrollbars="y" scrollbarSize={6} offsetScrollbars>
           <Stack gap={0}>
             {primaryProperty && (
               <div className={cellClasses.menuItem} style={{ paddingLeft: 4, cursor: "default" }}>
@@ -135,6 +135,7 @@ export function KanbanCardProperties({
                   </Text>
                 </Group>
                 <Switch
+                  aria-label={primaryProperty.name}
                   size="xs"
                   checked
                   disabled
@@ -245,6 +246,7 @@ function SortablePropertyRow({
           </Text>
         </Group>
         <Switch
+          aria-label={property.name}
           size="xs"
           checked={isVisible}
           onChange={() => {}}

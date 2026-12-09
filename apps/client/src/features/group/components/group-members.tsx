@@ -3,7 +3,6 @@ import {
   Group,
   Table,
   Text,
-  Badge,
   Menu,
   ActionIcon,
 } from "@mantine/core";
@@ -14,9 +13,10 @@ import {
 import { Link, useParams } from "react-router-dom";
 import { getUserProfileUrl } from "@/lib/config.ts";
 import React from "react";
-import { IconDots } from "@tabler/icons-react";
+import { IconDots, IconTrash } from "@tabler/icons-react";
 import { modals } from "@mantine/modals";
 import { CustomAvatar } from "@/components/ui/custom-avatar.tsx";
+import { StatusPill } from "@/components/ui/status-pill";
 import useUserRole from "@/hooks/use-user-role.tsx";
 import { useTranslation } from "react-i18next";
 import { IUser } from "@/features/user/types/user.types.ts";
@@ -66,7 +66,7 @@ export default function GroupMembersList() {
     <>
       <SearchInput onSearch={handleSearch} />
       <Table.ScrollContainer minWidth={500}>
-        <Table highlightOnHover verticalSpacing="sm">
+        <Table highlightOnHover>
           <Table.Thead>
             <Table.Tr>
               <Table.Th>{t("User")}</Table.Th>
@@ -112,11 +112,9 @@ export default function GroupMembersList() {
                   </Table.Td>
                   <Table.Td>
                     {user.deactivatedAt ? (
-                      <Badge variant="light" color="orange">
-                        {t("Deactivated")}
-                      </Badge>
+                      <StatusPill color="orange">{t("Deactivated")}</StatusPill>
                     ) : (
-                      <Badge variant="light">{t("Active")}</Badge>
+                      <StatusPill color="blue">{t("Active")}</StatusPill>
                     )}
                   </Table.Td>
                   <Table.Td>
@@ -125,7 +123,7 @@ export default function GroupMembersList() {
                         shadow="xl"
                         position="bottom-end"
                         offset={20}
-                        width={200}
+                        width={220}
                         withArrow
                         arrowPosition="center"
                       >
@@ -141,7 +139,11 @@ export default function GroupMembersList() {
                           </ActionIcon>
                         </Menu.Target>
                         <Menu.Dropdown>
-                          <Menu.Item onClick={() => openRemoveModal(user.id)}>
+                          <Menu.Item
+                            c="red"
+                            onClick={() => openRemoveModal(user.id)}
+                            leftSection={<IconTrash size={16} />}
+                          >
                             {t("Remove group member")}
                           </Menu.Item>
                         </Menu.Dropdown>

@@ -53,6 +53,7 @@ export function VerifierPicker({
       onChange={handleChange}
       renderOption={renderUserSelectOption}
       placeholder={placeholder ?? t("Add verifier")}
+      aria-label={placeholder ?? t("Add verifier")}
       searchable
       searchValue={searchValue}
       onSearchChange={setSearchValue}

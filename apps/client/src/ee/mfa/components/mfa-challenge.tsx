@@ -72,7 +72,7 @@ export function MfaChallenge() {
       <Paper radius="lg" p={40} className={classes.paper}>
         <Stack align="center" gap="xl">
           <Center>
-            <ThemeIcon size={80} radius="xl" variant="light" color="blue">
+            <ThemeIcon size={80} radius="xl" variant="light">
               <IconDeviceMobile size={40} stroke={1.5} />
             </ThemeIcon>
           </Center>

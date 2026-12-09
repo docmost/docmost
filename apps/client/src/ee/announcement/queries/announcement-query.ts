@@ -175,7 +175,6 @@ export function useUnarchiveAnnouncementMutation() {
         color: "red",
         title: t("Only one announcement can show at a time."),
         message: createElement(AnnouncementConflictSummary, { conflict }),
-        autoClose: 10_000,
       });
     },
   });

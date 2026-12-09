@@ -1,0 +1,23 @@
+/* The container ignores pointer events so only the notifications themselves are interactive. */
+:where(.root) {
+  pointer-events: none;
+}
+
+:where(.notification) {
+  pointer-events: auto;
+  width: fit-content;
+  max-width: 100%;
+}
+
+/* Mantine anchors the boxes with left and right, so items align by position. */
+:where(.root[data-position$='center'] .notification) {
+  margin-inline: auto;
+}
+
+:where(.root[data-position$='right'] .notification) {
+  margin-left: auto;
+}
+
+:where(.notification + .notification) {
+  margin-top: rem(8px);
+}

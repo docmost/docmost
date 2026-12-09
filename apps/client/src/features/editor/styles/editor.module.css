@@ -40,6 +40,12 @@
     letter-spacing: -0.01em;
     overflow-wrap: anywhere;
     margin: 0 0 0.75em;
+    color: var(--editor-text-color);
+}
+
+/* an untitled page shows "Untitled" in the live title's placeholder color */
+.loadingTitle[data-empty] {
+    color: var(--mantine-color-placeholder);
 }
 
 .loadingTitlePlaceholder {

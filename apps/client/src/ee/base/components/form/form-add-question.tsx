@@ -69,7 +69,7 @@ export function FormAddQuestion({
               </Button>
             </Menu.Target>
             <Menu.Dropdown>
-              <ScrollArea.Autosize mah={320} type="auto">
+              <ScrollArea.Autosize mah={320} type="auto" scrollbars="y">
                 {available.length > 0 && (
                   <Menu.Label>{t("Add a property")}</Menu.Label>
                 )}

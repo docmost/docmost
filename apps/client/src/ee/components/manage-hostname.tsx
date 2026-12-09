@@ -1,4 +1,4 @@
-import { Button, Group, Text, Modal, TextInput } from "@mantine/core";
+import { Button, Text, Modal, TextInput } from "@mantine/core";
 import { z } from "zod/v4";
 import { useState } from "react";
 import { useDisclosure } from "@mantine/hooks";
@@ -18,6 +18,8 @@ import {
 } from "@/features/user/atoms/current-user-atom.ts";
 import useUserRole from "@/hooks/use-user-role.tsx";
 import { RESET } from "jotai/utils";
+import { ModalFooter } from "@/components/ui/modal-footer";
+import { SettingsRow } from "@/components/ui/settings-row";
 
 export default function ManageHostname() {
   const { t } = useTranslation();
@@ -26,19 +28,21 @@ export default function ManageHostname() {
   const { isAdmin } = useUserRole();
 
   return (
-    <Group justify="space-between" wrap="nowrap" gap="xl">
-      <div>
-        <Text size="md">{t("Hostname")}</Text>
-        <Text size="sm" c="dimmed" fw={500}>
-          {workspace?.hostname}.{getSubdomainHost()}
-        </Text>
-      </div>
-
-      {isAdmin && (
-        <Button onClick={open} variant="default">
-          {t("Change hostname")}
-        </Button>
-      )}
+    <>
+      <SettingsRow
+        label={t("Hostname")}
+        description={
+          <>
+            {workspace?.hostname}.{getSubdomainHost()}
+          </>
+        }
+      >
+        {isAdmin && (
+          <Button onClick={open} variant="default">
+            {t("Change hostname")}
+          </Button>
+        )}
+      </SettingsRow>
 
       <Modal
         opened={opened}
@@ -48,7 +52,7 @@ export default function ManageHostname() {
       >
         <ChangeHostnameForm onClose={close} />
       </Modal>
-    </Group>
+    </>
   );
 }
 
@@ -110,11 +114,11 @@ function ChangeHostnameForm({ onClose }: ChangeHostnameFormProps) {
         {...form.getInputProps("hostname")}
       />
 
-      <Group justify="flex-end" mt="md">
+      <ModalFooter>
         <Button type="submit" disabled={isLoading} loading={isLoading}>
           {t("Change hostname")}
         </Button>
-      </Group>
+      </ModalFooter>
     </form>
   );
 }

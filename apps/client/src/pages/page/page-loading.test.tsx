@@ -28,7 +28,11 @@ import {
   type ICurrentUser,
   PageEditMode,
 } from "@/features/user/types/user.types";
-import { PageRouteFallback, usePageLayout } from "./page-loading";
+import {
+  BaseLoadingTitle,
+  PageRouteFallback,
+  usePageLayout,
+} from "./page-loading";
 import { PageRoute } from "./page-route";
 
 vi.mock("@/main.tsx", async () => {
@@ -46,7 +50,7 @@ vi.mock("react-i18next", () => ({
   useTranslation: () => ({ t: (key: string) => key }),
 }));
 
-function renderLoadingPage() {
+function renderLoadingPage(childName = "Design notes") {
   const store = createStore();
   const parent = {
     id: "parent",
@@ -65,7 +69,7 @@ function renderLoadingPage() {
           ...parent,
           id: "child",
           slugId: "childSlug",
-          name: "Design notes",
+          name: childName,
           parentPageId: parent.id,
           hasChildren: false,
           children: [],
@@ -152,10 +156,25 @@ it("preserves heading targets and the reading position on same-page navigation",
 it("shows the matching sidebar title and drops it when the next page has no known title", () => {
   vi.mocked(getPageById).mockReturnValue(new Promise(() => {}));
   renderLoadingPage();
-  expect(screen.getByRole("heading", { name: "Design notes" })).toBeTruthy();
+  expect(
+    screen.getByRole("heading", { name: "Design notes" }).hasAttribute("data-empty"),
+  ).toBe(false);
   fireEvent.click(screen.getByRole("link", { name: "Next page" }));
   expect(screen.queryByRole("heading")).toBeNull();
   expect(screen.getByRole("status", { name: "Loading…" })).toBeTruthy();
+});
+
+it("shows an untitled page's loading title in the placeholder style", () => {
+  vi.mocked(getPageById).mockReturnValue(new Promise(() => {}));
+  renderLoadingPage("");
+  expect(
+    screen.getByRole("heading", { name: "Untitled" }).hasAttribute("data-empty"),
+  ).toBe(true);
+  cleanup();
+  render(<BaseLoadingTitle title={null} />);
+  expect(
+    screen.getByRole("heading", { name: "Untitled base" }).hasAttribute("data-empty"),
+  ).toBe(true);
 });
 
 it("removes a stale sidebar title as soon as the page request denies access", async () => {

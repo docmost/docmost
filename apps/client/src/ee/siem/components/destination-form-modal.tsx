@@ -29,6 +29,7 @@ import {
   validateForm,
 } from "@/ee/siem/lib/destination-form";
 import { DESTINATION_TYPE_LABELS } from "./destination-table";
+import { ModalFooter } from "@/components/ui/modal-footer";
 
 interface DestinationFormModalProps {
   opened: boolean;
@@ -274,9 +275,10 @@ export function DestinationFormModal({ opened, onClose, destination }: Destinati
               {testState.result.delivered ? t("Test event delivered successfully.") : testState.result.error}
             </Alert>
           )}
-
-          <Group justify="space-between" mt="md">
-            <Group gap="sm">
+        </Stack>
+        <ModalFooter
+          leftSection={
+            <>
               <Button variant="default" onClick={handleTest} loading={testMutation.isPending}>
                 {t("Test connection")}
               </Button>
@@ -285,15 +287,14 @@ export function DestinationFormModal({ opened, onClose, destination }: Destinati
                   {t("Test the connection before saving.")}
                 </Text>
               )}
-            </Group>
-            <Group>
-              <Button variant="default" onClick={onClose}>{t("Cancel")}</Button>
-              <Button type="submit" disabled={requiresTest} loading={createMutation.isPending || updateMutation.isPending}>
-                {isEdit ? t("Save") : t("Create")}
-              </Button>
-            </Group>
-          </Group>
-        </Stack>
+            </>
+          }
+        >
+          <Button variant="default" onClick={onClose}>{t("Cancel")}</Button>
+          <Button type="submit" disabled={requiresTest} loading={createMutation.isPending || updateMutation.isPending}>
+            {isEdit ? t("Save") : t("Create")}
+          </Button>
+        </ModalFooter>
       </form>
     </Modal>
   );

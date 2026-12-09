@@ -77,8 +77,8 @@
 
 .titleInput:focus-visible {
   box-shadow: 0 0 0 2px light-dark(
-    rgba(34, 139, 230, 0.35),
-    rgba(34, 139, 230, 0.45)
+    color-mix(in srgb, var(--mantine-primary-color-6) 35%, transparent),
+    color-mix(in srgb, var(--mantine-primary-color-6) 45%, transparent)
   );
 }
 
@@ -204,14 +204,19 @@
   align-items: center;
   gap: 6px;
   padding: 5px 10px;
-  border: 1px solid light-dark(var(--mantine-color-gray-3), var(--mantine-color-dark-4));
-  border-radius: 7px;
+  border: 1px solid light-dark(var(--dds-field-border), var(--mantine-color-dark-4));
+  border-radius: var(--mantine-radius-sm);
   /* Single type-scale declaration; field content inherits. Matches the
      grid's .cell base so cell components render identically here. */
   font-size: var(--mantine-font-size-sm);
   line-height: 22px;
   background-color: light-dark(var(--mantine-color-white), var(--mantine-color-dark-7));
   transition: border-color 100ms ease, box-shadow 100ms ease;
+
+  /* The theme's field shadow, as on inputs; dark keeps today's look. */
+  @mixin light {
+    box-shadow: var(--dds-shadow-input);
+  }
 }
 
 .fieldShellTop {
@@ -234,11 +239,15 @@
 .fieldShell:focus-within,
 .fieldShellActive,
 .fieldShellActive:hover {
-  border-color: light-dark(var(--mantine-color-blue-5), var(--mantine-color-blue-5));
-  box-shadow: 0 0 0 3px light-dark(
-    rgba(34, 139, 230, 0.12),
-    rgba(34, 139, 230, 0.22)
-  );
+  border-color: light-dark(var(--dds-accent), var(--mantine-primary-color-5));
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--mantine-primary-color-6) 22%, transparent);
+
+  /* Accent border and ring, as on the theme's inputs. */
+  @mixin light {
+    box-shadow:
+      0 0 0 var(--dds-focus-ring) var(--dds-accent-ring),
+      var(--dds-shadow-input);
+  }
 }
 
 .fieldShellLocked {
@@ -367,7 +376,7 @@
 }
 
 .fieldTrailing:hover {
-  color: light-dark(var(--mantine-color-blue-6), var(--mantine-color-blue-4));
+  color: light-dark(var(--mantine-primary-color-6), var(--mantine-primary-color-4));
   background-color: light-dark(var(--mantine-color-gray-1), var(--mantine-color-dark-5));
 }
 

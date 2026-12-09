@@ -1,9 +1,9 @@
 import { useState } from "react";
-import { TextInput, Loader, Text, ScrollArea } from "@mantine/core";
-import { IconSearch } from "@tabler/icons-react";
+import { Loader, Text, ScrollArea } from "@mantine/core";
 import { useChatsQuery, useSearchChatsQuery } from "../queries/ai-chat-query";
 import { useDebouncedValue } from "@mantine/hooks";
 import { useTranslation } from "react-i18next";
+import { SearchInput } from "@/components/ui/search-input";
 import classes from "../styles/aside-chat-panel.module.css";
 
 type Props = {
@@ -27,10 +27,9 @@ export default function AsideChatHistory({ activeChatId, onSelect }: Props) {
 
   return (
     <div>
-      <TextInput
+      <SearchInput
         placeholder={t("Search chats...")}
-        leftSection={<IconSearch size={14} />}
-        size="xs"
+        aria-label={t("Search chats...")}
         mb="xs"
         value={searchValue}
         onChange={(e) => setSearchValue(e.currentTarget.value)}

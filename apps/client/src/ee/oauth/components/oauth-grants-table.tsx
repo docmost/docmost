@@ -86,7 +86,7 @@ export function OAuthGrantsTable({ grants, isLoading }: OAuthGrantsTableProps) {
 
   return (
     <Table.ScrollContainer minWidth={600}>
-      <Table highlightOnHover verticalSpacing="sm">
+      <Table highlightOnHover>
         <Table.Thead>
           <Table.Tr>
             <Table.Th>{t("Application")}</Table.Th>
@@ -122,13 +122,13 @@ export function OAuthGrantsTable({ grants, isLoading }: OAuthGrantsTableProps) {
                 </Table.Td>
 
                 <Table.Td>
-                  <Text fz="sm" style={{ whiteSpace: "nowrap" }}>
+                  <Text fz="sm" c="var(--dds-text-secondary)" style={{ whiteSpace: "nowrap" }}>
                     {formatDate(grant.createdAt)}
                   </Text>
                 </Table.Td>
 
                 <Table.Td>
-                  <Text fz="sm" style={{ whiteSpace: "nowrap" }}>
+                  <Text fz="sm" c="var(--dds-text-secondary)" style={{ whiteSpace: "nowrap" }}>
                     {formatDate(grant.lastUsedAt)}
                   </Text>
                 </Table.Td>

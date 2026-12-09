@@ -14,9 +14,11 @@ import { zod4Resolver } from "mantine-form-zod-resolver";
 import { z } from "zod/v4";
 import { useTranslation } from "react-i18next";
 import { useCreateApiKeyMutation } from "@/ee/api-key/queries/api-key-query";
-import { IconCalendar, IconCheck } from "@tabler/icons-react";
+import { IconCalendar } from "@tabler/icons-react";
 import { addYears, subDays } from "date-fns";
 import { ApiKeyScope, IApiKey } from "@/ee/api-key";
+import { ModalFooter } from "@/components/ui/modal-footer";
+import { OptionCheck } from "@/components/ui/option-check";
 
 const DateInput = lazy(() =>
   import("@mantine/dates").then((module) => ({
@@ -41,21 +43,16 @@ const renderAccessOption: SelectProps["renderOption"] = ({
   option,
   checked,
 }) => (
-  <Group flex="1" gap="xs" wrap="nowrap">
+  <Group flex="1" gap="xs" wrap="nowrap" justify="space-between">
     <div>
-      <Text size="sm">{option.label}</Text>
+      <Text size="sm" fw={checked ? 500 : undefined}>
+        {option.label}
+      </Text>
       <Text size="xs" opacity={0.65}>
         {option["description"]}
       </Text>
     </div>
-    {checked && (
-      <IconCheck
-        style={{ marginInlineStart: "auto", flexShrink: 0 }}
-        stroke={1.5}
-        opacity={0.6}
-        size={18}
-      />
-    )}
+    {checked && <OptionCheck />}
   </Group>
 );
 
@@ -200,16 +197,15 @@ export function CreateApiKeyModal({
               />
             </Suspense>
           )}
-
-          <Group justify="flex-end" mt="md">
-            <Button variant="default" onClick={handleClose}>
-              {t("Cancel")}
-            </Button>
-            <Button type="submit" loading={createApiKeyMutation.isPending}>
-              {t("Create")}
-            </Button>
-          </Group>
         </Stack>
+        <ModalFooter>
+          <Button variant="default" onClick={handleClose}>
+            {t("Cancel")}
+          </Button>
+          <Button type="submit" loading={createApiKeyMutation.isPending}>
+            {t("Create")}
+          </Button>
+        </ModalFooter>
       </form>
     </Modal>
   );

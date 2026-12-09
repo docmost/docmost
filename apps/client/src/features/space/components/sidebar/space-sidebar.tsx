@@ -16,8 +16,6 @@ import {
   IconPlus,
   IconSearch,
   IconSettings,
-  IconStar,
-  IconStarFilled,
   IconTemplate,
   IconTrash,
 } from "@tabler/icons-react";
@@ -51,6 +49,7 @@ import {
   useAddFavoriteMutation,
   useRemoveFavoriteMutation,
 } from "@/features/favorite/queries/favorite-query";
+import { FavoriteIcon } from "@/features/favorite/components/favorite-icon";
 import { mobileSidebarAtom } from "@/components/layouts/global/hooks/atoms/sidebar-atom.ts";
 import { useToggleSidebar } from "@/components/layouts/global/hooks/hooks/use-toggle-sidebar.ts";
 import { searchSpotlight } from "@/features/search/constants";
@@ -212,6 +211,7 @@ export function SpaceSidebar() {
                   <ActionIcon
                     variant="default"
                     size={18}
+                    radius={4}
                     onClick={handleCreatePage}
                     aria-label={t("Create page")}
                   >
@@ -302,6 +302,7 @@ function SpaceMenu({
             <ActionIcon
               variant="default"
               size={18}
+              radius={4}
               aria-label={t("Space menu")}
             >
               <IconDots />
@@ -312,16 +313,7 @@ function SpaceMenu({
         <Menu.Dropdown>
           <Menu.Item
             onClick={handleToggleFavorite}
-            leftSection={
-              isFavorited ? (
-                <IconStarFilled
-                  size={16}
-                  color="var(--mantine-color-yellow-filled)"
-                />
-              ) : (
-                <IconStar size={16} />
-              )
-            }
+            leftSection={<FavoriteIcon favorited={isFavorited} />}
           >
             {isFavorited ? t("Remove from favorites") : t("Add to favorites")}
           </Menu.Item>

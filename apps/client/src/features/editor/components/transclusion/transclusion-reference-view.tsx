@@ -151,6 +151,7 @@ function TransclusionReferenceBody({
               variant="subtle"
               color="gray"
               size="sm"
+              aria-label={t("Refresh")}
               onClick={handleRefresh}
               loading={refreshing}
               disabled={!sourcePageId || !transclusionId}
@@ -163,6 +164,7 @@ function TransclusionReferenceBody({
               <ActionIcon
                 component={Link}
                 to={sourcePageHref}
+                aria-label={t("Edit source")}
                 variant="subtle"
                 color="gray"
                 size="sm"
@@ -177,7 +179,7 @@ function TransclusionReferenceBody({
           )}
           <Menu position="bottom-end" withinPortal onChange={trackOpen}>
             <Menu.Target>
-              <ActionIcon variant="subtle" color="gray" size="sm">
+              <ActionIcon variant="subtle" color="gray" size="sm" aria-label={t("More options")}>
                 <IconDots size={14} />
               </ActionIcon>
             </Menu.Target>

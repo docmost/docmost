@@ -3,7 +3,6 @@ import {
   IconAlignCenter,
   IconAlignLeft,
   IconAlignRight,
-  IconCheck,
 } from "@tabler/icons-react";
 import {
   ActionIcon,
@@ -15,6 +14,7 @@ import {
 import type { Editor } from "@tiptap/react";
 import { useEditorState } from "@tiptap/react";
 import { useTranslation } from "react-i18next";
+import { OptionCheck } from "@/components/ui/option-check";
 
 interface TableTextAlignmentProps {
   editor: Editor | null;
@@ -106,14 +106,15 @@ export const TableTextAlignment: FC<TableTextAlignmentProps> = ({ editor }) => {
                 key={index}
                 variant="default"
                 leftSection={<item.icon size={16} />}
-                rightSection={item.isActive() && <IconCheck size={16} />}
+                rightSection={item.isActive() && <OptionCheck />}
                 justify="left"
                 fullWidth
+                styles={{ label: { flex: 1 } }}
                 onClick={() => {
                   item.command();
                   setOpened(false);
                 }}
-                style={{ border: "none" }}
+                style={{ border: "none", boxShadow: "none" }}
               >
                 {t(item.name)}
               </Button>

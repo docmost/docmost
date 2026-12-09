@@ -2,6 +2,7 @@ import { Center, Divider, Loader, Stack, Text } from "@mantine/core";
 import { IconBellOff } from "@tabler/icons-react";
 import { useTranslation } from "react-i18next";
 import { useEffect, useRef } from "react";
+import { EmptyState } from "@/components/ui/empty-state";
 import { NotificationItem } from "./notification-item";
 import {
   INotification,
@@ -69,16 +70,15 @@ export function NotificationList({
 
   if (filtered.length === 0) {
     return (
-      <Center py="xl">
-        <Stack align="center" gap="xs">
-          <IconBellOff size={32} stroke={1.5} color="var(--mantine-color-dimmed)" />
-          <Text size="sm" c="dimmed">
-            {filter === "unread"
-              ? t("No unread notifications")
-              : t("No notifications")}
-          </Text>
-        </Stack>
-      </Center>
+      <EmptyState
+        compact
+        icon={IconBellOff}
+        title={
+          filter === "unread"
+            ? t("No unread notifications")
+            : t("No notifications")
+        }
+      />
     );
   }
 
@@ -92,11 +92,16 @@ export function NotificationList({
   const groups = groupNotificationsByTime(filtered, timeGroupLabels);
 
   return (
-    <Stack gap={0}>
+    <Stack gap={0} className={classes.list}>
       {groups.map((group, groupIndex) => (
         <div key={group.key}>
           {groupIndex > 0 && <Divider className={classes.divider} />}
-          <Text size="xs" fw={600} c="dimmed" px="md" pt="sm" pb={4}>
+          <Text
+            size="xs"
+            fw={500}
+            c="var(--dds-text-tertiary, var(--mantine-color-dimmed))"
+            className={classes.groupLabel}
+          >
             {group.label}
           </Text>
           {group.notifications.map((notification: INotification) => (

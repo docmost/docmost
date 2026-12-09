@@ -1,4 +1,4 @@
-import { Group, Text, Switch, Tooltip } from "@mantine/core";
+import { Switch, Tooltip } from "@mantine/core";
 import { useAtom } from "jotai";
 import { workspaceAtom } from "@/features/user/atoms/current-user-atom.ts";
 import React, { useState } from "react";
@@ -8,6 +8,7 @@ import { notifications } from "@mantine/notifications";
 import { useHasFeature } from "@/ee/hooks/use-feature";
 import { Feature } from "@/ee/features";
 import { useUpgradeLabel } from "@/ee/hooks/use-upgrade-label";
+import { SettingsRow } from "@/components/ui/settings-row";
 
 export default function EnableGenerativeAi() {
   const { t } = useTranslation();
@@ -22,6 +23,7 @@ export default function EnableGenerativeAi() {
       const updatedWorkspace = await updateWorkspace({ generativeAi: value });
       setChecked(value);
       setWorkspace(updatedWorkspace);
+      notifications.show({ message: t("Updated successfully") });
     } catch (err) {
       notifications.show({
         message: err?.response?.data?.message,
@@ -31,23 +33,20 @@ export default function EnableGenerativeAi() {
   };
 
   return (
-    <Group justify="space-between" wrap="nowrap" gap="xl">
-      <div>
-        <Text size="md">{t("Generative AI (Ask AI)")}</Text>
-        <Text size="sm" c="dimmed">
-          {t(
-            "Enable AI-powered content generation in the editor. Allows users to generate, improve, translate and transform text.",
-          )}
-        </Text>
-      </div>
-
+    <SettingsRow
+      label={t("Generative AI (Ask AI)")}
+      description={t(
+        "Enable AI-powered content generation in the editor. Allows users to generate, improve, translate and transform text.",
+      )}
+    >
       <Tooltip label={upgradeLabel} disabled={hasAccess} refProp="rootRef">
         <Switch
+          aria-label={t("Generative AI (Ask AI)")}
           defaultChecked={checked}
           onChange={handleChange}
           disabled={!hasAccess}
         />
       </Tooltip>
-    </Group>
+    </SettingsRow>
   );
 }

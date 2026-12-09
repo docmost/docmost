@@ -30,7 +30,7 @@ export function ScimTokenTable({
 
   return (
     <Table.ScrollContainer minWidth={500}>
-      <Table highlightOnHover verticalSpacing="sm">
+      <Table highlightOnHover>
         <Table.Thead>
           <Table.Tr>
             <Table.Th>{t("Name")}</Table.Th>
@@ -80,13 +80,13 @@ export function ScimTokenTable({
                 )}
 
                 <Table.Td>
-                  <Text fz="sm" style={{ whiteSpace: "nowrap" }}>
+                  <Text fz="sm" c="var(--dds-text-secondary)" style={{ whiteSpace: "nowrap" }}>
                     {formatDate(token.lastUsedAt)}
                   </Text>
                 </Table.Td>
 
                 <Table.Td>
-                  <Text fz="sm" style={{ whiteSpace: "nowrap" }}>
+                  <Text fz="sm" c="var(--dds-text-secondary)" style={{ whiteSpace: "nowrap" }}>
                     {formatDate(token.createdAt)}
                   </Text>
                 </Table.Td>

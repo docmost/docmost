@@ -1,9 +1,10 @@
-import { Text, SimpleGrid, Card, rem, Group, Box, Button, Title, Badge } from "@mantine/core";
+import { Text, SimpleGrid, Card, rem, Group, Box, Button, Title } from "@mantine/core";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { useFavoritesQuery } from "@/features/favorite/queries/favorite-query";
 import { CustomAvatar } from "@/components/ui/custom-avatar";
+import { Tag } from "@/components/ui/tag";
 import { AvatarIconType } from "@/features/attachments/types/attachment.types";
 import { getSpaceUrl } from "@/lib/config";
 import { prefetchSpace } from "@/features/space/queries/space-query";
@@ -72,14 +73,7 @@ export default function FavoriteSpacesGrid() {
                 {fav.space!.name}
               </Text>
               {fav.space!.archivedAt && (
-                <Badge
-                  size="xs"
-                  variant="light"
-                  color="gray"
-                  style={{ flexShrink: 0 }}
-                >
-                  {t("Archived")}
-                </Badge>
+                <Tag style={{ flexShrink: 0 }}>{t("Archived")}</Tag>
               )}
             </Group>
           </Card>

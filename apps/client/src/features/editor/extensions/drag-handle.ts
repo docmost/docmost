@@ -250,13 +250,55 @@ function moveNodeWithinTabPanel(
   return true;
 }
 
-const NON_PROMOTABLE_PARENTS = new Set(["tabs", "tab", "tabPanel"]);
+const NON_PROMOTABLE_PARENTS = new Set([
+  "tabs",
+  "tab",
+  "tabPanel",
+  "detailsContent",
+]);
 
 function calcNodePos(pos: number, view: EditorView) {
   const $pos = view.state.doc.resolve(pos);
+  let nodePos = pos;
   if ($pos.depth > 1 && !NON_PROMOTABLE_PARENTS.has($pos.node($pos.depth).type.name))
-    return $pos.before($pos.depth);
-  return pos;
+    nodePos = $pos.before($pos.depth);
+  // a toggle's title and body only move with the whole toggle
+  const $node = view.state.doc.resolve(nodePos);
+  return $node.parent.type.name === "details" ? $node.before() : nodePos;
+}
+
+// completes a node a drag cut through, adding what its schema needs at each cut edge
+function closeNode(node: Node, openStart: number, openEnd: number): Node | null {
+  if (openStart <= 0 && openEnd <= 0) return node;
+  let content = node.content;
+  const lastIndex = content.childCount - 1;
+  if (lastIndex === 0) {
+    const only = closeNode(content.child(0), openStart - 1, openEnd - 1);
+    if (!only) return null;
+    content = Fragment.from(only);
+  } else if (lastIndex > 0) {
+    const first = closeNode(content.child(0), openStart - 1, 0);
+    const last = closeNode(content.child(lastIndex), 0, openEnd - 1);
+    if (!first || !last) return null;
+    content = content.replaceChild(0, first).replaceChild(lastIndex, last);
+  }
+  return node.type.createAndFill(node.attrs, content, node.marks);
+}
+
+// a drag from a toggle's title into its body would drop the title and body without their toggle
+function closeCutToggle(slice: Slice): Slice | null {
+  let { content, openStart, openEnd } = slice;
+  while (content.childCount === 1 && openStart > 0 && openEnd > 0) {
+    const node = content.child(0);
+    if (node.type.name === "details" && node.childCount > 1) {
+      const toggle = closeNode(node, openStart, openEnd);
+      return toggle ? new Slice(Fragment.from(toggle), 0, 0) : null;
+    }
+    content = node.content;
+    openStart--;
+    openEnd--;
+  }
+  return slice;
 }
 
 export function DragHandlePlugin(
@@ -617,6 +659,17 @@ export function DragHandlePlugin(
         drop: (view, event) => {
           view.dom.classList.remove("dragging");
           hideDragHandle();
+          if (view.dragging) {
+            const slice = closeCutToggle(view.dragging.slice);
+            if (!slice) {
+              event.preventDefault();
+              view.dragging = null;
+              return true;
+            }
+            if (slice !== view.dragging.slice) {
+              view.dragging = { ...view.dragging, slice };
+            }
+          }
           let droppedNode: Node | null = null;
           const dropPos = view.posAtCoords({
             left: event.clientX,

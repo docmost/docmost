@@ -141,6 +141,7 @@ export default function TemplateList() {
             value={spaceFilter || ""}
             onChange={(val) => setSpaceFilter(val || null)}
             placeholder={t("Filter by space")}
+            aria-label={t("Filter by space")}
             clearable={false}
             searchable
             size="sm"
@@ -152,19 +153,10 @@ export default function TemplateList() {
         {isLoading ? (
           <SimpleGrid cols={{ base: 1, xs: 2, sm: 3 }}>
             {Array.from({ length: 6 }).map((_, i) => (
-              <Card key={i} radius="md" padding="lg" style={{ boxShadow: "rgba(0, 0, 0, 0.07) 0px 2px 45px 4px" }}>
-                <Group justify="space-between" align="flex-start" mb="md">
-                  <Skeleton width={36} height={36} radius="md" />
-                </Group>
-                <Skeleton height={14} width="70%" mb={8} />
-                <Skeleton height={10} width="50%" mb="sm" />
-                <Group justify="space-between" pt="sm" style={{ borderTop: "1px solid var(--mantine-color-gray-2)", marginTop: "auto" }}>
-                  <Skeleton height={20} width={60} radius="xl" />
-                  <Group gap={6}>
-                    <Skeleton height={18} circle />
-                    <Skeleton height={10} width={80} />
-                  </Group>
-                </Group>
+              <Card key={i} withBorder padding="md">
+                <Skeleton width={32} height={32} radius="sm" />
+                <Skeleton height={14} width="70%" mt="sm" />
+                <Skeleton height="var(--dds-tag-height)" width={64} radius="xs" mt="sm" />
               </Card>
             ))}
           </SimpleGrid>

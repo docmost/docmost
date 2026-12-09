@@ -1,6 +1,9 @@
+import { findParentNode } from '@tiptap/core';
 import type { CodeBlockOptions } from '@tiptap/extension-code-block';
 import CodeBlock from '@tiptap/extension-code-block';
-import { Plugin, Selection, TextSelection } from '@tiptap/pm/state';
+import type { ResolvedPos } from '@tiptap/pm/model';
+import { Plugin, PluginKey, Selection, TextSelection } from '@tiptap/pm/state';
+import { Decoration, DecorationSet } from '@tiptap/pm/view';
 import { GapCursor } from '@tiptap/pm/gapcursor';
 
 import { LowlightPlugin } from './lowlight-plugin.js';
@@ -43,6 +46,11 @@ export const CustomCodeBlock = CodeBlock.extend<CodeBlockLowlightOptions>({
   addKeyboardShortcuts() {
     const isMermaid = (node: any) =>
       node?.type === this.type && node.attrs.language === 'mermaid';
+    // prosemirror-gapcursor's own rule for where a gap cursor may sit; its typings leave it out.
+    const isGapCursorPos = ($pos: ResolvedPos): boolean =>
+      (GapCursor as unknown as { valid($pos: ResolvedPos): boolean }).valid(
+        $pos,
+      );
 
     return {
       ...this.parent?.(),
@@ -77,7 +85,8 @@ export const CustomCodeBlock = CodeBlock.extend<CodeBlockLowlightOptions>({
 
         if (
           nodeAfter?.type.spec.isolating &&
-          !nodeAfter.type.spec.atom
+          !nodeAfter.type.spec.atom &&
+          isGapCursorPos($after)
         ) {
           return editor.commands.command(({ tr }) => {
             tr.setSelection(new GapCursor(tr.doc.resolve(after)));
@@ -114,7 +123,8 @@ export const CustomCodeBlock = CodeBlock.extend<CodeBlockLowlightOptions>({
 
         if (
           nodeBefore?.type.spec.isolating &&
-          !nodeBefore.type.spec.atom
+          !nodeBefore.type.spec.atom &&
+          isGapCursorPos($before)
         ) {
           return editor.commands.command(({ tr }) => {
             tr.setSelection(new GapCursor(tr.doc.resolve(before)));
@@ -172,12 +182,31 @@ export const CustomCodeBlock = CodeBlock.extend<CodeBlockLowlightOptions>({
 
   addProseMirrorPlugins() {
     const codeBlockType = this.type;
+    const editor = this.editor;
     return [
       ...(this.parent?.() || []),
       LowlightPlugin({
         name: this.name,
         lowlight: this.options.lowlight,
         defaultLanguage: this.options.defaultLanguage,
+      }),
+      // the code block holding the selection shows its controls while editing
+      new Plugin({
+        key: new PluginKey('codeBlockFocus'),
+        props: {
+          decorations: (state) => {
+            if (!editor.isEditable) return DecorationSet.empty;
+            const parent = findParentNode(
+              (node) => node.type === codeBlockType,
+            )(state.selection);
+            if (!parent) return DecorationSet.empty;
+            return DecorationSet.create(state.doc, [
+              Decoration.node(parent.pos, parent.pos + parent.node.nodeSize, {
+                class: 'has-focus',
+              }),
+            ]);
+          },
+        },
       }),
       // Mermaid hides its <pre> when unselected, so the browser's native
       // vertical caret movement skips past it. Land the cursor inside the

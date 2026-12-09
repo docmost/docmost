@@ -1,8 +1,9 @@
-import { Button, Divider, Group, Modal, Text, TextInput } from "@mantine/core";
+import { Button, Modal, Text, TextInput } from "@mantine/core";
 import { useField } from "@mantine/form";
 import { Trans, useTranslation } from "react-i18next";
 import { usePermanentlyDeleteSpaceMutation } from "@/features/space/queries/space-query.ts";
 import { ISpace } from "@/features/space/types/space.types.ts";
+import { ModalFooter } from "@/components/ui/modal-footer";
 
 interface PermanentlyDeleteSpaceModalProps {
   space: ISpace;
@@ -50,7 +51,6 @@ export default function PermanentlyDeleteSpaceModal({
       onClose={onClose}
       title={t("Are you sure you want to delete this space?")}
     >
-      <Divider size="xs" mb="xs" />
       <Text>
         {t(
           "All pages, comments, attachments and permissions in this space will be deleted irreversibly.",
@@ -64,13 +64,14 @@ export default function PermanentlyDeleteSpaceModal({
         />
       </Text>
       <TextInput
+        aria-label={t("Confirm space name")}
         {...confirmNameField.getInputProps()}
         variant="filled"
         placeholder={t("Confirm space name")}
         py="sm"
         data-autofocus
       />
-      <Group justify="flex-end" mt="md">
+      <ModalFooter>
         <Button onClick={onClose} variant="default">
           {t("Cancel")}
         </Button>
@@ -81,7 +82,7 @@ export default function PermanentlyDeleteSpaceModal({
         >
           {t("Confirm")}
         </Button>
-      </Group>
+      </ModalFooter>
     </Modal>
   );
 }

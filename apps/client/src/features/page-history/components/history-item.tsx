@@ -8,7 +8,7 @@ import {
   Checkbox,
   Menu,
 } from "@mantine/core";
-import { IconDots } from "@tabler/icons-react";
+import { IconArrowsDiff, IconDots, IconRestore } from "@tabler/icons-react";
 import { CustomAvatar } from "@/components/ui/custom-avatar.tsx";
 import { formattedDate } from "@/lib/time";
 import classes from "./css/history.module.css";
@@ -166,11 +166,15 @@ const HistoryItem = memo(function HistoryItem({
             <Menu.Item
               disabled={!canCompare}
               onClick={() => onStartCompare(historyItem.id)}
+              leftSection={<IconArrowsDiff size={16} />}
             >
               {t("Compare")}
             </Menu.Item>
             {onRestore && (
-              <Menu.Item onClick={() => onRestore(historyItem.id, index)}>
+              <Menu.Item
+                onClick={() => onRestore(historyItem.id, index)}
+                leftSection={<IconRestore size={16} />}
+              >
                 {t("Restore")}
               </Menu.Item>
             )}

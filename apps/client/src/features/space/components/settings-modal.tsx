@@ -58,16 +58,15 @@ export default function SpaceSettingsModal({
         opened={opened}
         onClose={onClose}
         size={600}
-        padding="xl"
         yOffset="10vh"
         xOffset={0}
         mah={400}
       >
         <Modal.Overlay />
         <Modal.Content style={{ overflow: "hidden" }}>
-          <Modal.Header py={0}>
+          <Modal.Header>
             <Modal.Title>
-              <Text fw={500} lineClamp={1}>
+              <Text inherit lineClamp={1}>
                 {space?.name}
               </Text>
             </Modal.Title>

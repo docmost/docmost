@@ -129,6 +129,7 @@ export default function AuditLogs() {
           <Group mb="md" gap="sm">
             <Select
               placeholder={t("Filter by event")}
+              aria-label={t("Filter by event")}
               data={eventFilterOptions.map((group) => ({
                 group: t(group.group),
                 items: group.items.map((item) => ({
@@ -157,7 +158,13 @@ export default function AuditLogs() {
             >
               <Popover.Target>
                 <Tooltip label={t("Audit settings")}>
-                  <ActionIcon variant="default" size="input-sm" ml="auto" onClick={() => setSettingsOpen((o) => !o)}>
+                  <ActionIcon
+                    variant="default"
+                    size="input-sm"
+                    ml="auto"
+                    aria-label={t("Audit settings")}
+                    onClick={() => setSettingsOpen((o) => !o)}
+                  >
                     <IconSettings size={16} />
                   </ActionIcon>
                 </Tooltip>
@@ -171,6 +178,7 @@ export default function AuditLogs() {
                 </Text>
                 <Group gap="xs" wrap="nowrap" mb="sm">
                   <NumberInput
+                    aria-label={t("Retention")}
                     value={retentionAmount}
                     onChange={(val) => setRetentionAmount(val)}
                     min={1}
@@ -179,6 +187,7 @@ export default function AuditLogs() {
                     w={60}
                   />
                   <Select
+                    aria-label={t("Retention")}
                     data={[
                       { value: "days", label: t("days") },
                       { value: "months", label: t("months") },

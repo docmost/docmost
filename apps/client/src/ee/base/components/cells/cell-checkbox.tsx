@@ -13,7 +13,7 @@ type CellCheckboxProps = {
   onCancel: () => void;
 };
 
-export function CellCheckbox({ value, readOnly, onCommit }: CellCheckboxProps) {
+export function CellCheckbox({ value, property, readOnly, onCommit }: CellCheckboxProps) {
   const checked = value === true;
 
   const handleChange = useCallback(() => {
@@ -28,6 +28,7 @@ export function CellCheckbox({ value, readOnly, onCommit }: CellCheckboxProps) {
       style={readOnly ? { cursor: "default" } : undefined}
     >
       <Checkbox
+        aria-label={property.name}
         checked={checked}
         onChange={() => {}}
         size="xs"

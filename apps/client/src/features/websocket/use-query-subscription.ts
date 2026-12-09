@@ -198,6 +198,8 @@ export const useQuerySubscription = () => {
           ) {
             navigateRef.current(APP_ROUTE.HOME);
             notifications.show({
+              // a notice, not a success, so no tick
+              color: "gray",
               message: tRef.current("This space was deleted"),
             });
           }

@@ -1,5 +1,5 @@
 import { useMemo, useCallback } from "react";
-import { Popover, Switch, Stack, Text, Group, Divider, UnstyledButton } from "@mantine/core";
+import { Popover, Switch, Stack, Text, Group, Divider, UnstyledButton, useMantineTheme } from "@mantine/core";
 import { Table } from "@tanstack/react-table";
 import { IBaseRow, IBaseProperty } from "@/ee/base/types/base.types";
 import { propertyTypes } from "@/ee/base/property-types/property-type.registry";
@@ -26,6 +26,7 @@ export function ViewPropertyVisibility({
   children,
 }: ViewPropertyVisibilityProps) {
   const { t } = useTranslation();
+  const theme = useMantineTheme();
   useEscapeClose(opened, onClose);
 
   const columns = useMemo(() => {
@@ -93,7 +94,7 @@ export function ViewPropertyVisibility({
                 disabled={allVisible}
                 style={{ opacity: allVisible ? 0.4 : 1 }}
               >
-                <Text size="xs" c="blue">
+                <Text size="xs" c={theme.primaryColor}>
                   {t("Show all")}
                 </Text>
               </UnstyledButton>
@@ -102,7 +103,7 @@ export function ViewPropertyVisibility({
                 disabled={noneVisible}
                 style={{ opacity: noneVisible ? 0.4 : 1 }}
               >
-                <Text size="xs" c="blue">
+                <Text size="xs" c={theme.primaryColor}>
                   {t("Hide all")}
                 </Text>
               </UnstyledButton>

@@ -4,7 +4,6 @@ import {
   Group,
   Skeleton,
   Anchor,
-  Badge,
   Avatar,
   Tooltip,
 } from "@mantine/core";
@@ -15,6 +14,8 @@ import {
   VerificationStatus,
 } from "@/ee/page-verification/types/page-verification.types";
 import { CustomAvatar } from "@/components/ui/custom-avatar";
+import { StatusPill } from "@/components/ui/status-pill";
+import { toStatusPillColor } from "@/components/ui/status-pill.utils";
 import {
   getStatusBadgeColor,
   getStatusLabel,
@@ -34,11 +35,8 @@ type VerificationListTableProps = {
 
 function statusBadge(status: VerificationStatus | null, t: (s: string) => string) {
   if (!status || status === "none") return null;
-  return (
-    <Badge color={getStatusBadgeColor(status)} variant="light" size="sm">
-      {getStatusLabel(status, t)}
-    </Badge>
-  );
+  const color = toStatusPillColor(getStatusBadgeColor(status)) ?? "neutral";
+  return <StatusPill color={color}>{getStatusLabel(status, t)}</StatusPill>;
 }
 
 function verifiedUntilText(
@@ -100,7 +98,7 @@ export default function VerificationListTable({
 
   return (
     <Table.ScrollContainer minWidth={600}>
-      <Table highlightOnHover verticalSpacing="xs">
+      <Table highlightOnHover>
         <Table.Thead>
           <Table.Tr>
             <Table.Th>{t("Page")}</Table.Th>
@@ -198,7 +196,7 @@ export default function VerificationListTable({
                   </Table.Td>
 
                   <Table.Td>
-                    <Text fz="sm" style={{ whiteSpace: "nowrap" }}>
+                    <Text fz="sm" c="var(--dds-text-secondary)" style={{ whiteSpace: "nowrap" }}>
                       {verifiedUntilText(item, t, locale)}
                     </Text>
                   </Table.Td>

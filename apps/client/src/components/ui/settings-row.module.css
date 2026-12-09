@@ -1,0 +1,108 @@
+/* Settings rows: a label and description, with the control beside them. Colors are light only. */
+
+.root {
+  min-width: 0;
+}
+
+/* The control drops below the text once the text would be narrower than 192px. */
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--dds-settings-row-gap);
+}
+
+.text {
+  display: flex;
+  flex: 1 1 rem(192px);
+  flex-direction: column;
+  gap: var(--dds-settings-row-text-gap);
+  min-width: 0;
+}
+
+.control {
+  flex: none;
+  max-width: 100%;
+}
+
+/* The switch row's text toggles its switch; the cursor matches Mantine's switch labels. */
+.switchText {
+  cursor: var(--mantine-cursor-type);
+}
+
+.root[data-disabled] .switchText {
+  cursor: not-allowed;
+}
+
+/* Badges and tags sit beside the label text. */
+.label {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mantine-spacing-xs);
+  font-size: var(--dds-body-size);
+  font-weight: var(--dds-body-weight);
+  line-height: var(--dds-body-line-height);
+
+  @mixin where-light {
+    color: var(--dds-text);
+  }
+}
+
+.root[data-disabled] .label {
+  @mixin where-light {
+    color: var(--dds-disabled-text);
+  }
+
+  @mixin where-dark {
+    color: var(--mantine-color-disabled-color);
+  }
+}
+
+.description {
+  font-size: var(--dds-description-size);
+  line-height: var(--dds-description-line-height);
+
+  @mixin where-light {
+    color: var(--dds-text-tertiary);
+  }
+
+  @mixin where-dark {
+    color: var(--mantine-color-dimmed);
+  }
+}
+
+.dependents {
+  padding-inline-start: var(--dds-settings-row-dependent-indent);
+}
+
+/* Card with dependent fields. The 1px margin keeps the shadow ring visible in scroll areas that clip. */
+.card {
+  margin: rem(1px);
+  padding: var(--dds-settings-row-card-padding-y) var(--dds-settings-row-card-padding-x);
+  border-radius: var(--dds-radius-card);
+
+  @mixin where-light {
+    background-color: var(--dds-panel);
+    box-shadow: var(--dds-shadow-card);
+  }
+
+  @mixin where-dark {
+    box-shadow: 0 0 0 rem(1px) var(--mantine-color-default-border);
+  }
+}
+
+/* The dependent fields sit below a divider, spaced like the card padding. */
+.dependent {
+  margin-top: var(--dds-settings-row-card-padding-y);
+  padding-top: var(--dds-settings-row-card-padding-y);
+  border-top: rem(1px) solid transparent;
+
+  @mixin where-light {
+    border-top-color: var(--dds-line-row);
+  }
+
+  @mixin where-dark {
+    border-top-color: var(--mantine-color-default-border);
+  }
+}

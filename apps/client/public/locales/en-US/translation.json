@@ -1398,7 +1398,6 @@
   "Delete equation": "Delete equation",
   "Invite actions": "Invite actions",
   "Get started": "Get started",
-  "* indicates required fields": "* indicates required fields",
   "List of spaces in this workspace": "List of spaces in this workspace",
   "Active sessions": "Active sessions",
   "Add {{name}} to favorites": "Add {{name}} to favorites",
@@ -2628,5 +2627,6 @@
   "This group has no members.": "This group has no members.",
   "Change default value?": "Change default value?",
   "Rows without a value will get the new default. Rows that already have one won't change.": "Rows without a value will get the new default. Rows that already have one won't change.",
-  "Change default": "Change default"
+  "Change default": "Change default",
+  "Basic": "Basic"
 }

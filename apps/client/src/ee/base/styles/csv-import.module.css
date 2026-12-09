@@ -273,18 +273,6 @@
   white-space: nowrap;
 }
 
-/* same tick as Mantine's own select options */
-.optionCheck {
-  opacity: 0.4;
-  width: 0.8em;
-  min-width: 0.8em;
-  height: 0.8em;
-}
-
-:where([data-combobox-selected]) .optionCheck {
-  opacity: 1;
-}
-
 .warningText {
   display: flex;
   align-items: flex-start;

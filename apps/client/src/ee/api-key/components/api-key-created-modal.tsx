@@ -53,6 +53,7 @@ export function ApiKeyCreatedModal({
           </Text>
           <Group gap="xs" wrap="nowrap">
             <TextInput
+              aria-label={t("API key")}
               variant="filled"
               style={{
                 flex: 1,

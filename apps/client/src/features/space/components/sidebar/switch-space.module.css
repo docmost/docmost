@@ -3,3 +3,13 @@
   padding: var(--mantine-spacing-sm);
   color: light-dark(var(--mantine-color-dark-4), var(--mantine-color-dark-0));
 }
+
+/* The space list sits in the panel under the search field instead of floating as a second panel. */
+.dropdown :global(.mantine-Select-dropdown) {
+  position: static;
+  margin-top: var(--dds-select-dropdown-padding);
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background: transparent;
+}

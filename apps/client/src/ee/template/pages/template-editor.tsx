@@ -478,6 +478,7 @@ export default function TemplateEditor() {
             />
           </div>
           <Textarea
+            aria-label={t("Title")}
             autosize
             variant="unstyled"
             classNames={{ input: classes.titleInput }}

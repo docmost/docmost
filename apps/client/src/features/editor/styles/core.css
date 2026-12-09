@@ -4,6 +4,14 @@
    * inline base embeds (top offset). One source of truth; if the
    * page header ever changes height, edit only this. */
   --page-header-height: 45px;
+  /* softer than pure black and white for long reading, still above 11:1 contrast;
+   * on :root so the page loading title can match it */
+  --editor-text-color: var(--mantine-color-gray-9);
+}
+
+/* light-dark() never flips inside a bare :root */
+:root[data-mantine-color-scheme="dark"] {
+  --editor-text-color: var(--mantine-color-gray-3);
 }
 
 .ProseMirror {
@@ -11,18 +19,10 @@
     var(--mantine-color-white),
     var(--mantine-color-dark-7)
   );
-  /* softer than pure black and white for long reading, still above 11:1 contrast */
-  --editor-text-color: light-dark(
-    var(--mantine-color-gray-9),
-    var(--mantine-color-gray-3)
-  );
   color: var(--editor-text-color);
   font-size: var(--mantine-font-size-md);
   line-height: var(--mantine-line-height-xl);
   font-weight: 400;
-  /* Mantine's antialiased smoothing thins text on macOS; keep the system rendering for content */
-  -webkit-font-smoothing: auto;
-  -moz-osx-font-smoothing: auto;
   width: 100%;
 
   padding-left: 3rem;

@@ -4,15 +4,15 @@ import {
   Menu,
   ScrollArea,
   Text,
-  TextInput,
   useComputedColorScheme,
 } from "@mantine/core";
 import { useDebouncedValue } from "@mantine/hooks";
-import { IconCheck, IconSearch } from "@tabler/icons-react";
 import { useTranslation } from "react-i18next";
 import { useWorkspaceLabelsQuery } from "@/features/label/queries/label-query.ts";
 import { getLabelColor } from "@/features/label/utils/label-colors.ts";
 import { CheckboxMenuItem } from "@/components/ui/checkbox-menu-item";
+import { OptionCheck } from "@/components/ui/option-check";
+import { SearchInput } from "@/components/ui/search-input";
 
 type LabelFilterMenuProps = {
   value: string[];
@@ -71,20 +71,18 @@ export function LabelFilterMenu({
     >
       <Menu.Target>{children}</Menu.Target>
       <Menu.Dropdown>
-        <TextInput
+        <SearchInput
           placeholder={t("Find a label")}
+          aria-label={t("Find a label")}
           data-autofocus
           autoFocus
-          leftSection={<IconSearch size={16} />}
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
-          size="sm"
           variant="filled"
-          radius="sm"
           styles={{ input: { marginBottom: 8 } }}
         />
 
-        <ScrollArea.Autosize mah={280}>
+        <ScrollArea.Autosize mah={280} scrollbars="y">
           {labels.length === 0 && (
             <Text size="xs" c="dimmed" px="xs" py="sm">
               {isLoading ? t("Loading...") : t("No labels found")}
@@ -115,7 +113,7 @@ export function LabelFilterMenu({
                   <Text size="sm" fw={500} style={{ flex: 1 }} truncate>
                     {label.name}
                   </Text>
-                  {isChecked && <IconCheck size={20} aria-hidden />}
+                  {isChecked && <OptionCheck />}
                 </Group>
               </Menu.Item>
             );

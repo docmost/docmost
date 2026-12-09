@@ -225,6 +225,7 @@ describe("useBaseRowsQuery", () => {
     renderHook(() => useBaseRowsQuery("p1", todayFilter), { wrapper });
     await waitFor(() => expect(notifications.show).toHaveBeenCalled());
     expect(notifications.show).toHaveBeenCalledWith({
+      color: "gray",
       id: "base-rows-zone:p1",
       message: "Date filters use Europe/Berlin, not your time zone",
     });

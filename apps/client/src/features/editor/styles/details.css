@@ -1,5 +1,6 @@
 .ProseMirror {
   [data-type="details"] {
+    position: relative;
     display: flex;
     gap: 0.25em;
     padding: 1px 0;
@@ -58,6 +59,22 @@
 
   [data-type="details"] + [data-type="details"] {
     margin-top: 0.125em;
+  }
+
+  /* while editing, outlines the innermost toggle under the pointer or holding the caret of the focused editor, outside its box so nothing moves */
+  &[contenteditable="true"] [data-type="details"]:not(.ProseMirror[contenteditable="false"] *):hover:not(:has([data-type="details"]:hover))::before,
+  &.ProseMirror-focused [data-type="details"].has-focus::before {
+    content: "";
+    position: absolute;
+    inset: -0.125em -0.25em;
+    border: 1px solid
+      light-dark(var(--mantine-color-gray-3), var(--mantine-color-gray-7));
+    border-radius: 4px;
+    pointer-events: none;
+
+    @media print {
+      display: none;
+    }
   }
 
   [data-type="details"]:has(> [data-type="detailsContainer"] > [data-type="detailsSummary"]:hover) > [data-type="detailsButton"] {

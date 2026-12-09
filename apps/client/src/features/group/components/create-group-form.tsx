@@ -1,4 +1,4 @@
-import { Group, Box, Button, TextInput, Stack, Textarea } from "@mantine/core";
+import { Box, Button, TextInput, Stack, Textarea } from "@mantine/core";
 import React, { useState } from "react";
 import { useCreateGroupMutation } from "@/features/group/queries/group-query.ts";
 import { useForm } from "@mantine/form";
@@ -7,6 +7,7 @@ import { useNavigate } from "react-router-dom";
 import { MultiUserSelect } from "@/features/group/components/multi-user-select.tsx";
 import { useTranslation } from "react-i18next";
 import { zod4Resolver } from 'mantine-form-zod-resolver';
+import { ModalFooter } from "@/components/ui/modal-footer";
 
 const formSchema = z.object({
   name: z.string().trim().min(2).max(100),
@@ -79,9 +80,9 @@ export function CreateGroupForm() {
             />
           </Stack>
 
-          <Group justify="flex-end" mt="md">
+          <ModalFooter>
             <Button type="submit">{t("Create")}</Button>
-          </Group>
+          </ModalFooter>
         </form>
       </Box>
     </>

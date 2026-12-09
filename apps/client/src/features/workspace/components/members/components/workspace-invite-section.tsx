@@ -30,7 +30,12 @@ export default function WorkspaceInviteSection() {
 
       <Group>
         <div style={{ flex: 1 }}>
-          <TextInput variant="filled" value={inviteLink} readOnly />
+          <TextInput
+            variant="filled"
+            value={inviteLink}
+            readOnly
+            aria-label={t("Invite link")}
+          />
         </div>
         <CopyButton value={inviteLink}>
           {({ copied, copy }) => (

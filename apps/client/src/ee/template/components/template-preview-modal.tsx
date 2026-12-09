@@ -33,7 +33,7 @@ export default function TemplatePreviewModal({
           <Modal.Title>
             <Group gap="xs">
               {template?.icon && <Text size="lg">{template.icon}</Text>}
-              <Text size="md" fw={500}>
+              <Text inherit>
                 {title}
               </Text>
             </Group>

@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect, useCallback, useMemo } from "react";
-import { Popover, TextInput } from "@mantine/core";
-import { IconCheck } from "@tabler/icons-react";
+import { Popover } from "@mantine/core";
+import { useTranslation } from "react-i18next";
 import {
   IBaseProperty,
   SelectTypeOptions,
@@ -8,6 +8,8 @@ import {
 } from "@/ee/base/types/base.types";
 import { choiceColor } from "@/ee/base/components/cells/choice-color";
 import { ChoiceBadge } from "@/ee/base/components/cells/choice-badge";
+import { SearchInput } from "@/components/ui/search-input";
+import { OptionCheck } from "@/components/ui/option-check";
 import cellClasses from "@/ee/base/styles/cells.module.css";
 import clsx from "clsx";
 import { useListKeyboardNav } from "@/ee/base/hooks/use-list-keyboard-nav";
@@ -44,6 +46,7 @@ export function CellStatus({
   const selectedId = typeof value === "string" ? value : null;
   const selectedChoice = choices.find((c) => c.id === selectedId);
 
+  const { t } = useTranslation();
   const [search, setSearch] = useState("");
   const searchRef = useRef<HTMLInputElement>(null);
 
@@ -143,10 +146,10 @@ export function CellStatus({
           </div>
         </Popover.Target>
         <Popover.Dropdown p={4}>
-          <TextInput
+          <SearchInput
             ref={searchRef}
-            size="xs"
             placeholder="Search..."
+            aria-label={t("Search...")}
             value={search}
             onChange={(e) => setSearch(e.currentTarget.value)}
             onKeyDown={handleKeyDown}
@@ -181,7 +184,7 @@ export function CellStatus({
                         {choice.name}
                       </span>
                       {isSelected && (
-                        <IconCheck size={14} aria-hidden className={cellClasses.selectOptionCheck} />
+                        <OptionCheck className={cellClasses.selectOptionCheck} />
                       )}
                     </div>
                   );

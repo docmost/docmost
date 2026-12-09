@@ -2,7 +2,6 @@ import { ReactNode, useState } from "react";
 import {
   Button,
   Center,
-  CheckIcon,
   Combobox,
   Flex,
   Group,
@@ -16,6 +15,7 @@ import { modals } from "@mantine/modals";
 import { IconHome, IconSearch } from "@tabler/icons-react";
 import { useTranslation } from "react-i18next";
 import { AutoTooltipText } from "@/components/ui/auto-tooltip-text.tsx";
+import { OptionCheck } from "@/components/ui/option-check";
 import { useSearchSuggestionsQuery } from "@/features/search/queries/search-query";
 import { useUpdateSpaceMutation } from "@/features/space/queries/space-query";
 import { ISpace } from "@/features/space/types/space.types";
@@ -186,8 +186,6 @@ export default function SpaceHomePageSelect({
               scrollbars="y"
               scrollbarSize="var(--combobox-padding)"
               offsetScrollbars="y"
-              // Autosize content grows to its widest line; cap it so long titles truncate.
-              styles={{ content: { minWidth: 0 } }}
             >
               {options.length > 0 ? (
                 options.map((option) => (
@@ -201,13 +199,12 @@ export default function SpaceHomePageSelect({
                       <AutoTooltipText
                         size="sm"
                         flex={1}
+                        fw={option.value === currentId ? 500 : undefined}
                         tooltipProps={{ withinPortal: true }}
                       >
                         {option.label}
                       </AutoTooltipText>
-                      {option.value === currentId && (
-                        <CheckIcon size={12} opacity={0.4} />
-                      )}
+                      {option.value === currentId && <OptionCheck />}
                     </Group>
                   </Combobox.Option>
                 ))

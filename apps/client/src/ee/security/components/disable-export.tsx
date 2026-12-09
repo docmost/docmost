@@ -1,4 +1,4 @@
-import { Group, Text, Switch, Tooltip } from "@mantine/core";
+import { Text, Switch, Tooltip } from "@mantine/core";
 import { modals } from "@mantine/modals";
 import { useAtom } from "jotai";
 import { workspaceAtom } from "@/features/user/atoms/current-user-atom.ts";
@@ -10,21 +10,18 @@ import { getApiErrorMessage } from "@/lib/api-error";
 import { useHasFeature } from "@/ee/hooks/use-feature.ts";
 import { Feature } from "@/ee/features.ts";
 import { useUpgradeLabel } from "@/ee/hooks/use-upgrade-label.ts";
+import { SettingsRow } from "@/components/ui/settings-row";
 
 export default function DisableExport() {
   const { t } = useTranslation();
 
   return (
-    <Group justify="space-between" wrap="nowrap" gap="xl">
-      <div>
-        <Text size="md">{t("Disable export")}</Text>
-        <Text size="sm" c="dimmed">
-          {t("Prevent members from exporting content.")}
-        </Text>
-      </div>
-
+    <SettingsRow
+      label={t("Disable export")}
+      description={t("Prevent members from exporting content.")}
+    >
       <DisableExportToggle />
-    </Group>
+    </SettingsRow>
   );
 }
 
@@ -43,6 +40,7 @@ function DisableExportToggle() {
         disableExport: value,
       });
       setWorkspace(updatedWorkspace);
+      notifications.show({ message: t("Updated successfully") });
     } catch (err) {
       notifications.show({
         message: getApiErrorMessage(err, t("Failed to update setting")),

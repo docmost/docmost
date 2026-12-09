@@ -1,4 +1,4 @@
-import { Text } from "@mantine/core";
+import { Text, useMantineTheme } from "@mantine/core";
 import { modals } from "@mantine/modals";
 import { useTranslation } from "react-i18next";
 import {
@@ -21,6 +21,7 @@ export function useMemberActions({
   onDelete,
 }: UseMemberActionsProps) {
   const { t } = useTranslation();
+  const theme = useMantineTheme();
   const deleteWorkspaceMemberMutation = useDeleteWorkspaceMemberMutation();
   const deactivateMutation = useDeactivateWorkspaceMemberMutation();
   const activateMutation = useActivateWorkspaceMemberMutation();
@@ -52,7 +53,7 @@ export function useMemberActions({
         confirm: isDeactivated ? t("Activate") : t("Deactivate"),
         cancel: t("Cancel"),
       },
-      confirmProps: { color: isDeactivated ? "blue" : "orange" },
+      confirmProps: { color: isDeactivated ? theme.primaryColor : "orange" },
       onConfirm: isDeactivated ? onActivate : onDeactivate,
     });
 

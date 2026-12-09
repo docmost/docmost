@@ -6,7 +6,7 @@
   padding: 8px 16px;
   background: var(--mantine-color-body);
   color: var(--mantine-color-text);
-  border: 2px solid var(--mantine-color-blue-6);
+  border: 2px solid var(--mantine-primary-color-6);
   border-radius: 4px;
   text-decoration: none;
   font-weight: 500;

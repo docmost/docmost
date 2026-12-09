@@ -57,7 +57,7 @@ export default function Breadcrumb() {
           component={Link}
           to={buildPageUrl(spaceSlug, node.slugId, node.name)}
           variant="default"
-          style={{ border: "none" }}
+          style={{ border: "none", boxShadow: "none" }}
         >
           <Text fz={"sm"} className={classes.truncatedText}>
             {getTitle(node, t)}
@@ -74,7 +74,7 @@ export default function Breadcrumb() {
           component={Link}
           to={buildPageUrl(spaceSlug, node.slugId, node.name)}
           variant="default"
-          style={{ border: "none" }}
+          style={{ border: "none", boxShadow: "none" }}
         >
           <Text fz={"sm"} className={classes.truncatedText}>
             {getTitle(node, t)}

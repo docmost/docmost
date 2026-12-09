@@ -95,6 +95,7 @@ function FilterValueInput({
   if (!property) {
     return (
       <TextInput
+        aria-label={t("Value")}
         size="xs"
         placeholder={t("Value")}
         value={textValue}
@@ -156,6 +157,7 @@ function FilterValueInput({
 
       return (
         <MultiSelect
+          aria-label={t("Value")}
           size="xs"
           data={choiceOptions}
           comboboxProps={{ withinPortal: false }}
@@ -175,6 +177,7 @@ function FilterValueInput({
 
     return (
       <Select
+        aria-label={t("Value")}
         size="xs"
         comboboxProps={{ withinPortal: false }}
         data={choiceOptions}
@@ -189,6 +192,7 @@ function FilterValueInput({
   if (kind === "number") {
     return (
       <TextInput
+        aria-label={t("Value")}
         size="xs"
         type="number"
         placeholder={t("Value")}
@@ -202,6 +206,7 @@ function FilterValueInput({
   if (kind === "boolean") {
     return (
       <Select
+        aria-label={t("Value")}
         size="xs"
         comboboxProps={{ withinPortal: false }}
         data={[
@@ -217,6 +222,7 @@ function FilterValueInput({
 
   return (
     <TextInput
+      aria-label={t("Value")}
       size="xs"
       placeholder={t("Value")}
       value={textValue}
@@ -450,6 +456,7 @@ export function ViewFilterConfigPopover({
             return (
               <Group key={index} gap="xs" wrap="nowrap">
                 <Select
+                  aria-label={t("Filter by")}
                   size="xs"
                   comboboxProps={{ withinPortal: false }}
                   data={propertyOptions}
@@ -483,6 +490,7 @@ export function ViewFilterConfigPopover({
                   variant="subtle"
                   color="gray"
                   size="sm"
+                  aria-label={t("Remove")}
                   onClick={() => handleRemove(index)}
                 >
                   <IconTrash size={14} />
@@ -505,6 +513,7 @@ export function ViewFilterConfigPopover({
               <Stack gap={6}>
                 <Group gap="xs" wrap="nowrap">
                   <Select
+                    aria-label={t("Filter by")}
                     size="xs"
                     comboboxProps={{ withinPortal: false }}
                     data={propertyOptions}

@@ -1,0 +1,78 @@
+/* Single classes, so these override the theme's zero-specificity field rules. Colors are light only. */
+
+/* 32px tall at every size. Mantine sets the height inline per size, so each size is overridden.
+   A leftSectionWidth prop still overrides the start padding. */
+.wrapper {
+  --input-height-xs: var(--dds-control-height-xs);
+  --input-height-sm: var(--dds-control-height-xs);
+  --input-height-md: var(--dds-control-height-xs);
+  --input-height-lg: var(--dds-control-height-xs);
+  --input-height-xl: var(--dds-control-height-xs);
+  --input-padding: var(--dds-field-padding-x);
+  --input-left-section-width: var(--dds-search-padding-start);
+
+  @mixin where-light {
+    --input-bg: var(--dds-canvas);
+    --input-placeholder-color: var(--dds-text-secondary);
+  }
+}
+
+/* Transparent 1px border, so focus doesn't shift the text. Error and success keep theirs. */
+.wrapper:where(:not([data-error], [data-success])) {
+  @mixin where-light {
+    --input-bd: transparent;
+  }
+}
+
+/* 13px text on the field, since the size prop sets --input-fz inline on the wrapper. No shadow at rest. */
+.input {
+  --input-fz: var(--dds-field-font-size-xs);
+
+  @mixin where-light {
+    box-shadow: none;
+  }
+}
+
+/* White on focus, with Mantine's accent border plus the field's ring and shadow. */
+.input:is(:focus, :focus-within, [data-expanded]) {
+  @mixin where-light {
+    --input-bg: var(--dds-panel);
+    box-shadow:
+      0 0 0 var(--dds-focus-ring) var(--dds-accent-ring),
+      var(--dds-shadow-input);
+  }
+}
+
+.icon {
+  width: var(--dds-search-icon-size);
+  height: var(--dds-search-icon-size);
+  stroke-width: var(--dds-icon-stroke);
+
+  @mixin where-light {
+    color: var(--dds-text-tertiary);
+  }
+}
+
+:where(.wrapper[data-disabled]) .icon {
+  @mixin where-light {
+    color: var(--dds-disabled-text);
+  }
+}
+
+.keyHint {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--dds-search-key-hint-size);
+  height: var(--dds-search-key-hint-size);
+  border-radius: var(--dds-radius-key-hint);
+  font-family: inherit;
+  font-size: var(--dds-search-key-hint-font-size);
+  font-weight: var(--dds-label-weight);
+
+  @mixin where-light {
+    background-color: var(--dds-panel);
+    box-shadow: 0 0 0 rem(1px) var(--dds-key-hint-ring);
+    color: var(--dds-text-tertiary);
+  }
+}

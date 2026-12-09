@@ -1,4 +1,4 @@
-import { Button, Divider, Modal } from "@mantine/core";
+import { Button, Modal } from "@mantine/core";
 import { useDisclosure } from "@mantine/hooks";
 import { CreateSpaceForm } from "@/features/space/components/create-space-form.tsx";
 import { useTranslation } from "react-i18next";
@@ -17,7 +17,6 @@ export default function CreateSpaceModal() {
         title={t("Create space")}
         closeButtonProps={{ "aria-label": t("Close") }}
       >
-        <Divider size="xs" mb="xs" />
         <CreateSpaceForm />
       </Modal>
     </>

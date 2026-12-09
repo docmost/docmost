@@ -16,6 +16,8 @@ export const DetailsContent = Node.create<DetailsContentOptions>({
   content: "block*",
   defining: true,
   selectable: false,
+  // @ts-ignore
+  allowGapCursor: false,
   addOptions() {
     return {
       HTMLAttributes: {},

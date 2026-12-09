@@ -1,0 +1,33 @@
+/* Zero-specificity rules, so feature styles override them. Colors come from the theme vars. */
+
+:where(.root) {
+  font-weight: var(--dds-label-weight);
+}
+
+:where(.primary) {
+  @mixin where-light {
+    box-shadow: var(--dds-shadow-button-primary);
+  }
+}
+
+:where(.secondary) {
+  @mixin where-light {
+    box-shadow: var(--dds-shadow-button-secondary);
+  }
+}
+
+/* Section icons of neutral ghost buttons use the secondary text color. */
+:where(.ghost:not(:disabled, [data-disabled])) :where(.section) {
+  @mixin where-light {
+    color: var(--dds-text-secondary);
+  }
+}
+
+/* Disabled buttons of any variant. Loading keeps the variant's look. */
+:where(.root:disabled:not([data-loading]), .root[data-disabled]:not([data-loading])) {
+  @mixin where-light {
+    background: var(--dds-disabled-bg);
+    color: var(--dds-disabled-text);
+    box-shadow: none;
+  }
+}

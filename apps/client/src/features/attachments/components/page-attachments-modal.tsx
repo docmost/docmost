@@ -156,7 +156,7 @@ function PageAttachmentsList({ pageId, readOnly }: PageAttachmentsListProps) {
           </Text>
         </Center>
       ) : (
-        <ScrollArea.Autosize mah={480} type="scroll" scrollbarSize={5}>
+        <ScrollArea.Autosize mah={480} type="scroll" scrollbars="y" scrollbarSize={5}>
           {attachments.map((attachment) => (
             <AttachmentRow
               key={attachment.id}

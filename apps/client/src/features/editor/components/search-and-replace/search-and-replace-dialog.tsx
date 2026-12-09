@@ -8,6 +8,7 @@ import {
   Stack,
   Text,
   Tooltip,
+  useMantineTheme,
 } from "@mantine/core";
 import {
   IconArrowNarrowDown,
@@ -34,6 +35,7 @@ interface PageFindDialogDialogProps {
 
 function SearchAndReplaceDialog({ editor, editable = true }: PageFindDialogDialogProps) {
   const { t } = useTranslation();
+  const theme = useMantineTheme();
   const [searchText, setSearchText] = useState("");
   const [replaceText, setReplaceText] = useState("");
   const [pageFindState, setPageFindState] = useAtom(searchAndReplaceStateAtom);
@@ -41,12 +43,12 @@ function SearchAndReplaceDialog({ editor, editable = true }: PageFindDialogDialo
 
   const [replaceButton, replaceButtonToggle] = useToggle([
     { isReplaceShow: false, color: "gray" },
-    { isReplaceShow: true, color: "blue" },
+    { isReplaceShow: true, color: theme.primaryColor },
   ]);
 
   const [caseSensitive, caseSensitiveToggle] = useToggle([
     { isCaseSensitive: false, color: "gray" },
-    { isCaseSensitive: true, color: "blue" },
+    { isCaseSensitive: true, color: theme.primaryColor },
   ]);
 
   const searchInputEvent = (event: React.ChangeEvent<HTMLInputElement>) => {
