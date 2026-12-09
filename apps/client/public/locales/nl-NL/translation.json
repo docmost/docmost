@@ -1398,7 +1398,6 @@
   "Delete equation": "Vergelijking verwijderen",
   "Invite actions": "Uitnodigingsacties",
   "Get started": "Aan de slag",
-  "* indicates required fields": "* geeft verplichte velden aan",
   "List of spaces in this workspace": "Lijst met werkruimtes in deze workspace",
   "Active sessions": "Actieve sessies",
   "Add {{name}} to favorites": "{{name}} aan favorieten toevoegen",
@@ -2628,5 +2627,6 @@
   "This group has no members.": "Deze groep heeft geen leden.",
   "Change default value?": "Standaardwaarde wijzigen?",
   "Rows without a value will get the new default. Rows that already have one won't change.": "Rijen zonder waarde krijgen de nieuwe standaardwaarde. Rijen die al een waarde hebben, veranderen niet.",
-  "Change default": "Standaardwaarde wijzigen"
+  "Change default": "Standaardwaarde wijzigen",
+  "Basic": "Basic"
 }
