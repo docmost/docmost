@@ -34,6 +34,7 @@ export type TestConnectionResponse = {
   success: boolean;
   edition?: ConfluenceEdition;
   pageHistoryAvailable?: boolean;
+  emailsHidden?: boolean;
   error?: string;
 };
 

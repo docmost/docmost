@@ -59,6 +59,7 @@ export default function ConfluenceImportModal({ opened, onClose }: Props) {
   const [selectedKeys, setSelectedKeys] = useState<string[]>([]);
   const [importAll, setImportAll] = useState(true);
   const [pageHistoryAvailable, setPageHistoryAvailable] = useState(false);
+  const [emailsHidden, setEmailsHidden] = useState(false);
   const [includePageHistory, setIncludePageHistory] = useState(false);
   const [includeBlueprints, setIncludeBlueprints] = useState(false);
   const [includeBlogPosts, setIncludeBlogPosts] = useState(false);
@@ -154,6 +155,7 @@ export default function ConfluenceImportModal({ opened, onClose }: Props) {
       setSelectedKeys([]);
       setImportAll(true);
       setPageHistoryAvailable(test.pageHistoryAvailable === true);
+      setEmailsHidden(test.emailsHidden === true);
       setIncludePageHistory(false);
       setIncludeBlueprints(false);
       setIncludeBlogPosts(false);
@@ -388,6 +390,14 @@ export default function ConfluenceImportModal({ opened, onClose }: Props) {
               "The selected spaces are imported with their pages, attachments, comments, labels, users, groups, permissions, and custom templates.",
             )}
           </Text>
+
+          {emailsHidden && (
+            <Alert color="yellow" icon={<IconAlertCircle size={18} />}>
+              {t(
+                "Confluence hides user emails from this account, so users will be imported as placeholder accounts. Add the account to the confluence-administrators group to match users by email.",
+              )}
+            </Alert>
+          )}
 
           <Checkbox
             label={t("Import all spaces")}

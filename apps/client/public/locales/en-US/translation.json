@@ -158,6 +158,7 @@
   "Import page history (experimental)": "Import page history (experimental)",
   "The connection test timed out after 30 seconds.": "The connection test timed out after 30 seconds.",
   "Once the pages are imported, Docmost imports their history on a best-effort basis.": "Once the pages are imported, Docmost imports their history on a best-effort basis.",
+  "Confluence hides user emails from this account, so users will be imported as placeholder accounts. Add the account to the confluence-administrators group to match users by email.": "Confluence hides user emails from this account, so users will be imported as placeholder accounts. Add the account to the confluence-administrators group to match users by email.",
   "Importing pages": "Importing pages",
   "invalid invitation link": "Invalid invitation link",
   "Invitation signup": "Invitation signup",
