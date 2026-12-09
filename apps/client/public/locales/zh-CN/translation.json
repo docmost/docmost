@@ -1398,7 +1398,6 @@
   "Delete equation": "删除公式",
   "Invite actions": "邀请操作",
   "Get started": "开始使用",
-  "* indicates required fields": "* 表示必填字段",
   "List of spaces in this workspace": "此工作区中的空间列表",
   "Active sessions": "活动会话",
   "Add {{name}} to favorites": "将 {{name}} 添加到收藏",
@@ -2628,5 +2627,6 @@
   "This group has no members.": "此群组没有成员。",
   "Change default value?": "更改默认值？",
   "Rows without a value will get the new default. Rows that already have one won't change.": "没有值的行将应用新的默认值。已有值的行不会更改。",
-  "Change default": "更改默认值"
+  "Change default": "更改默认值",
+  "Basic": "Basic"
 }
