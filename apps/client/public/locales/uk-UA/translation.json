@@ -1398,7 +1398,6 @@
   "Delete equation": "Видалити рівняння",
   "Invite actions": "Дії із запрошенням",
   "Get started": "Почати",
-  "* indicates required fields": "* позначає обов’язкові поля",
   "List of spaces in this workspace": "Список просторів у цьому робочому просторі",
   "Active sessions": "Активні сеанси",
   "Add {{name}} to favorites": "Додати {{name}} до обраного",
@@ -2628,5 +2627,6 @@
   "This group has no members.": "У цій групі немає учасників.",
   "Change default value?": "Змінити значення за замовчуванням?",
   "Rows without a value will get the new default. Rows that already have one won't change.": "Рядки без значення отримають нове значення за замовчуванням. Рядки, які вже мають значення, не зміняться.",
-  "Change default": "Змінити значення за замовчуванням"
+  "Change default": "Змінити значення за замовчуванням",
+  "Basic": "Basic"
 }
