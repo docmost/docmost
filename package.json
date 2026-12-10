@@ -64,7 +64,7 @@
     "date-fns": "4.1.0",
     "diff": "8.0.3",
     "docx": "9.7.1",
-    "dompurify": "3.4.17",
+    "dompurify": "3.5.1",
     "fractional-indexing-jittered": "1.0.0",
     "highlight.js": "11.11.1",
     "image-dimensions": "2.5.0",
@@ -80,12 +80,12 @@
     "yjs": "^13.6.30"
   },
   "devDependencies": {
-    "@nx/js": "23.3.0",
+    "@nx/js": "24.1.1",
     "@types/bytes": "3.1.5",
     "@types/qrcode": "1.5.6",
     "@types/turndown": "5.0.6",
     "concurrently": "10.0.6",
-    "nx": "23.3.0",
+    "nx": "24.1.1",
     "tsx": "^4.21.0"
   },
   "workspaces": {
