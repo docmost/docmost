@@ -195,6 +195,7 @@ overrides:
   js-yaml@>=4.0.0 <4.3.2: 4.3.2
   smol-toml@<1.9.0: 1.9.0
   css-what@<8.1.0: 8.1.0
+  minimatch@>=11.0.6 <11.0.11: 11.0.11
 
 patchedDependencies:
   '@joplin/turndown-plugin-gfm@1.0.68': ee92375c72a6a56f36897cdd5ec527f766ad319a0477a00c4e79798defb890b0
@@ -7525,10 +7526,6 @@ packages:
     resolution: {integrity: sha512-GGZfWn3zoRfFgA8C/jQuw2NYC9NRF8T9NpQARab2t1QDZg5zTnfOMtq/1RzIVv0/L5AAdtEZOguGVfQYCws6bQ==}
     engines: {node: 20 || >=22}
 
-  minimatch@11.0.8:
-    resolution: {integrity: sha512-nFQuYSTVrGvysVBps5Ih+0BdnYFN/Cj3C816r6+p7yK+FHrVLGE4O4N9AFwykrlNlvM2HYt+Rad1Uiro6h88Ig==}
-    engines: {node: 20 || >=22}
-
   minimatch@3.1.5:
     resolution: {integrity: sha512-VgjWUsnnT6n+NUk6eZq77zeFdpW2LWDzP6zFGrCbHXiYNul5Dzqk2HHQ5uFH2DNW5Xbp8+jVzaeNt94ssEEl4w==}
 
@@ -12239,7 +12236,7 @@ snapshots:
   '@nx/devkit@24.1.1(nx@24.1.1(typescript@5.9.3))':
     dependencies:
       ejs: 5.0.1
-      minimatch: 11.0.8
+      minimatch: 11.0.11
       nx: 24.1.1(typescript@5.9.3)
       semver: 7.8.5
       tslib: 2.8.1
@@ -16982,11 +16979,6 @@ snapshots:
       '@isaacs/nonrecursive-glob-match': 1.1.0
       brace-expansion: 5.0.12
 
-  minimatch@11.0.8:
-    dependencies:
-      '@isaacs/nonrecursive-glob-match': 1.1.0
-      brace-expansion: 5.0.12
-
   minimatch@3.1.5:
     dependencies:
       brace-expansion: 1.1.21
@@ -17151,7 +17143,7 @@ snapshots:
       lines-and-columns: 2.0.3
       log-symbols: 4.1.0
       mimic-fn: 2.1.0
-      minimatch: 11.0.8
+      minimatch: 11.0.11
       minimist: 1.2.8
       npm-run-path: 4.0.1
       once: 1.4.0

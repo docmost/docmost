@@ -31,6 +31,7 @@ overrides:
   js-yaml@>=4.0.0 <4.3.2: 4.3.2
   smol-toml@<1.9.0: 1.9.0
   css-what@<8.1.0: 8.1.0
+  minimatch@>=11.0.6 <11.0.11: 11.0.11
 shamefullyHoist: true
 minimumReleaseAge: 4320
 allowBuilds:
