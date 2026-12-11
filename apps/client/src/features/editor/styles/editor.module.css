@@ -6,6 +6,10 @@
     padding: 8px 0;
     margin: 48px auto;
 
+    &[data-below-toolbar] {
+        --editor-toolbar-offset: var(--page-header-height, 45px);
+    }
+
     @media print {
         padding: 0;
         margin: 0;
