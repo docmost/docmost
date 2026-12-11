@@ -112,6 +112,7 @@ const getRegex = (
 interface ProcessedSearches {
   decorationsToReturn: DecorationSet;
   results: Range[];
+  resultIndex: number;
 }
 
 function processSearches(
@@ -130,6 +131,7 @@ function processSearches(
     return {
       decorationsToReturn: DecorationSet.empty,
       results: [],
+      resultIndex,
     };
   }
 
@@ -171,10 +173,13 @@ function processSearches(
     }
   }
 
+  // a replace or an edit can remove the current match when it was the last one
+  const currentIndex = Math.max(0, Math.min(resultIndex, results.length - 1));
+
   for (let i = 0; i < results.length; i += 1) {
     const r = results[i];
     const className =
-      i === resultIndex
+      i === currentIndex
         ? `${searchResultClass} ${searchResultClass}-current`
         : searchResultClass;
     const decoration: Decoration = Decoration.inline(r.from, r.to, {
@@ -187,6 +192,7 @@ function processSearches(
   return {
     decorationsToReturn: DecorationSet.create(doc, decorations),
     results,
+    resultIndex: currentIndex,
   };
 }
 
@@ -391,24 +397,6 @@ export const SearchAndReplace = Extension.create<
 
           replace(replaceTerm, results, resultIndex, { state, dispatch });
 
-          // After replace, adjust index if needed
-          // The results will be recalculated by the plugin, but we need to ensure
-          // the index doesn't exceed the new bounds
-          setTimeout(() => {
-            const newResultsLength =
-              editor.storage.searchAndReplace.results.length;
-            if (
-              newResultsLength > 0 &&
-              editor.storage.searchAndReplace.resultIndex >= newResultsLength
-            ) {
-              // Keep the same position if possible, otherwise go to the last result
-              editor.storage.searchAndReplace.resultIndex = Math.min(
-                resultIndex,
-                newResultsLength - 1,
-              );
-            }
-          }, 0);
-
           return false;
         },
       replaceAll:
@@ -489,7 +477,11 @@ export const SearchAndReplace = Extension.create<
               return DecorationSet.empty;
             }
 
-            const { decorationsToReturn, results } = processSearches(
+            const {
+              decorationsToReturn,
+              results,
+              resultIndex: currentIndex,
+            } = processSearches(
             doc,
               getRegex(
                 searchTerms,
@@ -502,6 +494,8 @@ export const SearchAndReplace = Extension.create<
           );
 
             editor.storage.searchAndReplace.results = results;
+            editor.storage.searchAndReplace.resultIndex = currentIndex;
+            setLastResultIndex(currentIndex);
 
             return decorationsToReturn;
           },
