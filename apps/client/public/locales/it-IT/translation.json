@@ -1398,7 +1398,6 @@
   "Delete equation": "Elimina equazione",
   "Invite actions": "Azioni invito",
   "Get started": "Inizia",
-  "* indicates required fields": "* indica i campi obbligatori",
   "List of spaces in this workspace": "Elenco degli spazi in questo spazio di lavoro",
   "Active sessions": "Sessioni attive",
   "Add {{name}} to favorites": "Aggiungi {{name}} ai preferiti",
@@ -2628,5 +2627,6 @@
   "This group has no members.": "Questo gruppo non ha membri.",
   "Change default value?": "Modificare il valore predefinito?",
   "Rows without a value will get the new default. Rows that already have one won't change.": "Le righe senza un valore riceveranno il nuovo valore predefinito. Le righe che ne hanno già uno non cambieranno.",
-  "Change default": "Modifica valore predefinito"
+  "Change default": "Modifica valore predefinito",
+  "Basic": "Basic"
 }

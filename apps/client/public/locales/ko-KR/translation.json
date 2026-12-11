@@ -1398,7 +1398,6 @@
   "Delete equation": "수식 삭제",
   "Invite actions": "초대 작업",
   "Get started": "시작하기",
-  "* indicates required fields": "* 는 필수 입력 항목을 나타냅니다",
   "List of spaces in this workspace": "이 워크스페이스의 스페이스 목록",
   "Active sessions": "활성 세션",
   "Add {{name}} to favorites": "{{name}} 즐겨찾기에 추가",
@@ -2628,5 +2627,6 @@
   "This group has no members.": "이 그룹에는 멤버가 없습니다.",
   "Change default value?": "기본값을 변경하시겠습니까?",
   "Rows without a value will get the new default. Rows that already have one won't change.": "값이 없는 행에는 새 기본값이 적용됩니다. 이미 값이 있는 행은 변경되지 않습니다.",
-  "Change default": "기본값 변경"
+  "Change default": "기본값 변경",
+  "Basic": "Basic"
 }

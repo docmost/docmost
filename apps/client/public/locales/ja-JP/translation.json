@@ -1398,7 +1398,6 @@
   "Delete equation": "数式を削除",
   "Invite actions": "招待の操作",
   "Get started": "始める",
-  "* indicates required fields": "* は必須項目を示します",
   "List of spaces in this workspace": "このワークスペース内のスペース一覧",
   "Active sessions": "アクティブなセッション",
   "Add {{name}} to favorites": "{{name}} をお気に入りに追加",
@@ -2628,5 +2627,6 @@
   "This group has no members.": "このグループにはメンバーがいません。",
   "Change default value?": "デフォルト値を変更しますか？",
   "Rows without a value will get the new default. Rows that already have one won't change.": "値がない行には新しいデフォルト値が適用されます。すでに値がある行は変更されません。",
-  "Change default": "デフォルト値を変更"
+  "Change default": "デフォルト値を変更",
+  "Basic": "Basic"
 }
