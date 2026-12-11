@@ -46,4 +46,17 @@ export const TaskItem = TiptapTaskItem.extend({
       ...innermostItemShortcuts(this.editor, this.name, this.options.nested),
     };
   },
+
+  // Browser extensions tag the checkbox on mousedown; redrawing the item for that drops the click.
+  addNodeView() {
+    const renderNodeView = this.parent?.();
+    if (!renderNodeView) return null;
+    return (props) => {
+      const nodeView = renderNodeView(props);
+      nodeView.ignoreMutation = (mutation) =>
+        mutation.type === "attributes" &&
+        !nodeView.contentDOM?.contains(mutation.target);
+      return nodeView;
+    };
+  },
 });
