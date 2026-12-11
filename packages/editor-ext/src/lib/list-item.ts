@@ -1,4 +1,4 @@
-import type { Editor } from "@tiptap/core";
+import { isAndroid, isiOS, type Editor } from "@tiptap/core";
 import {
   ListItem as TiptapListItem,
   TaskItem as TiptapTaskItem,
@@ -47,15 +47,38 @@ export const TaskItem = TiptapTaskItem.extend({
     };
   },
 
-  // Browser extensions tag the checkbox on mousedown; redrawing the item for that drops the click.
   addNodeView() {
     const renderNodeView = this.parent?.();
     if (!renderNodeView) return null;
     return (props) => {
       const nodeView = renderNodeView(props);
+      const { editor, getPos } = props;
+      // Browser extensions tag the checkbox on mousedown; redrawing the item for that drops the click.
       nodeView.ignoreMutation = (mutation) =>
         mutation.type === "attributes" &&
         !nodeView.contentDOM?.contains(mutation.target);
+      if (!isiOS() && !isAndroid()) return nodeView;
+
+      // TipTap focuses the editor on toggle, which opens the phone keyboard and scrolls to the last caret.
+      const listItem = nodeView.dom as HTMLElement;
+      const checkbox = listItem.querySelector<HTMLInputElement>(
+        ":scope > label > input",
+      );
+      listItem.addEventListener(
+        "change",
+        (event) => {
+          if (!checkbox || event.target !== checkbox || !editor.isEditable) {
+            return;
+          }
+          event.stopPropagation();
+          const pos = getPos();
+          if (typeof pos !== "number") return;
+          editor.view.dispatch(
+            editor.state.tr.setNodeAttribute(pos, "checked", checkbox.checked),
+          );
+        },
+        true,
+      );
       return nodeView;
     };
   },
