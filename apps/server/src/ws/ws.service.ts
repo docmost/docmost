@@ -125,33 +125,51 @@ export class WsService {
     }
   }
 
-  async emitCommentEvent(
+  async emitPageEvent(
     spaceId: string,
     pageId: string,
     data: any,
   ): Promise<void> {
-    const room = getSpaceRoomName(spaceId);
+    try {
+      const room = getSpaceRoomName(spaceId);
 
-    const hasRestrictions = await this.spaceHasRestrictions(spaceId);
-    if (!hasRestrictions) {
-      this.server.to(room).emit('message', data);
-      return;
+      const hasRestrictions = await this.spaceHasRestrictions(spaceId);
+      if (!hasRestrictions) {
+        this.server.to(room).emit('message', data);
+        return;
+      }
+
+      const isRestricted =
+        await this.pagePermissionRepo.hasRestrictedAncestor(pageId);
+      if (!isRestricted) {
+        this.server.to(room).emit('message', data);
+        return;
+      }
+
+      await this.broadcastToAuthorizedUsers(room, null, pageId, data);
+    } catch (err) {
+      this.logger.warn({ err, pageId }, 'Could not notify page viewers');
     }
-
-    const isRestricted =
-      await this.pagePermissionRepo.hasRestrictedAncestor(pageId);
-    if (!isRestricted) {
-      this.server.to(room).emit('message', data);
-      return;
-    }
-
-    await this.broadcastToAuthorizedUsers(room, null, pageId, data);
   }
 
   async emitToUsers(userIds: string[], data: any): Promise<void> {
     if (userIds.length === 0) return;
     const rooms = userIds.map((id) => getUserRoomName(id));
     this.server.to(rooms).emit('message', data);
+  }
+
+  notifyAccessChanged(userIds: string[], spaceIds: string[]): void {
+    const rooms = [
+      ...userIds.map(getUserRoomName),
+      ...spaceIds.map(getSpaceRoomName),
+    ];
+    // Clients recheck their own queries. A recipient may have just lost access.
+    if (rooms.length === 0) return;
+    try {
+      this.server?.to(rooms).emit('message', { operation: 'accessChanged' });
+    } catch (err) {
+      this.logger.error({ err }, 'Failed to notify clients of access changes');
+    }
   }
 
   disconnectUser(userId: string): void {

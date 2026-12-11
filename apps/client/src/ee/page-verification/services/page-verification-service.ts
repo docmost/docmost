@@ -22,9 +22,12 @@ export async function getVerificationInfo(
 
 export async function getVerificationChanges(
   pageId: string,
+  includeProperties = false,
 ): Promise<IVerificationChanges> {
   const req = await api.post<IVerificationChanges>(
-    "/pages/verification-changes",
+    includeProperties
+      ? "/pages/properties/verification-changes"
+      : "/pages/verification-changes",
     { pageId },
   );
   return req.data;

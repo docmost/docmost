@@ -1,19 +1,40 @@
-import { Test, TestingModule } from '@nestjs/testing';
 import { SpaceService } from './space.service';
+import { CollabAccessService } from '../../../collaboration/services/collab-access.service';
+import { COLLAB_ACCESS_RECHECK_CHANNEL } from '../../../collaboration/constants';
 
-describe('SpaceService', () => {
-  let service: SpaceService;
-
-  beforeEach(async () => {
-    const module: TestingModule = await Test.createTestingModule({
-      providers: [SpaceService],
-    }).compile();
-
-    service = module.get<SpaceService>(SpaceService);
-  });
-
-  it('should be defined', () => {
-    expect(service).toBeDefined();
+describe('SpaceService trashSpace', () => {
+  it('rechecks open documents and invalidates reports for the whole space', async () => {
+    const space = { id: 'space-1', workspaceId: 'workspace-1' };
+    const publish = jest.fn().mockResolvedValue(1);
+    const ws = {
+      emitToSpace: jest.fn(),
+      notifyAccessChanged: jest.fn(),
+      removeSpaceBaseSubscribersWithoutAccess: jest.fn(),
+    };
+    const collab = new CollabAccessService(
+      { getOrThrow: () => ({ publish }) } as any,
+      ws as any,
+    );
+    const service = new SpaceService(
+      { updateSpace: jest.fn().mockResolvedValue(space) } as any,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      { log: jest.fn() } as any,
+      ws as any,
+      undefined,
+      undefined,
+      collab,
+    );
+    await service.trashSpace(space as any, { id: 'owner' } as any);
+    expect(publish).toHaveBeenCalledWith(
+      COLLAB_ACCESS_RECHECK_CHANNEL,
+      JSON.stringify({ spaceIds: [space.id] }),
+    );
+    expect(ws.notifyAccessChanged).toHaveBeenCalledWith([], [space.id]);
   });
 });
 

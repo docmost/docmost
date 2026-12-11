@@ -17,7 +17,7 @@ import { OptionsFooter } from "./options-footer";
 import { RelationTargetSelect } from "./relation-target-select";
 
 type RelationOptionsProps = {
-  property: IBaseProperty;
+  property: Pick<IBaseProperty, "pageId" | "typeOptions">;
   onUpdate: (typeOptions: Record<string, unknown>) => void;
   onClose: () => void;
   onDirtyChange?: (dirty: boolean) => void;

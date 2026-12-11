@@ -2,7 +2,11 @@ import { BadRequestException, Inject, Injectable } from '@nestjs/common';
 import { CACHE_MANAGER } from '@nestjs/cache-manager';
 import { Cache } from 'cache-manager';
 import { InjectKysely } from 'nestjs-kysely';
-import { KyselyDB, KyselyTransaction } from '@docmost/db/types/kysely.types';
+import {
+  KyselyDB,
+  KyselyTransaction,
+  PermissionQueryOptions,
+} from '@docmost/db/types/kysely.types';
 import { dbOrTx } from '@docmost/db/utils';
 import { ExpressionBuilder, sql } from 'kysely';
 import { DB } from '@docmost/db/types/db';
@@ -25,7 +29,7 @@ import {
 } from '@docmost/db/pagination/cursor-pagination';
 import { GroupRepo } from '@docmost/db/repos/group/group.repo';
 import { SpaceRepo } from '@docmost/db/repos/space/space.repo';
-import { CacheOptions, withCache } from '../../../common/helpers/with-cache';
+import { withCache } from '../../../common/helpers/with-cache';
 import {
   CacheKey,
   PERMISSION_CACHE_TTL_MS,
@@ -240,14 +244,15 @@ export class SpaceMemberRepo {
   async getUserSpaceRoles(
     userId: string,
     spaceId: string,
-    opts?: CacheOptions,
+    opts?: PermissionQueryOptions,
   ): Promise<UserSpaceRole[]> {
+    const db = dbOrTx(this.db, opts?.trx);
     return withCache(
       this.cacheManager,
       CacheKey.SPACE_ROLES(userId, spaceId),
       PERMISSION_CACHE_TTL_MS,
       async () => {
-        const roles = await this.db
+        const roles = await db
           .selectFrom('spaceMembers')
           .innerJoin('spaces', 'spaces.id', 'spaceMembers.spaceId')
           .select(['spaceMembers.userId', 'spaceMembers.role'])
@@ -255,7 +260,7 @@ export class SpaceMemberRepo {
           .where('spaceMembers.spaceId', '=', spaceId)
           .where('spaces.deletedAt', 'is', null)
           .unionAll(
-            this.db
+            db
               .selectFrom('spaceMembers')
               .innerJoin(
                 'groupUsers',
@@ -275,7 +280,7 @@ export class SpaceMemberRepo {
         }
         return roles;
       },
-      opts,
+      opts?.trx ? { skipCache: true } : opts,
     );
   }
 

@@ -81,6 +81,7 @@ describe('PageService movePage', () => {
       {} as any,
       {} as any,
       {} as any,
+      undefined,
     );
 
     return { service, pageRepo, wsService, collabAccessService };
@@ -118,9 +119,10 @@ describe('PageService movePage', () => {
       movedPage as any,
     );
 
-    expect(collabAccessService.recheckAccess).toHaveBeenCalledWith({
-      pageIds: [MOVED_ID],
-    });
+    expect(collabAccessService.recheckAccess).toHaveBeenCalledWith(
+      { pageIds: [MOVED_ID] },
+      [SPACE_ID],
+    );
     expect(wsService.removeBaseSubscribersWithoutAccess).toHaveBeenCalledWith([
       MOVED_ID,
     ]);
@@ -233,6 +235,7 @@ describe('PageService movePageToSpace', () => {
       shareService as any,
       {} as any,
       {} as any,
+      undefined,
     );
 
     const sharesQueries = () =>
