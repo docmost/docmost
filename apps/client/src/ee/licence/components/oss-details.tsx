@@ -21,6 +21,7 @@ const paidFeatures: { name: string; enterpriseOnly?: boolean }[] = [
   { name: "Announcements" },
   { name: "Disable Public Sharing" },
   { name: "Jira & GitLab Integrations" },
+  { name: "Page & Space Analytics" },
   { name: "SCIM Provisioning", enterpriseOnly: true },
   { name: "Page Verification & Approval Workflow", enterpriseOnly: true },
   { name: "Audit Logs & SIEM", enterpriseOnly: true },
@@ -28,6 +29,7 @@ const paidFeatures: { name: string; enterpriseOnly?: boolean }[] = [
   { name: "SharePoint & Azure DevOps Integrations", enterpriseOnly: true },
   { name: "Read Confirmation*", enterpriseOnly: true },
   { name: "Advanced Confluence Migration", enterpriseOnly: true },
+  { name: "Workspace Analytics", enterpriseOnly: true },
 ];
 
 export default function OssDetails() {

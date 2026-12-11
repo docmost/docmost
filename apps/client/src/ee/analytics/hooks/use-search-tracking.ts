@@ -11,7 +11,7 @@ type PendingSearch = {
 
 // records only the final query of a search: when a result is opened or the search closes
 export function useSearchTracking() {
-  const enabled = useHasFeature(Feature.ANALYTICS);
+  const enabled = useHasFeature(Feature.WORKSPACE_ANALYTICS);
   const pending = useRef<PendingSearch | null>(null);
 
   const settle = useCallback(

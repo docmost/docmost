@@ -33,7 +33,7 @@ type AnalyticsTab = (typeof TABS)[number];
 export default function WorkspaceAnalytics() {
   const { t } = useTranslation();
   const { isAdmin } = useUserRole();
-  const hasAnalytics = useHasFeature(Feature.ANALYTICS);
+  const hasAnalytics = useHasFeature(Feature.WORKSPACE_ANALYTICS);
   const entitlements = useAtomValue(entitlementAtom);
   const [searchParams, setSearchParams] = useSearchParams();
   const [days, setDays] = useLocalStorage<AnalyticsPeriodDays>({
@@ -67,7 +67,7 @@ export default function WorkspaceAnalytics() {
 
       {entitlements !== null && !hasAnalytics ? (
         <UpgradeAlert
-          message={t("Analytics is available in the Docmost Enterprise edition.")}
+          message={t("Workspace analytics is available in the Docmost Enterprise edition.")}
         />
       ) : (
         <Tabs value={tab} onChange={handleTabChange} keepMounted={false}>

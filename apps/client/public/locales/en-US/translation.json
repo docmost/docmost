@@ -2722,6 +2722,7 @@
   "Week of {{date}}": "Week of {{date}}",
   "Analytics": "Analytics",
   "Space analytics": "Space analytics",
-  "Analytics is available in the Docmost Enterprise edition.": "Analytics is available in the Docmost Enterprise edition.",
+  "Analytics is available in the Docmost paid editions.": "Analytics is available in the Docmost paid editions.",
+  "Workspace analytics is available in the Docmost Enterprise edition.": "Workspace analytics is available in the Docmost Enterprise edition.",
   "Show less": "Show less"
 }

@@ -81,7 +81,7 @@ export default function SpaceAnalytics() {
       {entitlements !== null && !hasAnalytics ? (
         <Box mt="lg">
           <UpgradeAlert
-            message={t("Analytics is available in the Docmost Enterprise edition.")}
+            message={t("Analytics is available in the Docmost paid editions.")}
           />
         </Box>
       ) : (

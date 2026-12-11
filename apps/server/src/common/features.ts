@@ -34,6 +34,7 @@ export const Feature = {
   BASE_TIMELINE: 'bases:timeline',
   ACCESS_OVERVIEW: 'access:overview',
   ANALYTICS: 'analytics',
+  WORKSPACE_ANALYTICS: 'analytics:workspace',
 } as const;
 
 export type FeatureKey = (typeof Feature)[keyof typeof Feature];
