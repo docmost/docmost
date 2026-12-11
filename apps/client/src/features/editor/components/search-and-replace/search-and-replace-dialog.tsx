@@ -18,9 +18,9 @@ import {
   IconSearch,
   IconX,
 } from "@tabler/icons-react";
-import { useEditor } from "@tiptap/react";
+import { useEditor, useEditorState } from "@tiptap/react";
 import { isEditorReady } from "@docmost/editor-ext";
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { searchAndReplaceStateAtom } from "@/features/editor/components/search-and-replace/atoms/search-and-replace-state-atom.ts";
 import { useAtom } from "jotai";
 import { useTranslation } from "react-i18next";
@@ -166,22 +166,21 @@ function SearchAndReplaceDialog({ editor, editable = true }: PageFindDialogDialo
     goToSelection();
   }, [caseSensitive]);
 
-  const resultsCount = useMemo(
-    () =>
-      searchText.trim() === ""
-        ? ""
-        : editor?.storage?.searchAndReplace?.results.length > 0
-        ? editor?.storage?.searchAndReplace?.resultIndex +
-          1 +
-          "/" +
-          editor?.storage?.searchAndReplace?.results.length
-        : t("Not found"),
-    [
-      searchText,
-      editor?.storage?.searchAndReplace?.resultIndex,
-      editor?.storage?.searchAndReplace?.results.length,
-    ],
-  );
+  // results land in editor storage after render, when the search commands dispatch
+  const searchResults = useEditorState({
+    editor,
+    selector: (ctx) => ({
+      index: ctx.editor?.storage.searchAndReplace?.resultIndex ?? 0,
+      total: ctx.editor?.storage.searchAndReplace?.results.length ?? 0,
+    }),
+  });
+
+  const resultsCount =
+    searchText.trim() === ""
+      ? ""
+      : searchResults.total > 0
+        ? `${searchResults.index + 1}/${searchResults.total}`
+        : t("Not found");
 
   const location = useLocation();
   useEffect(() => {
