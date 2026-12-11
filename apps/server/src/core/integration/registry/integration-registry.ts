@@ -5,7 +5,12 @@ import {
 } from './integration-provider.interface';
 
 // Docmost Cloud only offers the providers it has OAuth apps for.
-const CLOUD_INTEGRATION_TYPES = new Set(['github', 'gitlab', 'linear']);
+const CLOUD_INTEGRATION_TYPES = new Set([
+  'github',
+  'gitlab',
+  'linear',
+  'microsoft_365',
+]);
 
 @Injectable()
 export class IntegrationRegistry {
