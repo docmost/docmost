@@ -390,6 +390,11 @@ export class EnvironmentService {
     return this.getConfigValue('CLICKHOUSE_URL');
   }
 
+  getAnalyticsPostgresRowLimit(): number {
+    const limit = Number(this.getConfigValue('ANALYTICS_POSTGRES_ROW_LIMIT'));
+    return Number.isInteger(limit) && limit > 0 ? limit : 20_000_000;
+  }
+
   getSamlDisableRequestedAuthnContext(): boolean {
     const disabled = this.getConfigValue(
       'SAML_DISABLE_REQUESTED_AUTHN_CONTEXT',

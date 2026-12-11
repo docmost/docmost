@@ -85,6 +85,12 @@ const VerifiedPages = lazyWithPrefetch(
 const Announcements = lazyWithPrefetch(
   () => import("@/ee/announcement/pages/announcements"),
 );
+const WorkspaceAnalytics = lazyWithPrefetch(
+  () => import("@/ee/analytics/pages/workspace-analytics"),
+);
+const SpaceAnalytics = lazyWithPrefetch(
+  () => import("@/ee/analytics/pages/space-analytics"),
+);
 const TemplateList = lazyWithPrefetch(() => import("@/ee/template/pages/template-list"));
 const TemplateEditor = lazyWithPrefetch(
   () => import("@/ee/template/pages/template-editor"),
@@ -211,6 +217,7 @@ export default function App() {
           />
           <Route path={"/s/:spaceSlug"} element={<SpaceHome />} />
           <Route path={"/s/:spaceSlug/trash"} element={<SpaceTrash />} />
+          <Route path={"/s/:spaceSlug/analytics"} element={<SpaceAnalytics />} />
           <Route
             path={"/s/:spaceSlug/p/:pageSlug"}
             element={<PageRoute />}
@@ -249,6 +256,7 @@ export default function App() {
             <Route path={"verifications"} element={<VerifiedPages />} />
             <Route path={"integrations"} element={<Integrations />} />
             <Route path={"announcements"} element={<Announcements />} />
+            <Route path={"analytics"} element={<WorkspaceAnalytics />} />
             {!isCloud() && <Route path={"license"} element={<License />} />}
             {isCloud() && <Route path={"billing"} element={<Billing />} />}
           </Route>

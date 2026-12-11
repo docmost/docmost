@@ -1,0 +1,39 @@
+import { Menu, Tooltip } from "@mantine/core";
+import { IconChartLine } from "@tabler/icons-react";
+import { useTranslation } from "react-i18next";
+import { useSetAtom } from "jotai";
+import { useHasFeature } from "@/ee/hooks/use-feature";
+import { useUpgradeLabel } from "@/ee/hooks/use-upgrade-label";
+import { Feature } from "@/ee/features";
+import { pageAnalyticsAtom } from "@/ee/analytics/atoms/page-analytics-atom";
+
+type PageAnalyticsMenuItemProps = {
+  pageId: string | undefined;
+};
+
+export function PageAnalyticsMenuItem({ pageId }: PageAnalyticsMenuItemProps) {
+  const { t } = useTranslation();
+  const hasAnalytics = useHasFeature(Feature.ANALYTICS);
+  const upgradeLabel = useUpgradeLabel();
+  const openAnalytics = useSetAtom(pageAnalyticsAtom);
+
+  const menuItem = (
+    <Menu.Item
+      disabled={!hasAnalytics}
+      leftSection={<IconChartLine size={16} />}
+      onClick={hasAnalytics && pageId ? () => openAnalytics(pageId) : undefined}
+    >
+      {t("Page analytics")}
+    </Menu.Item>
+  );
+
+  if (!hasAnalytics) {
+    return (
+      <Tooltip label={upgradeLabel} position="left" withinPortal={false}>
+        <div>{menuItem}</div>
+      </Tooltip>
+    );
+  }
+
+  return menuItem;
+}

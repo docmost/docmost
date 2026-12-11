@@ -63,6 +63,7 @@ import {
   useWatchPageMutation,
   useUnwatchPageMutation,
 } from "@/features/page/queries/watcher-query";
+import { PageAnalyticsMenuItem } from "@/ee/analytics/components/page-analytics-menu-item";
 import { useExportDisabled } from "@/ee/security/hooks/use-export-disabled.ts";
 import { usePrintBlockReason } from "@/ee/security/hooks/use-disable-print.ts";
 
@@ -336,6 +337,8 @@ function PageActionMenu({ readOnly }: PageActionMenuProps) {
               {t("Page history")}
             </Menu.Item>
           )}
+
+          {!readOnly && <PageAnalyticsMenuItem pageId={page?.id} />}
 
           {!page?.isBase && (
             <Menu.Item

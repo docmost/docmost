@@ -1,0 +1,489 @@
+.root {
+  --analytics-series-1: var(--mantine-primary-color-filled);
+  --analytics-series-2: #eb6834;
+  --analytics-muted: var(--mantine-color-gray-4);
+  --analytics-grid: var(--dds-line-section, var(--mantine-color-gray-2));
+  --analytics-surface: var(--mantine-color-body);
+  --analytics-empty: var(--mantine-color-gray-1);
+  --analytics-border: var(--dds-line-section, var(--mantine-color-default-border));
+  --analytics-hover: var(--dds-hover-secondary, var(--mantine-color-gray-0));
+  --analytics-up: var(--dds-status-green-text, #1b7a3a);
+  --analytics-down: var(--dds-error, var(--mantine-color-red-7));
+
+  @mixin dark {
+    --analytics-series-1: var(--mantine-primary-color-4);
+    --analytics-series-2: #d95926;
+    --analytics-muted: var(--mantine-color-dark-3);
+    --analytics-grid: var(--mantine-color-dark-5);
+    --analytics-empty: var(--mantine-color-dark-6);
+    --analytics-hover: var(--mantine-color-dark-6);
+    --analytics-up: #69db7c;
+    --analytics-down: #ff8787;
+  }
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--mantine-spacing-md);
+  flex-wrap: wrap;
+}
+
+.refetching {
+  opacity: 0.55;
+  transition: opacity 150ms ease;
+}
+
+.settled {
+  opacity: 1;
+  transition: opacity 150ms ease;
+}
+
+.card {
+  min-width: 0;
+  isolation: isolate;
+}
+
+.cardBody {
+  --analytics-card-px: var(--mantine-spacing-lg);
+  padding: var(--mantine-spacing-md) var(--analytics-card-px);
+}
+
+/* Tables span the card; edge cells take the card's padding so their text lines up with the content above. */
+.cardTable {
+  --dds-space-cell-edge: var(--analytics-card-px);
+  margin-inline: calc(var(--analytics-card-px) * -1);
+}
+
+.pageModal {
+  @media (max-height: 1000px) {
+    .cardBody {
+      --analytics-card-px: var(--mantine-spacing-md);
+      padding: var(--mantine-spacing-sm) var(--analytics-card-px);
+    }
+
+    .metricStatic {
+      padding-block: var(--mantine-spacing-xs);
+    }
+  }
+}
+
+.cardTitle {
+  margin: 0;
+  font-size: var(--dds-section-title-size);
+  font-weight: var(--dds-section-title-weight);
+  line-height: var(--dds-section-title-line-height);
+  letter-spacing: var(--dds-section-title-letter-spacing);
+}
+
+.metricTabs {
+  display: grid;
+  grid-template-columns: repeat(var(--metric-count, 6), minmax(0, 1fr));
+  border-bottom: 1px solid var(--analytics-border);
+
+  @media (max-width: $mantine-breakpoint-sm) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.metricTab {
+  all: unset;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: var(--mantine-spacing-sm) var(--mantine-spacing-md)
+    calc(var(--mantine-spacing-sm) + 2px);
+  cursor: pointer;
+  position: relative;
+  min-width: 0;
+  border-right: 1px solid var(--analytics-border);
+  transition: background-color 120ms ease;
+
+  &:last-child {
+    border-right: 0;
+  }
+
+  &:first-child {
+    border-top-left-radius: var(--paper-radius);
+  }
+
+  &:last-child {
+    border-top-right-radius: var(--paper-radius);
+  }
+
+  &:hover {
+    background: var(--analytics-hover);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--mantine-primary-color-filled);
+    outline-offset: -2px;
+  }
+
+  &::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: -1px;
+    height: 2px;
+    background: transparent;
+  }
+
+  &[data-active]::after {
+    background: var(--mantine-primary-color-filled);
+  }
+
+  @media (max-width: $mantine-breakpoint-sm) {
+    border-bottom: 1px solid var(--analytics-border);
+
+    &:nth-child(2n) {
+      border-right: 0;
+    }
+
+    &:last-child:nth-child(odd) {
+      grid-column: span 2;
+    }
+  }
+}
+
+.metricStatic {
+  composes: metricTab;
+  cursor: default;
+
+  &:hover {
+    background: transparent;
+  }
+}
+
+.metricLabel {
+  font-size: var(--mantine-font-size-xs);
+  color: var(--mantine-color-dimmed);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.metricValue {
+  font-size: rem(24px);
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+}
+
+.metricSuffix {
+  font-size: var(--mantine-font-size-sm);
+  font-weight: 500;
+  color: var(--mantine-color-dimmed);
+  margin-left: 4px;
+}
+
+.delta {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  font-size: var(--mantine-font-size-xs);
+  font-weight: 500;
+  color: var(--mantine-color-dimmed);
+  white-space: nowrap;
+
+  &[data-tone="good"] {
+    color: var(--analytics-up);
+  }
+
+  &[data-tone="bad"] {
+    color: var(--analytics-down);
+  }
+}
+
+.chartFrame {
+  position: relative;
+  width: 100%;
+}
+
+.chartEmpty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+}
+
+.chartSvg {
+  display: block;
+  overflow: visible;
+  touch-action: pan-y;
+
+  &:focus-visible {
+    outline: 2px solid var(--mantine-primary-color-filled);
+    outline-offset: 4px;
+    border-radius: 4px;
+  }
+}
+
+.axisText {
+  fill: var(--mantine-color-dimmed);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.gridLine {
+  stroke: var(--analytics-grid);
+  stroke-width: 1;
+  shape-rendering: crispEdges;
+}
+
+.crosshair {
+  stroke: var(--mantine-color-dimmed);
+  stroke-width: 1;
+  shape-rendering: crispEdges;
+  opacity: 0.5;
+}
+
+.tooltip {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 2;
+  pointer-events: none;
+  min-width: 150px;
+  max-width: 240px;
+  padding: 8px 10px;
+  border-radius: var(--mantine-radius-lg);
+  border: 1px solid var(--dds-line-row, var(--analytics-border));
+  background: var(--analytics-surface);
+  box-shadow: var(--mantine-shadow-md);
+  font-size: var(--mantine-font-size-xs);
+  line-height: 1.5;
+}
+
+.tooltipTitle {
+  color: var(--mantine-color-dimmed);
+  margin-bottom: 4px;
+  white-space: nowrap;
+}
+
+.tooltipRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+}
+
+.tooltipValue {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.tooltipLabel {
+  color: var(--mantine-color-dimmed);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.lineKey {
+  flex: none;
+  width: 12px;
+  height: 2px;
+  border-radius: 1px;
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mantine-spacing-md);
+  font-size: var(--mantine-font-size-xs);
+  color: var(--mantine-color-dimmed);
+}
+
+.legendItem {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.legendSwatch {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+}
+
+.heatmap {
+  display: grid;
+  grid-template-columns: auto repeat(24, minmax(0, 1fr));
+  gap: 3px;
+  align-items: center;
+}
+
+.heatmapRow {
+  display: contents;
+}
+
+.heatmapHour {
+  font-size: 10px;
+  color: var(--mantine-color-dimmed);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow: visible;
+  height: 14px;
+}
+
+.heatmapDay {
+  font-size: var(--mantine-font-size-xs);
+  color: var(--mantine-color-dimmed);
+  padding-right: 8px;
+  white-space: nowrap;
+}
+
+.heatmapCell {
+  aspect-ratio: 1.6;
+  border-radius: 3px;
+  background: var(--analytics-empty);
+  outline-offset: 1px;
+
+  &:hover,
+  &:focus-visible {
+    outline: 2px solid var(--mantine-color-text);
+  }
+}
+
+.heatmapScale {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 10px;
+  color: var(--mantine-color-dimmed);
+}
+
+.heatmapSwatch {
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+}
+
+.barList {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.barRow {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--mantine-spacing-sm);
+  min-height: 32px;
+  padding: 0 8px;
+  border-radius: 4px;
+  color: inherit;
+  text-decoration: none;
+}
+
+a.barRow:hover .barLabelText {
+  text-decoration: underline;
+}
+
+.barFill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: 0 4px 4px 0;
+  background: color-mix(in srgb, var(--analytics-series-1) 12%, transparent);
+  pointer-events: none;
+}
+
+.barLabel {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  font-size: var(--mantine-font-size-sm);
+}
+
+.barLabelText {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.barValue {
+  position: relative;
+  font-size: var(--mantine-font-size-sm);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Names what the bar values count, like a table column header; end padding matches .barRow. */
+.barValueHeader {
+  padding-inline-end: 8px;
+  font-size: var(--dds-body-size, var(--mantine-font-size-sm));
+  font-weight: var(--dds-label-weight, 500);
+  color: var(--dds-text-tertiary, var(--mantine-color-dimmed));
+  white-space: nowrap;
+}
+
+.numeric {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.sortHeader {
+  all: unset;
+  position: relative;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  white-space: nowrap;
+
+  &:focus-visible {
+    outline: 2px solid var(--mantine-primary-color-filled);
+    outline-offset: 2px;
+    border-radius: 2px;
+  }
+}
+
+.sortIcon {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+
+  &[data-align="right"] {
+    right: calc(100% + 2px);
+  }
+
+  &[data-align="left"] {
+    left: calc(100% + 4px);
+  }
+}
+
+.titleLink {
+  color: inherit;
+  text-decoration: none;
+
+  &:hover {
+    text-decoration: underline;
+  }
+}
+
+.visuallyHidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .refetching,
+  .settled,
+  .metricTab {
+    transition: none;
+  }
+}

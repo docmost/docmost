@@ -12,6 +12,7 @@ export const MICROSOFT_GRAPH_THROTTLER = 'microsoft-graph';
 export const UNSPLASH_THROTTLER = 'unsplash';
 export const TEMPLATE_USE_THROTTLER = 'template-use';
 export const LINK_PREVIEW_THROTTLER = 'link-preview';
+export const ANALYTICS_TRACK_THROTTLER = 'analytics-track';
 
 // Every named throttler must appear here; spread it in @SkipThrottle and re-enable per name with false.
 export const ALL_NAMED_THROTTLERS_SKIPPED: Record<string, boolean> = {
@@ -29,4 +30,5 @@ export const ALL_NAMED_THROTTLERS_SKIPPED: Record<string, boolean> = {
   [UNSPLASH_THROTTLER]: true,
   [TEMPLATE_USE_THROTTLER]: true,
   [LINK_PREVIEW_THROTTLER]: true,
+  [ANALYTICS_TRACK_THROTTLER]: true,
 };

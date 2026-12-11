@@ -404,6 +404,17 @@ export interface PublicSpaces {
   workspaceId: string;
 }
 
+export interface SearchQueries {
+  clickedPageId: string | null;
+  createdAt: Generated<Timestamp>;
+  id: Generated<string>;
+  query: string;
+  resultCount: Generated<number>;
+  spaceId: string | null;
+  userId: string | null;
+  workspaceId: string;
+}
+
 export interface Shares {
   createdAt: Generated<Timestamp>;
   creatorId: string | null;
@@ -699,6 +710,18 @@ export interface PageVerifications {
   updatedAt: Generated<Timestamp>;
 }
 
+export interface PageViews {
+  createdAt: Generated<Timestamp>;
+  id: Generated<string>;
+  pageId: string;
+  source: Generated<string>;
+  spaceId: string;
+  type: Generated<string>;
+  userId: string | null;
+  visitorId: string;
+  workspaceId: string;
+}
+
 export interface PageVerifiers {
   id: Generated<string>;
   pageVerificationId: string;
@@ -883,9 +906,11 @@ export interface DB {
   pageLabels: PageLabels;
   pageVerifications: PageVerifications;
   pageVerifiers: PageVerifiers;
+  pageViews: PageViews;
   pages: Pages;
   publicSpaces: PublicSpaces;
   scimTokens: ScimTokens;
+  searchQueries: SearchQueries;
   shares: Shares;
   siemDestinations: SiemDestinations;
   spaceMembers: SpaceMembers;

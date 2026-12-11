@@ -17,6 +17,7 @@ import {
   IconHistory,
   IconShieldCheck,
   IconSpeakerphone,
+  IconChartLine,
 } from "@tabler/icons-react";
 import { Link, useLocation } from "react-router-dom";
 import classes from "./settings.module.css";
@@ -111,6 +112,13 @@ const groupedData: DataGroup[] = [
         label: "Spaces",
         icon: IconSpaces,
         path: "/settings/spaces",
+        role: "admin",
+      },
+      {
+        label: "Analytics",
+        icon: IconChartLine,
+        path: "/settings/analytics",
+        feature: Feature.ANALYTICS,
         role: "admin",
       },
       { label: "Public sharing", icon: IconWorld, path: "/settings/sharing" },

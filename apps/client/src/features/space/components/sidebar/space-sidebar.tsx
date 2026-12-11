@@ -18,6 +18,7 @@ import {
   IconSettings,
   IconTemplate,
   IconTrash,
+  IconChartLine,
 } from "@tabler/icons-react";
 import {
   useSpaceWatchStatusQuery,
@@ -200,6 +201,10 @@ export function SpaceSidebar() {
                   SpaceCaslAction.Manage,
                   SpaceCaslSubject.Page,
                 )}
+                canManageSettings={spaceAbility.can(
+                  SpaceCaslAction.Manage,
+                  SpaceCaslSubject.Settings,
+                )}
                 onSpaceSettings={openSettings}
               />
 
@@ -246,11 +251,13 @@ export function SpaceSidebar() {
 interface SpaceMenuProps {
   spaceId: string;
   canManagePages: boolean;
+  canManageSettings: boolean;
   onSpaceSettings: () => void;
 }
 function SpaceMenu({
   spaceId,
   canManagePages,
+  canManageSettings,
   onSpaceSettings,
 }: SpaceMenuProps) {
   const { t } = useTranslation();
@@ -264,6 +271,7 @@ function SpaceMenu({
     { open: openTemplatePicker, close: closeTemplatePicker },
   ] = useDisclosure(false);
   const hasTemplates = useHasFeature(Feature.TEMPLATES);
+  const hasAnalytics = useHasFeature(Feature.ANALYTICS);
   const upgradeLabel = useUpgradeLabel();
   const { exportDisabled, exportDisabledLabel } = useExportDisabled(spaceSlug);
 
@@ -383,6 +391,26 @@ function SpaceMenu({
               >
                 {t("Space settings")}
               </Menu.Item>
+
+              {canManageSettings && (
+                <Tooltip
+                  label={upgradeLabel}
+                  disabled={hasAnalytics}
+                  position="right"
+                  withArrow
+                >
+                  <Menu.Item
+                    component={Link}
+                    to={`/s/${spaceSlug}/analytics`}
+                    onClick={hasAnalytics ? undefined : (e) => e.preventDefault()}
+                    leftSection={<IconChartLine size={16} />}
+                    data-disabled={!hasAnalytics || undefined}
+                    aria-disabled={!hasAnalytics || undefined}
+                  >
+                    {t("Analytics")}
+                  </Menu.Item>
+                </Tooltip>
+              )}
 
               <Menu.Item
                 component={Link}
