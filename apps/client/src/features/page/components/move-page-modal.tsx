@@ -9,6 +9,9 @@ import { SpaceSelect } from "@/features/space/components/sidebar/space-select.ts
 import { useNavigate } from "react-router-dom";
 import { ModalFooter } from "@/components/ui/modal-footer";
 import { buildPageUrl } from "@/features/page/page.utils.ts";
+import { useSetAtom } from "jotai";
+import { treeDataAtom } from "@/features/page/tree/atoms/tree-data-atom.ts";
+import { removePageFromTree } from "@/features/page/tree/utils";
 
 interface MovePageModalProps {
   pageId: string;
@@ -27,6 +30,7 @@ export default function MovePageModal({
 }: MovePageModalProps) {
   const { t } = useTranslation();
   const [targetSpace, setTargetSpace] = useState<ISpace>(null);
+  const setTreeData = useSetAtom(treeDataAtom);
   const navigate = useNavigate();
 
   const handlePageMove = async () => {
@@ -34,6 +38,7 @@ export default function MovePageModal({
 
     try {
       await movePageToSpace({ pageId, spaceId: targetSpace.id });
+      setTreeData((prev) => removePageFromTree(prev, pageId));
       queryClient.removeQueries({
         predicate: (item) =>
           ["pages", "sidebar-pages", "root-sidebar-pages"].includes(
