@@ -292,8 +292,12 @@
   }
 }
 
-.ProseMirror > :is(h1, h2, h3, h4, h5, h6) {
-  scroll-margin-top: calc(80px + var(--announcement-banners-height, 0px)); /* match your header height */
+/* Link targets land below the fixed app header, page header and formatting toolbar. */
+.ProseMirror :is(h1, h2, h3, h4, h5, h6, [id], [data-id]) {
+  scroll-margin-top: calc(
+    var(--app-shell-header-offset, 0rem) + var(--page-header-height) +
+      var(--editor-toolbar-offset, 0px) + 16px
+  );
 }
 
 .ProseMirror-icon {
