@@ -461,7 +461,8 @@
    anchor keeps the title at full width; the button overlays it on hover and
    inherits the cell background (incl. hover/selected states) to mask the
    text beneath. Hidden via opacity, not display, so it stays focusable. */
-.rowExpandAnchor {
+.rowExpandAnchor,
+.cellCopyAnchor {
   position: relative;
   align-self: stretch;
   width: 0;
@@ -469,7 +470,8 @@
   background-color: inherit;
 }
 
-.rowExpandButton {
+.rowExpandButton,
+.cellCopyButton {
   position: absolute;
   top: 50%;
   right: 0;
@@ -492,23 +494,38 @@
 }
 
 .row:hover .rowExpandButton,
-.rowExpandButton:focus-visible {
+.rowExpandButton:focus-visible,
+.cell:hover .cellCopyButton,
+.cellCopyButton:focus-visible {
   opacity: 1;
   pointer-events: auto;
 }
 
 @media (hover: none) {
-  .rowExpandButton {
+  .rowExpandButton,
+  .cellFocused .cellCopyButton {
     opacity: 1;
     pointer-events: auto;
   }
 }
 
 @media (hover: hover) {
-  .rowExpandButton:hover {
+  .rowExpandButton:hover,
+  .cellCopyButton:hover {
     background-color: light-dark(var(--mantine-color-gray-2), var(--mantine-color-dark-5));
     color: light-dark(var(--mantine-primary-color-6), var(--mantine-primary-color-4));
   }
+}
+
+/* Right-aligned values (numbers) get the copy button on the left. */
+.cellCopyAnchorStart {
+  order: -1;
+  margin-left: 0;
+}
+
+.cellCopyAnchorStart .cellCopyButton {
+  right: auto;
+  left: 0;
 }
 
 @media (hover: hover) {
