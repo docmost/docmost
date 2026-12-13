@@ -1,4 +1,4 @@
-import { Extension } from "@tiptap/core";
+import { Extension, isiOS, isMacOS } from "@tiptap/core";
 import { NodeSelection, Plugin, PluginKey, Selection } from "@tiptap/pm/state";
 import { Fragment, Slice, type Node, type ResolvedPos } from "@tiptap/pm/model";
 import { Decoration, DecorationSet, type EditorView } from "@tiptap/pm/view";
@@ -114,8 +114,16 @@ function closeCutToggle(slice: Slice): Slice | null {
 
 export const blockMenuKey = new PluginKey<DecorationSet>("blockMenu");
 
+// A handle advertises move only. Native selections allow a modifier-key copy.
+function dragCopies(event: DragEvent) {
+  if (event.dataTransfer?.effectAllowed === "move") return false;
+  return isMacOS() || isiOS() ? event.altKey : event.ctrlKey;
+}
+
 export const BlockDrop = Extension.create({
   name: "blockDrop",
+  // Run after the clipboard transforms for IDs, tabs, footnotes and whitespace.
+  priority: 90,
 
   addProseMirrorPlugins() {
     const editor = this.editor;
@@ -141,18 +149,27 @@ export const BlockDrop = Extension.create({
         },
         props: {
           decorations: (state) => blockMenuKey.getState(state),
+          dragCopies,
+          transformPasted(slice, view) {
+            // ProseMirror also runs paste transforms on internal drops. A move
+            // must insert the original content, including its IDs and anchors.
+            return view.dragging?.move ? view.dragging.slice : slice;
+          },
           handleDOMEvents: {
             drop(view, event) {
               if (!view.dragging) return false;
+              // The copy modifier can change between dragstart and drop.
+              const move = !dragCopies(event);
               const slice = closeCutToggle(view.dragging.slice);
               if (!slice) {
                 event.preventDefault();
                 view.dragging = null;
                 return true;
               }
-              if (slice !== view.dragging.slice) {
-                view.dragging = { ...view.dragging, slice };
+              if (slice !== view.dragging.slice || move !== view.dragging.move) {
+                view.dragging = { ...view.dragging, slice, move };
               }
+              if (!move) return false;
 
               // The drag source may differ from the selection on a native drag.
               const { node } = view.dragging as { node?: NodeSelection };

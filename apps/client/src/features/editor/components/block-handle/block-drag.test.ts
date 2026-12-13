@@ -1,7 +1,7 @@
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { Editor, type JSONContent } from "@tiptap/core";
 import { DragHandlePlugin, normalizeNestedOptions } from "@tiptap/extension-drag-handle";
-import { Callout, TransclusionSource } from "@docmost/editor-ext";
+import { Callout, getActiveTabIndex, Tabs, TransclusionSource } from "@docmost/editor-ext";
 import { mainExtensions } from "../../extensions/extensions";
 import type { Block } from "./block-actions";
 import { nestedOptions, startBlockDrag } from "./block-drag";
@@ -36,10 +36,11 @@ const paragraph = (text: string): JSONContent => ({
 async function mount(...content: JSONContent[]) {
   editor = new Editor({
     element: document.body.appendChild(document.createElement("div")),
-    // Use the source's DOM renderer so jsdom has a contentDOM for its children.
+    // Use DOM renderers so jsdom has a contentDOM for nested blocks.
     extensions: mainExtensions.map((extension) => {
       if (extension.name === "transclusionSource") return TransclusionSource;
       if (extension.name === "callout") return Callout;
+      if (extension.name === "tabs") return Tabs;
       return extension;
     }),
     content: { type: "doc", content: [...content, paragraph("End")] },
@@ -102,6 +103,69 @@ function drag(expectedPreview?: HTMLElement) {
 }
 
 describe("Docmost block drag targets", () => {
+  it.each([
+    { startCopy: false, dropCopy: true },
+    { startCopy: true, dropCopy: false },
+  ])("uses the modifier at drop time for native drags (copy: $dropCopy)", async ({ startCopy, dropCopy }) => {
+    await mount(paragraph("A"), paragraph("B"));
+    const { view } = editor;
+    const original = editor.state.doc.firstChild!;
+    editor.commands.setNodeSelection(0);
+    const dataTransfer = { files: [], clearData() {}, setData() {} };
+    const event = (type: string, copy: boolean) => Object.assign(
+      new Event(type, { bubbles: true, cancelable: true }),
+      { dataTransfer, clientX: 10, clientY: 8, ctrlKey: copy, altKey: copy },
+    );
+    view.posAtCoords = () => ({ pos: 1, inside: 0 });
+    view.nodeDOM(0)!.dispatchEvent(event("dragstart", startCopy));
+    view.posAtCoords = () => ({ pos: 6, inside: -1 });
+    view.dom.dispatchEvent(event("drop", dropCopy));
+    view.dom.dispatchEvent(event("dragend", dropCopy));
+    const { doc } = editor.state;
+    if (dropCopy) {
+      expect(doc.textContent).toBe("ABAEnd");
+      expect(doc.firstChild!.eq(original)).toBe(true);
+      expect(doc.child(2).attrs.id).toBeTruthy();
+      expect(doc.child(2).attrs.id).not.toBe(original.attrs.id);
+    } else {
+      expect(doc.textContent).toBe("BAEnd");
+      expect(doc.child(1).eq(original)).toBe(true);
+    }
+  });
+
+  it("keeps tab IDs, nested anchors and the active tab when moving the block", async () => {
+    await mount({
+      type: "tabs",
+      content: ["alpha", "beta"].map((id) => ({
+        type: "tab",
+        attrs: { id },
+        content: [
+          { type: "tabLabel", content: [{ type: "text", text: id }] },
+          { type: "tabPanel", content: [paragraph(id)] },
+        ],
+      })),
+    }, paragraph("B"));
+    editor.commands.setActiveTab(1, 0);
+    const tabs = editor.state.doc.firstChild!;
+    await hover(0);
+    drag()(tabs.nodeSize + 3);
+    expect(editor.state.doc.child(1).eq(tabs)).toBe(true);
+    expect(getActiveTabIndex(editor.state, 3)).toBe(1);
+  });
+
+  it("keeps a moved citation linked to its original footnote text", async () => {
+    await mount(paragraph("A"), paragraph("B"));
+    editor.commands.setTextSelection(2);
+    editor.commands.addFootnote();
+    editor.commands.insertContentAt(editor.state.doc.content.size - 3, "Original note");
+    const { firstChild, lastChild } = editor.state.doc;
+    expect(lastChild!.textContent).toBe("Original note");
+    await hover(0);
+    drag()(firstChild!.nodeSize + 3);
+    expect(editor.state.doc.child(1).eq(firstChild!)).toBe(true);
+    expect(editor.state.doc.lastChild!.eq(lastChild!)).toBe(true);
+  });
+
   it("previews only the synced body while moving the entire reference", async () => {
     await mount(paragraph("A"), {
       type: "transclusionReference",
@@ -274,11 +338,14 @@ describe("Docmost block drag targets", () => {
     expect(editor.state.doc.child(1).attrs.language).toBe("js");
   });
 
-  it("moves a text selection spanning adjacent paragraphs as a unit", async () => {
-    await mount(paragraph("AA"), paragraph("BB"), paragraph("CC"));
+  it.each(["BB", "  "])("keeps both selected paragraphs and their IDs when the last contains %j", async (text) => {
+    await mount(paragraph("AA"), paragraph(text), paragraph("CC"));
+    const before = editor.state.doc;
     editor.commands.setTextSelection({ from: 1, to: 7 });
     await hover(0);
     drag()(12);
-    expect(editor.state.doc.textContent).toBe("CCAABBEnd");
+    expect(editor.state.doc.textContent).toBe(`CCAA${text}End`);
+    expect(editor.state.doc.child(1).eq(before.child(0))).toBe(true);
+    expect(editor.state.doc.child(2).eq(before.child(1))).toBe(true);
   });
 });
