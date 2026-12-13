@@ -13,7 +13,7 @@ import {
   updateSpaceRoots,
 } from "@/features/page/tree/utils/utils.ts";
 import { dropOpToMovePayload } from "./drop-op-to-move-payload";
-import { SpaceTreeNode } from "@/features/page/tree/types.ts";
+import type { SpaceTreeNode, TreePage } from "@/features/page/tree/types.ts";
 import { IPage } from "@/features/page/types/page.types.ts";
 import {
   useCreatePageMutation,
@@ -101,11 +101,12 @@ export function useTreeMutation(spaceId: string): UseTreeMutation {
       }
 
       setData((tree) => treeModel.update(tree, sourceId, { updatedAt }));
-      const pageData: Partial<IPage> = {
+      const pageData: TreePage = {
         id: source.id,
         slugId: source.slugId,
         title: source.name,
         icon: source.icon,
+        isBase: source.isBase,
         position: payload.position,
         spaceId: source.spaceId,
         updatedAt,

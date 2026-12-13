@@ -5,7 +5,10 @@ import { treeDataAtom } from "@/features/page/tree/atoms/tree-data-atom.ts";
 import { WebSocketEvent } from "@/features/websocket/types";
 import { SpaceTreeNode } from "@/features/page/tree/types.ts";
 import { treeModel } from "@/features/page/tree/model/tree-model";
-import { updateSpaceRoots } from "@/features/page/tree/utils/utils.ts";
+import {
+  toSpaceTreeNode,
+  updateSpaceRoots,
+} from "@/features/page/tree/utils/utils.ts";
 import localEmitter from "@/lib/local-emitter.ts";
 
 function insertReceivedNode(
@@ -60,7 +63,15 @@ export const useTreeSocket = () => {
             updateSpaceRoots(prev, event.spaceId, (roots) => {
               const { id, parentId, index, position, pageData } = event.payload;
               const source = treeModel.find(roots, id);
-              if (!source) return roots;
+              // The sender may have expanded the old parent before we did.
+              if (!source) {
+                return insertReceivedNode(
+                  roots,
+                  parentId,
+                  toSpaceTreeNode(pageData),
+                  index,
+                );
+              }
               let next = treeModel.remove(roots, id);
               const oldParentId = source.parentPageId;
               if (oldParentId) {

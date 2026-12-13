@@ -1,5 +1,5 @@
 import { IPage } from "@/features/page/types/page.types.ts";
-import { SpaceTreeNode } from "@/features/page/tree/types.ts";
+import type { SpaceTreeNode, TreePage } from "@/features/page/tree/types.ts";
 
 export function findPageInTree(
   nodes: SpaceTreeNode[],
@@ -23,7 +23,7 @@ export function sortPositionKeys(keys: any[]) {
   });
 }
 
-export function toSpaceTreeNode(page: IPage): SpaceTreeNode {
+export function toSpaceTreeNode(page: TreePage): SpaceTreeNode {
   return {
     id: page.id,
     slugId: page.slugId,

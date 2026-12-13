@@ -9,7 +9,7 @@ import { socketAtom } from "./atoms/socket-atom";
 import type { WebSocketEvent } from "./types";
 import { useTreeSocket } from "./use-tree-socket";
 
-it("keeps unopened branches lazy when pages arrive over the socket", () => {
+function setup() {
   const store = createStore();
   const socket = mitt<{ message: WebSocketEvent }>();
   store.set(socketAtom, socket as unknown as Socket);
@@ -28,6 +28,11 @@ it("keeps unopened branches lazy when pages arrive over the socket", () => {
   const { unmount } = renderHook(useTreeSocket, {
     wrapper: ({ children }) => <Provider store={store}>{children}</Provider>,
   });
+  return { store, socket, parent, page, unmount };
+}
+
+it("keeps unopened branches lazy when pages arrive over the socket", () => {
+  const { store, socket, parent, page, unmount } = setup();
   const added = { ...page, id: "added", parentPageId: parent.id };
   const add = () =>
     socket.emit("message", {
@@ -46,7 +51,18 @@ it("keeps unopened branches lazy when pages arrive over the socket", () => {
       parentId: parent.id,
       index: 0,
       position: "a0",
-      pageData: { updatedAt: new Date() },
+      pageData: {
+        id: page.id,
+        slugId: page.slugId,
+        title: page.name,
+        icon: page.icon,
+        isBase: page.isBase,
+        spaceId: page.spaceId,
+        position: "a0",
+        parentPageId: parent.id,
+        hasChildren: false,
+        updatedAt: new Date(),
+      },
     },
   });
   expect(store.get(treeDataAtom)).toEqual([parent]);
@@ -55,5 +71,51 @@ it("keeps unopened branches lazy when pages arrive over the socket", () => {
   store.set(treeDataAtom, [{ ...parent, children: [loaded] }]);
   add();
   expect(store.get(treeDataAtom)[0].children).toEqual([loaded, added]);
+  unmount();
+});
+
+it("shows a page moved from an unopened branch into a loaded branch", () => {
+  const { store, socket, parent, page, unmount } = setup();
+  const sibling = { ...page, id: "sibling", parentPageId: page.id };
+  store.set(treeDataAtom, [
+    parent,
+    { ...page, hasChildren: true, children: [sibling] },
+  ]);
+  const updatedAt = new Date();
+  socket.emit("message", {
+    operation: "moveTreeNode",
+    spaceId: "team",
+    payload: {
+      id: "moved",
+      oldParentId: parent.id,
+      parentId: page.id,
+      index: 0,
+      position: "a0",
+      pageData: {
+        id: "moved",
+        slugId: "overview",
+        title: "Overview",
+        icon: null,
+        isBase: true,
+        spaceId: "team",
+        position: "a0",
+        parentPageId: page.id,
+        hasChildren: true,
+        updatedAt,
+      },
+    },
+  });
+  const [unopened, destination] = store.get(treeDataAtom);
+  expect(unopened).toBe(parent);
+  expect(destination.children).toEqual([
+    expect.objectContaining({
+      id: "moved",
+      name: "Overview",
+      isBase: true,
+      hasChildren: true,
+      updatedAt,
+    }),
+    sibling,
+  ]);
   unmount();
 });
