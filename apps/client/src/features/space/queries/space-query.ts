@@ -268,6 +268,7 @@ export function usePermanentlyDeleteSpaceMutation() {
 
 const ARCHIVE_REFRESHED_QUERIES = [
   "spaces",
+  "notifications",
   "recent-changes",
   "favorites",
   "unified-search",

@@ -41,6 +41,7 @@ import { useAtom } from "jotai";
 import { treeDataAtom } from "@/features/page/tree/atoms/tree-data-atom";
 import { treeModel } from "@/features/page/tree/model/tree-model";
 import { SpaceTreeNode } from "@/features/page/tree/types";
+import { NOTIFICATION_KEY } from "@/features/notification/queries/notification-query";
 import { useQueryEmit } from "@/features/websocket/use-query-emit";
 
 export function usePageQuery(
@@ -645,7 +646,7 @@ export function updateCacheOnMovePage(
   }
 }
 
-export function refreshPageTrashQueries(spaceId?: string) {
+export async function refreshPageTrashQueries(spaceId?: string) {
   // A parent can be trashed or restored while its descendants are outside the loaded tree.
   const affected = ({ queryKey: [key, type, favoriteSpaceId], state }: Query) => {
     if (key === "pages") {
@@ -660,7 +661,10 @@ export function refreshPageTrashQueries(spaceId?: string) {
   };
 
   queryClient.removeQueries({ predicate: affected, type: "inactive" });
-  return queryClient.invalidateQueries({ predicate: affected });
+  await Promise.all([
+    queryClient.resetQueries({ queryKey: NOTIFICATION_KEY }),
+    queryClient.invalidateQueries({ predicate: affected }),
+  ]);
 }
 
 export function invalidateOnDeletePage(pageId: string, spaceId?: string) {

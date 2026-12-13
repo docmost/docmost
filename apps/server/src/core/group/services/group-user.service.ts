@@ -221,6 +221,7 @@ export class GroupUserService {
     await this.wsService.removeUsersWithoutSpaceAccess(
       userIds,
       groupAccess.spaceIds,
+      { lostPageGrants: groupAccess.pageIds.length > 0 },
     );
     await this.wsService.removeBaseSubscribersWithoutAccess(
       groupAccess.pageIds,
