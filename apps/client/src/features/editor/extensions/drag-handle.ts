@@ -158,9 +158,15 @@ export const BlockDrop = Extension.create({
           handleDOMEvents: {
             drop(view, event) {
               if (!view.dragging) return false;
+              // The drag source may differ from the selection on a native drag.
+              const { node } = view.dragging as { node?: NodeSelection };
+              const source = node ?? view.state.selection;
               // The copy modifier can change between dragstart and drop.
               const move = !dragCopies(event);
-              const slice = closeCutToggle(view.dragging.slice);
+              // A remote edit or deletion can leave the drag snapshot pointing at stale content.
+              const slice = move && !source.content().eq(view.dragging.slice)
+                ? null
+                : closeCutToggle(view.dragging.slice);
               if (!slice) {
                 event.preventDefault();
                 view.dragging = null;
@@ -171,9 +177,6 @@ export const BlockDrop = Extension.create({
               }
               if (!move) return false;
 
-              // The drag source may differ from the selection on a native drag.
-              const { node } = view.dragging as { node?: NodeSelection };
-              const source = node ?? view.state.selection;
               if (!(source instanceof NodeSelection)) return false;
               const drop = view.posAtCoords({ left: event.clientX, top: event.clientY });
               if (!drop) return false;

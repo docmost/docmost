@@ -1,8 +1,12 @@
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { createElement } from "react";
+import { render } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
 import { Editor, type JSONContent } from "@tiptap/core";
 import { DragHandlePlugin, normalizeNestedOptions } from "@tiptap/extension-drag-handle";
 import { Callout, getActiveTabIndex, Tabs, TransclusionSource } from "@docmost/editor-ext";
 import { mainExtensions } from "../../extensions/extensions";
+import TransclusionContent from "../transclusion/transclusion-content";
 import type { Block } from "./block-actions";
 import { nestedOptions, startBlockDrag } from "./block-drag";
 
@@ -92,13 +96,14 @@ function drag(expectedPreview?: HTMLElement) {
   expect(data.has("text/plain")).toBe(true);
   expect(dataTransfer.setDragImage).toHaveBeenCalledOnce();
   if (expectedPreview) expect(dataTransfer.setDragImage.mock.calls[0][0]).toBe(expectedPreview);
-  return function dropAt(pos: number) {
+  return function dropAt(pos: number, destination: Element = editor.view.dom) {
     editor.view.posAtCoords = () => ({ pos, inside: -1 });
     const drop = Object.assign(new Event("drop", init), { dataTransfer, clientX: 10, clientY: 8 });
-    editor.view.dom.dispatchEvent(drop);
+    destination.dispatchEvent(drop);
     handle.dispatchEvent(new Event("dragend", init));
     editor.state.doc.check();
     expect(editor.view.dragging).toBeNull();
+    return drop;
   };
 }
 
@@ -179,6 +184,77 @@ describe("Docmost block drag targets", () => {
     drag(body)(7);
     expect(editor.state.doc.child(2).eq(reference)).toBe(true);
     expect(editor.state.doc.textContent).toBe("ABEnd");
+  });
+
+  it.each([0, 3])("rejects a drop from %i into a read-only synced reference", async (from) => {
+    await mount(paragraph("A"), {
+      type: "transclusionReference",
+      attrs: { transclusionId: "original", sourcePageId: "page" },
+    });
+    const before = editor.state.doc;
+    const { getByText, unmount } = render(
+      createElement(MemoryRouter, null, createElement(TransclusionContent, {
+        content: { type: "doc", content: [paragraph("Read only")] },
+      })),
+      { container: editor.view.nodeDOM(3) as HTMLElement },
+    );
+    try {
+      await hover(from);
+      const drop = drag();
+      // A cross-editor drop schedules deletion of the source on a timer.
+      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+      const event = drop(3, getByText("Read only"));
+      vi.runOnlyPendingTimers();
+      expect(editor.state.doc.eq(before)).toBe(true);
+      expect(event.defaultPrevented).toBe(true);
+    } finally {
+      vi.useRealTimers();
+      unmount();
+    }
+  });
+
+  it("cancels a move when the dragged block was edited", async () => {
+    await mount(paragraph("A"), paragraph("B"));
+    await hover(0);
+    const drop = drag();
+    editor.view.dispatch(editor.state.tr.insertText("!", 2));
+    const latest = editor.state.doc;
+    drop(7);
+    expect(editor.state.doc.eq(latest)).toBe(true);
+  });
+
+  it("leaves the next block alone when the dragged block was deleted", async () => {
+    await mount(paragraph("A"), paragraph("B"), paragraph("C"));
+    await hover(0);
+    const drop = drag();
+    editor.view.dispatch(editor.state.tr.delete(0, 3));
+    editor.commands.setNodeSelection(0);
+    const latest = editor.state.doc;
+    drop(6);
+    expect(editor.state.doc.eq(latest)).toBe(true);
+  });
+
+  it("keeps an insertion between the dragged blocks", async () => {
+    await mount(paragraph("A"), paragraph("B"), paragraph("C"));
+    editor.commands.setTextSelection({ from: 1, to: 5 });
+    await hover(0);
+    const drop = drag();
+    expect(editor.view.dragging?.slice.content.childCount).toBe(2);
+    editor.view.dispatch(editor.state.tr.insert(3, editor.schema.nodeFromJSON(paragraph("X"))));
+    const latest = editor.state.doc;
+    drop(12);
+    expect(editor.state.doc.eq(latest)).toBe(true);
+  });
+
+  it("moves the same block when an edit above it shifts its position mid-drag", async () => {
+    await mount(paragraph("A"), paragraph("B"), paragraph("C"));
+    const original = editor.state.doc.child(1);
+    await hover(3);
+    const drop = drag();
+    editor.view.dispatch(editor.state.tr.insertText("!", 2));
+    drop(10);
+    expect(editor.state.doc.textContent).toBe("A!CBEnd");
+    expect(editor.state.doc.child(2).eq(original)).toBe(true);
   });
 
   it("moves an empty line without showing duplicate placeholders", async () => {
