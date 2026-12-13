@@ -34,14 +34,32 @@ function dropboxReferenceUrl(itemId: string) {
   return "https://www.dropbox.com/home?docmost_item_id=" + encodeURIComponent(itemId);
 }
 
+export function isDropboxHomeUrl(url: string) {
+  return /^https:\/\/(?:www\.)?dropbox\.com\/home(?:[/?#]|$)/i.test(url);
+}
+
 export function storageLinkReferenceUrl(value: unknown, provider: CloudStorageProvider) {
   const safe = sanitizeCloudStorageUrl(value, provider);
-  if (!safe || provider !== "dropbox") return safe;
+  if (provider !== "dropbox" || !isDropboxHomeUrl(safe)) return safe;
   const url = new URL(safe);
-  if (!/^\/home(?:\/|$)/.test(url.pathname)) return safe;
   const ids = url.searchParams.getAll("docmost_item_id");
   const id = ids.length === 1 && sanitizeCloudItemId(ids[0], provider);
-  return id ? dropboxReferenceUrl(id) : safe;
+  return id ? dropboxReferenceUrl(id) : "";
+}
+
+// Only the person inserting the link can identify a path in their Dropbox mount.
+export async function resolveDropboxReference(url: string): Promise<string> {
+  const safe = sanitizeCloudStorageUrl(url, "dropbox");
+  if (!safe) return "";
+  const reference = storageLinkReferenceUrl(safe, "dropbox");
+  if (reference || new URL(safe).searchParams.has("docmost_item_id")) return reference;
+  try {
+    const item = await storageApi.resolve("dropbox", safe);
+    const id = item.provider === "dropbox" && sanitizeCloudItemId(item.itemId, "dropbox");
+    return id ? dropboxReferenceUrl(id) : "";
+  } catch {
+    return "";
+  }
 }
 
 export function storageReferences(items: unknown, provider: CloudStorageProvider): CloudFileItem[] {

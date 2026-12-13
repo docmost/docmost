@@ -1,7 +1,6 @@
 import {
   STORAGE_SELECTION_LIMIT,
   isCloudStorageProvider,
-  sanitizeCloudStorageUrl,
   type CloudStorageProvider,
 } from "@docmost/editor-ext";
 import type { Editor, JSONContent } from "@tiptap/core";
@@ -10,6 +9,7 @@ import i18n from "@/i18n";
 import {
   providerNames,
   storageApi,
+  storageLinkReferenceUrl,
   storageProblem,
   storageReferences,
   type StorageItem,
@@ -73,7 +73,7 @@ export async function convertStorageCard(editor: Editor, pos: number) {
   const provider = card?.attrs.provider;
   if (card?.type.name !== "integrationCard" || !isCloudStorageProvider(provider) || !editor.isEditable)
     return false;
-  const url = sanitizeCloudStorageUrl(card.attrs.url, provider);
+  const url = storageLinkReferenceUrl(card.attrs.url, provider);
   if (!url) return false;
   try {
     const resolved = await storageApi.resolve(provider, url);

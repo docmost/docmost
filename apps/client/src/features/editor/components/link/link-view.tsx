@@ -48,8 +48,10 @@ import { isCloud, isLinkPreviewDisabled } from "@/lib/config";
 import { Feature } from "@/ee/features";
 import { useHasFeature } from "@/ee/hooks/use-feature";
 import { useInstalledIntegrations } from "@/features/integration/queries/integration-query";
+import { DropboxLinkDestination } from "@/features/cloud-storage/storage-link-access";
+import { isDropboxHomeUrl } from "@/features/cloud-storage/storage-service";
 import {
-  convertIntegrationDisplay,
+  convertLinkToIntegration,
   getIntegrationCardAvailability,
   type IntegrationDisplaySource,
 } from "@/features/editor/components/integration-link/integration-display";
@@ -87,7 +89,19 @@ const parseInternalLink = (
 };
 
 export default function LinkView(props: MarkViewProps) {
-  const { mark, editor } = props;
+  const { href, integrationProvider } = props.mark.attrs;
+  if (integrationProvider === "dropbox" && isDropboxHomeUrl(href)) {
+    return (
+      <DropboxLinkDestination url={href}>
+        {(destination) => <LinkContent {...props} destination={destination} />}
+      </DropboxLinkDestination>
+    );
+  }
+  return <LinkContent {...props} destination={href} />;
+}
+
+function LinkContent(props: MarkViewProps & { destination: string }) {
+  const { mark, editor, destination } = props;
   const href = mark.attrs.href as string;
   const navigate = useNavigate();
   const location = useLocation();
@@ -384,7 +398,7 @@ export default function LinkView(props: MarkViewProps) {
   }, [isPopoverVisible]);
 
   const handleNavigate = useCallback(() => {
-    if (!href) return;
+    if (!destination) return;
 
     if (href.startsWith("#")) {
       const anchor = href.slice(1);
@@ -451,13 +465,14 @@ export default function LinkView(props: MarkViewProps) {
       }
     } else {
       window.open(
-        sanitizeUrl(normalizeUrl(href)),
+        sanitizeUrl(normalizeUrl(destination)),
         "_blank",
         "noopener,noreferrer",
       );
     }
   }, [
     href,
+    destination,
     navigate,
     location.pathname,
     isInternal,
@@ -489,8 +504,9 @@ export default function LinkView(props: MarkViewProps) {
       e.preventDefault();
       e.stopPropagation();
 
+      if (!destination) return;
       const fullUrl = sanitizeUrl(
-        isInternal ? `${window.location.origin}${href}` : href,
+        isInternal ? `${window.location.origin}${href}` : destination,
       );
       copyToClipboard(fullUrl);
       notifications.show({
@@ -498,7 +514,7 @@ export default function LinkView(props: MarkViewProps) {
       });
       setPopoverState("closed");
     },
-    [href, isInternal, t],
+    [href, destination, isInternal, t],
   );
 
   const handleRemoveLink = useCallback(() => {
@@ -509,7 +525,7 @@ export default function LinkView(props: MarkViewProps) {
   }, [editor]);
 
   const handleIntegrationDisplay = useCallback(
-    (display: "card" | "mention" | "url") => {
+    async (display: "card" | "mention" | "url") => {
       const source = getIntegrationSource();
       setPopoverState("closed");
       if (!source || display === "url") {
@@ -517,7 +533,7 @@ export default function LinkView(props: MarkViewProps) {
         return;
       }
 
-      if (convertIntegrationDisplay(editor, source, display)) {
+      if (await convertLinkToIntegration(editor, source, display)) {
         editor.commands.focus(undefined, { scrollIntoView: false });
       }
     },
@@ -534,9 +550,9 @@ export default function LinkView(props: MarkViewProps) {
     return href;
   };
 
-  const displayHref = sanitizeUrl(
-    isInternal ? internalHref() : normalizeUrl(href),
-  );
+  const displayHref = destination
+    ? sanitizeUrl(isInternal ? internalHref() : normalizeUrl(destination))
+    : undefined;
 
   const linkTitleInput = (
     <>
@@ -752,7 +768,7 @@ export default function LinkView(props: MarkViewProps) {
                 <IconExternalLink size={18} color="gray" />
               )}
               <Text size="sm" truncate fw={500}>
-                {isInternal ? pageTitle || linkLabel : href}
+                {isInternal ? pageTitle || linkLabel : destination || href}
               </Text>
             </Group>
 
@@ -819,6 +835,7 @@ export default function LinkView(props: MarkViewProps) {
                 size={32}
                 className={classes.previewAction}
                 aria-label={t("Copy link")}
+                disabled={!destination}
                 onMouseDown={(e) => {
                   e.preventDefault();
                   e.stopPropagation();

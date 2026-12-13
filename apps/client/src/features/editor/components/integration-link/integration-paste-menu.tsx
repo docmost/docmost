@@ -13,6 +13,8 @@ import { posToDOMRect, useEditorState } from "@tiptap/react";
 import { BubbleMenu as BaseBubbleMenu } from "@tiptap/react/menus";
 import { copyToClipboard, isCloudStorageProvider } from "@docmost/editor-ext";
 import { canInsertStorage } from "@/features/cloud-storage/storage-availability";
+import { DropboxLinkDestination } from "@/features/cloud-storage/storage-link-access";
+import { isDropboxHomeUrl, storageLinkReferenceUrl } from "@/features/cloud-storage/storage-service";
 import { convertStorageCard } from "@/features/cloud-storage/storage-editor";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -57,7 +59,9 @@ type DisplayTarget = {
 
 function canEmbedTarget(target: DisplayTarget | null): boolean {
   if (target?.current !== "card") return false;
-  if (isCloudStorageProvider(target.provider)) return canInsertStorage(target.provider);
+  if (isCloudStorageProvider(target.provider)) {
+    return canInsertStorage(target.provider) && !!storageLinkReferenceUrl(target.url, target.provider);
+  }
   if (target.provider !== "microsoft_365") return false;
 
   const cached = queryClient.getQueryData<
@@ -262,19 +266,6 @@ export function IntegrationPasteMenu({ editor }: EditorMenuProps) {
     pasteOptions.length,
   ]);
 
-  const copyLink = useCallback(
-    (event: React.MouseEvent) => {
-      event.preventDefault();
-      event.stopPropagation();
-      const currentTarget = findTarget();
-      if (!currentTarget) return;
-
-      copyToClipboard(currentTarget.url);
-      notifications.show({ message: t("Link copied") });
-    },
-    [findTarget, t],
-  );
-
   const cardAvailability = target
     ? getIntegrationCardAvailability(editor, target.source)
     : null;
@@ -367,41 +358,67 @@ export function IntegrationPasteMenu({ editor }: EditorMenuProps) {
             </Button>
           ) : null}
           <span className={classes.divider} aria-hidden="true" />
-          <Tooltip label={t("Open link")} withArrow withinPortal={false}>
-            <ActionIcon
-              component="a"
-              href={target.url}
-              target="_blank"
-              rel="noopener noreferrer"
-              variant="subtle"
-              color="gray"
-              size={32}
-              className={classes.actionButton}
-              aria-label={t("Open link")}
-            >
-              <IconExternalLink size={18} stroke={1.75} aria-hidden="true" />
-            </ActionIcon>
-          </Tooltip>
-          {target.current === "mention" ? (
-            <Tooltip label={t("Copy link")} withArrow withinPortal={false}>
-              <ActionIcon
-                variant="subtle"
-                color="gray"
-                size={32}
-                className={classes.actionButton}
-                aria-label={t("Copy link")}
-                onMouseDown={(event) => {
-                  event.preventDefault();
-                  event.stopPropagation();
-                }}
-                onClick={copyLink}
-              >
-                <IconCopy size={18} stroke={1.75} aria-hidden="true" />
-              </ActionIcon>
-            </Tooltip>
-          ) : null}
+          {target.provider === "dropbox" && isDropboxHomeUrl(target.url) ? (
+            <DropboxLinkDestination url={target.url}>
+              {(url) => <LinkActions url={url} mention={target.current === "mention"} />}
+            </DropboxLinkDestination>
+          ) : (
+            <LinkActions url={target.url} mention={target.current === "mention"} />
+          )}
         </div>
       ) : null}
     </BaseBubbleMenu>
+  );
+}
+
+type LinkActionsProps = { url: string; mention: boolean };
+
+function LinkActions({ url, mention }: LinkActionsProps) {
+  const { t } = useTranslation();
+  const copyLink = (event: React.MouseEvent) => {
+    event.preventDefault();
+    event.stopPropagation();
+    if (!url) return;
+    copyToClipboard(url);
+    notifications.show({ message: t("Link copied") });
+  };
+  return (
+    <>
+      <Tooltip label={t("Open link")} withArrow withinPortal={false}>
+        <ActionIcon
+          component="a"
+          href={url || undefined}
+          disabled={!url}
+          target="_blank"
+          rel="noopener noreferrer"
+          variant="subtle"
+          color="gray"
+          size={32}
+          className={classes.actionButton}
+          aria-label={t("Open link")}
+        >
+          <IconExternalLink size={18} stroke={1.75} aria-hidden="true" />
+        </ActionIcon>
+      </Tooltip>
+      {mention ? (
+        <Tooltip label={t("Copy link")} withArrow withinPortal={false}>
+          <ActionIcon
+            variant="subtle"
+            color="gray"
+            size={32}
+            className={classes.actionButton}
+            aria-label={t("Copy link")}
+            onMouseDown={(event) => {
+              event.preventDefault();
+              event.stopPropagation();
+            }}
+            disabled={!url}
+            onClick={copyLink}
+          >
+            <IconCopy size={18} stroke={1.75} aria-hidden="true" />
+          </ActionIcon>
+        </Tooltip>
+      ) : null}
+    </>
   );
 }

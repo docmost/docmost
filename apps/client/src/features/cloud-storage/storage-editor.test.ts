@@ -76,6 +76,17 @@ it.each([
     expect(serialized).not.toMatch(/SecretPlans|Budget\.xlsx/);
   }
 });
+it("does not turn a legacy Dropbox path into an embed from the viewer's account", async () => {
+  make("integrationCard");
+  editor.commands.updateAttributes("integrationCard", {
+    provider: "dropbox",
+    url: "https://www.dropbox.com/home/Design?preview=Notes.pdf",
+  });
+  vi.mocked(storageApi.resolve).mockClear();
+  expect(await convertStorageCard(editor, 0)).toBe(false);
+  expect(storageApi.resolve).not.toHaveBeenCalled();
+  expect(editor.state.doc.firstChild?.type.name).toBe("integrationCard");
+});
 it("drops the viewer's Dropbox mount path when resolving a pasted link", async () => {
   make("integrationCard");
   editor.commands.updateAttributes("integrationCard", {

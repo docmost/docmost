@@ -308,8 +308,13 @@ export function LinkPasteMenu({ editor }: EditorMenuProps) {
 
     const integration = matchInstalledIntegrationLink(currentTarget.url);
     if (integration) {
-      if (convertLinkPreviewToIntegration(editor, currentTarget.source.pos, integration.provider)) {
+      setIsRefreshing(true);
+      const converted = await convertLinkPreviewToIntegration(editor, currentTarget.source.pos, integration.provider);
+      setIsRefreshing(false);
+      if (converted) {
         editor.commands.focus(undefined, { scrollIntoView: false });
+      } else if (!editor.isDestroyed) {
+        notifications.show({ message: t("Couldn't refresh the preview"), color: "red" });
       }
       return;
     }
