@@ -97,15 +97,6 @@ export class WorkspaceService {
     return this.workspaceRepo.findById(workspaceId);
   }
 
-  async getWorkspaceInfo(workspaceId: string) {
-    const workspace = await this.workspaceRepo.findById(workspaceId);
-    if (!workspace) {
-      throw new NotFoundException('Workspace not found');
-    }
-
-    return workspace;
-  }
-
   async getWorkspacePublicData(workspaceId: string) {
     const workspace = await this.db
       .selectFrom('workspaces')
