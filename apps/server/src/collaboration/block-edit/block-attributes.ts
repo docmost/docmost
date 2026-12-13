@@ -1,5 +1,5 @@
 import { CALLOUT_TYPES } from '@docmost/editor-ext';
-import { getSchema } from '@tiptap/core';
+import { getDocumentSchema } from '../../common/helpers/prosemirror/schema';
 import { tiptapExtensions } from '../collaboration.util';
 
 type AttributeValue = string | number | boolean | null;
@@ -29,7 +29,7 @@ const rules: Record<string, Record<string, AttributeRule>> = {
   details: { open: { type: 'boolean' } },
 };
 
-const schema = getSchema(tiptapExtensions);
+const schema = getDocumentSchema(tiptapExtensions);
 const writable = new Map<string, Readonly<Record<string, WritableAttribute>>>(
   Object.entries(rules).map(([nodeType, fields]) => [
     nodeType,
