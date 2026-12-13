@@ -79,6 +79,16 @@ import { requestFilePicker } from "@/features/integration/hooks/use-file-picker"
 import { canInsertStorage } from "@/features/cloud-storage/storage-availability";
 import { Feature } from "@/ee/features";
 
+export const TEMPLATE_EXCLUDED_SLASH_ITEMS = new Set([
+  "Synced block",
+  "Base (Inline)",
+  "Kanban",
+  "Calendar",
+  "Timeline",
+  "Form",
+  "SharePoint file"
+]);
+
 const CommandGroups: SlashMenuGroupedItemsType = {
   basic: [
     {

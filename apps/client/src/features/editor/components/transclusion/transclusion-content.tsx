@@ -12,7 +12,7 @@ export default function TransclusionContent({ content }: Props) {
   const handleImageLink = useImageLinkNavigation();
   const extensions = useMemo(() => {
     const filtered = mainExtensions.filter(
-      (e: any) => e.name !== "uniqueID" && e.name !== "globalDragHandle",
+      (e: any) => e.name !== "uniqueID" && e.name !== "blockDrop",
     );
     return [
       ...filtered,
@@ -37,7 +37,11 @@ export default function TransclusionContent({ content }: Props) {
       onClick={stop}
       onDragStart={stop}
       onDragOver={stop}
-      onDrop={stop}
+      onDropCapture={(event) => {
+        // Stop the nested editor from treating a rejected drop as a cross-editor move.
+        event.preventDefault();
+        event.stopPropagation();
+      }}
     >
       <EditorProvider
         editable={false}

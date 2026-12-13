@@ -50,6 +50,7 @@ import { useAtom, useAtomValue } from "jotai";
 import { userAtom } from "@/features/user/atoms/current-user-atom";
 import { FixedToolbar } from "@/features/editor/components/fixed-toolbar/fixed-toolbar";
 import { EditorLinkMenu } from "@/features/editor/components/link/link-menu";
+import { BlockHandle } from "@/features/editor/components/block-handle/block-handle";
 import { EditorBubbleMenu } from "@/features/editor/components/bubble-menu/bubble-menu";
 import { EditorAiMenu } from "@/ee/ai/components/editor/ai-menu/ai-menu";
 import TableMenu from "@/features/editor/components/table/table-menu.tsx";
@@ -529,6 +530,7 @@ export default function TemplateEditor() {
             ) : (
               <EditorBubbleMenu editor={editor} templateMode />
             )}
+            <BlockHandle editor={editor} templateMode />
             <EditorAiMenu editor={editor} />
             <EditorLinkMenu editor={editor} />
             <TableMenu editor={editor} />
