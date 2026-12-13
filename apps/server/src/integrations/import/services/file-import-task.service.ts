@@ -161,7 +161,6 @@ export class FileImportTaskService {
     fileTask: FileTask;
   }): Promise<void> {
     const { extractDir, fileTask } = opts;
-    const isNotion = fileTask.source === FileImportSource.Notion;
     const allFiles = await collectMarkdownAndHtmlFiles(extractDir);
     const attachmentCandidates = await buildAttachmentCandidates(extractDir);
     const docmostMetadata = await readDocmostMetadata(extractDir);
@@ -234,13 +233,11 @@ export class FileImportTaskService {
     // For each folder with content, create a placeholder page if no corresponding .md or .html exists
     // Process folders with partial UUIDs first so they claim their specific files
     // before plain folders (without partial UUIDs) take whatever remains.
-    const sortedFolders = isNotion
-      ? [...foldersWithContent].sort((a, b) => {
-          const aHasPartial = extractNotionPartialId(path.basename(a)) ? 0 : 1;
-          const bHasPartial = extractNotionPartialId(path.basename(b)) ? 0 : 1;
-          return aHasPartial - bHasPartial;
-        })
-      : [...foldersWithContent];
+    const sortedFolders = [...foldersWithContent].sort((a, b) => {
+      const aHasPartial = extractNotionPartialId(path.basename(a)) ? 0 : 1;
+      const bHasPartial = extractNotionPartialId(path.basename(b)) ? 0 : 1;
+      return aHasPartial - bHasPartial;
+    });
 
     sortedFolders.forEach((folderPath) => {
       if (
@@ -260,33 +257,31 @@ export class FileImportTaskService {
         // Notion no longer adds UUIDs to folder names, but still adds them to files.
         // For duplicate names, Notion adds a partial UUID "{first4}-{last4}" to the folder.
         let matched = false;
-        if (isNotion) {
-          const partialId = extractNotionPartialId(folderName);
-          const strippedFolderName = stripNotionID(folderName);
-          const isSameDir = (fileDir: string) =>
-            fileDir === parentDir || (parentDir === '.' && !fileDir.includes('/'));
+        const partialId = extractNotionPartialId(folderName);
+        const strippedFolderName = stripNotionID(folderName);
+        const isSameDir = (fileDir: string) =>
+          fileDir === parentDir || (parentDir === '.' && !fileDir.includes('/'));
 
-          for (const [filePath, page] of pagesMap.entries()) {
-            if (!isSameDir(path.dirname(filePath))) continue;
-            if (page.name !== strippedFolderName) continue;
+        for (const [filePath, page] of pagesMap.entries()) {
+          if (!isSameDir(path.dirname(filePath))) continue;
+          if (page.name !== strippedFolderName) continue;
 
-            if (partialId) {
-              // Match partial UUID against the full UUID in the filename
-              const fileBase = path.basename(filePath, path.extname(filePath));
-              const fullIdMatch = fileBase.match(/[a-f0-9]{32}$/i);
-              if (!fullIdMatch) continue;
-              const fullId = fullIdMatch[0].toLowerCase();
-              if (!fullId.startsWith(partialId.prefix) || !fullId.endsWith(partialId.suffix)) {
-                continue;
-              }
+          if (partialId) {
+            // Match partial UUID against the full UUID in the filename
+            const fileBase = path.basename(filePath, path.extname(filePath));
+            const fullIdMatch = fileBase.match(/[a-f0-9]{32}$/i);
+            if (!fullIdMatch) continue;
+            const fullId = fullIdMatch[0].toLowerCase();
+            if (!fullId.startsWith(partialId.prefix) || !fullId.endsWith(partialId.suffix)) {
+              continue;
             }
-
-            pagesMap.delete(filePath);
-            page.filePath = mdPath;
-            pagesMap.set(mdPath, page);
-            matched = true;
-            break;
           }
+
+          // Move only the tree key; page.filePath stays the file to read.
+          pagesMap.delete(filePath);
+          pagesMap.set(mdPath, page);
+          matched = true;
+          break;
         }
 
         if (!matched) {
@@ -338,8 +333,8 @@ export class FileImportTaskService {
 
     const encodedPathsMap = new Map<string, string>();
     if (docmostMetadata) {
-      pagesMap.forEach((_, filePath) => {
-        encodedPathsMap.set(filePath, encodeFilePath(filePath));
+      pagesMap.forEach((page) => {
+        encodedPathsMap.set(page.filePath, encodeFilePath(page.filePath));
       });
     }
 
@@ -474,8 +469,8 @@ export class FileImportTaskService {
         for (const level of sortedLevels) {
           const levelPages = pagesByLevel.get(level)!;
 
-          for (const [filePath, page] of levelPages) {
-            const absPath = path.join(extractDir, filePath);
+          for (const [, page] of levelPages) {
+            const absPath = path.join(extractDir, page.filePath);
             let content = '';
 
             // Check if file exists (placeholder pages won't have physical files)
