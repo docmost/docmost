@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { Button, Checkbox, CloseButton, Group, Text, UnstyledButton } from "@mantine/core";
-import { useDebouncedValue, useIntersection } from "@mantine/hooks";
+import { useDebouncedValue } from "@mantine/hooks";
 import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
 import { IconChevronRight, IconFolder, IconRefresh, IconSearch } from "@tabler/icons-react";
 import { STORAGE_SELECTION_LIMIT, type FolderView } from "@docmost/editor-ext";
@@ -8,6 +8,7 @@ import { useTranslation } from "react-i18next";
 import { EmptyState } from "@/components/ui/empty-state";
 import { FileGallery, FileTile } from "@/features/integration/components/file-gallery";
 import { FileSortMenu } from "@/features/integration/components/folder-view";
+import { useLazyPreview } from "@/features/integration/hooks/use-lazy-preview";
 import { SearchInput } from "@/components/ui/search-input";
 import { fileTypeIcon } from "@/features/integration/utils/file-type-icon";
 import type { StorageSession } from "./storage-access";
@@ -48,10 +49,9 @@ function dateLabel(date?: string) {
 }
 
 function Thumbnail({ item }: { item: StorageItem }) {
-  const { ref, entry } = useIntersection<HTMLSpanElement>({ threshold: 0 });
+  const { ref, seen } = useLazyPreview("thumbnail");
   const [failed, setFailed] = useState(false);
-  const visible = !failed && !!item.hasThumbnail && !!entry?.isIntersecting;
-  const preview = useStoragePreview(item.provider, item.itemId, visible, true);
+  const preview = useStoragePreview(item.provider, item.itemId, seen && !failed, true);
   return (
     <span ref={ref}>
       {preview.type === "image" ? (

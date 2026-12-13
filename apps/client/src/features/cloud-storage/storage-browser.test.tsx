@@ -2,13 +2,16 @@ import { MantineProvider } from "@mantine/core";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { mockFileControls } from "@/features/integration/components/file-controls.test-utils";
+import {
+  FakeIntersectionObserver,
+  mockFileControls,
+} from "@/features/integration/components/file-controls.test-utils";
 import { StorageBrowser } from "./storage-browser";
 import { StoragePicker } from "./storage-picker";
 import { storageApi, type StorageItem } from "./storage-service";
 vi.mock("./storage-service", async (importActual) => ({
   ...(await importActual<typeof import("./storage-service")>()),
-  storageApi: { page: vi.fn() },
+  storageApi: { page: vi.fn(), bytes: vi.fn() },
 }));
 vi.mock("react-i18next", () => ({
   useTranslation: () => ({
@@ -18,7 +21,8 @@ vi.mock("react-i18next", () => ({
 beforeEach(mockFileControls);
 afterEach(() => {
   cleanup();
-  vi.mocked(storageApi.page).mockReset();
+  vi.restoreAllMocks();
+  vi.resetAllMocks();
   vi.unstubAllGlobals();
 });
 const folder: StorageItem = {
@@ -35,7 +39,7 @@ const file: StorageItem = {
   name: "Plan.pdf",
   webUrl: "https://app.box.com/file/2",
 };
-function mount() {
+function mount(view: "list" | "gallery" = "list") {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={client}>
@@ -43,13 +47,34 @@ function mount() {
         <StorageBrowser
           session={{ provider: "box", key: "viewer" }}
           root={folder}
-          view="list"
+          view={view}
           onFile={vi.fn()}
         />
       </MantineProvider>
     </QueryClientProvider>,
   );
 }
+
+it("loads a gallery thumbnail on first intersection and keeps it while scrolling", async () => {
+  vi.mocked(storageApi.page).mockResolvedValue({ items: [{ ...file, hasThumbnail: true }] });
+  vi.mocked(storageApi.bytes).mockResolvedValue(new Blob(["image"], { type: "image/png" }));
+  vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:thumbnail");
+  const revoke = vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => {});
+  const { unmount } = mount("gallery");
+  await screen.findByText(file.name);
+  const [observer] = FakeIntersectionObserver.instances;
+  expect(storageApi.bytes).not.toHaveBeenCalled();
+  act(() => observer.report(1));
+  const thumbnail = await screen.findByRole("presentation");
+  act(() => observer.report(0));
+  act(() => observer.report(1));
+  expect(screen.queryByRole("presentation")).toBe(thumbnail);
+  expect(storageApi.bytes).toHaveBeenCalledTimes(1);
+  expect(revoke).not.toHaveBeenCalled();
+  unmount();
+  expect(revoke).toHaveBeenCalledWith("blob:thumbnail");
+});
+
 it("loads additional pages within an embedded folder and bounds navigation to that folder", async () => {
   const sub = { ...folder, itemId: "3", name: "Archive" };
   vi.mocked(storageApi.page)

@@ -1,5 +1,5 @@
 import { ActionIcon, Loader, Text, Tooltip } from "@mantine/core";
-import { useIntersection, useWindowEvent } from "@mantine/hooks";
+import { useWindowEvent } from "@mantine/hooks";
 import { IconFolder, IconPencil } from "@tabler/icons-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
@@ -8,10 +8,7 @@ import { sanitizeMicrosoftFolderUrl, type MicrosoftFileItem } from "@docmost/edi
 import { useM365Item, useM365Preview } from "@/features/microsoft/queries/microsoft-query";
 import { FilePreview } from "@/features/integration/components/file-preview";
 import { microsoftApp } from "@/features/microsoft/utils/microsoft-app";
-import {
-  isPreviewInView,
-  PREVIEW_VISIBILITY_THRESHOLDS,
-} from "@/features/integration/utils/preview-visibility";
+import { useLazyPreview } from "@/features/integration/hooks/use-lazy-preview";
 import { microsoftFullscreenHostsAtom } from "@/features/microsoft/atoms/microsoft-atoms";
 import { FileStateCard } from "./file-state-card";
 
@@ -41,8 +38,7 @@ export function FilePreviewFrame({ item, fill = false, fullScreen, onFullscreen,
   const name = item.name || item.webUrl;
   const app = microsoftApp(item.webUrl);
   const hosts = useAtomValue(microsoftFullscreenHostsAtom);
-  const { ref, entry } = useIntersection<HTMLDivElement>({ threshold: PREVIEW_VISIBILITY_THRESHOLDS });
-  const [seen, setSeen] = useState(fill);
+  const { ref, seen } = useLazyPreview(fill ? "immediate" : "embed");
   const retried = useRef(false);
   const [frameFailed, setFrameFailed] = useState(false);
   const frameLoadedRef = useRef(false);
@@ -51,8 +47,6 @@ export function FilePreviewFrame({ item, fill = false, fullScreen, onFullscreen,
   const closeRef = useRef<HTMLButtonElement>(null);
   const focusGuardUntil = useRef(Infinity);
   const focusBeforeViewer = useRef<HTMLElement | null>(null);
-
-  if (!seen && entry && isPreviewInView(entry)) setSeen(true);
 
   const preview = useM365Preview(item.driveId, item.itemId, seen);
   const meta = useM365Item(item.driveId, item.itemId, seen);
@@ -167,7 +161,7 @@ export function FilePreviewFrame({ item, fill = false, fullScreen, onFullscreen,
       mimeType={mimeType}
       app={app}
       href={item.webUrl}
-      frameRef={seen ? undefined : ref}
+      frameRef={ref}
       closeRef={closeRef}
       onClose={onClose}
       fullScreen={fullScreen}

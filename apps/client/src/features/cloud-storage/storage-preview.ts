@@ -17,8 +17,7 @@ type PreviewState =
   | { type: "idle" | "loading" | "unsupported" | "pending" }
   | { type: "error"; problem: StorageProblem }
   | { type: "html"; srcDoc: string }
-  | { type: "pdf"; file: Blob }
-  | { type: "image" | "embed"; url: string };
+  | { type: "image" | "pdf" | "embed"; url: string };
 
 const rasterTypes = new Set(["image/png", "image/jpeg", "image/webp", "image/gif"]);
 const sheetTags = new Set(
@@ -86,16 +85,16 @@ function boxFrameUrl(raw: string) {
 export function useStoragePreview(
   provider: CloudStorageProvider,
   itemId: string,
-  visible: boolean,
+  enabled: boolean,
   thumbnail = false,
   attempt = 0,
 ): PreviewState {
-  const key = JSON.stringify([provider, itemId, visible, thumbnail, attempt]);
+  const key = JSON.stringify([provider, itemId, enabled, thumbnail, attempt]);
   const [result, setResult] = useState<{ key: string; value: PreviewState } | null>(null);
-  // Do not reuse a revoked object URL after the file leaves the viewport.
+  // Never reuse a revoked object URL after pausing or switching files.
   if (result && result.key !== key) setResult(null);
   useEffect(() => {
-    if (!visible) return;
+    if (!enabled) return;
     const controller = new AbortController();
     const { signal } = controller;
     let objectUrl: string | undefined;
@@ -110,19 +109,20 @@ export function useStoragePreview(
         }
         if (preview.type !== "content" || provider !== "dropbox") return { type: "unsupported" };
         expected = preview.contentType;
+        if (expected === "application/pdf" && !navigator.pdfViewerEnabled) return { type: "unsupported" };
       }
       const blob = await storageApi.bytes(provider, thumbnail ? "thumbnail" : "content", itemId, signal);
       if (signal.aborted) return { type: "idle" };
       const mime = blob.type.split(";")[0].toLowerCase();
-      if (expected && expected !== mime) return { type: "unsupported" };
+      if (!thumbnail && expected !== mime) return { type: "unsupported" };
       if (!thumbnail && mime === "text/html") {
         const html = await blob.text();
         return signal.aborted ? { type: "idle" } : { type: "html", srcDoc: spreadsheetDocument(html) };
       }
-      if (!thumbnail && mime === "application/pdf") return { type: "pdf", file: blob };
-      if (!rasterTypes.has(mime)) return { type: "unsupported" };
+      const pdf = !thumbnail && mime === "application/pdf";
+      if (!pdf && !rasterTypes.has(mime)) return { type: "unsupported" };
       objectUrl = URL.createObjectURL(blob);
-      return { type: "image", url: objectUrl };
+      return { type: pdf ? "pdf" : "image", url: objectUrl };
     }
     load()
       .then((value) => {
@@ -142,7 +142,7 @@ export function useStoragePreview(
       controller.abort();
       if (objectUrl) URL.revokeObjectURL(objectUrl);
     };
-  }, [provider, itemId, visible, thumbnail, attempt, key]);
-  if (!visible) return { type: "idle" };
+  }, [provider, itemId, enabled, thumbnail, attempt, key]);
+  if (!enabled) return { type: "idle" };
   return result?.key === key ? result.value : { type: "loading" };
 }
