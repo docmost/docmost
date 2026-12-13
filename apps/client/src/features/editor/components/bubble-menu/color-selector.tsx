@@ -287,127 +287,112 @@ export const ColorSelector: FC<ColorSelectorProps> = ({
       >
         {/* After a mouse click, keep focus off the swatches. */}
         {!openedFromKeyboard && <FocusTrap.InitialFocus />}
-        <div className={classes.menuLabel}>{t("Text color")}</div>
-        <div className={classes.colorGrid}>
-          {TEXT_COLORS.map(({ name, color }, index) => {
-            const applyTextColor = () => {
-              if (!isEditorReady(editor)) return;
-              if (name === "Default") {
-                editor.commands.unsetColor();
-              } else {
-                editor
-                  .chain()
-                  .focus()
-                  .setColor(color || "")
-                  .run();
-              }
-              setIsOpen(false);
-            };
-            return (
-              <Tooltip key={index} label={t(name)} withArrow>
-                <Box
-                  role="button"
-                  tabIndex={0}
-                  data-autofocus={
-                    openedFromKeyboard && index === 0 ? true : undefined
-                  }
-                  data-color-grid="text"
-                  data-color-index={index}
-                  data-default={!color || undefined}
-                  className={classes.colorSwatch}
-                  aria-label={t(name)}
-                  aria-pressed={!!editorState[`text_${color}`]}
-                  onClick={applyTextColor}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter" || e.key === " ") {
-                      e.preventDefault();
-                      applyTextColor();
-                      return;
-                    }
-                    handleColorKeyNav(e, index, "text");
-                  }}
-                  style={color ? { color } : undefined}
-                >
-                  A
-                </Box>
-              </Tooltip>
-            );
-          })}
-        </div>
-
-        <div className={classes.menuLabel}>{t("Highlight color")}</div>
-        <div className={classes.colorGrid}>
-          {HIGHLIGHT_COLORS.map(({ name, color }, index) => {
-            const applyHighlight = () => {
-              if (!isEditorReady(editor)) return;
-              if (name === "Default") {
-                editor.commands.unsetHighlight();
-              } else {
-                editor
-                  .chain()
-                  .focus()
-                  .toggleMark("highlight", {
-                    color: color || "",
-                    colorName: name.toLowerCase() || "",
-                  })
-                  .run();
-              }
-              setIsOpen(false);
-            };
-            return (
-              <Tooltip key={index} label={t(name)} withArrow>
-                <Box
-                  role="button"
-                  tabIndex={0}
-                  data-color-grid="highlight"
-                  data-color-index={index}
-                  data-default={!color || undefined}
-                  className={clsx(classes.colorSwatch, classes.highlightSwatch)}
-                  aria-label={t(name)}
-                  aria-pressed={!!editorState[`highlight_${color}`]}
-                  onClick={applyHighlight}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter" || e.key === " ") {
-                      e.preventDefault();
-                      applyHighlight();
-                      return;
-                    }
-                    handleColorKeyNav(e, index, "highlight");
-                  }}
-                  style={color ? { backgroundColor: color } : undefined}
-                >
-                  A
-                </Box>
-              </Tooltip>
-            );
-          })}
-        </div>
-
-        <div className={classes.menuDivider} />
-        <UnstyledButton
-          data-color-grid="remove"
-          className={classes.menuItem}
-          onClick={() => {
-            if (isEditorReady(editor)) {
-              editor.commands.unsetColor();
+        <ColorPalette
+          openedFromKeyboard={openedFromKeyboard}
+          isActive={(kind, color) => !!editorState[`${kind}_${color}`]}
+          onSelect={(choice) => {
+            if (!isEditorReady(editor)) return;
+            if (choice.kind === "remove") {
+              editor.chain().unsetColor().unsetHighlight().run();
+            } else if (choice.kind === "text") {
+              if (choice.color) editor.chain().focus().setColor(choice.color).run();
+              else editor.commands.unsetColor();
+            } else if (choice.color) {
+              editor.chain().focus().toggleMark("highlight", {
+                color: choice.color,
+                colorName: choice.name.toLowerCase(),
+              }).run();
+            } else {
               editor.commands.unsetHighlight();
             }
             setIsOpen(false);
           }}
-          onKeyDown={(e) => {
-            if (e.key === "ArrowUp") {
-              e.preventDefault();
-              const lastRowStart =
-                Math.floor((HIGHLIGHT_COLORS.length - 1) / COLOR_GRID_COLS) *
-                COLOR_GRID_COLS;
-              focusSwatch("highlight", lastRowStart);
-            }
-          }}
-        >
-          <IconEraser size={16} />
-          <span className={classes.menuItemLabel}>{t("Remove color")}</span>
-        </UnstyledButton>
+        />
       </Popover.Dropdown>
     </Popover>
   );
 };
+
+export type ColorChoice =
+  | ({ kind: "text" | "highlight" } & BubbleColorMenuItem)
+  | { kind: "remove" };
+
+interface ColorPaletteProps {
+  openedFromKeyboard?: boolean;
+  inMenu?: boolean;
+  isActive: (kind: "text" | "highlight", color: string) => boolean;
+  onSelect: (choice: ColorChoice) => void;
+}
+
+// The inline toolbar and the block menu share swatches and keyboard navigation.
+// Only the caller decides which range receives the formatting.
+export function ColorPalette({
+  openedFromKeyboard, inMenu, isActive, onSelect,
+}: ColorPaletteProps) {
+  const { t } = useTranslation();
+  return (
+    <>
+      {(["text", "highlight"] as const).map((kind) => {
+        const text = kind === "text";
+        const label = text ? t("Text color") : t("Highlight color");
+        const colors = text ? TEXT_COLORS : HIGHLIGHT_COLORS;
+        return (
+          <React.Fragment key={kind}>
+            <div className={classes.menuLabel}>{label}</div>
+            <div className={classes.colorGrid} role="group" aria-label={label}>
+              {colors.map(({ name, color }, index) => {
+                const choose = () => onSelect({ kind, name, color });
+                return (
+                  <Tooltip key={name} label={t(name)} withArrow>
+                    <Box
+                      role="button"
+                      tabIndex={0}
+                      data-autofocus={(openedFromKeyboard && text && index === 0) || undefined}
+                      data-menu-item={inMenu || undefined}
+                      data-color-grid={kind}
+                      data-color-index={index}
+                      data-default={!color || undefined}
+                      className={clsx(classes.colorSwatch, !text && classes.highlightSwatch)}
+                      aria-label={t(name)}
+                      aria-pressed={isActive(kind, color)}
+                      onClick={choose}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" || e.key === " ") {
+                          e.preventDefault();
+                          choose();
+                          return;
+                        }
+                        handleColorKeyNav(e, index, kind);
+                      }}
+                      style={!color ? undefined : text ? { color } : { backgroundColor: color }}
+                    >
+                      A
+                    </Box>
+                  </Tooltip>
+                );
+              })}
+            </div>
+          </React.Fragment>
+        );
+      })}
+      <div className={classes.menuDivider} />
+      <UnstyledButton
+        data-color-grid="remove"
+        className={classes.menuItem}
+        onClick={() => onSelect({ kind: "remove" })}
+        onKeyDown={(e) => {
+          if (e.key === "ArrowUp") {
+            e.preventDefault();
+            const lastRowStart =
+              Math.floor((HIGHLIGHT_COLORS.length - 1) / COLOR_GRID_COLS) *
+              COLOR_GRID_COLS;
+            focusSwatch("highlight", lastRowStart);
+          }
+        }}
+      >
+        <IconEraser size={16} />
+        <span className={classes.menuItemLabel}>{t("Remove color")}</span>
+      </UnstyledButton>
+    </>
+  );
+}

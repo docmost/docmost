@@ -11,7 +11,9 @@ import {
   TabPanel,
   Tabs,
 } from "@docmost/editor-ext";
-import GlobalDragHandle from "./drag-handle";
+import { BlockDrop } from "./drag-handle";
+import { DragHandlePlugin, normalizeNestedOptions } from "@tiptap/extension-drag-handle";
+import { nestedOptions } from "../components/block-handle/block-drag";
 
 let editor: Editor | null = null;
 let element: HTMLElement | null = null;
@@ -73,10 +75,7 @@ function setup(
       TabPanel,
       Card,
       Box,
-      GlobalDragHandle.configure({
-        customNodes: ["box", "tabPanel"],
-        atomNodes: ["card"],
-      }),
+      BlockDrop,
     ],
     content: {
       type: "doc",
@@ -152,15 +151,24 @@ function dragEvent(type: string, dataTransfer: unknown) {
   return event;
 }
 
-// inside is the node position the browser reports under the handle's probe point, the block unless given
-function startHandleDrag(ed: Editor, blockPos: number, inside = blockPos) {
-  const handle = element!.querySelector<HTMLElement>(".drag-handle")!;
-  const blockDom = ed.view.nodeDOM(blockPos) as HTMLElement;
-  const elementsFromPoint = document.elementsFromPoint;
-  document.elementsFromPoint = () => [blockDom];
-  ed.view.posAtCoords = () => ({ pos: inside + 1, inside });
+// Exercise Tiptap's real nested hit testing and drag selection with jsdom geometry.
+async function startHandleDrag(ed: Editor, blockPos: number, inside = blockPos) {
+  const handle = document.createElement("div");
+  const { plugin } = DragHandlePlugin({
+    editor: ed,
+    element: handle,
+    nestedOptions: normalizeNestedOptions(nestedOptions),
+    onElementDragEnd: () => { ed.view.dragging = null; },
+  });
+  ed.registerPlugin(plugin);
+  for (const child of ed.view.dom.children) {
+    child.getBoundingClientRect = () => new DOMRect(0, 0, 200, 30);
+  }
+  const pos = ed.state.doc.nodeAt(inside)!.isAtom ? inside : inside + 1;
+  ed.view.posAtCoords = () => ({ pos, inside });
+  ed.view.dom.dispatchEvent(new MouseEvent("mousemove", { clientX: 10, clientY: 8 }));
+  await new Promise((resolve) => requestAnimationFrame(resolve));
   handle.dispatchEvent(dragEvent("dragstart", dragData()));
-  document.elementsFromPoint = elementsFromPoint;
   return handle;
 }
 
@@ -197,18 +205,18 @@ describe("drag handle drops into a tab panel", () => {
     expect(drop.defaultPrevented).toBe(false);
   });
 
-  it("moves a block dragged by its handle into the panel", () => {
+  it("moves a block dragged by its handle into the panel", async () => {
     const ed = setup();
-    const handle = startHandleDrag(ed, 0);
+    const handle = await startHandleDrag(ed, 0);
     const drop = dropAt(ed, panelStart(ed), dragData());
     endDrag(handle);
     expect(texts(ed)).toEqual(["Y", "Alpha", "X", "panel", "tail"]);
     expect(drop.defaultPrevented).toBe(true);
   });
 
-  it("leaves a file dropped in the panel alone after a cancelled handle drag", () => {
+  it("leaves a file dropped in the panel alone after a cancelled handle drag", async () => {
     const ed = setup();
-    endDrag(startHandleDrag(ed, 0));
+    endDrag(await startHandleDrag(ed, 0));
     const before = ed.state.doc;
     const drop = dropAt(ed, panelStart(ed), {
       files: [new File(["x"], "photo.png", { type: "image/png" })],
@@ -224,9 +232,9 @@ describe("drag handle drops into a tab panel", () => {
     ["when the handle drag never reported its end", false],
   ])(
     "moves a natively dragged block, not the last handle-dragged one, %s",
-    (_, handleDragEnded) => {
+    async (_, handleDragEnded) => {
       const ed = setup();
-      const handle = startHandleDrag(ed, 0);
+      const handle = await startHandleDrag(ed, 0);
       if (handleDragEnded) endDrag(handle);
       startNativeDrag(ed, 3);
       const drop = dropAt(ed, panelStart(ed), dragData());
@@ -236,9 +244,9 @@ describe("drag handle drops into a tab panel", () => {
     },
   );
 
-  it("moves the node ProseMirror reports as dragged over the selected one", () => {
+  it("moves the node ProseMirror reports as dragged over the selected one", async () => {
     const ed = setup();
-    endDrag(startHandleDrag(ed, 0));
+    endDrag(await startHandleDrag(ed, 0));
     expect(ed.state.selection.from).toBe(0);
     const dragged = NodeSelection.create(ed.state.doc, 3);
     ed.view.dragging = {
@@ -260,9 +268,9 @@ describe("drag handle drops into a tab panel", () => {
     ],
   ])(
     "moves %s dragged by its handle within the panel, not the whole panel",
-    (_, typeName, panel) => {
+    async (_, typeName, panel) => {
       const ed = setup(panel as JSONContent[]);
-      const handle = startHandleDrag(ed, childPos(ed, typeName));
+      const handle = await startHandleDrag(ed, childPos(ed, typeName));
       expect((ed.state.selection as NodeSelection).node.type.name).toBe(typeName);
       const panelEnd = panelStart(ed) + ed.state.doc.nodeAt(panelStart(ed) - 1)!.content.size;
       const drop = dropAt(ed, panelEnd, dragData());
@@ -273,7 +281,7 @@ describe("drag handle drops into a tab panel", () => {
     },
   );
 
-  it("refuses to move a tabs block into a tab", () => {
+  it("refuses to move a tabs block into a tab", async () => {
     const ed = setup(undefined, [
       {
         type: "tabs",
@@ -295,7 +303,7 @@ describe("drag handle drops into a tab panel", () => {
       ed.state.doc.lastChild!.nodeSize -
       ed.state.doc.child(ed.state.doc.childCount - 2).nodeSize;
     const before = ed.state.doc;
-    const handle = startHandleDrag(ed, secondTabsPos);
+    const handle = await startHandleDrag(ed, secondTabsPos);
     expect((ed.state.selection as NodeSelection).node.type.name).toBe("tabs");
     const drop = dropAt(ed, panelStart(ed), dragData());
     endDrag(handle);
@@ -324,7 +332,7 @@ describe("drag handle next to a toggle", () => {
         Details,
         DetailsSummary,
         DetailsContent,
-        GlobalDragHandle,
+        BlockDrop,
       ],
       content: { type: "doc", content },
     });
@@ -342,13 +350,13 @@ describe("drag handle next to a toggle", () => {
     return found;
   }
 
-  it("moves only the body line whose handle was dragged", () => {
+  it("moves only the body line whose handle was dragged", async () => {
     const ed = setupToggle([
       toggle("T", paragraph("one"), paragraph("two")),
       paragraph("after"),
       paragraph("end"),
     ]);
-    const handle = startHandleDrag(ed, textblockPos(ed, "two"));
+    const handle = await startHandleDrag(ed, textblockPos(ed, "two"));
     dropAt(ed, textblockPos(ed, "end") + 1, dragData());
     endDrag(handle);
     expect(ed.getJSON().content).toEqual([
@@ -431,14 +439,14 @@ describe("drag handle next to a toggle", () => {
     ]);
   });
 
-  it("moves the whole toggle when the handle's probe lands in its title", () => {
+  it("moves the whole toggle when the handle's probe lands in its title", async () => {
     const ed = setupToggle([
       paragraph("before"),
       toggle("T", paragraph("body")),
       paragraph("end"),
     ]);
     const toggleAt = childPos(ed, "details");
-    const handle = startHandleDrag(ed, toggleAt, toggleAt + 1);
+    const handle = await startHandleDrag(ed, toggleAt, toggleAt + 1);
     dropAt(ed, textblockPos(ed, "before") + 1, dragData());
     endDrag(handle);
     expect(ed.getJSON().content).toEqual([

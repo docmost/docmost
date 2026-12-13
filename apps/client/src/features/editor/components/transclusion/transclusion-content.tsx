@@ -12,7 +12,7 @@ export default function TransclusionContent({ content }: Props) {
   const handleImageLink = useImageLinkNavigation();
   const extensions = useMemo(() => {
     const filtered = mainExtensions.filter(
-      (e: any) => e.name !== "uniqueID" && e.name !== "globalDragHandle",
+      (e: any) => e.name !== "uniqueID" && e.name !== "blockDrop",
     );
     return [
       ...filtered,

@@ -17,7 +17,7 @@ import SlashCommand, {
   SlashCommandExtension as Command,
 } from "@/features/editor/extensions/slash-command";
 import renderItems from "@/features/editor/components/slash-menu/render-items";
-import getSuggestionItems from "@/features/editor/components/slash-menu/menu-items";
+import getSuggestionItems, { TEMPLATE_EXCLUDED_SLASH_ITEMS } from "@/features/editor/components/slash-menu/menu-items";
 import { Collaboration, isChangeOrigin } from "@tiptap/extension-collaboration";
 import { CollaborationCaret } from "@tiptap/extension-collaboration-caret";
 import { HocuspocusProvider } from "@hocuspocus/provider";
@@ -152,7 +152,7 @@ import { DiagramClipboard } from "./diagram-clipboard";
 import EmojiCommand from "./emoji-command";
 import { countWords } from "alfaaz";
 import AutoJoiner from "@/features/editor/extensions/autojoiner.ts";
-import GlobalDragHandle from "@/features/editor/extensions/drag-handle.ts";
+import { BlockDrop } from "@/features/editor/extensions/drag-handle.ts";
 import { CleanStyles } from "@/features/editor/extensions/clean-styles.ts";
 
 const lowlight = createLowlight(common);
@@ -285,10 +285,7 @@ export const mainExtensions = [
   }),
   Typography,
   TrailingNode,
-  GlobalDragHandle.configure({
-    customNodes: ["transclusionSource", "transclusionReference", "tabPanel"],
-    atomNodes: ["base"],
-  }),
+  BlockDrop,
   TextStyle,
   Color,
   SlashCommand,
@@ -524,16 +521,6 @@ export const mainExtensions = [
 ] as any;
 
 type CollabExtensions = (provider: HocuspocusProvider, user: IUser) => any[];
-
-const TEMPLATE_EXCLUDED_SLASH_ITEMS = new Set([
-  "Synced block",
-  "Base (Inline)",
-  "Kanban",
-  "Calendar",
-  "Timeline",
-  "Form",
-  "SharePoint file"
-]);
 
 const TemplateSlashCommand = Command.configure({
   suggestion: {

@@ -208,17 +208,19 @@ function TransclusionReferenceBody({
         </div>
       )}
 
-      {!sourcePageId || !transclusionId ? (
-        <NotFoundPlaceholder />
-      ) : !result ? (
-        <div style={{ minHeight: 24 }} />
-      ) : !("status" in result) ? (
-        <TransclusionContent content={result.content} />
-      ) : result.status === "no_access" ? (
-        <NoAccessPlaceholder />
-      ) : (
-        <NotFoundPlaceholder />
-      )}
+      <div data-drag-preview>
+        {!sourcePageId || !transclusionId ? (
+          <NotFoundPlaceholder />
+        ) : !result ? (
+          <div style={{ minHeight: 24 }} />
+        ) : !("status" in result) ? (
+          <TransclusionContent content={result.content} />
+        ) : result.status === "no_access" ? (
+          <NoAccessPlaceholder />
+        ) : (
+          <NotFoundPlaceholder />
+        )}
+      </div>
     </>
   );
 }

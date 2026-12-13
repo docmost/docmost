@@ -76,6 +76,16 @@ import { isIntegrationInstalled } from "@/features/integration/utils/installed-i
 import { requestMicrosoftPicker } from "@/features/microsoft/atoms/microsoft-atoms";
 import { Feature } from "@/ee/features";
 
+export const TEMPLATE_EXCLUDED_SLASH_ITEMS = new Set([
+  "Synced block",
+  "Base (Inline)",
+  "Kanban",
+  "Calendar",
+  "Timeline",
+  "Form",
+  "SharePoint file"
+]);
+
 const CommandGroups: SlashMenuGroupedItemsType = {
   basic: [
     {
