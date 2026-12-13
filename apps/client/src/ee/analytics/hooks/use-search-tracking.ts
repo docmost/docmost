@@ -1,6 +1,7 @@
 import { useCallback, useRef } from "react";
 import { useHasFeature } from "@/ee/hooks/use-feature";
 import { Feature } from "@/ee/features";
+import { useAnalyticsDisabled } from "@/ee/analytics/hooks/use-analytics-disabled";
 import { trackSearch } from "@/ee/analytics/services/analytics-tracking-service";
 
 type PendingSearch = {
@@ -11,7 +12,9 @@ type PendingSearch = {
 
 // records only the final query of a search: when a result is opened or the search closes
 export function useSearchTracking() {
-  const enabled = useHasFeature(Feature.WORKSPACE_ANALYTICS);
+  const hasSearchAnalytics = useHasFeature(Feature.WORKSPACE_ANALYTICS);
+  const analyticsDisabled = useAnalyticsDisabled();
+  const enabled = hasSearchAnalytics && !analyticsDisabled;
   const pending = useRef<PendingSearch | null>(null);
 
   const settle = useCallback(

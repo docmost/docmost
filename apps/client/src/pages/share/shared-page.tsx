@@ -14,8 +14,6 @@ import DocsBreadcrumbs from "@/features/public-space/components/docs/docs-breadc
 import DocsPageNav from "@/features/public-space/components/docs/docs-page-nav.tsx";
 import DocsFooterBranding from "@/features/public-space/components/docs/docs-footer-branding.tsx";
 import { PublicPageCover } from "@/features/page-cover/components/public-page-cover.tsx";
-import { usePublicPageViewTracking } from "@/ee/analytics/hooks/use-page-view-tracking";
-import { Feature } from "@/ee/features";
 
 export default function SharedPage() {
   const { t } = useTranslation();
@@ -28,10 +26,6 @@ export default function SharedPage() {
   });
 
   const sharedTreeData = useAtomValue(sharedTreeDataAtom);
-  usePublicPageViewTracking(
-    data?.page?.id,
-    !!data?.features?.includes(Feature.ANALYTICS),
-  );
 
   useEffect(() => {
     if (shareId && data) {

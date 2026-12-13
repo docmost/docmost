@@ -1,5 +1,5 @@
 import { ForbiddenException, Injectable } from '@nestjs/common';
-import { Page, User } from '@docmost/db/types/entity.types';
+import { Page, User, Workspace } from '@docmost/db/types/entity.types';
 import { PagePermissionRepo } from '@docmost/db/repos/page/page-permission.repo';
 import SpaceAbilityFactory from '../../casl/abilities/space-ability.factory';
 import {
@@ -8,6 +8,9 @@ import {
 } from '../../casl/interfaces/space-ability.type';
 import { SpaceRepo } from '@docmost/db/repos/space/space.repo';
 import { CacheOptions } from '../../../common/helpers/with-cache';
+import { LicenseCheckService } from '../../../integrations/environment/license-check.service';
+import { Feature } from '../../../common/features';
+import { canViewPageAnalytics, PageAnalyticsAccess } from './page-access.utils';
 
 @Injectable()
 export class PageAccessService {
@@ -15,6 +18,7 @@ export class PageAccessService {
     private readonly pagePermissionRepo: PagePermissionRepo,
     private readonly spaceAbility: SpaceAbilityFactory,
     private readonly spaceRepo: SpaceRepo,
+    private readonly licenseCheckService: LicenseCheckService,
   ) {}
 
   /**
@@ -56,7 +60,12 @@ export class PageAccessService {
   async validateCanViewWithPermissions(
     page: Page,
     user: User,
-  ): Promise<{ canEdit: boolean; hasRestriction: boolean }> {
+    workspace?: Workspace,
+  ): Promise<{
+    canEdit: boolean;
+    hasRestriction: boolean;
+    canViewAnalytics: boolean;
+  }> {
     const ability = await this.spaceAbility.createForUser(user, page.spaceId);
 
     if (ability.cannot(SpaceCaslAction.Read, SpaceCaslSubject.Page)) {
@@ -70,11 +79,19 @@ export class PageAccessService {
       throw new ForbiddenException();
     }
 
+    const effectiveCanEdit = hasAnyRestriction
+      ? canEdit
+      : ability.can(SpaceCaslAction.Edit, SpaceCaslSubject.Page);
+
     return {
-      canEdit: hasAnyRestriction
-        ? canEdit
-        : ability.can(SpaceCaslAction.Edit, SpaceCaslSubject.Page),
+      canEdit: effectiveCanEdit,
       hasRestriction: hasAnyRestriction,
+      canViewAnalytics: this.computeCanViewAnalytics(
+        ability,
+        effectiveCanEdit,
+        user,
+        workspace,
+      ),
     };
   }
 
@@ -86,7 +103,8 @@ export class PageAccessService {
   async validateCanEdit(
     page: Page,
     user: User,
-  ): Promise<{ hasRestriction: boolean }> {
+    workspace?: Workspace,
+  ): Promise<{ hasRestriction: boolean; canViewAnalytics: boolean }> {
     const ability = await this.spaceAbility.createForUser(user, page.spaceId);
 
     // User must be at least a space member
@@ -109,7 +127,30 @@ export class PageAccessService {
       }
     }
 
-    return { hasRestriction: hasAnyRestriction };
+    return {
+      hasRestriction: hasAnyRestriction,
+      canViewAnalytics: this.computeCanViewAnalytics(
+        ability,
+        true,
+        user,
+        workspace,
+      ),
+    };
+  }
+
+  async validateCanViewAnalytics(
+    page: Page,
+    user: User,
+    workspace: Workspace,
+  ): Promise<void> {
+    const { canViewAnalytics } = await this.validateCanEdit(
+      page,
+      user,
+      workspace,
+    );
+    if (!canViewAnalytics) {
+      throw new ForbiddenException();
+    }
   }
 
   /**
@@ -165,5 +206,35 @@ export class PageAccessService {
     if (spaceSettings?.export?.disabled === true) {
       throw new ForbiddenException('Export is disabled in this space');
     }
+  }
+
+  private computeCanViewAnalytics(
+    ability: Awaited<ReturnType<SpaceAbilityFactory['createForUser']>>,
+    canEdit: boolean,
+    user: User,
+    workspace?: Workspace,
+  ): boolean {
+    if (!workspace) {
+      return false;
+    }
+
+    const { analytics } = (workspace.settings ?? {}) as {
+      analytics?: PageAnalyticsAccess['settings'];
+    };
+
+    return canViewPageAnalytics({
+      canEdit,
+      licensed: this.licenseCheckService.hasFeature(
+        workspace.licenseKey,
+        Feature.ANALYTICS,
+        workspace.plan,
+      ),
+      settings: analytics,
+      isSpaceAdmin: ability.can(
+        SpaceCaslAction.Manage,
+        SpaceCaslSubject.Settings,
+      ),
+      workspaceRole: user.role,
+    });
   }
 }

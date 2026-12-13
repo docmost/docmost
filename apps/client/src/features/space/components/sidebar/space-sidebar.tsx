@@ -58,6 +58,7 @@ const TemplatePickerModal = React.lazy(
   () => import("@/ee/template/components/template-picker-modal"),
 );
 import { useHasFeature } from "@/ee/hooks/use-feature";
+import { useAnalyticsDisabled } from "@/ee/analytics/hooks/use-analytics-disabled";
 import { useUpgradeLabel } from "@/ee/hooks/use-upgrade-label";
 import { Feature } from "@/ee/features";
 import { useExportDisabled } from "@/ee/security/hooks/use-export-disabled.ts";
@@ -272,6 +273,7 @@ function SpaceMenu({
   ] = useDisclosure(false);
   const hasTemplates = useHasFeature(Feature.TEMPLATES);
   const hasAnalytics = useHasFeature(Feature.ANALYTICS);
+  const analyticsDisabled = useAnalyticsDisabled();
   const upgradeLabel = useUpgradeLabel();
   const { exportDisabled, exportDisabledLabel } = useExportDisabled(spaceSlug);
 
@@ -392,7 +394,7 @@ function SpaceMenu({
                 {t("Space settings")}
               </Menu.Item>
 
-              {canManageSettings && (
+              {canManageSettings && !(hasAnalytics && analyticsDisabled) && (
                 <Tooltip
                   label={upgradeLabel}
                   disabled={hasAnalytics}

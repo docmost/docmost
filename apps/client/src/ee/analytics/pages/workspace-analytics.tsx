@@ -2,7 +2,7 @@ import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { useSearchParams } from "react-router-dom";
 import { useAtomValue } from "jotai";
-import { Group, Tabs } from "@mantine/core";
+import { Divider, Group, Tabs } from "@mantine/core";
 import { useLocalStorage } from "@mantine/hooks";
 import SettingsTitle from "@/components/settings/settings-title";
 import { DocumentTitle } from "@/components/ui/document-title";
@@ -20,7 +20,11 @@ import {
   useWorkspaceSearchesQuery,
   useWorkspaceSpacesQuery,
 } from "@/ee/analytics/queries/analytics-query";
+import DisableAnalytics from "@/ee/analytics/components/disable-analytics";
+import RestrictPageAnalytics from "@/ee/analytics/components/restrict-page-analytics";
+import { useAnalyticsDisabled } from "@/ee/analytics/hooks/use-analytics-disabled";
 import { PeriodControl } from "@/ee/analytics/components/period-control";
+import { AnalyticsSettingsPopover } from "@/ee/analytics/components/analytics-settings-popover";
 import { OverviewDashboard } from "@/ee/analytics/components/overview-dashboard";
 import { PagesTable } from "@/ee/analytics/components/pages-table";
 import { SpacesTable } from "@/ee/analytics/components/spaces-table";
@@ -33,7 +37,9 @@ type AnalyticsTab = (typeof TABS)[number];
 export default function WorkspaceAnalytics() {
   const { t } = useTranslation();
   const { isAdmin } = useUserRole();
-  const hasAnalytics = useHasFeature(Feature.WORKSPACE_ANALYTICS);
+  const hasAnalytics = useHasFeature(Feature.ANALYTICS);
+  const hasWorkspaceAnalytics = useHasFeature(Feature.WORKSPACE_ANALYTICS);
+  const analyticsDisabled = useAnalyticsDisabled();
   const entitlements = useAtomValue(entitlementAtom);
   const [searchParams, setSearchParams] = useSearchParams();
   const [days, setDays] = useLocalStorage<AnalyticsPeriodDays>({
@@ -44,7 +50,8 @@ export default function WorkspaceAnalytics() {
 
   const requested = searchParams.get("tab") as AnalyticsTab | null;
   const tab: AnalyticsTab = TABS.includes(requested) ? requested : "overview";
-  const canLoad = isAdmin && hasAnalytics;
+  const canLoad = isAdmin && hasWorkspaceAnalytics && !analyticsDisabled;
+  const showDashboard = hasAnalytics && hasWorkspaceAnalytics && !analyticsDisabled;
   const period = useMemo(() => ({ days, timezone: browserTimezone() }), [days]);
 
   const overview = useWorkspaceOverviewQuery(period, canLoad && tab === "overview");
@@ -65,21 +72,34 @@ export default function WorkspaceAnalytics() {
       <DocumentTitle title={t("Analytics")} />
       <SettingsTitle title={t("Analytics")} />
 
-      {entitlements !== null && !hasAnalytics ? (
-        <UpgradeAlert
-          message={t("Workspace analytics is available in the Docmost Enterprise edition.")}
-        />
+      {entitlements === null ? null : !showDashboard ? (
+        <>
+          <DisableAnalytics />
+          <Divider my="lg" />
+          <RestrictPageAnalytics />
+          {(!hasAnalytics || !analyticsDisabled) && (
+            <>
+              <Divider my="lg" />
+              <UpgradeAlert
+                message={t("Workspace analytics is available in the Docmost Enterprise edition.")}
+              />
+            </>
+          )}
+        </>
       ) : (
         <Tabs value={tab} onChange={handleTabChange} keepMounted={false}>
-          <Group justify="space-between" align="center" gap="sm" wrap="wrap">
-            <Tabs.List style={{ flex: 1 }}>
+          <Group justify="flex-end" align="center" gap="sm" wrap="wrap">
+            <Tabs.List style={{ flex: "1 1 auto" }}>
               <Tabs.Tab value="overview">{t("Overview")}</Tabs.Tab>
               <Tabs.Tab value="pages">{t("Pages")}</Tabs.Tab>
               <Tabs.Tab value="spaces">{t("Spaces")}</Tabs.Tab>
               <Tabs.Tab value="members">{t("Members")}</Tabs.Tab>
               <Tabs.Tab value="search">{t("Search")}</Tabs.Tab>
             </Tabs.List>
-            <PeriodControl value={days} onChange={setDays} />
+            <Group gap="xs" wrap="nowrap">
+              <PeriodControl value={days} onChange={setDays} />
+              <AnalyticsSettingsPopover />
+            </Group>
           </Group>
 
           <Tabs.Panel value="overview" pt="md">

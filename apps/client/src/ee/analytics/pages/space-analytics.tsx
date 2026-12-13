@@ -4,6 +4,9 @@ import { useParams, useSearchParams } from "react-router-dom";
 import { useAtomValue } from "jotai";
 import { Box, Container, Group, Tabs, Text, Title } from "@mantine/core";
 import { useLocalStorage } from "@mantine/hooks";
+import { IconChartLine } from "@tabler/icons-react";
+import { EmptyState } from "@/components/ui/empty-state";
+import { useAnalyticsDisabled } from "@/ee/analytics/hooks/use-analytics-disabled";
 import { DocumentTitle } from "@/components/ui/document-title";
 import { useGetSpaceBySlugQuery } from "@/features/space/queries/space-query";
 import { useSpaceAbility } from "@/features/space/permissions/use-space-ability";
@@ -49,7 +52,11 @@ export default function SpaceAnalytics() {
     SpaceCaslAction.Manage,
     SpaceCaslSubject.Settings,
   );
-  const spaceId = space && canManage && hasAnalytics ? space.id : undefined;
+  const analyticsDisabled = useAnalyticsDisabled();
+  const spaceId =
+    space && canManage && hasAnalytics && !analyticsDisabled
+      ? space.id
+      : undefined;
   const period = useMemo(() => ({ days, timezone: browserTimezone() }), [days]);
 
   const overview = useSpaceOverviewQuery(
@@ -84,10 +91,17 @@ export default function SpaceAnalytics() {
             message={t("Analytics is available in the Docmost paid editions.")}
           />
         </Box>
+      ) : analyticsDisabled ? (
+        <Box mt="lg">
+          <EmptyState
+            icon={IconChartLine}
+            title={t("Analytics is disabled in this workspace")}
+          />
+        </Box>
       ) : (
         <Tabs value={tab} onChange={handleTabChange} keepMounted={false} mt="lg">
-          <Group justify="space-between" align="center" gap="sm" wrap="wrap">
-            <Tabs.List style={{ flex: 1 }}>
+          <Group justify="flex-end" align="center" gap="sm" wrap="wrap">
+            <Tabs.List style={{ flex: "1 1 auto" }}>
               <Tabs.Tab value="overview">{t("Overview")}</Tabs.Tab>
               <Tabs.Tab value="pages">{t("Pages")}</Tabs.Tab>
               <Tabs.Tab value="members">{t("Members")}</Tabs.Tab>

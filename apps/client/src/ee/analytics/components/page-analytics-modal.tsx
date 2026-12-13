@@ -155,16 +155,6 @@ function PageAnalyticsBody({
       value: totals.viewers,
       previous: previousTotals?.viewers,
     },
-    ...(totals.anonymousViews > 0 || (previousTotals?.anonymousViews ?? 0) > 0
-      ? [
-          {
-            key: "public",
-            label: t("Public views"),
-            value: totals.anonymousViews,
-            previous: previousTotals?.anonymousViews,
-          },
-        ]
-      : []),
   ];
 
   return (

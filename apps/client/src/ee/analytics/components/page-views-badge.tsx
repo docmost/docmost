@@ -2,25 +2,21 @@ import { Text, Tooltip, UnstyledButton } from "@mantine/core";
 import { IconChartLine } from "@tabler/icons-react";
 import { useTranslation } from "react-i18next";
 import { useSetAtom } from "jotai";
-import { useHasFeature } from "@/ee/hooks/use-feature";
-import { Feature } from "@/ee/features";
 import { pageAnalyticsAtom } from "@/ee/analytics/atoms/page-analytics-atom";
 import { usePageAnalyticsSummaryQuery } from "@/ee/analytics/queries/analytics-query";
 import { formatCount } from "@/ee/analytics/lib/analytics-format";
 
 type PageViewsBadgeProps = {
   pageId: string;
-  readOnly?: boolean;
+  canView: boolean;
 };
 
-export function PageViewsBadge({ pageId, readOnly }: PageViewsBadgeProps) {
+export function PageViewsBadge({ pageId, canView }: PageViewsBadgeProps) {
   const { t } = useTranslation();
-  const hasAnalytics = useHasFeature(Feature.ANALYTICS);
   const openAnalytics = useSetAtom(pageAnalyticsAtom);
-  const enabled = hasAnalytics && !readOnly;
-  const { data } = usePageAnalyticsSummaryQuery(enabled ? pageId : undefined);
+  const { data } = usePageAnalyticsSummaryQuery(canView ? pageId : undefined);
 
-  if (!enabled || !data || data.viewers === 0) return null;
+  if (!canView || !data || data.viewers === 0) return null;
 
   const label = t("{{count}} people viewed", {
     count: data.viewers,

@@ -65,6 +65,7 @@ export interface FullEditorProps {
   creator?: PageUser;
   contributors?: IContributor[];
   canComment?: boolean;
+  canViewAnalytics?: boolean;
   hasCover?: boolean;
   showToolbar: boolean;
 }
@@ -80,6 +81,7 @@ export function FullEditor({
   creator,
   contributors,
   canComment,
+  canViewAnalytics,
   hasCover,
   showToolbar,
 }: FullEditorProps) {
@@ -160,6 +162,7 @@ export function FullEditor({
         creator={creator}
         contributors={contributors}
         readOnly={!editable}
+        canViewAnalytics={canViewAnalytics}
       />
       <div
         className={clsx(classes.documentBody, classes.documentReveal)}
@@ -188,6 +191,7 @@ type PageBylineProps = {
   creator?: PageUser;
   contributors?: IContributor[];
   readOnly?: boolean;
+  canViewAnalytics?: boolean;
 };
 
 function PageByline({
@@ -195,6 +199,7 @@ function PageByline({
   creator,
   contributors,
   readOnly,
+  canViewAnalytics,
 }: PageBylineProps) {
   const { t } = useTranslation();
   const detailsTriggerProps = useAsideTriggerProps("details");
@@ -295,7 +300,7 @@ function PageByline({
       </Tooltip>
 
       <PageVerificationBadge readOnly={readOnly} />
-      <PageViewsBadge pageId={pageId} readOnly={readOnly} />
+      <PageViewsBadge pageId={pageId} canView={canViewAnalytics ?? false} />
     </Group>
   );
 }

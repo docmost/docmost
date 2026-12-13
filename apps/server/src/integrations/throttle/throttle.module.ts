@@ -19,7 +19,6 @@ import {
   UNSPLASH_THROTTLER,
   TEMPLATE_USE_THROTTLER,
   LINK_PREVIEW_THROTTLER,
-  ANALYTICS_TRACK_THROTTLER,
 } from './throttler-names';
 import Redis from 'ioredis';
 
@@ -46,7 +45,6 @@ import Redis from 'ioredis';
             { name: UNSPLASH_THROTTLER, ttl: 60_000, limit: 30 },
             { name: TEMPLATE_USE_THROTTLER, ttl: 60_000, limit: 20 },
             { name: LINK_PREVIEW_THROTTLER, ttl: 60_000, limit: 30 },
-            { name: ANALYTICS_TRACK_THROTTLER, ttl: 60_000, limit: 300 },
           ],
           errorMessage: 'Too many requests',
           storage: new ThrottlerStorageRedisService(

@@ -378,6 +378,8 @@ export class WorkspaceService {
       typeof updateWorkspaceDto.trashRetentionDays !== 'undefined' ||
       typeof updateWorkspaceDto.mcpEnabled !== 'undefined' ||
       typeof updateWorkspaceDto.restrictApiToAdmins !== 'undefined' ||
+      typeof updateWorkspaceDto.disableAnalytics !== 'undefined' ||
+      typeof updateWorkspaceDto.restrictAnalyticsToAdmins !== 'undefined' ||
       typeof updateWorkspaceDto.allowMemberTemplates !== 'undefined' ||
       typeof updateWorkspaceDto.isScimEnabled !== 'undefined' ||
       typeof updateWorkspaceDto.allowPersonalSpaces !== 'undefined' ||
@@ -473,6 +475,21 @@ export class WorkspaceService {
         }
       }
 
+      if (
+        typeof updateWorkspaceDto.disableAnalytics !== 'undefined' ||
+        typeof updateWorkspaceDto.restrictAnalyticsToAdmins !== 'undefined'
+      ) {
+        if (
+          !this.licenseCheckService.hasFeature(
+            ws.licenseKey,
+            Feature.ANALYTICS,
+            ws.plan,
+          )
+        ) {
+          throw new ForbiddenException('This feature requires a valid license');
+        }
+      }
+
       if (typeof updateWorkspaceDto.trashRetentionDays !== 'undefined') {
         if (
           !this.licenseCheckService.hasFeature(
@@ -523,6 +540,35 @@ export class WorkspaceService {
           workspaceId,
           'restrictToAdmins',
           updateWorkspaceDto.restrictApiToAdmins,
+          trx,
+        );
+      }
+
+      if (typeof updateWorkspaceDto.disableAnalytics !== 'undefined') {
+        const prev = settingsBefore?.analytics?.disabled ?? false;
+        if (prev !== updateWorkspaceDto.disableAnalytics) {
+          before.disableAnalytics = prev;
+          after.disableAnalytics = updateWorkspaceDto.disableAnalytics;
+        }
+        await this.workspaceRepo.updateAnalyticsSettings(
+          workspaceId,
+          'disabled',
+          updateWorkspaceDto.disableAnalytics,
+          trx,
+        );
+      }
+
+      if (typeof updateWorkspaceDto.restrictAnalyticsToAdmins !== 'undefined') {
+        const prev = settingsBefore?.analytics?.restrictToAdmins ?? false;
+        if (prev !== updateWorkspaceDto.restrictAnalyticsToAdmins) {
+          before.restrictAnalyticsToAdmins = prev;
+          after.restrictAnalyticsToAdmins =
+            updateWorkspaceDto.restrictAnalyticsToAdmins;
+        }
+        await this.workspaceRepo.updateAnalyticsSettings(
+          workspaceId,
+          'restrictToAdmins',
+          updateWorkspaceDto.restrictAnalyticsToAdmins,
           trx,
         );
       }
@@ -753,6 +799,8 @@ export class WorkspaceService {
       }
 
       delete updateWorkspaceDto.restrictApiToAdmins;
+      delete updateWorkspaceDto.disableAnalytics;
+      delete updateWorkspaceDto.restrictAnalyticsToAdmins;
       delete updateWorkspaceDto.aiSearch;
       delete updateWorkspaceDto.generativeAi;
       delete updateWorkspaceDto.disablePublicSharing;

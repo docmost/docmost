@@ -118,7 +118,7 @@ const groupedData: DataGroup[] = [
         label: "Analytics",
         icon: IconChartLine,
         path: "/settings/analytics",
-        feature: Feature.WORKSPACE_ANALYTICS,
+        feature: Feature.ANALYTICS,
         role: "admin",
       },
       { label: "Public sharing", icon: IconWorld, path: "/settings/sharing" },

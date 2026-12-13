@@ -8,14 +8,6 @@ export async function trackPageView(data: {
   await api.post("/analytics/track", data);
 }
 
-export async function trackPublicPageView(data: {
-  pageId: string;
-  type: PageViewType;
-  spaceSlug?: string;
-}): Promise<void> {
-  await api.post("/analytics/track/public", data);
-}
-
 export async function trackSearch(data: {
   query: string;
   resultCount: number;

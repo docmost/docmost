@@ -172,9 +172,6 @@ export function OverviewDashboard({
     </AnalyticsCard>,
   ].filter(Boolean);
 
-  const showPublic =
-    totals.anonymousViews > 0 || (previousTotals?.anonymousViews ?? 0) > 0;
-
   return (
     <Stack
       gap="md"
@@ -246,7 +243,7 @@ export function OverviewDashboard({
         </div>
       </AnalyticsCard>
 
-      <SimpleGrid cols={{ base: 1, xs: 2, sm: showPublic ? 3 : 2 }} spacing="md">
+      <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="md">
         <AnalyticsCard>
           <Text size="xs" c="dimmed">
             {t("Active members")}
@@ -275,20 +272,6 @@ export function OverviewDashboard({
           </Text>
           <Delta current={totals.pages} previous={previousTotals?.pages} />
         </AnalyticsCard>
-        {showPublic && (
-          <AnalyticsCard>
-            <Text size="xs" c="dimmed">
-              {t("Public views")}
-            </Text>
-            <Text className={classes.metricValue} mt={4}>
-              {formatCount(totals.anonymousViews)}
-            </Text>
-            <Delta
-              current={totals.anonymousViews}
-              previous={previousTotals?.anonymousViews}
-            />
-          </AnalyticsCard>
-        )}
       </SimpleGrid>
 
       <SimpleGrid

@@ -73,7 +73,11 @@ export class PageController {
   @HttpCode(HttpStatus.OK)
   @Post('/info')
   @OAuthScope('read')
-  async getPage(@Body() dto: PageInfoDto, @AuthUser() user: User) {
+  async getPage(
+    @Body() dto: PageInfoDto,
+    @AuthUser() user: User,
+    @AuthWorkspace() workspace: Workspace,
+  ) {
     const page = await this.pageRepo.findById(dto.pageId, {
       includeSpace: true,
       includeContent: true,
@@ -87,10 +91,14 @@ export class PageController {
       throw new NotFoundException('Page not found');
     }
 
-    const { canEdit, hasRestriction } =
-      await this.pageAccessService.validateCanViewWithPermissions(page, user);
+    const { canEdit, hasRestriction, canViewAnalytics } =
+      await this.pageAccessService.validateCanViewWithPermissions(
+        page,
+        user,
+        workspace,
+      );
 
-    const permissions = { canEdit, hasRestriction };
+    const permissions = { canEdit, hasRestriction, canViewAnalytics };
 
     if (dto.format && dto.format !== 'json' && page.content) {
       const contentOutput =
@@ -242,10 +250,14 @@ export class PageController {
       createPageDto,
     );
 
-    const { canEdit, hasRestriction } =
-      await this.pageAccessService.validateCanViewWithPermissions(page, user);
+    const { canEdit, hasRestriction, canViewAnalytics } =
+      await this.pageAccessService.validateCanViewWithPermissions(
+        page,
+        user,
+        workspace,
+      );
 
-    const permissions = { canEdit, hasRestriction };
+    const permissions = { canEdit, hasRestriction, canViewAnalytics };
 
     this.auditService.log({
       event: AuditEvent.PAGE_CREATED,
@@ -278,17 +290,19 @@ export class PageController {
   @HttpCode(HttpStatus.OK)
   @Post('update')
   @OAuthScope('write')
-  async update(@Body() updatePageDto: UpdatePageDto, @AuthUser() user: User) {
+  async update(
+    @Body() updatePageDto: UpdatePageDto,
+    @AuthUser() user: User,
+    @AuthWorkspace() workspace: Workspace,
+  ) {
     const page = await this.pageRepo.findById(updatePageDto.pageId);
 
     if (!page || page.deletedAt) {
       throw new NotFoundException('Page not found');
     }
 
-    const { hasRestriction } = await this.pageAccessService.validateCanEdit(
-      page,
-      user,
-    );
+    const { hasRestriction, canViewAnalytics } =
+      await this.pageAccessService.validateCanEdit(page, user, workspace);
 
     const updatedPage = await this.pageService.update(
       page,
@@ -296,7 +310,7 @@ export class PageController {
       user,
     );
 
-    const permissions = { canEdit: true, hasRestriction };
+    const permissions = { canEdit: true, hasRestriction, canViewAnalytics };
 
     if (
       updatePageDto.format &&

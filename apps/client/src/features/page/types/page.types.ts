@@ -31,6 +31,7 @@ export interface IPage {
   permissions?: {
     canEdit: boolean;
     hasRestriction: boolean;
+    canViewAnalytics?: boolean;
   };
 }
 

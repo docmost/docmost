@@ -64,6 +64,7 @@ import {
   useUnwatchPageMutation,
 } from "@/features/page/queries/watcher-query";
 import { PageAnalyticsMenuItem } from "@/ee/analytics/components/page-analytics-menu-item";
+import { useAnalyticsDisabled } from "@/ee/analytics/hooks/use-analytics-disabled";
 import { useExportDisabled } from "@/ee/security/hooks/use-export-disabled.ts";
 import { usePrintBlockReason } from "@/ee/security/hooks/use-disable-print.ts";
 
@@ -167,6 +168,7 @@ function PageActionMenu({ readOnly }: PageActionMenuProps) {
   );
   // also set by bases and synced blocks embedded from other spaces
   const printBlockReason = usePrintBlockReason();
+  const analyticsDisabled = useAnalyticsDisabled();
   const { openDeleteModal } = useDeletePageModal();
   const { handleDelete } = useTreeMutation(page?.spaceId ?? "");
   const [exportOpened, { open: openExportModal, close: closeExportModal }] =
@@ -338,7 +340,15 @@ function PageActionMenu({ readOnly }: PageActionMenuProps) {
             </Menu.Item>
           )}
 
-          {!readOnly && <PageAnalyticsMenuItem pageId={page?.id} />}
+          {!readOnly && (
+            <PageAnalyticsMenuItem
+              pageId={page?.id}
+              canView={
+                !analyticsDisabled &&
+                (page?.permissions?.canViewAnalytics ?? false)
+              }
+            />
+          )}
 
           {!page?.isBase && (
             <Menu.Item

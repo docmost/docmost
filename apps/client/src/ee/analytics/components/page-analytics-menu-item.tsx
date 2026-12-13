@@ -9,9 +9,13 @@ import { pageAnalyticsAtom } from "@/ee/analytics/atoms/page-analytics-atom";
 
 type PageAnalyticsMenuItemProps = {
   pageId: string | undefined;
+  canView: boolean;
 };
 
-export function PageAnalyticsMenuItem({ pageId }: PageAnalyticsMenuItemProps) {
+export function PageAnalyticsMenuItem({
+  pageId,
+  canView,
+}: PageAnalyticsMenuItemProps) {
   const { t } = useTranslation();
   const hasAnalytics = useHasFeature(Feature.ANALYTICS);
   const upgradeLabel = useUpgradeLabel();
@@ -34,6 +38,8 @@ export function PageAnalyticsMenuItem({ pageId }: PageAnalyticsMenuItemProps) {
       </Tooltip>
     );
   }
+
+  if (!canView) return null;
 
   return menuItem;
 }

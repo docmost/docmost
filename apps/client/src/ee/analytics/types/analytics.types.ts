@@ -48,7 +48,6 @@ export interface IViewTotals {
   engagedViews: number;
   engagedViewers: number;
   memberViewers: number;
-  anonymousViews: number;
   pages: number;
 }
 

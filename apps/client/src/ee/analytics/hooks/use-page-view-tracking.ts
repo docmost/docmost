@@ -1,8 +1,5 @@
 import { useEffect } from "react";
-import {
-  trackPageView,
-  trackPublicPageView,
-} from "@/ee/analytics/services/analytics-tracking-service";
+import { trackPageView } from "@/ee/analytics/services/analytics-tracking-service";
 import { PageViewType } from "@/ee/analytics/types/analytics.types";
 
 const ENGAGED_AFTER_MS = 20_000;
@@ -64,17 +61,4 @@ export function usePageViewTracking(
     if (!enabled || !pageId) return;
     return watchPageView((type) => trackPageView({ pageId, type }));
   }, [pageId, enabled]);
-}
-
-export function usePublicPageViewTracking(
-  pageId: string | undefined,
-  enabled: boolean,
-  spaceSlug?: string,
-) {
-  useEffect(() => {
-    if (!enabled || !pageId) return;
-    return watchPageView((type) =>
-      trackPublicPageView({ pageId, type, spaceSlug }),
-    );
-  }, [pageId, enabled, spaceSlug]);
 }

@@ -13,8 +13,6 @@ import { CustomAvatar } from "@/components/ui/custom-avatar.tsx";
 import { timeAgo } from "@/lib/time.ts";
 import styles from "@/features/public-space/components/docs/docs.module.css";
 import { PublicPageCover } from "@/features/page-cover/components/public-page-cover.tsx";
-import { usePublicPageViewTracking } from "@/ee/analytics/hooks/use-page-view-tracking";
-import { Feature } from "@/ee/features";
 
 export default function PublicSpacePage() {
   const { t } = useTranslation();
@@ -24,11 +22,6 @@ export default function PublicSpacePage() {
     spaceSlug,
     pageSlugId: pageSlug ? extractPageSlugId(pageSlug) : undefined,
   });
-  usePublicPageViewTracking(
-    data?.page?.id,
-    !!data?.features?.includes(Feature.ANALYTICS),
-    spaceSlug,
-  );
 
   if (isLoading) {
     return (

@@ -31,6 +31,14 @@ export class UpdateWorkspaceDto extends PartialType(CreateWorkspaceDto) {
 
   @IsOptional()
   @IsBoolean()
+  disableAnalytics: boolean;
+
+  @IsOptional()
+  @IsBoolean()
+  restrictAnalyticsToAdmins: boolean;
+
+  @IsOptional()
+  @IsBoolean()
   aiSearch: boolean;
 
   @IsOptional()
