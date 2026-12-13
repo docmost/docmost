@@ -15,6 +15,11 @@ function isUnicodeCharacter(text: string): boolean {
   return text.length > 0 && text.codePointAt(0)! > 127; // Non-ASCII characters
 }
 
+// Newer Notion exports keep emoji icons in data-emoji, not in the text.
+function notionIconText($icon: Cheerio<any>): string {
+  return ($icon.attr('data-emoji') || $icon.text()).trim();
+}
+
 export async function formatImportHtml(opts: {
   html: string;
   currentFilePath: string;
@@ -50,7 +55,7 @@ export async function formatImportHtml(opts: {
   const headerIconSpan = $root.find('header .page-header-icon .icon');
 
   if (headerIconSpan.length > 0) {
-    const iconText = headerIconSpan.text().trim();
+    const iconText = notionIconText(headerIconSpan);
     if (iconText && isUnicodeCharacter(iconText)) {
       pageIcon = iconText;
     }
@@ -245,65 +250,116 @@ export function notionFormatter($: CheerioAPI, $root: Cheerio<any>) {
 
   // callouts
   $root
-    .find('figure.callout')
+    .find('figure.callout, aside.callout')
     .get()
     .reverse()
-    .forEach((fig) => {
-      const $fig = $(fig);
-      const $content = $fig.find('div').eq(1);
-      if (!$content.length) return;
+    .forEach((el) => {
+      const $callout = $(el);
       const $wrapper = $('<div>')
         .attr('data-type', 'callout')
         .attr('data-callout-type', 'info');
-      // @ts-ignore
-      $content.children().each((_, child) => $wrapper.append(child));
-      $fig.replaceWith($wrapper);
+
+      // Notion's icon sits alone in the first div; anything else is content.
+      const $iconBox = $callout.children('div').first();
+      const $icon = $iconBox.children('.icon');
+      const isIconBox =
+        $icon.length === 1 &&
+        $iconBox.children().length === 1 &&
+        $iconBox.text().trim() === $icon.text().trim();
+
+      const icon =
+        $callout.attr('data-notion-callout-icon') ||
+        (isIconBox ? notionIconText($icon) : '');
+      if (isUnicodeCharacter(icon)) $wrapper.attr('data-callout-icon', icon);
+      if (isIconBox) $iconBox.remove();
+
+      $callout.children('div[style*="width:100%"]').each((_, body) => {
+        $(body).replaceWith($(body).contents());
+      });
+      $wrapper.append($callout.contents());
+      $callout.replaceWith($wrapper);
     });
 
-  // to-do lists
-  $root.find('ul.to-do-list').each((_, list) => {
-    const $old = $(list);
-    const $new = $('<ul>').attr('data-type', 'taskList');
-    $old.find('li').each((_, li) => {
-      const $li = $(li);
-      const isChecked = $li.find('.checkbox.checkbox-on').length > 0;
-      const text =
-        $li
-          .find('span.to-do-children-unchecked, span.to-do-children-checked')
-          .first()
-          .text()
-          .trim() || '';
-      const $taskItem = $('<li>')
-        .attr('data-type', 'taskItem')
-        .attr('data-checked', String(isChecked));
-      const $label = $('<label>');
-      const $input = $('<input>').attr('type', 'checkbox');
-      if (isChecked) $input.attr('checked', '');
-      $label.append($input, $('<span>'));
-      const $container = $('<div>').append($('<p>').text(text));
-      $taskItem.append($label, $container);
-      $new.append($taskItem);
-    });
-    $old.replaceWith($new);
-  });
-
-  // toggle blocks
+  // to-do lists, innermost first so nested to-dos convert before moving
   $root
-    .find('ul.toggle details')
+    .find('ul.to-do-list')
+    .get()
+    .reverse()
+    .forEach((list) => {
+      const $old = $(list);
+      const $new = $('<ul>').attr('data-type', 'taskList');
+      $old.children('li').each((_, li) => {
+        const $li = $(li);
+        const isChecked = $li.children('.checkbox.checkbox-on').length > 0;
+        const $text = $li
+          .children(
+            'span.to-do-children-unchecked, span.to-do-children-checked',
+          )
+          .first();
+        const $taskItem = $('<li>')
+          .attr('data-type', 'taskItem')
+          .attr('data-checked', String(isChecked));
+        const $label = $('<label>');
+        const $input = $('<input>').attr('type', 'checkbox');
+        if (isChecked) $input.attr('checked', '');
+        $label.append($input, $('<span>'));
+        const $container = $('<div>').append(
+          $('<p>').append($text.contents()),
+          $li.children('div.indented').contents(),
+        );
+        $taskItem.append($label, $container);
+        $new.append($taskItem);
+      });
+      $old.replaceWith($new);
+    });
+
+  // tabs, before toggles: each tab page is a details element
+  $root
+    .find('[data-notion-tab-container]')
+    .get()
+    .reverse()
+    .forEach((el) => {
+      const $container = $(el);
+      const $tabs = $('<div>').attr('data-type', 'tabs');
+      $container.children('[data-notion-tab-page]').each((_, page) => {
+        const $page = $(page);
+        const $summary = $page.children('summary').first();
+        const $label = $('<div>')
+          .attr('data-type', 'tabLabel')
+          .text($summary.text().trim());
+        $summary.remove();
+        const $panel = $('<div>')
+          .attr('data-type', 'tabPanel')
+          .append($page.contents());
+        $tabs.append($('<div>').attr('data-type', 'tab').append($label, $panel));
+      });
+      $container.replaceWith($tabs);
+    });
+
+  // toggles; the body goes in one container, or each wrapped block after the first falls out
+  $root
+    .find('ul.toggle > li > details, details:has(> div.indented)')
     .get()
     .reverse()
     .forEach((det) => {
       const $det = $(det);
-      const $li = $det.closest('li');
-      if ($li.length) {
-        $li.before($det);
-        if (!$li.children().length) $li.remove();
-      }
-      const $ul = $det.closest('ul.toggle');
-      if ($ul.length) {
-        $ul.before($det);
-        if (!$ul.children().length) $ul.remove();
-      }
+      const $summary = $det.children('summary').first();
+      // toggle headings: a toggle title holds text only
+      $summary.children('h1, h2, h3, h4, h5, h6').each((_, heading) => {
+        $(heading).replaceWith($(heading).contents());
+      });
+      $det.append(
+        $('<div>')
+          .attr('data-type', 'detailsContent')
+          .append($det.contents().not($summary)),
+      );
+
+      const $li = $det.parent('li');
+      const $ul = $li.parent('ul.toggle');
+      if (!$ul.length) return;
+      $ul.before($det);
+      if (!$li.children().length) $li.remove();
+      if (!$ul.children().length) $ul.remove();
     });
 
   // bookmarks
@@ -330,6 +386,11 @@ export function notionFormatter($: CheerioAPI, $root: Cheerio<any>) {
 
   // remove user icons
   $root.find('span.user img.user-icon').remove();
+
+  // remove page icons from links to pages, so they read as the page title
+  $root
+    .find('figure.link-to-page .icon, a[data-notion-page-id] .icon')
+    .remove();
 
   // remove toc
   $root.find('nav.table_of_contents').remove();
