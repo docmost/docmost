@@ -11,7 +11,11 @@ function makeService(accessBySpace: Record<string, string[]>) {
     removeUsersFromSpaceBases: jest.fn(async () => undefined),
   };
   const socketsLeave = jest.fn();
-  const server = { in: jest.fn(() => ({ socketsLeave })) };
+  const emit = jest.fn();
+  const server = {
+    in: jest.fn(() => ({ socketsLeave })),
+    to: jest.fn(() => ({ emit })),
+  };
 
   const service = new WsService(
     {} as any,
@@ -23,7 +27,7 @@ function makeService(accessBySpace: Record<string, string[]>) {
   );
   service.setServer(server as any);
 
-  return { service, server, socketsLeave, baseRealtime };
+  return { service, server, socketsLeave, baseRealtime, emit };
 }
 
 describe('WsService.removeUsersWithoutSpaceAccess', () => {
@@ -44,6 +48,32 @@ describe('WsService.removeUsersWithoutSpaceAccess', () => {
       ['user_1'],
       'space_1',
     );
+  });
+
+  it('refreshes each revoked user once across spaces and excludes unaffected users', async () => {
+    const { service, server, emit } = makeService({
+      a: ['retained'],
+      b: ['retained', 'second'],
+    });
+    await service.removeUsersWithoutSpaceAccess(
+      ['revoked', 'second', 'retained'],
+      ['a', 'b'],
+    );
+    expect(server.to.mock.calls).toEqual([[['user-revoked', 'user-second']]]);
+    expect(emit.mock.calls).toEqual([['notification', { refresh: true }]]);
+  });
+
+  it('refreshes former group members on page-only loss and tolerates a socket failure', async () => {
+    const { service, emit } = makeService({});
+    emit.mockImplementation(() => {
+      throw new Error('disconnected');
+    });
+    await expect(
+      service.removeUsersWithoutSpaceAccess(['member'], [], {
+        lostPageGrants: true,
+      }),
+    ).resolves.toBeUndefined();
+    expect(emit).toHaveBeenCalledWith('notification', { refresh: true });
   });
 
   it('keeps users in spaces they can still access', async () => {

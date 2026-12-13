@@ -179,6 +179,7 @@ export class SpaceMemberService {
 
     if (membersToAdd.length > 0) {
       await this.spaceMemberRepo.insertSpaceMember(membersToAdd);
+      await this.spaceMemberRepo.invalidateMemberCounts([space.id]);
 
       // Audit log for each member added
       for (const user of validUsers) {
@@ -295,6 +296,7 @@ export class SpaceMemberService {
       dto.spaceId,
     ]);
 
+    await this.spaceMemberRepo.invalidateMemberCounts([space.id]);
     this.auditService.log({
       event: AuditEvent.SPACE_MEMBER_REMOVED,
       resourceType: AuditResource.SPACE_MEMBER,
@@ -418,10 +420,22 @@ export class SpaceMemberService {
     }
   }
 
+  async invalidateMemberCounts(spaceIds: string[], groupIds: string[]) {
+    const groupSpaces =
+      await this.spaceMemberRepo.getSpaceIdsByGroupIds(groupIds);
+    const ids = new Set([...spaceIds, ...groupSpaces]);
+    await this.spaceMemberRepo.invalidateMemberCounts([...ids]);
+  }
+
+  async getMemberCount(spaceId: string): Promise<number> {
+    const counts = await this.spaceMemberRepo.getMemberCounts([spaceId]);
+    return counts.get(spaceId) ?? 0;
+  }
+
   async getUserSpaces(
     userId: string,
     pagination: PaginationOptions,
-    opts?: { status?: SpaceListStatus },
+    opts?: { status?: SpaceListStatus; includeMemberCount?: boolean },
   ): Promise<CursorPaginationResult<Space>> {
     return this.spaceMemberRepo.getUserSpaces(userId, pagination, opts);
   }

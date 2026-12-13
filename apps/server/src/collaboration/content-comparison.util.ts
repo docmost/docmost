@@ -1,6 +1,7 @@
 import { isDeepStrictEqual } from 'node:util';
-import { getSchema, JSONContent } from '@tiptap/core';
-import { Mark, Node, Schema } from '@tiptap/pm/model';
+import { JSONContent } from '@tiptap/core';
+import { Mark, Node } from '@tiptap/pm/model';
+import { getDocumentSchema } from '../common/helpers/prosemirror/schema';
 import { tiptapExtensions } from './collaboration.util';
 
 type Comparable = {
@@ -16,13 +17,6 @@ type BlockLike = { type?: string; content?: unknown[] };
 const EMPTY_DOCUMENT = { type: 'doc', content: [] };
 
 const REVIEW_ID_STRIPPED_TYPES = ['heading', 'paragraph', 'transclusionSource'];
-
-let cachedSchema: Schema | null = null;
-
-function getServerSchema(): Schema {
-  cachedSchema ??= getSchema(tiptapExtensions);
-  return cachedSchema;
-}
 
 function toComparableAttrs(
   attrs: Record<string, unknown>,
@@ -107,7 +101,9 @@ function toComparable(node: Node): Comparable {
 function parseDocument(value: unknown): Comparable | null {
   if (!value || typeof value !== 'object') return null;
   try {
-    return toComparable(Node.fromJSON(getServerSchema(), value));
+    return toComparable(
+      Node.fromJSON(getDocumentSchema(tiptapExtensions), value),
+    );
   } catch {
     return null;
   }

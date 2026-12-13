@@ -10,6 +10,9 @@ import {
 import { PaginationOptions } from '@docmost/db/pagination/pagination-options';
 import { WorkspaceUserListStatus } from '../../../core/workspace/workspace.constants';
 import { UserRepo } from './user.repo';
+import { EventEmitter2 } from '@nestjs/event-emitter';
+import { EventName } from '../../../common/events/event.contants';
+import { executeTx } from '@docmost/db/utils';
 
 function buildRepo() {
   const queries: CompiledQuery[] = [];
@@ -25,8 +28,30 @@ function buildRepo() {
       if (event.level === 'query') queries.push(event.query);
     },
   });
-  return { repo: new UserRepo(db as any), queries };
+  const events = new EventEmitter2();
+  return { repo: new UserRepo(db as any, events), queries, db, events };
 }
+
+describe('user profile cache invalidation', () => {
+  it('only publishes committed changes to display fields', async () => {
+    const { repo, db, events } = buildRepo();
+    const changed = jest.fn();
+    events.on(EventName.USER_PROFILE_CHANGED, changed);
+    await repo.updateUser({ locale: 'en-US' }, 'u', 'w');
+    await expect(
+      executeTx(db as any, async (trx) => {
+        await repo.updateUser({ name: 'Rolled back' }, 'u', 'w', trx);
+        throw new Error('rollback');
+      }),
+    ).rejects.toThrow('rollback');
+    await executeTx(db as any, async (trx) => {
+      await repo.updateUser({ avatarUrl: null }, 'u', 'w', trx);
+      expect(changed).not.toHaveBeenCalled();
+    });
+    expect(changed).toHaveBeenCalledTimes(1);
+    expect(changed).toHaveBeenCalledWith({ workspaceId: 'w', userId: 'u' });
+  });
+});
 
 describe('UserRepo getUsersPaginated status', () => {
   const listSql = async (status?: WorkspaceUserListStatus) => {

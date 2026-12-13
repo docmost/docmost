@@ -251,28 +251,32 @@ export class PagePermissionRepo {
     pageAccessId: string,
     userIds: string[],
     trx?: KyselyTransaction,
-  ): Promise<void> {
-    if (userIds.length === 0) return;
+  ): Promise<string[]> {
+    if (userIds.length === 0) return [];
     const db = dbOrTx(this.db, trx);
-    await db
+    const removed = await db
       .deleteFrom('pagePermissions')
       .where('pageAccessId', '=', pageAccessId)
       .where('userId', 'in', userIds)
+      .returning('userId')
       .execute();
+    return removed.map((row) => row.userId);
   }
 
   async deletePagePermissionsByGroupIds(
     pageAccessId: string,
     groupIds: string[],
     trx?: KyselyTransaction,
-  ): Promise<void> {
-    if (groupIds.length === 0) return;
+  ): Promise<string[]> {
+    if (groupIds.length === 0) return [];
     const db = dbOrTx(this.db, trx);
-    await db
+    const removed = await db
       .deleteFrom('pagePermissions')
       .where('pageAccessId', '=', pageAccessId)
       .where('groupId', 'in', groupIds)
+      .returning('groupId')
       .execute();
+    return removed.map((row) => row.groupId);
   }
 
   async updatePagePermissionRole(

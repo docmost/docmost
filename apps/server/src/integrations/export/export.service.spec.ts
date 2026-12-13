@@ -12,6 +12,7 @@ import { SpaceMemberRepo } from '@docmost/db/repos/space/space-member.repo';
 import { ExportFormat } from './dto/export-dto';
 import { ExportService } from './export.service';
 import { updateAttachmentUrlsToLocalPaths } from './utils';
+import * as JSZip from 'jszip';
 
 jest.mock('@sindresorhus/slugify', () => ({
   __esModule: true,
@@ -109,6 +110,7 @@ function buildService(opts: { accessiblePageIds: string[]; content?: object }) {
     {} as any,
   );
   const domainService = { getUrl: () => BASE_URL };
+  const findActiveNamesByIds = jest.fn().mockResolvedValue([]);
   const service = new ExportService(
     pageRepo as any,
     pagePermissionRepo as any,
@@ -117,10 +119,47 @@ function buildService(opts: { accessiblePageIds: string[]; content?: object }) {
     {} as any,
     domainService as any,
     spaceMemberRepo,
-    { findActiveNamesByIds: async () => [] } as any,
+    { findActiveNamesByIds } as any,
   );
-  return { service, queries, pagePermissionRepo };
+  return { service, queries, pagePermissionRepo, findActiveNamesByIds };
 }
+
+it('resolves repeated and missing user mentions once per ZIP', async () => {
+  const { service, findActiveNamesByIds } = buildService({
+    accessiblePageIds: [],
+  });
+  findActiveNamesByIds.mockResolvedValue([{ id: USER_ID, name: 'New name' }]);
+  const pages = ['First', 'Second'].map((title) => ({
+    id: title,
+    slugId: title,
+    title,
+    workspaceId: WORKSPACE_ID,
+    content: docWith(
+      ...[USER_ID, MENTIONED_PAGE_ID].map((entityId) => ({
+        type: 'mention',
+        attrs: { entityId, entityType: 'user', label: 'Stored name' },
+      })),
+    ),
+  }));
+  for (let i = 0; i < 2; i++) {
+    const zip = new JSZip();
+    await service.zipPages(
+      { null: pages } as any,
+      ExportFormat.HTML,
+      zip,
+      false,
+      BASE_URL,
+    );
+    const html = await zip.file('Second.html').async('string');
+    expect(html).toContain('New name');
+    expect(html).toContain('Stored name');
+  }
+  expect(findActiveNamesByIds).toHaveBeenCalledTimes(2);
+  expect(findActiveNamesByIds).toHaveBeenCalledWith(
+    [USER_ID, MENTIONED_PAGE_ID],
+    WORKSPACE_ID,
+  );
+});
 
 it.each([ExportFormat.HTML, ExportFormat.Markdown])(
   'exports label blocks as headings in %s',

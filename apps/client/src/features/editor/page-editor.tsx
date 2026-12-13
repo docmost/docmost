@@ -15,6 +15,7 @@ import {
 import type { Doc as YDoc } from "yjs";
 import type { PageDraftCache } from "./hooks/page-draft-cache";
 import { notifications } from "@mantine/notifications";
+import { NOTIFICATION_KEY } from "@/features/notification/queries/notification-query";
 import {
   HocuspocusProviderWebsocketComponent,
   HocuspocusRoom,
@@ -176,7 +177,10 @@ export default function PageEditor({
           error: Object.assign(new Error("Forbidden"), { status: 403 }),
         });
     }
-    if (access === "none") localDoc?.discardRejectedChanges(true);
+    if (access === "none") {
+      localDoc?.discardRejectedChanges(true);
+      void queryClient.resetQueries({ queryKey: NOTIFICATION_KEY });
+    }
   };
 
   const handleStateless = ({ payload }: onStatelessParameters) => {

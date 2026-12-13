@@ -10,6 +10,7 @@ import {
 import { PaginationOptions } from '@docmost/db/pagination/pagination-options';
 import { UserRepo } from '@docmost/db/repos/user/user.repo';
 import { GroupUserRepo } from './group-user.repo';
+import { EventEmitter2 } from '@nestjs/event-emitter';
 
 function buildRepo() {
   const queries: CompiledQuery[] = [];
@@ -25,9 +26,9 @@ function buildRepo() {
       if (event.level === 'query') queries.push(event.query);
     },
   });
-  const userRepo = new UserRepo(db as any);
+  const userRepo = new UserRepo(db as any, new EventEmitter2());
   return {
-    repo: new GroupUserRepo(db as any, {} as any, userRepo),
+    repo: new GroupUserRepo(db as any, {} as any, userRepo, null),
     userRepo,
     queries,
   };

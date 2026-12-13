@@ -38,6 +38,12 @@ export class WorkspaceRepo {
   ];
   constructor(@InjectKysely() private readonly db: KyselyDB) {}
 
+  baseWorkspace(workspace: Workspace): Workspace {
+    return Object.fromEntries(
+      this.baseFields.map((field) => [field, workspace[field]]),
+    ) as Workspace;
+  }
+
   async findById(
     workspaceId: string,
     opts?: {
@@ -158,17 +164,15 @@ export class WorkspaceRepo {
   }
 
   async getActiveUserCount(workspaceId: string): Promise<number> {
-    const users = await this.db
+    const row = await this.db
       .selectFrom('users')
-      .select(['id', 'deactivatedAt', 'deletedAt'])
+      .select((eb) => eb.fn.countAll().as('count'))
       .where('workspaceId', '=', workspaceId)
-      .execute();
+      .where('deletedAt', 'is', null)
+      .where('deactivatedAt', 'is', null)
+      .executeTakeFirstOrThrow();
 
-    const activeUsers = users.filter(
-      (user) => user.deletedAt === null && user.deactivatedAt === null,
-    );
-
-    return activeUsers.length;
+    return Number(row.count);
   }
 
   async getActiveUserCountByLicenseKey(licenseKey: string): Promise<number> {

@@ -16,7 +16,7 @@ import { SpaceRole, UserRole } from '../../../common/helpers/types/permission';
 import { SpaceMemberService } from '../../space/services/space-member.service';
 import { WorkspaceRepo } from '@docmost/db/repos/workspace/workspace.repo';
 import { KyselyDB, KyselyTransaction } from '@docmost/db/types/kysely.types';
-import { executeTx } from '@docmost/db/utils';
+import { executeTx, invalidateAfterCommit } from '@docmost/db/utils';
 import { InjectKysely } from 'nestjs-kysely';
 import { Feature } from '../../../common/features';
 import { User } from '@docmost/db/types/entity.types';
@@ -95,15 +95,6 @@ export class WorkspaceService {
 
   async findById(workspaceId: string) {
     return this.workspaceRepo.findById(workspaceId);
-  }
-
-  async getWorkspaceInfo(workspaceId: string) {
-    const workspace = await this.workspaceRepo.findById(workspaceId);
-    if (!workspace) {
-      throw new NotFoundException('Workspace not found');
-    }
-
-    return workspace;
   }
 
   async getWorkspacePublicData(workspaceId: string) {
@@ -1114,11 +1105,22 @@ export class WorkspaceService {
         trx,
       );
 
-      await trx.deleteFrom('groupUsers').where('userId', '=', userId).execute();
-      await trx
+      const groups = await trx
+        .deleteFrom('groupUsers')
+        .where('userId', '=', userId)
+        .returning('groupId')
+        .execute();
+      const spaces = await trx
         .deleteFrom('spaceMembers')
         .where('userId', '=', userId)
+        .returning('spaceId')
         .execute();
+      await invalidateAfterCommit(trx, () =>
+        this.spaceMemberService.invalidateMemberCounts(
+          spaces.map((row) => row.spaceId),
+          groups.map((row) => row.groupId),
+        ),
+      );
       await trx
         .deleteFrom('authAccounts')
         .where('userId', '=', userId)

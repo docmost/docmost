@@ -12,7 +12,7 @@ import { InjectKysely } from 'nestjs-kysely';
 import { GroupUserRepo } from '@docmost/db/repos/group/group-user.repo';
 import { SpaceMemberRepo } from '@docmost/db/repos/space/space-member.repo';
 import { UserRepo } from '@docmost/db/repos/user/user.repo';
-import { executeTx } from '@docmost/db/utils';
+import { dbOrTx, executeTx, invalidateAfterCommit } from '@docmost/db/utils';
 import { WatcherRepo } from '@docmost/db/repos/watcher/watcher.repo';
 import { FavoriteRepo } from '@docmost/db/repos/favorite/favorite.repo';
 import { AuditEvent, AuditResource } from '../../../common/events/audit-events';
@@ -20,7 +20,6 @@ import {
   AUDIT_SERVICE,
   IAuditService,
 } from '../../../integrations/audit/audit.service';
-import { dbOrTx } from '@docmost/db/utils';
 import { WsService } from '../../../ws/ws.service';
 import { PagePermissionRepo } from '@docmost/db/repos/page/page-permission.repo';
 import { CollabAccessService } from '../../../collaboration/services/collab-access.service';
@@ -98,6 +97,8 @@ export class GroupUserService {
       .onConflict((oc) => oc.columns(['userId', 'groupId']).doNothing())
       .execute();
 
+    await this.invalidateGroupMemberCounts([groupId], trx);
+
     for (const user of validUsers) {
       this.auditService.log({
         event: AuditEvent.GROUP_MEMBER_ADDED,
@@ -111,6 +112,16 @@ export class GroupUserService {
         },
       });
     }
+  }
+
+  async invalidateGroupMemberCounts(
+    groupIds: string[],
+    trx?: KyselyTransaction,
+  ): Promise<void> {
+    await invalidateAfterCommit(trx, async () => {
+      const spaceIds = await this.spaceMemberRepo.getSpaceIdsByGroupIds(groupIds);
+      await this.spaceMemberRepo.invalidateMemberCounts(spaceIds);
+    });
   }
 
   async removeUserFromGroup(
@@ -221,9 +232,11 @@ export class GroupUserService {
     await this.wsService.removeUsersWithoutSpaceAccess(
       userIds,
       groupAccess.spaceIds,
+      { lostPageGrants: groupAccess.pageIds.length > 0 },
     );
     await this.wsService.removeBaseSubscribersWithoutAccess(
       groupAccess.pageIds,
     );
+    await this.spaceMemberRepo.invalidateMemberCounts(groupAccess.spaceIds);
   }
 }

@@ -28,7 +28,12 @@ export default function SpaceList() {
   const [status, setStatus] = useState<SpaceListView>("active");
   const inTrash = status === "trash";
   const { data, isPlaceholderData } = useGetSpacesQuery(
-    { cursor, query: search, status: inTrash ? undefined : status },
+    {
+      cursor,
+      query: search,
+      status: inTrash ? undefined : status,
+      includeMemberCount: true,
+    },
     !inTrash,
   );
   const [opened, { open, close }] = useDisclosure(false);

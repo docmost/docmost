@@ -99,6 +99,7 @@ export function useDeleteGroupMutation() {
     mutationFn: (groupId: string) => deleteGroup({ groupId }),
     onSuccess: (data, variables) => {
       notifications.show({ message: t("Group deleted successfully") });
+      queryClient.invalidateQueries({ queryKey: ["spaces"] });
       queryClient.refetchQueries({ queryKey: ["groups"] });
     },
     onError: (error) => {
@@ -128,6 +129,7 @@ export function useAddGroupMemberMutation() {
     mutationFn: (data) => addGroupMember(data),
     onSuccess: (data, variables) => {
       notifications.show({ message: t("Added successfully") });
+      queryClient.invalidateQueries({ queryKey: ["spaces"] });
       queryClient.invalidateQueries({
         queryKey: ["groupMembers", variables.groupId],
       });
@@ -156,6 +158,7 @@ export function useRemoveGroupMemberMutation() {
     mutationFn: (data) => removeGroupMember(data),
     onSuccess: (data, variables) => {
       notifications.show({ message: t("Removed successfully") });
+      queryClient.invalidateQueries({ queryKey: ["spaces"] });
       queryClient.invalidateQueries({
         queryKey: ["groupMembers", variables.groupId],
       });
