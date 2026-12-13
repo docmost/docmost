@@ -313,23 +313,53 @@ export function notionFormatter($: CheerioAPI, $root: Cheerio<any>) {
       $old.replaceWith($new);
     });
 
-  // toggle blocks
+  // tabs, before toggles: each tab page is a details element
   $root
-    .find('ul.toggle details')
+    .find('[data-notion-tab-container]')
+    .get()
+    .reverse()
+    .forEach((el) => {
+      const $container = $(el);
+      const $tabs = $('<div>').attr('data-type', 'tabs');
+      $container.children('[data-notion-tab-page]').each((_, page) => {
+        const $page = $(page);
+        const $summary = $page.children('summary').first();
+        const $label = $('<div>')
+          .attr('data-type', 'tabLabel')
+          .text($summary.text().trim());
+        $summary.remove();
+        const $panel = $('<div>')
+          .attr('data-type', 'tabPanel')
+          .append($page.contents());
+        $tabs.append($('<div>').attr('data-type', 'tab').append($label, $panel));
+      });
+      $container.replaceWith($tabs);
+    });
+
+  // toggles; the body goes in one container, or each wrapped block after the first falls out
+  $root
+    .find('ul.toggle > li > details, details:has(> div.indented)')
     .get()
     .reverse()
     .forEach((det) => {
       const $det = $(det);
-      const $li = $det.closest('li');
-      if ($li.length) {
-        $li.before($det);
-        if (!$li.children().length) $li.remove();
-      }
-      const $ul = $det.closest('ul.toggle');
-      if ($ul.length) {
-        $ul.before($det);
-        if (!$ul.children().length) $ul.remove();
-      }
+      const $summary = $det.children('summary').first();
+      // toggle headings: a toggle title holds text only
+      $summary.children('h1, h2, h3, h4, h5, h6').each((_, heading) => {
+        $(heading).replaceWith($(heading).contents());
+      });
+      $det.append(
+        $('<div>')
+          .attr('data-type', 'detailsContent')
+          .append($det.contents().not($summary)),
+      );
+
+      const $li = $det.parent('li');
+      const $ul = $li.parent('ul.toggle');
+      if (!$ul.length) return;
+      $ul.before($det);
+      if (!$li.children().length) $li.remove();
+      if (!$ul.children().length) $ul.remove();
     });
 
   // bookmarks

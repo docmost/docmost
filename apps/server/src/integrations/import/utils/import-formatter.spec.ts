@@ -235,3 +235,186 @@ describe('Notion page icons', () => {
     ]);
   });
 });
+
+describe('Notion tabs', () => {
+  const tabs = (...pages: string[]) =>
+    `<div class="tab" data-notion-tab-container="" dir="ltr">${pages.join('')}</div>`;
+  const tabPage = (label: string, body: string) =>
+    '<details open="" class="tab-page" data-notion-tab-page="">' +
+    `<summary>${label}</summary><div class="indented">${body}</div></details>`;
+  const tab = (label: string, panel: object[]) => ({
+    type: 'tab',
+    content: [
+      { type: 'tabLabel', content: [{ type: 'text', text: label }] },
+      { type: 'tabPanel', content: panel },
+    ],
+  });
+
+  it('converts each tab with its label and content', async () => {
+    const doc = await toDoc(
+      tabs(
+        tabPage('Tab 1', '<p>First</p>'),
+        tabPage(
+          'Tab 2',
+          '<aside class="callout" data-notion-callout="" data-notion-callout-icon="💡">' +
+            '<div style="font-size:1.5em"><span class="icon" data-emoji="💡"></span></div>' +
+            '<div style="width:100%"><p>Hey</p></div></aside>',
+        ),
+        tabPage(
+          'Tab 3',
+          '<div class="column-list"><div style="width:50%" class="column"><p>Left</p></div>' +
+            '<div style="width:50%" class="column"><p>Right</p></div></div>',
+        ),
+      ),
+    );
+
+    expect(doc.content).toMatchObject([
+      {
+        type: 'tabs',
+        content: [
+          tab('Tab 1', [{ type: 'paragraph', content: [{ text: 'First' }] }]),
+          tab('Tab 2', [{ type: 'callout', attrs: { icon: '💡' } }]),
+          tab('Tab 3', [{ type: 'columns' }]),
+        ],
+      },
+    ]);
+    expect(text(doc.content[0].content[1])).toBe('Tab 2Hey');
+    expect(text(doc.content[0].content[2])).toBe('Tab 3LeftRight');
+  });
+
+  it('keeps an empty tab', async () => {
+    const doc = await toDoc(
+      tabs(tabPage('Empty', ''), tabPage('Full', '<p>Body</p>')),
+    );
+
+    expect(doc.content).toMatchObject([
+      {
+        type: 'tabs',
+        content: [
+          tab('Empty', [{ type: 'paragraph' }]),
+          tab('Full', [{ type: 'paragraph', content: [{ text: 'Body' }] }]),
+        ],
+      },
+    ]);
+  });
+
+  it('keeps tabs inside a toggle', async () => {
+    const doc = await toDoc(
+      '<ul class="toggle"><li><details open=""><summary>More</summary>' +
+        tabs(tabPage('Tab 1', '<p>First</p>'), tabPage('Tab 2', '<p>Second</p>')) +
+        '</details></li></ul>',
+    );
+
+    expect(doc.content).toMatchObject([
+      {
+        type: 'details',
+        content: [
+          { type: 'detailsSummary', content: [{ text: 'More' }] },
+          {
+            type: 'detailsContent',
+            content: [
+              {
+                type: 'tabs',
+                content: [
+                  tab('Tab 1', [{ type: 'paragraph', content: [{ text: 'First' }] }]),
+                  tab('Tab 2', [{ type: 'paragraph', content: [{ text: 'Second' }] }]),
+                ],
+              },
+            ],
+          },
+        ],
+      },
+    ]);
+  });
+});
+
+describe('Notion toggles', () => {
+  const block = (html: string) =>
+    `<div style="display:contents" dir="auto">${html}</div>`;
+  const toggle = (title: string, ...blocks: string[]) =>
+    `<ul class="toggle"><li><details open=""><summary>${title}</summary>` +
+    `${blocks.map(block).join('')}</details></li></ul>`;
+  const toggleHeading = (title: string, body: string) =>
+    '<details open="" class="" dir="auto">' +
+    '<summary style="font-weight:600;font-size:1.5em;line-height:1.3;margin:0">' +
+    `<h2 style="display:inline-block">${title}</h2></summary>` +
+    `<div class="indented">${body}</div></details>`;
+  const paragraph = (value: string) => ({
+    type: 'paragraph',
+    content: [{ text: value }],
+  });
+  const details = (title: string, content: object[]) => ({
+    type: 'details',
+    content: [
+      { type: 'detailsSummary', content: [{ text: title }] },
+      { type: 'detailsContent', content },
+    ],
+  });
+
+  it('keeps every block of a toggle inside it', async () => {
+    const { html } = await formatPage(
+      block(toggle('Title', '<p>One</p>', '<p>Two</p>', '<h3>Three</h3>')),
+    );
+    const doc = await toDoc(html);
+
+    expect(doc.content).toMatchObject([
+      details('Title', [
+        paragraph('One'),
+        paragraph('Two'),
+        { type: 'heading', content: [{ text: 'Three' }] },
+      ]),
+    ]);
+  });
+
+  it('keeps every block of a toggle in a list item', async () => {
+    const doc = await toDoc(
+      '<ul class="bulleted-list"><li style="list-style-type:disc">Item' +
+        block(toggle('Title', '<p>One</p>', '<p>Two</p>')) +
+        '</li></ul>',
+    );
+
+    expect(doc.content).toMatchObject([
+      {
+        type: 'bulletList',
+        content: [
+          {
+            type: 'listItem',
+            content: [
+              paragraph('Item'),
+              details('Title', [paragraph('One'), paragraph('Two')]),
+            ],
+          },
+        ],
+      },
+    ]);
+  });
+
+  it.each([
+    ['toggle', toggle('Inner', '<p>Inner body</p>')],
+    ['toggle heading', toggleHeading('Inner', '<p>Inner body</p>')],
+  ])('keeps a nested %s inside its parent', async (_, inner) => {
+    const doc = await toDoc(block(toggle('Outer', '<p>Outer body</p>', inner)));
+
+    expect(doc.content).toMatchObject([
+      details('Outer', [
+        paragraph('Outer body'),
+        details('Inner', [paragraph('Inner body')]),
+      ]),
+    ]);
+  });
+
+  it.each([
+    ['a current export', toggleHeading('Title', '<p>One</p><p>Two</p>')],
+    [
+      'an older export',
+      '<details open=""><summary style="font-weight:600;font-size:1.5em;line-height:1.3;margin:0">' +
+        `Title</summary><div class="indented">${block('<p>One</p>')}${block('<p>Two</p>')}</div></details>`,
+    ],
+  ])('keeps the title and body of a toggle heading from %s', async (_, html) => {
+    const doc = await toDoc(block(html));
+
+    expect(doc.content).toMatchObject([
+      details('Title', [paragraph('One'), paragraph('Two')]),
+    ]);
+  });
+});
