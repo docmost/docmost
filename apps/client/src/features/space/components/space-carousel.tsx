@@ -27,7 +27,10 @@ function SpaceCardSkeleton() {
 
 export default function SpaceCarousel() {
   const { t } = useTranslation();
-  const { data, isPending } = useGetSpacesQuery({ limit: 20 });
+  const { data, isPending } = useGetSpacesQuery({
+    limit: 20,
+    includeMemberCount: true,
+  });
 
   if (isPending) {
     return (

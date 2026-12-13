@@ -3,7 +3,10 @@ import {
   getBilling,
   getBillingPlans,
 } from "@/ee/billing/services/billing-service.ts";
-import { getSpaces } from "@/features/space/services/space-service.ts";
+import {
+  getSpaces,
+  type SpaceListParams,
+} from "@/features/space/services/space-service.ts";
 import { getGroups } from "@/features/group/services/group-service.ts";
 import { QueryParams } from "@/lib/types.ts";
 import { getWorkspaceMembers } from "@/features/workspace/services/workspace-service.ts";
@@ -24,9 +27,14 @@ export const prefetchWorkspaceMembers = () => {
 };
 
 export const prefetchSpaces = () => {
+  const params: SpaceListParams = {
+    query: "",
+    status: "active",
+    includeMemberCount: true,
+  };
   queryClient.prefetchQuery({
-    queryKey: ["spaces", {}],
-    queryFn: () => getSpaces({}),
+    queryKey: ["spaces", params],
+    queryFn: () => getSpaces(params),
   });
 };
 

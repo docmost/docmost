@@ -27,7 +27,7 @@ function buildRepo() {
   });
   const userRepo = new UserRepo(db as any);
   return {
-    repo: new GroupUserRepo(db as any, {} as any, userRepo),
+    repo: new GroupUserRepo(db as any, {} as any, userRepo, null),
     userRepo,
     queries,
   };

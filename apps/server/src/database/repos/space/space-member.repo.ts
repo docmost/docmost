@@ -1,4 +1,9 @@
-import { BadRequestException, Inject, Injectable } from '@nestjs/common';
+import {
+  BadRequestException,
+  Inject,
+  Injectable,
+  Logger,
+} from '@nestjs/common';
 import { CACHE_MANAGER } from '@nestjs/cache-manager';
 import { Cache } from 'cache-manager';
 import { InjectKysely } from 'nestjs-kysely';
@@ -29,11 +34,14 @@ import { CacheOptions, withCache } from '../../../common/helpers/with-cache';
 import {
   CacheKey,
   PERMISSION_CACHE_TTL_MS,
+  SPACE_MEMBER_COUNT_TTL_MS,
 } from '../../../common/helpers/cache-keys';
 import { SpaceListStatus } from '../../../core/space/space.constants';
 
 @Injectable()
 export class SpaceMemberRepo {
+  private readonly logger = new Logger(SpaceMemberRepo.name);
+
   constructor(
     @InjectKysely() private readonly db: KyselyDB,
     private readonly groupRepo: GroupRepo,
@@ -386,17 +394,73 @@ export class SpaceMemberRepo {
       .execute();
   }
 
+  async loadMemberCounts(spaceIds: string[]) {
+    return this.db
+      .selectFrom('spaces')
+      .select('spaces.id')
+      .select((eb) => this.spaceRepo.withMemberCount(eb))
+      .where('spaces.id', 'in', spaceIds)
+      .execute();
+  }
+
+  // Only display counts are shared. The caller resolves the viewer's spaces first.
+  async getMemberCounts(spaceIds: string[]): Promise<Map<string, number>> {
+    const counts = new Map<string, number>();
+    if (!spaceIds.length) return counts;
+
+    try {
+      const cached = await this.cacheManager.mget<number>(
+        spaceIds.map(CacheKey.SPACE_MEMBER_COUNT),
+      );
+      cached.forEach((count, index) => {
+        if (typeof count === 'number') counts.set(spaceIds[index], count);
+      });
+    } catch (err) {
+      this.logger.warn({ err }, 'Could not read space member counts');
+    }
+
+    const missing = spaceIds.filter((id) => !counts.has(id));
+    if (!missing.length) return counts;
+
+    const rows = await this.loadMemberCounts(missing);
+    const entries = rows.map(({ id, memberCount }) => {
+      const value = Number(memberCount);
+      counts.set(id, value);
+      return {
+        key: CacheKey.SPACE_MEMBER_COUNT(id),
+        value,
+        ttl: SPACE_MEMBER_COUNT_TTL_MS,
+      };
+    });
+    if (entries.length) {
+      await this.cacheManager
+        .mset(entries)
+        .catch((err) =>
+          this.logger.warn({ err }, 'Could not cache space member counts'),
+        );
+    }
+    return counts;
+  }
+
+  async invalidateMemberCounts(spaceIds: string[]) {
+    if (!spaceIds.length) return;
+    await this.cacheManager
+      .mdel(spaceIds.map(CacheKey.SPACE_MEMBER_COUNT))
+      .catch((err) =>
+        this.logger.warn({ err }, 'Could not clear space member counts'),
+      );
+  }
+
   async getUserSpaces(
     userId: string,
     pagination: PaginationOptions,
-    opts?: { status?: SpaceListStatus },
+    opts?: { status?: SpaceListStatus; includeMemberCount?: boolean },
   ) {
     const status = opts?.status ?? 'active';
 
     let query = this.db
       .selectFrom('spaces')
       .selectAll()
-      .select((eb) => [this.spaceRepo.withMemberCount(eb)])
       .where('id', 'in', this.getUserSpaceIdsQuery(userId))
       .$if(status !== 'all', (qb) =>
         qb.where('archivedAt', status === 'archived' ? 'is not' : 'is', null),
@@ -416,7 +480,7 @@ export class SpaceMemberRepo {
       );
     }
 
-    return executeWithCursorPagination(query, {
+    const result = await executeWithCursorPagination(query, {
       perPage: pagination.limit,
       cursor: pagination.cursor,
       beforeCursor: pagination.beforeCursor,
@@ -426,6 +490,16 @@ export class SpaceMemberRepo {
       ],
       parseCursor: (cursor) => ({ name: cursor.name, id: cursor.id }),
     });
+
+    if (opts?.includeMemberCount === false) return result;
+    const counts = await this.getMemberCounts(result.items.map((s) => s.id));
+    return {
+      ...result,
+      items: result.items.map((space) => ({
+        ...space,
+        memberCount: counts.get(space.id) ?? 0,
+      })),
+    };
   }
 
   async getSharedSpacesPaginated(
