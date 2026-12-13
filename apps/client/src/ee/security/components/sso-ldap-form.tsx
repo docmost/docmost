@@ -5,20 +5,17 @@ import { zod4Resolver } from "mantine-form-zod-resolver";
 import {
   Box,
   Button,
-  Group,
   Stack,
-  Switch,
   TextInput,
   Textarea,
-  Text,
   Accordion,
 } from "@mantine/core";
-import classes from "@/ee/security/components/sso.module.css";
 import { IAuthProvider } from "@/ee/security/types/security.types.ts";
 import { useTranslation } from "react-i18next";
 import { useUpdateSsoProviderMutation } from "@/ee/security/queries/security-query.ts";
 import { IconInfoCircle } from "@tabler/icons-react";
 import { ModalFooter } from "@/components/ui/modal-footer";
+import { SettingsSwitchRow } from "@/components/ui/settings-switch-row";
 
 const ssoSchema = z.object({
   name: z.string().min(1, "Display name is required"),
@@ -160,20 +157,12 @@ export function SsoLDAPForm({ provider, onClose }: SsoFormProps) {
               </Accordion.Control>
               <Accordion.Panel>
                 <Stack>
-                  <Group justify="space-between">
-                    <div>
-                      <Text size="sm">{t("Enable TLS/SSL")}</Text>
-                      <Text size="xs" c="dimmed">
-                        Use secure connection to LDAP server
-                      </Text>
-                    </div>
-                    <Switch
-                      aria-label={t("Enable TLS/SSL")}
-                      className={classes.switch}
-                      checked={form.values.ldapTlsEnabled}
-                      {...form.getInputProps("ldapTlsEnabled")}
-                    />
-                  </Group>
+                  <SettingsSwitchRow
+                    label={t("Enable TLS/SSL")}
+                    description={t("Use secure connection to LDAP server")}
+                    checked={form.values.ldapTlsEnabled}
+                    {...form.getInputProps("ldapTlsEnabled")}
+                  />
 
                   {form.values.ldapTlsEnabled && (
                     <Textarea
@@ -191,35 +180,23 @@ export function SsoLDAPForm({ provider, onClose }: SsoFormProps) {
             </Accordion.Item>
           </Accordion>
 
-          <Group justify="space-between">
-            <div>{t("Group sync")}</div>
-            <Switch
-              aria-label={t("Group sync")}
-              className={classes.switch}
-              checked={form.values.groupSync}
-              {...form.getInputProps("groupSync")}
-            />
-          </Group>
+          <SettingsSwitchRow
+            label={t("Group sync")}
+            checked={form.values.groupSync}
+            {...form.getInputProps("groupSync")}
+          />
 
-          <Group justify="space-between">
-            <div>{t("Allow signup")}</div>
-            <Switch
-              aria-label={t("Allow signup")}
-              className={classes.switch}
-              checked={form.values.allowSignup}
-              {...form.getInputProps("allowSignup")}
-            />
-          </Group>
+          <SettingsSwitchRow
+            label={t("Allow signup")}
+            checked={form.values.allowSignup}
+            {...form.getInputProps("allowSignup")}
+          />
 
-          <Group justify="space-between">
-            <div>{t("Enabled")}</div>
-            <Switch
-              aria-label={t("Enabled")}
-              className={classes.switch}
-              checked={form.values.isEnabled}
-              {...form.getInputProps("isEnabled")}
-            />
-          </Group>
+          <SettingsSwitchRow
+            label={t("Enabled")}
+            checked={form.values.isEnabled}
+            {...form.getInputProps("isEnabled")}
+          />
         </Stack>
         <ModalFooter>
           <Button type="submit" disabled={!form.isDirty()}>
