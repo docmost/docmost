@@ -9,6 +9,7 @@ import {
   UpdatableIntegrationConnection,
 } from '@docmost/db/types/entity.types';
 import { dbOrTx } from '@docmost/db/utils';
+import { IntegrationRegistry } from '../registry/integration-registry';
 
 type ExpectedTokens = Partial<
   Pick<IntegrationConnection, 'accessToken' | 'refreshToken'>
@@ -16,7 +17,10 @@ type ExpectedTokens = Partial<
 
 @Injectable()
 export class IntegrationConnectionRepo {
-  constructor(@InjectKysely() private readonly db: KyselyDB) {}
+  constructor(
+    @InjectKysely() private readonly db: KyselyDB,
+    private readonly registry: IntegrationRegistry,
+  ) {}
 
   async findById(
     connectionId: string,
@@ -149,32 +153,40 @@ export class IntegrationConnectionRepo {
     return Number(result.numDeletedRows) > 0;
   }
 
-  async findByUserAndWorkspace(
-    userId: string,
-    workspaceId: string,
-    trx?: KyselyTransaction,
-  ) {
-    const db = dbOrTx(this.db, trx);
-    return db
+  private installedConnections(trx?: KyselyTransaction) {
+    const { disabledTypes } = this.registry;
+    return dbOrTx(this.db, trx)
       .selectFrom('integrationConnections')
       .innerJoin(
         'integrations',
         'integrations.id',
         'integrationConnections.integrationId',
       )
+      .where('integrations.deletedAt', 'is', null)
+      .$if(disabledTypes.length > 0, (query) =>
+        query.where('integrations.type', 'not in', disabledTypes),
+      );
+  }
+
+  async findByUserAndWorkspace(
+    userId: string,
+    workspaceId: string,
+    trx?: KyselyTransaction,
+  ) {
+    return this.installedConnections(trx)
       .select([
         'integrationConnections.integrationId',
         'integrations.type',
         'integrationConnections.providerUserId',
         'integrationConnections.metadata',
         'integrationConnections.createdAt',
+        'integrationConnections.updatedAt',
         'integrationConnections.invalidatedAt',
       ])
       .where('integrationConnections.userId', '=', userId)
       // Skip the workspace bot row, which carries the installer's userId.
       .where('integrationConnections.kind', '=', 'user')
       .where('integrations.workspaceId', '=', workspaceId)
-      .where('integrations.deletedAt', 'is', null)
       .execute();
   }
 
@@ -183,16 +195,9 @@ export class IntegrationConnectionRepo {
     limit: number,
   ): Promise<IntegrationConnection[]> {
     const threshold = new Date(Date.now() + expiresBeforeMs);
-    return this.db
-      .selectFrom('integrationConnections')
-      .innerJoin(
-        'integrations',
-        'integrations.id',
-        'integrationConnections.integrationId',
-      )
+    return this.installedConnections()
       .innerJoin('users', 'users.id', 'integrationConnections.userId')
       .selectAll('integrationConnections')
-      .where('integrations.deletedAt', 'is', null)
       // The workspace bot row carries its installer's userId and must outlive them.
       .where((eb) =>
         eb.or([

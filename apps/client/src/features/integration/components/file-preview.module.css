@@ -1,0 +1,91 @@
+.frame,
+.modalContent,
+.modalBody {
+  display: flex;
+  flex-direction: column;
+}
+
+.frame,
+.modalBody {
+  flex: 1;
+  min-height: 0;
+}
+
+.modalContent:not([data-full-screen]) {
+  height: calc(100dvh - var(--modal-y-offset) * 2);
+}
+
+.modalBody {
+  padding: 0;
+}
+
+.header,
+.modalTitle {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.header {
+  gap: var(--dds-space-label);
+  padding: rem(8px) var(--dds-space-cell);
+  flex-shrink: 0;
+  border-bottom: rem(1px) solid var(--dds-line-header, var(--mantine-color-default-border));
+  font-size: var(--dds-body-size);
+  font-weight: var(--dds-label-weight);
+}
+
+.modalTitle {
+  flex: 1;
+  gap: var(--mantine-spacing-xs);
+  margin-inline-end: var(--mantine-spacing-xs);
+}
+
+.header svg,
+.modalTitle svg {
+  flex-shrink: 0;
+}
+
+.fileName {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.modalTitle a.fileName,
+:global(.ProseMirror) .header a.fileName {
+  color: inherit;
+  border: 0;
+}
+
+.header a.fileName:hover {
+  text-decoration: underline;
+}
+
+:global(.ProseMirror) .header a:global(.mantine-ActionIcon-root) {
+  border-bottom-color: transparent;
+  color: var(--ai-color);
+}
+
+.preview {
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  place-items: safe center;
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  background: var(--dds-canvas, var(--mantine-color-default-hover));
+}
+
+.preview > iframe,
+.preview > img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  border: none;
+  object-fit: contain;
+}

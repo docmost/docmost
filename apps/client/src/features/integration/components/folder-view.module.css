@@ -1,0 +1,60 @@
+.viewIcon {
+  display: flex;
+  align-items: center;
+  height: var(--dds-segmented-item-height);
+}
+
+.gallery {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(rem(140px), 100%), 1fr));
+  gap: var(--dds-space-cell);
+  padding: 0 var(--dds-space-card) var(--dds-space-card);
+}
+
+.tile {
+  min-width: 0;
+  overflow: hidden;
+  border: rem(1px) solid var(--mantine-color-default-border);
+  border-radius: var(--dds-radius-card);
+}
+
+.tile:is(button, a):hover {
+  background: var(--mantine-color-default-hover);
+  box-shadow: var(--dds-shadow-card, var(--mantine-shadow-xs));
+}
+
+:global(.ProseMirror) a.tile {
+  color: inherit;
+  text-decoration: none;
+  border-bottom-color: var(--mantine-color-default-border);
+}
+
+.tileImage {
+  display: grid;
+  place-items: center;
+  height: rem(96px);
+  background: var(--dds-surface-subtle, var(--mantine-color-default-hover));
+  border-bottom: rem(1px) solid var(--dds-line-row, var(--mantine-color-default-border));
+}
+
+.tileImage > span {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+}
+
+.tileImage img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  min-height: 0;
+}
+
+.tileDetails {
+  display: flex;
+  flex-direction: column;
+  gap: rem(2px);
+  padding: var(--mantine-spacing-xs);
+}

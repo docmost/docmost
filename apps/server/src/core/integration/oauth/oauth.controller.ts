@@ -7,6 +7,7 @@ import {
   HttpCode,
   HttpStatus,
   Logger,
+  NotFoundException,
   Param,
   Post,
   Query,
@@ -147,6 +148,9 @@ export class OAuthController {
     @Query('error') providerError?: string,
     @Query('error_description') providerErrorDescription?: string,
   ) {
+    if (!this.registry.getProvider(type)) {
+      throw new NotFoundException('Integration not found');
+    }
     if (!state) {
       throw new BadRequestException('Missing state parameter');
     }

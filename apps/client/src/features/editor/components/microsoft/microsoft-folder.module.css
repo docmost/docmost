@@ -1,5 +1,5 @@
 .secondary {
-  color: light-dark(var(--mantine-color-gray-7), var(--mantine-color-dark-1));
+  color: var(--dds-text-tertiary, var(--mantine-color-dimmed));
 }
 
 .currentCrumb {
@@ -13,19 +13,19 @@
 .frame {
   container-type: inline-size;
   width: 100%;
-  border: 1px solid var(--mantine-color-default-border);
-  border-radius: var(--mantine-radius-sm);
   overflow: hidden;
-  background: var(--mantine-color-body);
+  overflow-wrap: anywhere;
+  font-size: var(--dds-body-size);
+  line-height: var(--dds-body-line-height);
 }
 
 .header {
   display: flex;
   align-items: center;
-  gap: 6px;
-  min-height: 36px;
-  padding: 2px var(--mantine-spacing-xs);
-  border-bottom: 1px solid var(--mantine-color-default-border);
+  gap: var(--dds-space-label);
+  min-height: calc(var(--dds-icon-size) + rem(16px));
+  padding: rem(8px) var(--dds-space-cell);
+  border-bottom: rem(1px) solid var(--dds-line-header, var(--mantine-color-default-border));
 }
 
 .appIcon {
@@ -38,6 +38,14 @@
   min-width: 0;
 }
 
+.gallery {
+  padding-top: var(--dds-space-card);
+}
+
+.goBack + .gallery {
+  padding-top: 0;
+}
+
 .tableScroll {
   overflow-x: auto;
 }
@@ -45,7 +53,7 @@
 .nameCell {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--mantine-spacing-xs);
   min-width: 0;
 }
 
@@ -68,44 +76,41 @@
   composes: secondary;
 }
 
-.emptyCell {
-  composes: secondary;
-}
-
 .footer {
   composes: secondary;
   display: flex;
   align-items: center;
   justify-content: flex-end;
   gap: var(--mantine-spacing-sm);
-  padding: 8px 12px;
-  border-top: 1px solid var(--mantine-color-default-border);
+  padding: var(--mantine-spacing-xs) var(--dds-space-card);
+  border-top: rem(1px) solid var(--dds-line-header, var(--mantine-color-default-border));
 }
 
 .note {
   composes: secondary;
-  padding: 8px 12px;
-  border-top: 1px solid var(--mantine-color-default-border);
+  padding: var(--mantine-spacing-xs) var(--dds-space-card);
+  border-top: rem(1px) solid var(--dds-line-header, var(--mantine-color-default-border));
 }
 
 /* The editor styles every table, cell, link and paragraph below it; the .ProseMirror prefix makes these rules outrank those */
 :global(.ProseMirror) .folderNodeView {
   .table {
     width: 100%;
-    min-width: 560px;
+    min-width: 0;
+    margin: 0;
     table-layout: fixed;
   }
 
   .table :is(th, td) {
     min-width: 0;
-    padding: 8px 12px;
+    padding: var(--mantine-spacing-xs) var(--dds-space-card);
     border: none;
-    border-bottom: 1px solid var(--mantine-color-default-border);
+    border-bottom: rem(1px) solid var(--dds-line-row, var(--mantine-color-default-border));
     vertical-align: middle;
   }
 
   .table td {
-    height: 40px;
+    height: rem(40px);
   }
 
   .table tbody tr:last-child td {
@@ -114,34 +119,34 @@
 
   .table th {
     padding: 0;
-    background-color: transparent;
-    font-size: var(--mantine-font-size-sm);
-    font-weight: 600;
+    background: var(--dds-surface-subtle, var(--mantine-color-default-hover));
+    border-bottom-color: var(--dds-line-header, var(--mantine-color-default-border));
   }
 
   .table th:nth-child(2) {
-    width: 160px;
+    width: rem(136px);
   }
 
   .table th:nth-child(3) {
-    width: 200px;
+    width: rem(172px);
   }
 
   .sortButton {
     display: flex;
     align-items: center;
-    gap: 4px;
+    gap: rem(4px);
     width: 100%;
-    padding: 8px 12px;
-    font-size: var(--mantine-font-size-sm);
-    font-weight: 600;
-    line-height: 1.375rem;
+    min-height: var(--dds-control-height-sm);
+    padding: var(--dds-table-header-padding-y) var(--dds-space-card);
+    font-size: var(--dds-label-size);
+    font-weight: var(--dds-label-weight);
+    line-height: var(--dds-body-line-height);
     white-space: nowrap;
   }
 
   button.sortButton:focus-visible {
-    outline: 2px solid var(--mantine-primary-color-filled);
-    outline-offset: -2px;
+    outline: rem(2px) solid var(--mantine-primary-color-filled);
+    outline-offset: rem(-2px);
   }
 
   .table .nameLink {
@@ -166,9 +171,9 @@
   .goBack {
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: var(--mantine-spacing-xs);
     width: 100%;
-    padding: 8px 12px;
+    padding: var(--mantine-spacing-xs) var(--dds-space-card);
   }
 
   .goBack > svg {
@@ -176,7 +181,7 @@
   }
 
   .goBack:focus-visible {
-    outline-offset: -2px;
+    outline-offset: rem(-2px);
   }
 
   .goBackLabel {
@@ -187,17 +192,17 @@
   }
 
   .table .emptyCell {
-    padding: 24px 12px;
+    padding: 0;
     text-align: center;
   }
 
-  .header a {
-    border-bottom: none;
+  .header a:global(.mantine-ActionIcon-root) {
+    border-bottom-color: transparent;
     color: var(--ai-color);
   }
 
-  .note {
-    margin: 0;
+  :global(.mantine-Text-root) {
+    margin-block: 0;
   }
 
   @media (hover: hover) {
@@ -215,20 +220,19 @@
     }
   }
 
-  @container (max-width: 520px) {
-    .table {
-      min-width: 0;
-    }
-
-    .table th:nth-child(2) {
-      width: 120px;
+  @container (max-width: 32.5rem) {
+    .breadcrumbs > :not(:last-child) {
+      display: none;
     }
 
     .table :is(th, td):nth-child(3) {
-      width: 0;
-      padding: 0;
-      overflow: hidden;
-      visibility: hidden;
+      display: none;
+    }
+  }
+
+  @container (max-width: 24rem) {
+    .table :is(th, td):nth-child(2) {
+      display: none;
     }
   }
 }

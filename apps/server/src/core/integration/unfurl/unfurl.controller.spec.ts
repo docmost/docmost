@@ -1,14 +1,16 @@
-import { ExecutionContext } from '@nestjs/common';
+import { ExecutionContext, ForbiddenException } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { ThrottlerException, ThrottlerStorageService } from '@nestjs/throttler';
 import { UnfurlController } from './unfurl.controller';
+import { JwtAuthGuard } from '../../../common/guards/jwt-auth.guard';
+import { JwtType } from '../../auth/dto/jwt-payload';
 import { UserThrottlerGuard } from '../../../integrations/throttle/user-throttler.guard';
 import {
   AUTH_THROTTLER,
   UNFURL_THROTTLER,
 } from '../../../integrations/throttle/throttler-names';
 
-describe('UnfurlController throttling', () => {
+describe('UnfurlController', () => {
   let storage: ThrottlerStorageService;
   let guard: UserThrottlerGuard;
 
@@ -44,6 +46,20 @@ describe('UnfurlController throttling', () => {
       await guard.canActivate(contextFor(userId));
     }
   }
+
+  it('requires an interactive session to unfurl links', () => {
+    const auth = new JwtAuthGuard(
+      new Reflector(),
+      { isCloud: () => false } as any,
+    );
+    const check = (principal: object) =>
+      auth.handleRequest(null, principal, null, contextFor('user-a'));
+    const session = { authType: JwtType.ACCESS };
+    expect(check(session)).toBe(session);
+    expect(() =>
+      check({ authType: JwtType.API_KEY, apiKey: { scopes: ['read', 'write'] } }),
+    ).toThrow(ForbiddenException);
+  });
 
   it('allows 120 requests per user per minute and rejects the next one', async () => {
     await hit('user-a', 120);

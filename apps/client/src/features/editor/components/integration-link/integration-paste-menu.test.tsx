@@ -5,6 +5,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { IntegrationPasteMenu } from "./integration-paste-menu";
 
 const mocks = vi.hoisted(() => ({
+  copy: vi.fn(),
+  unfurl: vi.fn(),
   pasteState: null as {
     pos: number;
     joinBefore?: boolean;
@@ -14,6 +16,15 @@ const mocks = vi.hoisted(() => ({
   convertDisplay: vi.fn(),
   hasFocus: true,
   blurHandler: null as ((props: { event: FocusEvent }) => void) | null,
+}));
+
+vi.mock("@docmost/editor-ext", async (importActual) => ({
+  ...(await importActual<typeof import("@docmost/editor-ext")>()),
+  copyToClipboard: mocks.copy,
+}));
+vi.mock("./use-unfurl", () => ({ useUnfurl: mocks.unfurl }));
+vi.mock("@/features/cloud-storage/storage-access", () => ({
+  useStorageAccess: () => ({ state: "ready", session: { key: "viewer", provider: "dropbox" } }),
 }));
 
 vi.mock("react-i18next", () => ({
@@ -47,6 +58,8 @@ vi.mock("@/main.tsx", async () => {
   return { queryClient: new QueryClient() };
 });
 
+vi.mock("@/features/cloud-storage/storage-editor", () => ({ convertStorageCard: vi.fn() }));
+
 vi.mock("@/features/microsoft/utils/convert-card", () => ({
   convertCardToMicrosoftEmbed: vi.fn(),
 }));
@@ -67,14 +80,15 @@ function setMediaMatch() {
   });
 }
 
-function renderMenu(nodeType = "integrationCard") {
+function renderMenu(nodeType = "integrationCard", provider = "gitlab") {
   const editor = {
     state: {
       doc: {
         nodeAt: () => ({
           type: { name: nodeType },
           attrs: {
-            url: "https://gitlab.com/gitlab-org/gitlab/-/issues/609576",
+            provider,
+            url: mocks.selectedDisplay?.url ?? "https://gitlab.com/gitlab-org/gitlab/-/issues/609576",
           },
           nodeSize: 1,
         }),
@@ -115,6 +129,8 @@ describe("IntegrationPasteMenu", () => {
     mocks.pasteState = null;
     mocks.selectedDisplay = null;
     mocks.convertDisplay.mockReset();
+    mocks.copy.mockReset();
+    mocks.unfurl.mockReset();
     mocks.hasFocus = true;
     mocks.blurHandler = null;
   });
@@ -151,6 +167,41 @@ describe("IntegrationPasteMenu", () => {
     ).toBeTruthy();
     expect(screen.getByRole("radiogroup", { name: "Display as" })).toBeTruthy();
     expect(screen.queryByRole("listbox", { name: "Paste as" })).toBeNull();
+  });
+
+  it("opens and copies the viewer's Dropbox destination for an ID-only mention", () => {
+    const url = "https://www.dropbox.com/home?docmost_item_id=id%3Aabc";
+    const destination = "https://www.dropbox.com/home/Mounted?preview=File.pdf&docmost_item_id=id%3Aabc";
+    mocks.selectedDisplay = { current: "mention", source: { kind: "node", pos: 4 }, url };
+    mocks.unfurl.mockReturnValue({ state: "loaded", data: { provider: "dropbox", url: destination } });
+    renderMenu("integrationMention", "dropbox");
+    expect(screen.getByRole("link", { name: "Open link" }).getAttribute("href")).toBe(destination);
+    fireEvent.click(screen.getByRole("button", { name: "Copy link" }));
+    expect(mocks.copy).toHaveBeenCalledWith(destination);
+  });
+
+  it("keeps ordinary Dropbox shared links usable without a viewer-specific lookup", () => {
+    const url = "https://www.dropbox.com/scl/fi/key/Notes.pdf?rlkey=key";
+    mocks.selectedDisplay = { current: "mention", source: { kind: "node", pos: 4 }, url };
+    renderMenu("integrationMention", "dropbox");
+    expect(screen.getByRole("link", { name: "Open link" }).getAttribute("href")).toBe(url);
+    fireEvent.click(screen.getByRole("button", { name: "Copy link" }));
+    expect(mocks.copy).toHaveBeenCalledWith(url);
+    expect(mocks.unfurl).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    { state: "error" },
+    { state: "loading" },
+    { state: "loaded", data: { provider: "dropbox", url: "https://example.com/private" } },
+  ])("does not offer a fallback to Dropbox home while the destination is unavailable ($state)", (result) => {
+    const url = "https://www.dropbox.com/home?docmost_item_id=id%3Aabc";
+    mocks.selectedDisplay = { current: "mention", source: { kind: "node", pos: 4 }, url };
+    mocks.unfurl.mockReturnValue(result);
+    renderMenu("integrationMention", "dropbox");
+    expect(screen.queryByRole("link", { name: "Open link" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Copy link" }));
+    expect(mocks.copy).not.toHaveBeenCalled();
   });
 
   it("handles Paste as keys while the editor has focus", () => {

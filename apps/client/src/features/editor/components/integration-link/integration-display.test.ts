@@ -1,10 +1,13 @@
-import { IntegrationCard, IntegrationMention } from "@docmost/editor-ext";
+import { IntegrationCard, IntegrationMention, LinkCard, LinkMention } from "@docmost/editor-ext";
 import { Editor, type JSONContent } from "@tiptap/core";
 import TiptapLink from "@tiptap/extension-link";
 import { StarterKit } from "@tiptap/starter-kit";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { storageApi } from "@/features/cloud-storage/storage-service";
 import {
   convertIntegrationDisplay,
+  convertLinkPreviewToIntegration,
+  convertLinkToIntegration,
   getIntegrationCardAvailability,
   getSelectedIntegrationDisplay,
 } from "./integration-display";
@@ -38,7 +41,10 @@ const IntegrationAwareLink = TiptapLink.extend({
 });
 
 let activeEditor: Editor;
-afterEach(() => activeEditor?.destroy());
+afterEach(() => {
+  activeEditor?.destroy();
+  vi.restoreAllMocks();
+});
 
 function createEditor(...content: JSONContent[]) {
   activeEditor = new Editor({
@@ -47,11 +53,76 @@ function createEditor(...content: JSONContent[]) {
       IntegrationAwareLink,
       IntegrationCard,
       IntegrationMention,
+      LinkCard,
+      LinkMention,
     ],
     content: { type: "doc", content },
   });
   return activeEditor;
 }
+
+describe("Dropbox link conversion", () => {
+  const path = "https://www.dropbox.com/home/Private";
+  const reference = "https://www.dropbox.com/home?docmost_item_id=id%3Afolder";
+  const folder = {
+    provider: "dropbox", kind: "folder", itemId: "id:folder",
+    name: "Private", webUrl: path,
+  } as const;
+
+  it("pins an existing text link to the author's folder when converted to a card", async () => {
+    const editor = createEditor(paragraph(text(path, [{ type: "link", attrs: { href: path } }])));
+    vi.spyOn(storageApi, "resolve").mockResolvedValue(folder);
+    const source = { kind: "link", from: 1, to: 1 + path.length, provider: "dropbox", url: path } as const;
+    expect(await convertLinkToIntegration(editor, source, "card")).toBe(true);
+    expect(editor.state.doc.firstChild?.attrs).toEqual({ provider: "dropbox", url: reference });
+  });
+
+  it("pins a refreshed link preview without persisting its original path", async () => {
+    const editor = createEditor({ type: "linkCard", attrs: { url: path } });
+    vi.spyOn(storageApi, "resolve").mockResolvedValue(folder);
+    expect(await convertLinkPreviewToIntegration(editor, 0, "dropbox")).toBe(true);
+    expect(editor.state.doc.firstChild?.attrs).toEqual({ provider: "dropbox", url: reference });
+  });
+
+  it("keeps a link preview if the author cannot resolve it", async () => {
+    const editor = createEditor({ type: "linkCard", attrs: { url: path } });
+    vi.spyOn(storageApi, "resolve").mockRejectedValue(new Error("Unavailable"));
+    expect(await convertLinkPreviewToIntegration(editor, 0, "dropbox")).toBe(false);
+    expect(editor.state.doc.firstChild?.type.name).toBe("linkCard");
+  });
+
+  it("does not replace edits made during resolution", async () => {
+    const editor = createEditor({ type: "linkCard", attrs: { url: path } });
+    vi.spyOn(storageApi, "resolve").mockResolvedValue(folder);
+    const converting = convertLinkPreviewToIntegration(editor, 0, "dropbox");
+    editor.commands.setContent("<p>Replaced</p>");
+    expect(await converting).toBe(false);
+    expect(editor.getText()).toBe("Replaced");
+  });
+});
+
+describe("convertLinkPreviewToIntegration", () => {
+  it.each(["linkCard", "linkMention"])("converts %s without persisting fetched metadata", async (type) => {
+    const url = "https://app.box.com/notes/123";
+    const original = { type, attrs: { url, title: "Old title", description: "Old description", icon: "https://example.com/icon.png" } };
+    const editor = createEditor(type === "linkMention" ? paragraph(original) : original);
+    const pos = type === "linkMention" ? 1 : 0;
+    editor.commands.setNodeSelection(pos);
+
+    expect(await convertLinkPreviewToIntegration(editor, pos, "box")).toBe(true);
+    const node = editor.state.doc.nodeAt(pos)!;
+    expect(node.type.name).toBe(type === "linkMention" ? "integrationMention" : "integrationCard");
+    expect(node.attrs).toEqual({ url, provider: "box" });
+    expect(getSelectedIntegrationDisplay(editor)?.source.pos).toBe(pos);
+  });
+
+  it("does not convert a node in a read-only editor", async () => {
+    const editor = createEditor(paragraph({ type: "linkMention", attrs: { url } }));
+    editor.setEditable(false);
+    expect(await convertLinkPreviewToIntegration(editor, 1, "box")).toBe(false);
+    expect(editor.state.doc.nodeAt(1)?.type.name).toBe("linkMention");
+  });
+});
 
 describe("convertIntegrationDisplay", () => {
   it("turns a card into an inline mention without losing its source", () => {
@@ -147,7 +218,7 @@ describe("convertIntegrationDisplay", () => {
     );
   });
 
-  it("turns an existing linked URL into a mention in place", () => {
+  it("turns an existing linked URL into a mention in place", async () => {
     const from = 8;
     const editor = createEditor(
       paragraph(
@@ -158,7 +229,7 @@ describe("convertIntegrationDisplay", () => {
     );
 
     expect(
-      convertIntegrationDisplay(
+      await convertLinkToIntegration(
         editor,
         { kind: "link", from, to: from + url.length, url, provider: "github" },
         "mention",
@@ -168,7 +239,7 @@ describe("convertIntegrationDisplay", () => {
     expect(editor.getText()).toBe(`Review ${url} before release.`);
   });
 
-  it("converts an entire link when inline formatting splits it into text nodes", () => {
+  it("converts an entire link when inline formatting splits it into text nodes", async () => {
     const splitAt = 19;
     const editor = createEditor(
       paragraph(
@@ -181,7 +252,7 @@ describe("convertIntegrationDisplay", () => {
     );
 
     expect(
-      convertIntegrationDisplay(
+      await convertLinkToIntegration(
         editor,
         {
           kind: "link",
@@ -196,13 +267,13 @@ describe("convertIntegrationDisplay", () => {
     expect(editor.getJSON().content?.[0]?.content).toEqual([mention()]);
   });
 
-  it("turns a standalone linked URL into a card", () => {
+  it("turns a standalone linked URL into a card", async () => {
     const editor = createEditor(
       paragraph(text(url, [{ type: "link", attrs: { href: url } }]), text(" ")),
     );
 
     expect(
-      convertIntegrationDisplay(
+      await convertLinkToIntegration(
         editor,
         { kind: "link", from: 1, to: 1 + url.length, url, provider: "github" },
         "card",
@@ -211,7 +282,7 @@ describe("convertIntegrationDisplay", () => {
     expect(editor.getJSON().content?.[0]).toEqual(card());
   });
 
-  it("splits a paragraph around a linked URL converted to a card", () => {
+  it("splits a paragraph around a linked URL converted to a card", async () => {
     const before = "Review ";
     const after = " before release.";
     const editor = createEditor(
@@ -224,7 +295,7 @@ describe("convertIntegrationDisplay", () => {
     const from = 1 + before.length;
 
     expect(
-      convertIntegrationDisplay(
+      await convertLinkToIntegration(
         editor,
         { kind: "link", from, to: from + url.length, url, provider: "github" },
         "card",

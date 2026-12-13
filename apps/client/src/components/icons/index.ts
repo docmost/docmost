@@ -1,5 +1,7 @@
 export { AirtableIcon } from "./airtable-icon.tsx";
 export { AzureDevOpsIcon } from "./azure-devops-icon.tsx";
+export { BoxIcon } from "./box-icon.tsx";
+export { DropboxIcon } from "./dropbox-icon.tsx";
 export { FigmaIcon } from "./figma-icon.tsx";
 export { GithubIcon } from "./github-icon.tsx";
 export { GitlabIcon } from "./gitlab-icon.tsx";

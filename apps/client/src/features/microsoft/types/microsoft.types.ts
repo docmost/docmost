@@ -62,8 +62,6 @@ export type M365NeedsConnection = {
   message?: string;
 };
 
-export type MicrosoftInsertMode = "embed" | "mention";
-
 export type M365FolderView = {
   folder: { driveId: string; itemId: string; name: string; webUrl: string };
   trail: string[]; // site, library, then the folders above this one

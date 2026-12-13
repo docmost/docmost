@@ -1,4 +1,5 @@
 import { MantineProvider } from "@mantine/core";
+import { mockFileControls } from "@/features/integration/components/file-controls.test-utils";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import type { NodeViewProps } from "@tiptap/react";
 import { getDefaultStore, type PrimitiveAtom } from "jotai";
@@ -83,7 +84,10 @@ const views: Record<string, M365FolderView> = {
       webUrl: `${WEB_URL}/Q3`,
     },
     trail: ["Marketing", "Documents", "Reports"],
-    items: [entry("folder", "F4", "Drafts"), entry("file", "I2", "Budget.xlsx")],
+    items: [
+      entry("folder", "F4", "Drafts"),
+      entry("file", "I2", "Budget.xlsx"),
+    ],
     truncated: false,
   },
   F4: subfolder("F4", "Drafts", [entry("folder", "F5", "Week 1")]),
@@ -103,23 +107,8 @@ const views: Record<string, M365FolderView> = {
   },
 };
 
-function setMediaMatch() {
-  Object.defineProperty(window, "matchMedia", {
-    configurable: true,
-    value: vi.fn().mockImplementation((query: string) => ({
-      matches: false,
-      media: query,
-      onchange: null,
-      addEventListener: vi.fn(),
-      removeEventListener: vi.fn(),
-      addListener: vi.fn(),
-      removeListener: vi.fn(),
-      dispatchEvent: vi.fn(),
-    })),
-  });
-}
-
-function renderView(attrs: Record<string, string> = {}) {
+function renderView(attrs: Record<string, string> = {}, editable = false) {
+  const updateAttributes = vi.fn();
   const ui = (overrides: Record<string, string> = {}) => {
     const props = {
       node: {
@@ -133,7 +122,8 @@ function renderView(attrs: Record<string, string> = {}) {
         },
       },
       selected: false,
-      editor: { isEditable: false },
+      editor: { isEditable: editable },
+      updateAttributes,
     } as unknown as NodeViewProps;
     return (
       <MantineProvider>
@@ -144,6 +134,7 @@ function renderView(attrs: Record<string, string> = {}) {
   const { container, rerender } = render(ui());
   return {
     container,
+    updateAttributes,
     rerender: (overrides: Record<string, string> = {}) =>
       rerender(ui(overrides)),
   };
@@ -185,7 +176,7 @@ function clickPrevented(element: HTMLElement) {
 
 describe("MicrosoftFolderView", () => {
   beforeEach(() => {
-    setMediaMatch();
+    mockFileControls();
     mocks.intersecting = true;
     mocks.refetch.mockClear();
     mocks.useM365Folder.mockReset();
@@ -196,17 +187,60 @@ describe("MicrosoftFolderView", () => {
   });
   afterEach(() => {
     cleanup();
+    vi.unstubAllGlobals();
     store.set(dialogAtom, null);
     store.set(microsoftFullscreenHostsAtom, 0);
+  });
+
+  it("switches an existing folder to gallery locally for a reader and keeps navigation and preview", () => {
+    store.set(microsoftFullscreenHostsAtom, 1);
+    const { updateAttributes, rerender } = renderView();
+    expect(folderTable("Reports")).toBeTruthy();
+    fireEvent.click(screen.getByRole("radio", { name: "Gallery view" }));
+    expect(folderTable("Reports")).toBeNull();
+    expect(
+      screen.getByRole("group", { name: "Contents of Reports" }),
+    ).toBeTruthy();
+    openFolder("Q3");
+    expect(screen.getByRole("group", { name: "Contents of Q3" })).toBeTruthy();
+    expect(
+      clickPrevented(screen.getByRole("link", { name: "Budget.xlsx" })),
+    ).toBe(true);
+    expect(store.get(dialogAtom)?.itemId).toBe("I2");
+    openFolder("Go back to Reports");
+    expect(screen.getByRole("link", { name: "Summary.docx" })).toBeTruthy();
+    expect(updateAttributes).not.toHaveBeenCalled();
+    rerender({ itemId: "F3" });
+    expect(folderTable("Policies")).toBeTruthy();
+  });
+
+  it("saves only the layout when an editor changes the view", () => {
+    const { updateAttributes, rerender } = renderView({}, true);
+    fireEvent.click(screen.getByRole("radio", { name: "Gallery view" }));
+    expect(updateAttributes).toHaveBeenCalledWith({ view: "gallery" });
+    rerender({ view: "gallery" });
+    expect(
+      screen.getByRole("group", { name: "Contents of Reports" }),
+    ).toBeTruthy();
+    fireEvent.click(screen.getByRole("radio", { name: "List view" }));
+    expect(updateAttributes).toHaveBeenLastCalledWith({ view: "list" });
+  });
+
+  it("keeps gallery links usable when a preview host is absent", () => {
+    renderView({ view: "gallery" });
+    const link = screen.getByRole("link", { name: "Summary.docx" });
+    expect(link.getAttribute("href")).toBe(WEB_URL + "/Summary.docx");
+    expect(clickPrevented(link)).toBe(false);
+    expect(store.get(dialogAtom)).toBeNull();
   });
 
   it("opens a file in the preview dialog", () => {
     store.set(microsoftFullscreenHostsAtom, 1);
     renderView();
 
-    expect(clickPrevented(screen.getByRole("link", { name: "Summary.docx" }))).toBe(
-      true,
-    );
+    expect(
+      clickPrevented(screen.getByRole("link", { name: "Summary.docx" })),
+    ).toBe(true);
     expect(store.get(dialogAtom)).toEqual({
       driveId: "b!d",
       itemId: "I1",
@@ -218,9 +252,9 @@ describe("MicrosoftFolderView", () => {
   it("leaves file links to the browser on a page without the preview", () => {
     renderView();
 
-    expect(clickPrevented(screen.getByRole("link", { name: "Summary.docx" }))).toBe(
-      false,
-    );
+    expect(
+      clickPrevented(screen.getByRole("link", { name: "Summary.docx" })),
+    ).toBe(false);
     expect(store.get(dialogAtom)).toBeNull();
   });
 
@@ -317,13 +351,14 @@ describe("MicrosoftFolderView", () => {
   });
 
   it("falls back to the stored name when the folder reports none", () => {
-    mocks.useM365Folder.mockImplementation((_driveId: string, itemId: string) =>
-      itemId === "F1"
-        ? {
-            ...loaded("F1"),
-            data: { ...views.F1, folder: { ...views.F1.folder, name: "" } },
-          }
-        : loaded(itemId),
+    mocks.useM365Folder.mockImplementation(
+      (_driveId: string, itemId: string) =>
+        itemId === "F1"
+          ? {
+              ...loaded("F1"),
+              data: { ...views.F1, folder: { ...views.F1.folder, name: "" } },
+            }
+          : loaded(itemId),
     );
     renderView({ name: "Saved name" });
 
@@ -369,8 +404,9 @@ describe("MicrosoftFolderView", () => {
   });
 
   it("shows the skeleton while a subfolder loads", () => {
-    mocks.useM365Folder.mockImplementation((_driveId: string, itemId: string) =>
-      itemId === "F2" ? loading : loaded(itemId),
+    mocks.useM365Folder.mockImplementation(
+      (_driveId: string, itemId: string) =>
+        itemId === "F2" ? loading : loaded(itemId),
     );
     const { container } = renderView();
     expect(skeleton(container)).toBeNull();
@@ -410,10 +446,11 @@ describe("MicrosoftFolderView", () => {
   });
 
   it("moves focus to the content wrapper after the go back button", () => {
-    mocks.useM365Folder.mockImplementation((_driveId: string, itemId: string) =>
-      itemId === "F2"
-        ? { state: "forbidden", refetch: mocks.refetch }
-        : loaded(itemId),
+    mocks.useM365Folder.mockImplementation(
+      (_driveId: string, itemId: string) =>
+        itemId === "F2"
+          ? { state: "forbidden", refetch: mocks.refetch }
+          : loaded(itemId),
     );
     const { container } = renderView();
     openFolder("Q3");
@@ -462,10 +499,11 @@ describe("MicrosoftFolderView", () => {
   });
 
   it("lets the viewer go back when a subfolder cannot be opened", () => {
-    mocks.useM365Folder.mockImplementation((_driveId: string, itemId: string) =>
-      itemId === "F2"
-        ? { state: "forbidden", refetch: mocks.refetch }
-        : loaded(itemId),
+    mocks.useM365Folder.mockImplementation(
+      (_driveId: string, itemId: string) =>
+        itemId === "F2"
+          ? { state: "forbidden", refetch: mocks.refetch }
+          : loaded(itemId),
     );
     renderView();
 
@@ -509,17 +547,20 @@ describe("MicrosoftFolderView", () => {
       renderView();
 
       openFolder("Q3");
-      fireEvent.click(screen.getByRole("button", { name: "Go back to Reports" }));
+      fireEvent.click(
+        screen.getByRole("button", { name: "Go back to Reports" }),
+      );
 
       expect(screen.getByRole("link", { name: "Summary.docx" })).toBeTruthy();
     },
   );
 
   it("names the folder that failed, not the embedded one, two levels down", () => {
-    mocks.useM365Folder.mockImplementation((_driveId: string, itemId: string) =>
-      itemId === "F4"
-        ? { state: "notFound", refetch: mocks.refetch }
-        : loaded(itemId),
+    mocks.useM365Folder.mockImplementation(
+      (_driveId: string, itemId: string) =>
+        itemId === "F4"
+          ? { state: "notFound", refetch: mocks.refetch }
+          : loaded(itemId),
     );
     renderView();
 
@@ -538,25 +579,31 @@ describe("MicrosoftFolderView", () => {
   it.each([
     ["no link at all", ""],
     ["a link that is not https", "http://contoso.sharepoint.com/Reports"],
-  ])("offers no Open in SharePoint link for a node with %s", (_label, webUrl) => {
-    mocks.useM365Folder.mockReturnValue({
-      state: "forbidden",
-      refetch: mocks.refetch,
-    });
-    renderView({ webUrl });
+  ])(
+    "offers no Open in SharePoint link for a node with %s",
+    (_label, webUrl) => {
+      mocks.useM365Folder.mockReturnValue({
+        state: "forbidden",
+        refetch: mocks.refetch,
+      });
+      renderView({ webUrl });
 
-    expect(
-      screen.getByText("You do not have access to this folder in SharePoint"),
-    ).toBeTruthy();
-    expect(screen.queryByRole("link", { name: "Open in SharePoint" })).toBeNull();
-    expect(screen.queryByText("Open in SharePoint")).toBeNull();
-  });
+      expect(
+        screen.getByText("You do not have access to this folder in SharePoint"),
+      ).toBeTruthy();
+      expect(
+        screen.queryByRole("link", { name: "Open in SharePoint" }),
+      ).toBeNull();
+      expect(screen.queryByText("Open in SharePoint")).toBeNull();
+    },
+  );
 
   it("goes back one level at a time from a nested subfolder that cannot be opened", () => {
-    mocks.useM365Folder.mockImplementation((_driveId: string, itemId: string) =>
-      itemId === "F4"
-        ? { state: "forbidden", refetch: mocks.refetch }
-        : loaded(itemId),
+    mocks.useM365Folder.mockImplementation(
+      (_driveId: string, itemId: string) =>
+        itemId === "F4"
+          ? { state: "forbidden", refetch: mocks.refetch }
+          : loaded(itemId),
     );
     renderView();
 

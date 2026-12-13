@@ -1,4 +1,4 @@
-import { Skeleton, Table } from "@mantine/core";
+import { Paper, Skeleton, Table } from "@mantine/core";
 import { useTranslation } from "react-i18next";
 import {
   FOLDER_SKELETON_NAME_WIDTHS,
@@ -13,18 +13,19 @@ export function FolderTableSkeleton({ rows = FOLDER_SKELETON_ROWS }: Props) {
   const columns = [t("Name"), t("Modified"), t("Modified By")];
 
   return (
-    <div
+    <Paper
+      withBorder
       className={classes.frame}
       role="status"
       aria-busy="true"
       aria-label={t("Loading folder")}
     >
       <div className={classes.header}>
-        <Skeleton height={16} width={16} />
+        <Skeleton height={20} width={20} />
         <div className={classes.breadcrumbs}>
           <Skeleton height={12} width="40%" />
         </div>
-        <Skeleton height={18} width={18} />
+        <Skeleton height={20} width={20} />
       </div>
 
       <div className={classes.tableScroll}>
@@ -43,7 +44,7 @@ export function FolderTableSkeleton({ rows = FOLDER_SKELETON_ROWS }: Props) {
               <Table.Tr key={index}>
                 <Table.Td>
                   <div className={classes.nameCell}>
-                    <Skeleton height={18} width={18} />
+                    <Skeleton height={20} width={20} />
                     <Skeleton
                       height={12}
                       width={
@@ -65,6 +66,6 @@ export function FolderTableSkeleton({ rows = FOLDER_SKELETON_ROWS }: Props) {
           </Table.Tbody>
         </Table>
       </div>
-    </div>
+    </Paper>
   );
 }

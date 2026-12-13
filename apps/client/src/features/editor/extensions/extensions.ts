@@ -68,6 +68,8 @@ import {
   IntegrationMention,
   LinkCard,
   LinkMention,
+  CloudFile,
+  CloudFolder,
   MicrosoftFile,
   MicrosoftFolder,
   Columns,
@@ -129,6 +131,7 @@ import TransclusionReferenceView from "@/features/editor/components/transclusion
 import { BaseEmbedView } from "@/features/editor/components/base-embed/base-embed-view.tsx";
 import { isCalendarEventDrag } from "@/ee/base/components/calendar/calendar-frame";
 import { isTimelinePress } from "@/ee/base/components/timeline/timeline-press";
+import { StorageNodeView } from "@/features/cloud-storage/storage-node-view";
 import MicrosoftFileView from "@/features/editor/components/microsoft/microsoft-file-view.tsx";
 import MicrosoftFolderView from "@/features/editor/components/microsoft/microsoft-folder-view.tsx";
 import { common, createLowlight } from "lowlight";
@@ -457,6 +460,8 @@ export const mainExtensions = [
   IntegrationPasteMenuExtension,
   LinkPasteMenuExtension,
   BasePasteMenuExtension,
+  CloudFile.configure({ view: StorageNodeView }),
+  CloudFolder.configure({ view: StorageNodeView }),
   MicrosoftFile.configure({
     view: MicrosoftFileView,
   }),

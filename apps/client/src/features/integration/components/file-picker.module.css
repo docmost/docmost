@@ -1,0 +1,71 @@
+.content,
+.body {
+  display: flex;
+  flex-direction: column;
+}
+
+.body {
+  flex: 1;
+  min-height: 0;
+}
+
+.crumbs,
+.crumb {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  gap: rem(4px);
+}
+
+.crumbs {
+  flex: 1;
+}
+
+.crumb {
+  color: var(--mantine-color-dimmed);
+}
+
+.crumb svg {
+  flex-shrink: 0;
+}
+
+.crumb:last-child {
+  color: var(--mantine-color-text);
+}
+
+.ancestor {
+  font-size: var(--dds-body-size);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ancestor:hover {
+  text-decoration: underline;
+}
+
+.list {
+  height: min(46dvh, rem(360px));
+  min-height: rem(120px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: rem(1px) solid var(--mantine-color-default-border);
+  border-radius: var(--dds-radius-control);
+}
+
+.selected {
+  flex-shrink: 0;
+  max-height: rem(72px);
+  overflow-y: auto;
+  padding-top: var(--dds-space-cell);
+}
+
+.selected > * {
+  max-width: 100%;
+}
+
+@media (max-width: $mantine-breakpoint-sm) {
+  .list {
+    flex: 1;
+  }
+}

@@ -8,8 +8,10 @@ import {
   PostgresQueryCompiler,
 } from 'kysely';
 import { IntegrationConnectionRepo } from './integration-connection.repo';
+import { IntegrationRepo } from './integration.repo';
+import { IntegrationRegistry } from '../registry/integration-registry';
 
-function buildRepo() {
+function buildRepo(cloud = false) {
   const queries: CompiledQuery[] = [];
   const db = new Kysely<any>({
     dialect: {
@@ -23,8 +25,28 @@ function buildRepo() {
       if (event.level === 'query') queries.push(event.query);
     },
   });
-  return { repo: new IntegrationConnectionRepo(db as any), queries };
+  const registry = new IntegrationRegistry(cloud);
+  return {
+    repo: new IntegrationConnectionRepo(db as any, registry),
+    integrations: new IntegrationRepo(db as any, registry),
+    queries,
+  };
 }
+
+it('excludes self-hosted installations and their connections from Cloud lookups and refreshes', async () => {
+  const { repo, integrations, queries } = buildRepo(true);
+  await integrations.findById('integration-1');
+  await integrations.findByWorkspaceAndType('workspace-1', 'github');
+  await integrations.findAllByWorkspace('workspace-1');
+  await repo.findByUserAndWorkspace('user-1', 'workspace-1');
+  await repo.findExpiringTokens(60_000, 500);
+
+  expect(queries).toHaveLength(5);
+  for (const query of queries) {
+    expect(query.sql).toContain('"type" not in');
+    expect(query.parameters).toEqual(expect.arrayContaining(['box', 'dropbox']));
+  }
+});
 
 describe('IntegrationConnectionRepo personal connections', () => {
   it('states the partial index predicate when finding a personal connection', async () => {

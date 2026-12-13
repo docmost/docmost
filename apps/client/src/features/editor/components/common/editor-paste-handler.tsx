@@ -10,11 +10,15 @@ import { TextSelection } from "@tiptap/pm/state";
 import { find } from "linkifyjs";
 import {
   isHttpUrl,
-  matchIntegrationLink,
   type UploadTarget,
 } from "@docmost/editor-ext";
+import {
+  resolveDropboxReference,
+  storageLinkReferenceUrl,
+} from "@/features/cloud-storage/storage-service";
 import { linkPasteMenuKey } from "@/features/editor/extensions/link-paste-menu";
 import { isLinkPreviewDisabled } from "@/lib/config";
+import { matchInstalledIntegrationLink } from "@/features/editor/utils/match-installed-integration-link";
 import { pastedNodes } from "@/features/editor/utils/pasted-nodes";
 import {
   getEditorUploadTarget,
@@ -22,8 +26,6 @@ import {
 } from "@/features/editor/utils/upload-target";
 import { integrationPasteMenuKey } from "@/features/editor/extensions/integration-paste-menu";
 import { canPlaceIntegrationCard } from "@/features/editor/components/integration-link/integration-display";
-import { queryClient } from "@/main.tsx";
-import { Integration } from "@/features/integration/types/integration.types";
 import type {
   DiagramType,
   IAttachment,
@@ -50,19 +52,112 @@ const INTEGRATION_NODE_HTML_RE = /data-type="integration(Card|Mention)"/;
 // any Docmost node HTML (cards, mentions, file nodes) pastes back as nodes
 const NODE_HTML_MARKER = 'data-type="';
 
-// Reads the cache the page editor prefetches; a cold cache pastes an ordinary link.
-function matchInstalledIntegrationLink(url: string) {
-  const installed =
-    queryClient.getQueryData<Integration[]>(["installed-integrations"]) ?? [];
-  const unfurlHosts = Object.fromEntries(
-    installed
-      .filter((integration) => integration.unfurlHosts)
-      .map((integration) => [integration.type, integration.unfurlHosts]),
-  );
-  const match = matchIntegrationLink(url, unfurlHosts);
-  return match && installed.some((i) => i.type === match.provider)
-    ? match
-    : null;
+function insertIntegrationLink(editor: Editor, url: string, provider: string) {
+  const { $from } = editor.state.selection;
+
+  if (canPlaceIntegrationCard(editor, $from.pos)) {
+    editor
+      .chain()
+      .focus()
+      .setIntegrationCard({ url, provider })
+      // Set the meta in this transaction (BubbleMenu ignores meta-only ones) and find the node by changed range, not url.
+      .command(({ tr }) => {
+        let start: number | null = null;
+        let end: number | null = null;
+        tr.mapping.maps.forEach((map, index) => {
+          const rest = tr.mapping.slice(index + 1);
+          map.forEach((_oldStart, _oldEnd, newStart, newEnd) => {
+            const mappedStart = rest.map(newStart, -1);
+            const mappedEnd = rest.map(newEnd, 1);
+            start =
+              start === null ? mappedStart : Math.min(start, mappedStart);
+            end = end === null ? mappedEnd : Math.max(end, mappedEnd);
+          });
+        });
+        if (start === null || end === null) return true;
+
+        let pastedPos: number | null = null;
+        tr.doc.nodesBetween(
+          start,
+          Math.min(end, tr.doc.content.size),
+          (node, pos) => {
+            if (node.type.name === "integrationCard") {
+              pastedPos = pos;
+            }
+          },
+        );
+        if (pastedPos !== null) {
+          tr.setMeta(integrationPasteMenuKey, {
+            pos: pastedPos,
+            joinBefore: $from.parentOffset > 0,
+            joinAfter: $from.parentOffset < $from.parent.content.size,
+          });
+        }
+        return true;
+      })
+      .run();
+    return true;
+  }
+
+  // Containers such as footnotes only hold paragraphs, but a mention still fits.
+  const mentionType = editor.schema.nodes.integrationMention;
+  if (
+    mentionType &&
+    $from.parent.canReplaceWith($from.index(), $from.index(), mentionType)
+  ) {
+    editor
+      .chain()
+      .focus()
+      .setIntegrationMention({ url, provider })
+      .run();
+    return true;
+  }
+  return false;
+}
+
+async function pasteDropboxPath(editor: Editor, url: string) {
+  let pos = editor.state.selection.from;
+  const hadFocus = editor.isFocused;
+  const owner = uploadTargetKey(getEditorUploadTarget(editor));
+  const followPaste = ({
+    transaction,
+    appendedTransactions,
+  }: EditorEvents["transaction"]) => {
+    for (const tr of [transaction, ...appendedTransactions]) {
+      if (pos < 0) break;
+      const mapped = tr.mapping.mapResult(pos, -1);
+      pos = mapped.deletedAcross ? -1 : mapped.pos;
+    }
+  };
+  editor.on("transaction", followPaste);
+  const reference = await resolveDropboxReference(url);
+  editor.off("transaction", followPaste);
+  if (
+    editor.isDestroyed ||
+    !editor.isEditable ||
+    pos < 0 ||
+    owner !== uploadTargetKey(getEditorUploadTarget(editor))
+  ) return;
+
+  const { doc, selection, schema, tr } = editor.state;
+  const $pos = doc.resolve(pos);
+  if ($pos.parent.type.name !== "paragraph") return;
+
+  const stillAtPaste = selection.empty && selection.from === pos && (!hadFocus || editor.isFocused);
+  if (reference && stillAtPaste && insertIntegrationLink(editor, reference, "dropbox")) return;
+
+  // Keep the cursor and any text typed during the lookup in place.
+  const mention = schema.nodes.integrationMention;
+  if (reference && mention && $pos.parent.canReplaceWith($pos.index(), $pos.index(), mention)) {
+    tr.insert(pos, mention.create({ provider: "dropbox", url: reference }));
+  } else {
+    const link = schema.marks.link;
+    const marks = link && isHttpUrl(url) && $pos.parent.type.allowsMarkType(link)
+      ? [link.create({ href: url })]
+      : [];
+    tr.insert(pos, schema.text(url, marks));
+  }
+  editor.view.dispatch(tr);
 }
 
 export const handlePaste = (
@@ -81,72 +176,16 @@ export const handlePaste = (
     editor.state.selection.$from.parent.type.name === "paragraph" &&
     !editor.isActive("code")
   ) {
-    const pastedUrl = clipboardData.trim();
-    const { $from } = editor.state.selection;
-
-    if (canPlaceIntegrationCard(editor, $from.pos)) {
+    const { provider } = integrationMatch;
+    const url = clipboardData.trim();
+    const reference = provider === "dropbox" ? storageLinkReferenceUrl(url, provider) : url;
+    if (!reference) {
       event.preventDefault();
-      editor
-        .chain()
-        .focus()
-        .setIntegrationCard({
-          url: pastedUrl,
-          provider: integrationMatch.provider,
-        })
-        // Set the meta in this transaction (BubbleMenu ignores meta-only ones) and find the node by changed range, not url.
-        .command(({ tr }) => {
-          let start: number | null = null;
-          let end: number | null = null;
-          tr.mapping.maps.forEach((map, index) => {
-            const rest = tr.mapping.slice(index + 1);
-            map.forEach((_oldStart, _oldEnd, newStart, newEnd) => {
-              const mappedStart = rest.map(newStart, -1);
-              const mappedEnd = rest.map(newEnd, 1);
-              start =
-                start === null ? mappedStart : Math.min(start, mappedStart);
-              end = end === null ? mappedEnd : Math.max(end, mappedEnd);
-            });
-          });
-          if (start === null || end === null) return true;
-
-          let pastedPos: number | null = null;
-          tr.doc.nodesBetween(
-            start,
-            Math.min(end, tr.doc.content.size),
-            (node, pos) => {
-              if (node.type.name === "integrationCard") {
-                pastedPos = pos;
-              }
-            },
-          );
-          if (pastedPos !== null) {
-            tr.setMeta(integrationPasteMenuKey, {
-              pos: pastedPos,
-              joinBefore: $from.parentOffset > 0,
-              joinAfter: $from.parentOffset < $from.parent.content.size,
-            });
-          }
-          return true;
-        })
-        .run();
+      void pasteDropboxPath(editor, url);
       return true;
     }
-
-    // Containers such as footnotes only hold paragraphs, but a mention still fits.
-    const mentionType = editor.schema.nodes.integrationMention;
-    if (
-      mentionType &&
-      $from.parent.canReplaceWith($from.index(), $from.index(), mentionType)
-    ) {
+    if (insertIntegrationLink(editor, reference, provider)) {
       event.preventDefault();
-      editor
-        .chain()
-        .focus()
-        .setIntegrationMention({
-          url: pastedUrl,
-          provider: integrationMatch.provider,
-        })
-        .run();
       return true;
     }
   }

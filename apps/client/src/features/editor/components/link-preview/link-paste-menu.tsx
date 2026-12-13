@@ -28,6 +28,8 @@ import { getLinkPreview } from "@/features/link-preview/services/link-preview-se
 import { isLinkPreviewDisabled } from "@/lib/config";
 import { queryClient } from "@/main.tsx";
 import { IntegrationDisplayPicker } from "../integration-link/integration-display-picker";
+import { convertLinkPreviewToIntegration } from "../integration-link/integration-display";
+import { matchInstalledIntegrationLink } from "@/features/editor/utils/match-installed-integration-link";
 import {
   canEmbedLink,
   convertLinkToEmbed,
@@ -303,6 +305,19 @@ export function LinkPasteMenu({ editor }: EditorMenuProps) {
   const refreshPreview = useCallback(async () => {
     const currentTarget = findTarget();
     if (!currentTarget || currentTarget.current === "url") return;
+
+    const integration = matchInstalledIntegrationLink(currentTarget.url);
+    if (integration) {
+      setIsRefreshing(true);
+      const converted = await convertLinkPreviewToIntegration(editor, currentTarget.source.pos, integration.provider);
+      setIsRefreshing(false);
+      if (converted) {
+        editor.commands.focus(undefined, { scrollIntoView: false });
+      } else if (!editor.isDestroyed) {
+        notifications.show({ message: t("Couldn't refresh the preview"), color: "red" });
+      }
+      return;
+    }
 
     const { current, url } = currentTarget;
     let pos = currentTarget.source.pos;
