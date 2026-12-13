@@ -1183,7 +1183,7 @@ export class PageService {
       throw new BadRequestException('A page cannot be its own parent');
     }
 
-    const mayLoseAccess = await executeTx(this.db, async (trx) => {
+    const move = await executeTx(this.db, async (trx) => {
       await this.pageRepo.lockPageHierarchySpaces(
         [movedPage.spaceId],
         trx,
@@ -1227,29 +1227,29 @@ export class PageService {
         }
       }
 
+      const updatedAt = new Date();
       await this.pageRepo.updatePage(
-        {
-          position: dto.position,
-          parentPageId: parentPageId,
-        },
+        { position: dto.position, parentPageId, updatedAt },
         movedPage.id,
         trx,
       );
 
       // a new parent only changes access in a space with restricted pages
-      return (
+      const mayLoseAccess =
         parentPageId !== undefined &&
         (await this.pagePermissionRepo.hasRestrictedPagesInSpace(
           currentPage.spaceId,
           { trx },
-        ))
-      );
+        ));
+      return { mayLoseAccess, updatedAt };
     });
 
-    if (mayLoseAccess) {
+    if (move.mayLoseAccess) {
       await this.collabAccessService.recheckAccess({ pageIds: [movedPage.id] });
       await this.wsService.removeBaseSubscribersWithoutAccess([movedPage.id]);
     }
+
+    return { updatedAt: move.updatedAt };
   }
 
   async getPageBreadCrumbs(childPageId: string) {

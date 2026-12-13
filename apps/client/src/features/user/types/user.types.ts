@@ -1,5 +1,7 @@
 import { IWorkspace } from "@/features/workspace/types/workspace.types";
 
+export type PageTreeSort = "tree" | "title" | "updatedAt";
+
 export interface IUser {
   id: string;
   name: string;
@@ -20,6 +22,7 @@ export interface IUser {
   deletedAt: Date;
   fullPageWidth: boolean; // used for update
   pageEditMode: string; // used for update
+  pageTreeSort?: PageTreeSort;
   editorToolbar: boolean; // used for update
   notificationPageUpdates: boolean; // used for update
   notificationPageUserMention: boolean; // used for update
@@ -38,6 +41,7 @@ export interface IUserSettings {
   preferences: {
     fullPageWidth: boolean;
     pageEditMode: string;
+    pageTreeSort?: PageTreeSort;
     editorToolbar: boolean;
   };
   notifications?: {

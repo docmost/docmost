@@ -27,9 +27,9 @@ import { treeDataAtom } from "@/features/page/tree/atoms/tree-data-atom.ts";
 import { treeModel } from "@/features/page/tree/model/tree-model";
 import {
   spaceRoots,
+  toSpaceTreeNode,
   updateSpaceRoots,
 } from "@/features/page/tree/utils/utils.ts";
-import { SpaceTreeNode } from "@/features/page/tree/types.ts";
 import { IPage } from "@/features/page/types/page.types.ts";
 import { useQueryEmit } from "@/features/websocket/use-query-emit.ts";
 
@@ -187,17 +187,7 @@ export function useUseTemplateMutation() {
       invalidateOnCreatePage(page);
 
       const parentId = page.parentPageId ?? null;
-      const newNode: SpaceTreeNode = {
-        id: page.id,
-        slugId: page.slugId,
-        name: page.title,
-        icon: page.icon,
-        position: page.position,
-        spaceId: page.spaceId,
-        parentPageId: page.parentPageId,
-        hasChildren: false,
-        children: [],
-      };
+      const newNode = toSpaceTreeNode(page);
 
       // Only mutate the tree atom and broadcast if this space's tree is
       // loaded. Cross-space template-use (e.g., from the gallery picking

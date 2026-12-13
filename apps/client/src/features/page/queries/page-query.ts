@@ -25,7 +25,6 @@ import {
   restorePage,
 } from "@/features/page/services/page-service";
 import {
-  IMovePage,
   IPage,
   IPageInput,
   SidebarPagesParams,
@@ -33,14 +32,13 @@ import {
 import { notifications } from "@mantine/notifications";
 import { IPagination, QueryParams } from "@/lib/types.ts";
 import { queryClient } from "@/main.tsx";
-import { buildTree } from "@/features/page/tree/utils";
+import { buildTree, toSpaceTreeNode } from "@/features/page/tree/utils";
 import { useEffect } from "react";
 import { validate as isValidUuid } from "uuid";
 import { useTranslation } from "react-i18next";
 import { useAtom } from "jotai";
 import { treeDataAtom } from "@/features/page/tree/atoms/tree-data-atom";
 import { treeModel } from "@/features/page/tree/model/tree-model";
-import { SpaceTreeNode } from "@/features/page/tree/types";
 import { NOTIFICATION_KEY } from "@/features/notification/queries/notification-query";
 import { useQueryEmit } from "@/features/websocket/use-query-emit";
 
@@ -128,6 +126,7 @@ export function updatePageData(data: IPage) {
     data.id,
     data.title,
     data.icon,
+    data.updatedAt,
   );
 }
 
@@ -198,9 +197,7 @@ export function useDeletePageMutation(spaceId?: string) {
 }
 
 export function useMovePageMutation() {
-  return useMutation<void, Error, IMovePage>({
-    mutationFn: (data) => movePage(data),
-  });
+  return useMutation({ mutationFn: movePage });
 }
 
 export function useRestorePageMutation() {
@@ -216,18 +213,7 @@ export function useRestorePageMutation() {
       // Check if the page already exists in the tree (it shouldn't)
       if (!treeModel.find(treeData, restoredPage.id)) {
         // Create the tree node data with hasChildren from backend
-        const nodeData: SpaceTreeNode = {
-          id: restoredPage.id,
-          slugId: restoredPage.slugId,
-          name: restoredPage.title || "Untitled",
-          icon: restoredPage.icon,
-          position: restoredPage.position,
-          spaceId: restoredPage.spaceId,
-          parentPageId: restoredPage.parentPageId,
-          hasChildren: restoredPage.hasChildren || false,
-          isBase: restoredPage.isBase,
-          children: [],
-        };
+        const nodeData = toSpaceTreeNode(restoredPage);
 
         // Determine the parent and index
         const parentId = restoredPage.parentPageId || null;
@@ -412,6 +398,7 @@ export function invalidateOnCreatePage(data: Partial<IPage>) {
     slugId: data.slugId,
     spaceId: data.spaceId,
     title: data.title,
+    updatedAt: data.updatedAt,
   };
 
   //update all sidebar pages
@@ -497,6 +484,7 @@ export function invalidateOnUpdatePage(
   id: string,
   title: string,
   icon: string,
+  updatedAt?: Date,
 ) {
   //update all sidebar pages
   getChildrenCacheKeys(parentPageId, spaceId).forEach((queryKey) => {
@@ -514,6 +502,7 @@ export function invalidateOnUpdatePage(
                     ...sidebarPage,
                     ...(title !== undefined ? { title } : {}),
                     ...(icon !== undefined ? { icon } : {}),
+                    ...(updatedAt && { updatedAt }),
                   }
                 : sidebarPage,
             ),
