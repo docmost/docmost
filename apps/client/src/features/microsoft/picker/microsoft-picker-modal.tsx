@@ -1,25 +1,15 @@
-import {
-  Anchor,
-  Button,
-  Group,
-  Loader,
-  Modal,
-  SegmentedControl,
-  Stack,
-  Tabs,
-  Text,
-} from "@mantine/core";
-import { useDebouncedValue, useMediaQuery } from "@mantine/hooks";
+import { Button, Stack, Tabs, Text, UnstyledButton } from "@mantine/core";
+import { useDebouncedValue } from "@mantine/hooks";
+import { IconChevronRight, IconFolders } from "@tabler/icons-react";
+import { EmptyState } from "@/components/ui/empty-state";
+import { FileListSkeleton, FolderPath } from "@/features/integration/components/file-browser";
+import { FilePickerDialog } from "@/features/integration/components/file-picker-dialog";
+import { getIntegrationIcon } from "@/features/integration/components/integration-icons";
+import pickerClasses from "@/features/integration/components/file-picker.module.css";
 import { notifications } from "@mantine/notifications";
-import clsx from "clsx";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import {
-  M365Drive,
-  M365Item,
-  M365Site,
-  MicrosoftInsertMode,
-} from "@/features/microsoft/types/microsoft.types";
+import { M365Drive, M365Item, M365Page, M365Site } from "@/features/microsoft/types/microsoft.types";
 import {
   useM365Children,
   useM365Drives,
@@ -31,10 +21,9 @@ import { M365RequestState } from "@/features/microsoft/hooks/use-m365-request";
 import { getApiErrorMessage } from "@/lib/api-error";
 import { SearchInput } from "@/components/ui/search-input";
 import { PickerItemList, itemKey } from "./picker-item-list";
-import { PickerBreadcrumbs, PickerCrumb } from "./picker-breadcrumbs";
 import { PickerNeedsConnection } from "./picker-needs-connection";
 import classes from "./picker.module.css";
-import { ModalFooter } from "@/components/ui/modal-footer";
+import type { FileInsertMode } from "@/features/integration/types/integration.types";
 
 type PickerTab = "search" | "sites" | "onedrive";
 
@@ -44,9 +33,8 @@ type Browse = {
 };
 
 export type MicrosoftPickerModalProps = {
-  opened: boolean;
   onClose: () => void;
-  onSelect: (items: M365Item[], mode: MicrosoftInsertMode) => void;
+  onSelect: (items: M365Item[], mode: FileInsertMode) => void;
   multiple?: boolean;
 };
 
@@ -65,24 +53,18 @@ function oneDriveRoot(name: string): Browse {
   return { driveId: "me", crumbs: [{ itemId: null, name }] };
 }
 
-export function MicrosoftPickerModal({
-  opened,
-  onClose,
-  onSelect,
-  multiple = true,
-}: MicrosoftPickerModalProps) {
+export function MicrosoftPickerModal({ onClose, onSelect, multiple = true }: MicrosoftPickerModalProps) {
   const { t } = useTranslation();
-  const isMobile = useMediaQuery("(max-width: 48em)");
   const [tab, setTab] = useState<PickerTab>("onedrive");
   const [query, setQuery] = useState("");
   const [debouncedQuery] = useDebouncedValue(query.trim(), 300);
   const [site, setSite] = useState<M365Site | null>(null);
   const [browse, setBrowse] = useState<Browse | null>(() => oneDriveRoot(t("My OneDrive")));
-  const [extraItems, setExtraItems] = useState<M365Item[]>([]);
-  const [appendedToken, setAppendedToken] = useState<string | undefined>();
+  const [extra, setExtra] = useState<M365Page<M365Item>>();
   const [loadingMore, setLoadingMore] = useState(false);
+  const pendingPage = useRef<Browse | null>(null);
   const [selected, setSelected] = useState<Map<string, M365Item>>(new Map());
-  const [mode, setMode] = useState<MicrosoftInsertMode>("embed");
+  const [mode, setMode] = useState<FileInsertMode>("embed");
 
   const selectTab = (value: string | null) => {
     if (!value) return;
@@ -94,23 +76,19 @@ export function MicrosoftPickerModal({
   };
 
   useEffect(() => {
-    if (!opened) return;
-    selectTab("onedrive");
-    setSelected(new Map());
-    setMode("embed");
-  }, [opened]);
-
-  useEffect(() => {
-    setExtraItems([]);
-    setAppendedToken(undefined);
-  }, [opened, browse?.driveId, browse?.crumbs.length, tab]);
+    setExtra(undefined);
+    setLoadingMore(false);
+    return () => {
+      pendingPage.current = null;
+    };
+  }, [browse]);
 
   const currentFolder = browse ? browse.crumbs[browse.crumbs.length - 1] : null;
-  const browsing = opened && Boolean(browse);
+  const browsing = Boolean(browse);
 
-  const search = useM365Search(debouncedQuery, opened && tab === "search");
-  const sites = useM365Sites(debouncedQuery, opened && tab === "sites" && !site);
-  const drives = useM365Drives(site?.siteId ?? null, opened && tab === "sites" && Boolean(site) && !browse);
+  const search = useM365Search(debouncedQuery, tab === "search" && !browse);
+  const sites = useM365Sites(debouncedQuery, tab === "sites" && !site);
+  const drives = useM365Drives(site?.siteId ?? null, tab === "sites" && Boolean(site) && !browse);
   const children = useM365Children(
     browse?.driveId ?? null,
     currentFolder?.itemId ?? null,
@@ -123,7 +101,14 @@ export function MicrosoftPickerModal({
   const openFolder = (item: M365Item) => {
     setBrowse((current) => ({
       driveId: item.driveId,
-      crumbs: [...(current?.driveId === item.driveId ? current.crumbs : [{ itemId: null, name: t("Files") }]), { itemId: item.itemId, name: item.name }],
+      crumbs: [
+        ...(current?.driveId === item.driveId
+          ? current.crumbs
+          : current
+            ? [{ itemId: null, name: t("Files") }]
+            : []),
+        { itemId: item.itemId, name: item.name },
+      ],
     }));
   };
 
@@ -135,17 +120,18 @@ export function MicrosoftPickerModal({
     setSelected((current) => {
       const next = new Map(multiple ? current : []);
       const key = itemKey(item);
-      if (next.has(key)) next.delete(key);
+      if (current.has(key)) next.delete(key);
       else next.set(key, item);
       return next;
     });
   };
 
   const firstPageToken = children.state === "loaded" ? children.data.nextPageToken : undefined;
-  const effectiveToken = extraItems.length ? appendedToken : firstPageToken;
+  const effectiveToken = extra ? extra.nextPageToken : firstPageToken;
 
   const loadMore = async () => {
-    if (!browse || !effectiveToken) return;
+    if (!browse || !effectiveToken || pendingPage.current) return;
+    pendingPage.current = browse;
     setLoadingMore(true);
     try {
       const page = await listMicrosoftChildren({
@@ -153,48 +139,49 @@ export function MicrosoftPickerModal({
         itemId: currentFolder?.itemId ?? undefined,
         pageToken: effectiveToken,
       });
-      setExtraItems((current) => [...current, ...page.items]);
-      setAppendedToken(page.nextPageToken);
+      // A response can arrive after navigating to a different library.
+      if (pendingPage.current !== browse) return;
+      setExtra((current) => ({
+        items: [...(current?.items ?? []), ...page.items],
+        nextPageToken: page.nextPageToken,
+      }));
     } catch (error) {
-      notifications.show({ message: getApiErrorMessage(error, t("Failed to load more files")), color: "red" });
+      if (pendingPage.current !== browse) return;
+      notifications.show({
+        message: getApiErrorMessage(error, t("Failed to load more files")),
+        color: "red",
+      });
     } finally {
-      setLoadingMore(false);
+      if (pendingPage.current === browse) {
+        pendingPage.current = null;
+        setLoadingMore(false);
+      }
     }
   };
 
-  const crumbs = useMemo<PickerCrumb[]>(() => {
-    const list: PickerCrumb[] = [];
-    if (tab === "sites") {
-      list.push({ id: "sites", name: t("Sites") });
-      if (site) list.push({ id: `site:${site.siteId}`, name: site.name });
-    }
-    if (browse) {
-      browse.crumbs.forEach((crumb, index) => list.push({ id: `crumb:${index}`, name: crumb.name }));
-    }
-    return list;
-  }, [tab, site, browse, t]);
+  const locations =
+    tab === "sites"
+      ? [t("Sites"), ...(site ? [site.name] : [])]
+      : tab === "search" && browse
+        ? [t("Search")]
+        : [];
+  const crumbs = [...locations, ...(browse?.crumbs.map((crumb) => crumb.name) ?? [])];
 
   const navigateCrumb = (index: number) => {
-    const crumb = crumbs[index];
-    if (crumb.id === "sites") {
-      setSite(null);
+    if (index < locations.length) {
+      if (index === 0) setSite(null);
       setBrowse(null);
       return;
     }
-    if (crumb.id.startsWith("site:")) {
-      setBrowse(null);
-      return;
-    }
-    const crumbIndex = Number(crumb.id.slice("crumb:".length));
-    setBrowse((current) => (current ? { ...current, crumbs: current.crumbs.slice(0, crumbIndex + 1) } : current));
+    const depth = index - locations.length + 1;
+    setBrowse((current) => (current ? { ...current, crumbs: current.crumbs.slice(0, depth) } : current));
   };
 
-  const listState: M365RequestState<unknown> =
-    browse ? children : tab === "search" ? search : sites;
+  const listState = browse ? children : search;
 
   const items: M365Item[] = browse
     ? children.state === "loaded"
-      ? [...children.data.items, ...extraItems]
+      ? [...children.data.items, ...(extra?.items ?? [])]
       : []
     : tab === "search" && search.state === "loaded"
       ? search.data
@@ -206,18 +193,16 @@ export function MicrosoftPickerModal({
 
   const emptyLabel = browse
     ? t("This folder is empty")
-    : tab === "search"
-      ? debouncedQuery.length < 2
-        ? t("Type at least two characters to search")
-        : t("No files found")
+    : searchIdle
+      ? t("Type at least two characters to search")
       : t("No files found");
 
-  const showSearchBox = tab === "search" || (tab === "sites" && !site);
+  const showSearchBox = (tab === "search" && !browse) || (tab === "sites" && !site);
 
   const body = needsConnection ? (
     <PickerNeedsConnection needsConnection={needsConnection} />
   ) : (
-    <Stack gap="sm">
+    <Stack gap="sm" flex={1} mih={0}>
       {showSearchBox && (
         <SearchInput
           value={query}
@@ -227,78 +212,49 @@ export function MicrosoftPickerModal({
           data-autofocus
         />
       )}
-      <PickerBreadcrumbs crumbs={crumbs} onNavigate={navigateCrumb} />
+      {crumbs.length > 0 && (
+        <div>
+          <FolderPath names={crumbs} onNavigate={navigateCrumb} />
+        </div>
+      )}
       {tab === "sites" && !site ? (
-        sites.state === "loading" ? (
-          <div className={clsx(classes.list, classes.empty)}>
-            <Loader size="sm" />
-          </div>
-        ) : (
-          <div className={classes.list}>
-            {failedToLoad(sites.state) && (
-              <Text size="sm" c="dimmed" className={classes.empty}>
-                {t("Could not load sites")}
-              </Text>
-            )}
-            {sites.state === "loaded" && sites.data.length === 0 && (
-              <Text size="sm" c="dimmed" className={classes.empty}>
-                {t("No sites found")}
-              </Text>
-            )}
-            {sites.state === "loaded" &&
-              sites.data.map((entry) => (
-                <Anchor key={entry.siteId} component="button" type="button" className={classes.row} onClick={() => setSite(entry)}>
-                  <div className={classes.rowMain}>
-                    <Text size="sm" fw={500} truncate>
-                      {entry.name}
-                    </Text>
-                    <Text size="xs" c="dimmed" truncate>
-                      {entry.webUrl}
-                    </Text>
-                  </div>
-                </Anchor>
-              ))}
-          </div>
-        )
-      ) : tab === "sites" && site && !browse ? (
-        drives.state === "loading" ? (
-          <div className={clsx(classes.list, classes.empty)}>
-            <Loader size="sm" />
-          </div>
-        ) : (
-          <div className={classes.list}>
-            {failedToLoad(drives.state) && (
-              <Text size="sm" c="dimmed" className={classes.empty}>
-                {t("Could not load document libraries")}
-              </Text>
-            )}
-            {drives.state === "loaded" && drives.data.length === 0 && (
-              <Text size="sm" c="dimmed" className={classes.empty}>
-                {t("No document libraries found")}
-              </Text>
-            )}
-            {drives.state === "loaded" &&
-              drives.data.map((drive) => (
-                <Anchor key={drive.driveId} component="button" type="button" className={classes.row} onClick={() => openDrive(drive)}>
-                  <div className={classes.rowMain}>
-                    <Text size="sm" fw={500} truncate>
-                      {drive.name}
-                    </Text>
-                  </div>
-                </Anchor>
-              ))}
-          </div>
-        )
+        <LocationList
+          state={sites.state}
+          empty={t("No sites found")}
+          error={t("Could not load sites")}
+          entries={
+            sites.state === "loaded"
+              ? sites.data.map((entry) => ({
+                  key: entry.siteId,
+                  name: entry.name,
+                  url: entry.webUrl,
+                  open: () => setSite(entry),
+                }))
+              : []
+          }
+        />
+      ) : tab === "sites" && !browse ? (
+        <LocationList
+          state={drives.state}
+          empty={t("No document libraries found")}
+          error={t("Could not load document libraries")}
+          entries={
+            drives.state === "loaded"
+              ? drives.data.map((drive) => ({
+                  key: drive.driveId,
+                  name: drive.name,
+                  open: () => openDrive(drive),
+                }))
+              : []
+          }
+        />
       ) : (
         <PickerItemList
           items={searchIdle ? [] : items}
           loading={!searchIdle && listState.state === "loading"}
           selectedKeys={selectedKeys}
-          emptyLabel={
-            !searchIdle && failedToLoad(listState.state)
-              ? t("Could not load files")
-              : emptyLabel
-          }
+          multiple={multiple}
+          emptyLabel={!searchIdle && failedToLoad(listState.state) ? t("Could not load files") : emptyLabel}
           onToggle={toggle}
           onOpenFolder={openFolder}
         />
@@ -312,50 +268,67 @@ export function MicrosoftPickerModal({
   );
 
   return (
-    <Modal
-      opened={opened}
-      onClose={onClose}
+    <FilePickerDialog
+      opened
       title={t("Choose a SharePoint file")}
-      size="lg"
-      fullScreen={isMobile}
-      keepMounted={false}
+      icon={getIntegrationIcon("microsoft_365", 24)}
+      selected={
+        needsConnection
+          ? []
+          : Array.from(selected, ([key, item]) => ({
+              key,
+              name: item.name,
+              remove: () => toggle(item),
+            }))
+      }
+      mode={mode}
+      onModeChange={setMode}
+      onClose={onClose}
+      onInsert={() => onSelect(Array.from(selected.values()), mode)}
     >
-      <Tabs value={tab} onChange={selectTab} keepMounted={false}>
+      <Tabs value={tab} onChange={selectTab} mb="sm">
         <Tabs.List style={{ flexWrap: "nowrap", overflowX: "auto" }}>
           <Tabs.Tab value="onedrive">{t("My OneDrive")}</Tabs.Tab>
           <Tabs.Tab value="search">{t("Search")}</Tabs.Tab>
           <Tabs.Tab value="sites">{t("Sites")}</Tabs.Tab>
         </Tabs.List>
       </Tabs>
-      <div style={{ marginTop: "var(--mantine-spacing-sm)" }}>{body}</div>
-      <ModalFooter
-        leftSection={
-          <SegmentedControl
-            size="xs"
-            value={mode}
-            onChange={(value) => setMode(value as MicrosoftInsertMode)}
-            data={[
-              { value: "embed", label: t("Embed") },
-              { value: "mention", label: t("Mention") },
-            ]}
-          />
-        }
-      >
-        <Group gap="xs">
-          <Text size="xs" c="dimmed">
-            {t("{{count}} selected", { count: selected.size })}
-          </Text>
-          <Button variant="default" onClick={onClose}>
-            {t("Cancel")}
-          </Button>
-          <Button
-            disabled={selected.size === 0}
-            onClick={() => onSelect(Array.from(selected.values()), mode)}
-          >
-            {t("Insert")}
-          </Button>
-        </Group>
-      </ModalFooter>
-    </Modal>
+      {body}
+    </FilePickerDialog>
+  );
+}
+
+type LocationListProps = {
+  state: M365RequestState<unknown>["state"];
+  empty: string;
+  error: string;
+  entries: { key: string; name: string; url?: string; open: () => void }[];
+};
+
+function LocationList({ state, entries, empty, error }: LocationListProps) {
+  return (
+    <div className={pickerClasses.list} aria-busy={state === "loading"}>
+      {state === "loading" ? (
+        <FileListSkeleton />
+      ) : !entries.length ? (
+        <EmptyState compact icon={IconFolders} title={failedToLoad(state) ? error : empty} />
+      ) : (
+        entries.map(({ key, name, url, open }) => (
+          <UnstyledButton key={key} className={classes.row} onClick={open}>
+            <span className={classes.rowMain}>
+              <Text component="span" display="block" size="sm" fw={500} truncate>
+                {name}
+              </Text>
+              {url && (
+                <Text component="span" display="block" size="xs" c="dimmed" truncate>
+                  {url}
+                </Text>
+              )}
+            </span>
+            <IconChevronRight size={16} aria-hidden />
+          </UnstyledButton>
+        ))
+      )}
+    </div>
   );
 }

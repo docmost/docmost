@@ -11,7 +11,9 @@ import { notifications } from "@mantine/notifications";
 import { IconCopy, IconExternalLink } from "@tabler/icons-react";
 import { posToDOMRect, useEditorState } from "@tiptap/react";
 import { BubbleMenu as BaseBubbleMenu } from "@tiptap/react/menus";
-import { copyToClipboard } from "@docmost/editor-ext";
+import { copyToClipboard, isCloudStorageProvider } from "@docmost/editor-ext";
+import { canInsertStorage } from "@/features/cloud-storage/storage-availability";
+import { convertStorageCard } from "@/features/cloud-storage/storage-editor";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { EditorMenuProps } from "@/features/editor/components/table/types/types.ts";
@@ -54,7 +56,9 @@ type DisplayTarget = {
 };
 
 function canEmbedTarget(target: DisplayTarget | null): boolean {
-  if (target?.provider !== "microsoft_365") return false;
+  if (target?.current !== "card") return false;
+  if (isCloudStorageProvider(target.provider)) return canInsertStorage(target.provider);
+  if (target.provider !== "microsoft_365") return false;
 
   const cached = queryClient.getQueryData<
     UnfurlResult | UnfurlNeedsConnection | null
@@ -175,7 +179,8 @@ export function IntegrationPasteMenu({ editor }: EditorMenuProps) {
 
       if (display === "embed") {
         dismissPastePrompt();
-        void convertCardToMicrosoftEmbed(editor, currentTarget.source.pos);
+        if (isCloudStorageProvider(currentTarget.provider)) void convertStorageCard(editor, currentTarget.source.pos);
+        else void convertCardToMicrosoftEmbed(editor, currentTarget.source.pos);
         return;
       }
 

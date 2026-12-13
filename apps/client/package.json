@@ -57,6 +57,7 @@
     "mitt": "3.0.1",
     "nanoid": "3.3.18",
     "papaparse": "5.7.1",
+    "pdfjs-dist": "6.5.438",
     "pele": "1.12.0",
     "posthog-js": "1.391.2",
     "react": "19.2.7",

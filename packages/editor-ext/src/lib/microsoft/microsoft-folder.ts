@@ -1,12 +1,18 @@
-import { Node, mergeAttributes } from "@tiptap/core";
-import { ReactNodeViewRenderer } from "@tiptap/react";
-import { sanitizeUrl } from "../utils";
+import { Node, mergeAttributes } from '@tiptap/core';
+import { ReactNodeViewRenderer } from '@tiptap/react';
+import {
+  folderViewAttribute,
+  normalizeFolderView,
+  type FolderView,
+} from '../folder-view';
+import { sanitizeUrl } from '../utils';
 
 export type MicrosoftFolderAttributes = {
   driveId: string;
   itemId: string;
   webUrl: string;
   name: string;
+  view?: FolderView;
 };
 
 export type MicrosoftFolderOptions = {
@@ -14,7 +20,7 @@ export type MicrosoftFolderOptions = {
   view: any;
 };
 
-declare module "@tiptap/core" {
+declare module '@tiptap/core' {
   interface Commands<ReturnType> {
     microsoftFolder: {
       setMicrosoftFolder: (attributes: MicrosoftFolderAttributes) => ReturnType;
@@ -24,24 +30,24 @@ declare module "@tiptap/core" {
 
 // Checked and kept as given because sanitizeUrl decodes percent-escapes such as %23.
 export function sanitizeMicrosoftFolderUrl(value: unknown): string {
-  if (typeof value !== "string") return "";
+  if (typeof value !== 'string') return '';
   const trimmed = value.trim();
-  if (!trimmed.startsWith("https://")) return "";
-  if (!sanitizeUrl(trimmed).startsWith("https://")) return "";
+  if (!trimmed.startsWith('https://')) return '';
+  if (!sanitizeUrl(trimmed).startsWith('https://')) return '';
   try {
     const { hostname, username, password } = new URL(trimmed);
     const isSharePoint =
-      hostname === "sharepoint.com" || hostname.endsWith(".sharepoint.com");
-    return isSharePoint && !username && !password ? trimmed : "";
+      hostname === 'sharepoint.com' || hostname.endsWith('.sharepoint.com');
+    return isSharePoint && !username && !password ? trimmed : '';
   } catch {
-    return "";
+    return '';
   }
 }
 
 export const MicrosoftFolder = Node.create<MicrosoftFolderOptions>({
-  name: "microsoftFolder",
+  name: 'microsoftFolder',
   inline: false,
-  group: "block",
+  group: 'block',
   isolating: true,
   atom: true,
   defining: true,
@@ -56,35 +62,36 @@ export const MicrosoftFolder = Node.create<MicrosoftFolderOptions>({
 
   addAttributes() {
     return {
+      view: folderViewAttribute,
       driveId: {
-        default: "",
+        default: '',
         parseHTML: (element: HTMLElement) =>
-          element.getAttribute("data-drive-id"),
+          element.getAttribute('data-drive-id'),
         renderHTML: (attributes: MicrosoftFolderAttributes) => ({
-          "data-drive-id": attributes.driveId,
+          'data-drive-id': attributes.driveId,
         }),
       },
       itemId: {
-        default: "",
+        default: '',
         parseHTML: (element: HTMLElement) =>
-          element.getAttribute("data-item-id"),
+          element.getAttribute('data-item-id'),
         renderHTML: (attributes: MicrosoftFolderAttributes) => ({
-          "data-item-id": attributes.itemId,
+          'data-item-id': attributes.itemId,
         }),
       },
       webUrl: {
-        default: "",
+        default: '',
         parseHTML: (element: HTMLElement) =>
-          sanitizeMicrosoftFolderUrl(element.getAttribute("data-web-url")),
+          sanitizeMicrosoftFolderUrl(element.getAttribute('data-web-url')),
         renderHTML: (attributes: MicrosoftFolderAttributes) => ({
-          "data-web-url": sanitizeMicrosoftFolderUrl(attributes.webUrl),
+          'data-web-url': sanitizeMicrosoftFolderUrl(attributes.webUrl),
         }),
       },
       name: {
-        default: "",
-        parseHTML: (element: HTMLElement) => element.getAttribute("data-name"),
+        default: '',
+        parseHTML: (element: HTMLElement) => element.getAttribute('data-name'),
         renderHTML: (attributes: MicrosoftFolderAttributes) => ({
-          "data-name": attributes.name,
+          'data-name': attributes.name,
         }),
       },
     };
@@ -96,16 +103,16 @@ export const MicrosoftFolder = Node.create<MicrosoftFolderOptions>({
 
   renderHTML({ node, HTMLAttributes }) {
     const href = sanitizeMicrosoftFolderUrl(node.attrs.webUrl);
-    const name = typeof node.attrs.name === "string" ? node.attrs.name : "";
+    const name = typeof node.attrs.name === 'string' ? node.attrs.name : '';
     return [
-      "div",
+      'div',
       mergeAttributes(
-        { "data-type": this.name },
+        { 'data-type': this.name },
         this.options.HTMLAttributes,
         HTMLAttributes,
       ),
       href
-        ? ["a", { href, target: "_blank", rel: "noopener" }, name || href]
+        ? ['a', { href, target: '_blank', rel: 'noopener' }, name || href]
         : name,
     ];
   },
@@ -123,6 +130,7 @@ export const MicrosoftFolder = Node.create<MicrosoftFolderOptions>({
             type: this.name,
             attrs: {
               ...attrs,
+              view: normalizeFolderView(attrs.view),
               webUrl: sanitizeMicrosoftFolderUrl(attrs.webUrl),
             },
           }),

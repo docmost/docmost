@@ -8,21 +8,32 @@ import {
   UpdatableIntegration,
 } from '@docmost/db/types/entity.types';
 import { dbOrTx } from '@docmost/db/utils';
+import { IntegrationRegistry } from '../registry/integration-registry';
 
 @Injectable()
 export class IntegrationRepo {
-  constructor(@InjectKysely() private readonly db: KyselyDB) {}
+  constructor(
+    @InjectKysely() private readonly db: KyselyDB,
+    private readonly registry: IntegrationRegistry,
+  ) {}
+
+  private installed(trx?: KyselyTransaction) {
+    const { disabledTypes } = this.registry;
+    return dbOrTx(this.db, trx)
+      .selectFrom('integrations')
+      .selectAll()
+      .where('deletedAt', 'is', null)
+      .$if(disabledTypes.length > 0, (query) =>
+        query.where('type', 'not in', disabledTypes),
+      );
+  }
 
   async findById(
     integrationId: string,
     trx?: KyselyTransaction,
   ): Promise<Integration | undefined> {
-    const db = dbOrTx(this.db, trx);
-    return db
-      .selectFrom('integrations')
-      .selectAll()
+    return this.installed(trx)
       .where('id', '=', integrationId)
-      .where('deletedAt', 'is', null)
       .executeTakeFirst();
   }
 
@@ -31,13 +42,9 @@ export class IntegrationRepo {
     type: string,
     trx?: KyselyTransaction,
   ): Promise<Integration | undefined> {
-    const db = dbOrTx(this.db, trx);
-    return db
-      .selectFrom('integrations')
-      .selectAll()
+    return this.installed(trx)
       .where('workspaceId', '=', workspaceId)
       .where('type', '=', type)
-      .where('deletedAt', 'is', null)
       .executeTakeFirst();
   }
 
@@ -45,12 +52,8 @@ export class IntegrationRepo {
     workspaceId: string,
     trx?: KyselyTransaction,
   ): Promise<Integration[]> {
-    const db = dbOrTx(this.db, trx);
-    return db
-      .selectFrom('integrations')
-      .selectAll()
+    return this.installed(trx)
       .where('workspaceId', '=', workspaceId)
-      .where('deletedAt', 'is', null)
       .execute();
   }
 
@@ -107,12 +110,8 @@ export class IntegrationRepo {
     value: string,
     trx?: KyselyTransaction,
   ): Promise<Integration | undefined> {
-    const db = dbOrTx(this.db, trx);
-    return db
-      .selectFrom('integrations')
-      .selectAll()
+    return this.installed(trx)
       .where('type', '=', type)
-      .where('deletedAt', 'is', null)
       .where(sql<string>`settings->>${sql.lit(key)}`, '=', value)
       .executeTakeFirst();
   }

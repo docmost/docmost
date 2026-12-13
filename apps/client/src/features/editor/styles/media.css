@@ -8,7 +8,15 @@
     }
   }
 
-  .node-image, .node-video, .node-pdf, .node-excalidraw, .node-drawio {
+  .node-image,
+  .node-video,
+  .node-pdf,
+  .node-excalidraw,
+  .node-drawio,
+  .node-cloudFile,
+  .node-cloudFolder,
+  .node-microsoftFile,
+  .node-microsoftFolder {
     &.ProseMirror-selectednode {
       outline: none;
     }

@@ -1,4 +1,5 @@
 import { MantineProvider } from "@mantine/core";
+import { mockFileControls } from "@/features/integration/components/file-controls.test-utils";
 import {
   cleanup,
   fireEvent,
@@ -51,7 +52,8 @@ const reports: M365FolderView["folder"] = {
   driveId: "drive-1",
   itemId: "folder-reports",
   name: "Reports",
-  webUrl: "https://contoso.sharepoint.com/sites/team/Shared%20Documents/Reports",
+  webUrl:
+    "https://contoso.sharepoint.com/sites/team/Shared%20Documents/Reports",
 };
 
 const crumbs: FolderCrumb[] = [
@@ -95,24 +97,9 @@ function viewOf(
   };
 }
 
-function setMediaMatch() {
-  Object.defineProperty(window, "matchMedia", {
-    configurable: true,
-    value: vi.fn().mockImplementation((query: string) => ({
-      matches: false,
-      media: query,
-      onchange: null,
-      addEventListener: vi.fn(),
-      removeEventListener: vi.fn(),
-      addListener: vi.fn(),
-      removeListener: vi.fn(),
-      dispatchEvent: vi.fn(),
-    })),
-  });
-}
-
 function renderTable(props: Partial<Props> = {}) {
   const handlers = {
+    onLayoutChange: vi.fn(),
     onSortChange: vi.fn(),
     onNavigate: vi.fn(),
     onOpenFolder: vi.fn(),
@@ -120,13 +107,14 @@ function renderTable(props: Partial<Props> = {}) {
   };
   const base: Props = {
     view: viewOf([]),
+    layout: "list",
     crumbs,
     sort: DEFAULT_FOLDER_SORT,
     parent: null,
     ...handlers,
   };
   const ui = (overrides: Partial<Props>) => (
-    <MantineProvider>
+    <MantineProvider env="test">
       <FolderTable {...base} {...props} {...overrides} />
     </MantineProvider>
   );
@@ -164,8 +152,64 @@ function clickPrevented(element: HTMLElement, init: MouseEventInit = {}) {
 }
 
 describe("FolderTable", () => {
-  beforeEach(setMediaMatch);
-  afterEach(cleanup);
+  beforeEach(mockFileControls);
+  afterEach(() => {
+    cleanup();
+    vi.unstubAllGlobals();
+  });
+
+  it("keeps pagination and sort order across layouts and rejects unsafe file links", () => {
+    const items = numberedFiles(FOLDER_PAGE_SIZE + 1);
+    const { rerender } = renderTable({ view: viewOf(items) });
+    fireEvent.click(
+      screen.getByRole("button", { name: "Next page of Reports" }),
+    );
+    rerender({ layout: "gallery" });
+    expect(screen.getByText("2 / 2")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "File 21.docx" })).toBeTruthy();
+    rerender({
+      layout: "gallery",
+      sort: { column: "name", direction: "desc" },
+    });
+    expect(screen.getByText("1 / 2")).toBeTruthy();
+    const grid = screen.getByRole("group", { name: "Contents of Reports" });
+    expect(within(grid).getAllByRole("link")[0].getAttribute("title")).toBe(
+      "File 21.docx",
+    );
+    rerender({
+      layout: "gallery",
+      view: viewOf([file("Unsafe.docx", { webUrl: "https://example.com" })]),
+    });
+    expect(screen.getByText("Unsafe.docx")).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "Unsafe.docx" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Unsafe.docx" })).toBeNull();
+  });
+
+  it("offers the same sort fields in the gallery and preserves modified clicks", async () => {
+    const { onSortChange, onOpenFile } = renderTable({
+      layout: "gallery",
+      view: viewOf([file("Plan.pdf"), folder("Drafts")]),
+    });
+    expect(
+      clickPrevented(screen.getByRole("link", { name: "Plan.pdf" }), {
+        metaKey: true,
+      }),
+    ).toBe(false);
+    expect(onOpenFile).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Sort files" }));
+    expect(
+      (
+        await screen.findByRole("menuitemradio", { name: "Ascending" })
+      ).getAttribute("aria-checked"),
+    ).toBe("true");
+    fireEvent.click(
+      await screen.findByRole("menuitemradio", { name: "Modified" }),
+    );
+    expect(onSortChange).toHaveBeenCalledWith({
+      column: "modified",
+      direction: "desc",
+    });
+  });
 
   it("pages twenty rows at a time", () => {
     const { rerender } = renderTable({ view: viewOf(numberedFiles(21)) });
@@ -283,9 +327,9 @@ describe("FolderTable", () => {
     expect(screen.queryByRole("link", { name: "Archive" })).toBeNull();
     expect(onOpenFile).not.toHaveBeenCalled();
 
-    expect(clickPrevented(screen.getByRole("link", { name: "Budget.docx" }))).toBe(
-      true,
-    );
+    expect(
+      clickPrevented(screen.getByRole("link", { name: "Budget.docx" })),
+    ).toBe(true);
     expect(onOpenFile).toHaveBeenCalledTimes(1);
     expect(onOpenFile).toHaveBeenCalledWith(budget);
     expect(onOpenFolder).toHaveBeenCalledTimes(1);
@@ -316,9 +360,9 @@ describe("FolderTable", () => {
   it("opens files in SharePoint when the page has no preview", () => {
     renderTable({ view: viewOf([file("Budget.docx")]), onOpenFile: undefined });
 
-    expect(clickPrevented(screen.getByRole("link", { name: "Budget.docx" }))).toBe(
-      false,
-    );
+    expect(
+      clickPrevented(screen.getByRole("link", { name: "Budget.docx" })),
+    ).toBe(false);
   });
 
   it("puts the full name in a title so a truncated name can still be read", () => {
@@ -356,7 +400,9 @@ describe("FolderTable", () => {
 
     const goBack = screen.getByRole("button", { name: "Go back to Reports" });
     expect(goBack.textContent).toBe("Go back to Reports");
-    expect(goBack.querySelector("svg")?.getAttribute("aria-hidden")).toBe("true");
+    expect(goBack.querySelector("svg")?.getAttribute("aria-hidden")).toBe(
+      "true",
+    );
     expect(bodyRows()[0].contains(goBack)).toBe(true);
     expect(
       within(bodyRows()[0]).getByRole("cell").getAttribute("colspan"),
@@ -503,7 +549,9 @@ describe("FolderTable", () => {
     const { rerender } = renderTable({ view: viewOf([file("a.docx")]) });
     const header = (name: string) => screen.getByRole("columnheader", { name });
 
-    expect(header("Name").querySelector(".tabler-icon-chevron-up")).not.toBeNull();
+    expect(
+      header("Name").querySelector(".tabler-icon-chevron-up"),
+    ).not.toBeNull();
     expect(header("Modified").querySelector("svg")).toBeNull();
     expect(header("Modified By").querySelector("svg")).toBeNull();
 
@@ -543,10 +591,12 @@ describe("FolderTable", () => {
       screen.getByRole("table", { name: "Contents of Reports" }),
     ).toBeTruthy();
 
-    const open = screen.getByRole("link", { name: "Open Reports in SharePoint" });
+    const open = screen.getByRole("link", {
+      name: "Open Reports in SharePoint",
+    });
     expect(open.getAttribute("href")).toBe(reports.webUrl);
     expect(open.getAttribute("target")).toBe("_blank");
-    expect(open.getAttribute("rel")).toBe("noopener");
+    expect(open.getAttribute("rel")).toBe("noopener noreferrer");
     expect(screen.getByRole("img", { name: "SharePoint" })).toBeTruthy();
   });
 

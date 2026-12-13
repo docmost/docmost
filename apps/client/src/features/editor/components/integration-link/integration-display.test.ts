@@ -1,10 +1,11 @@
-import { IntegrationCard, IntegrationMention } from "@docmost/editor-ext";
+import { IntegrationCard, IntegrationMention, LinkCard, LinkMention } from "@docmost/editor-ext";
 import { Editor, type JSONContent } from "@tiptap/core";
 import TiptapLink from "@tiptap/extension-link";
 import { StarterKit } from "@tiptap/starter-kit";
 import { afterEach, describe, expect, it } from "vitest";
 import {
   convertIntegrationDisplay,
+  convertLinkPreviewToIntegration,
   getIntegrationCardAvailability,
   getSelectedIntegrationDisplay,
 } from "./integration-display";
@@ -47,11 +48,36 @@ function createEditor(...content: JSONContent[]) {
       IntegrationAwareLink,
       IntegrationCard,
       IntegrationMention,
+      LinkCard,
+      LinkMention,
     ],
     content: { type: "doc", content },
   });
   return activeEditor;
 }
+
+describe("convertLinkPreviewToIntegration", () => {
+  it.each(["linkCard", "linkMention"])("converts %s without persisting fetched metadata", (type) => {
+    const url = "https://app.box.com/notes/123";
+    const original = { type, attrs: { url, title: "Old title", description: "Old description", icon: "https://example.com/icon.png" } };
+    const editor = createEditor(type === "linkMention" ? paragraph(original) : original);
+    const pos = type === "linkMention" ? 1 : 0;
+    editor.commands.setNodeSelection(pos);
+
+    expect(convertLinkPreviewToIntegration(editor, pos, "box")).toBe(true);
+    const node = editor.state.doc.nodeAt(pos)!;
+    expect(node.type.name).toBe(type === "linkMention" ? "integrationMention" : "integrationCard");
+    expect(node.attrs).toEqual({ url, provider: "box" });
+    expect(getSelectedIntegrationDisplay(editor)?.source.pos).toBe(pos);
+  });
+
+  it("does not convert a node in a read-only editor", () => {
+    const editor = createEditor(paragraph({ type: "linkMention", attrs: { url } }));
+    editor.setEditable(false);
+    expect(convertLinkPreviewToIntegration(editor, 1, "box")).toBe(false);
+    expect(editor.state.doc.nodeAt(1)?.type.name).toBe("linkMention");
+  });
+});
 
 describe("convertIntegrationDisplay", () => {
   it("turns a card into an inline mention without losing its source", () => {

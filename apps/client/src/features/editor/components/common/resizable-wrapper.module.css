@@ -162,6 +162,8 @@
 
 .wrapper:hover .cornerHandle,
 .wrapper:hover .resizeHandleBottom,
+:global(.ProseMirror-selectednode) .wrapper .cornerHandle,
+:global(.ProseMirror-selectednode) .wrapper .resizeHandleBottom,
 .wrapper:global(.ProseMirror-selectednode) .cornerHandle,
 .wrapper:global(.ProseMirror-selectednode) .resizeHandleBottom,
 .resizing .cornerHandle,

@@ -1,4 +1,5 @@
 import type { Editor } from "@tiptap/core";
+import { NodeSelection } from "@tiptap/pm/state";
 import {
   canPlaceLinkDisplayCard,
   convertLinkDisplay,
@@ -71,4 +72,24 @@ export function convertIntegrationDisplay(
     target,
     INTEGRATION_NODES,
   );
+}
+
+export function convertLinkPreviewToIntegration(
+  editor: Editor,
+  pos: number,
+  provider: string,
+): boolean {
+  const node = editor.state.doc.nodeAt(pos);
+  const target = node?.type.name === "linkMention"
+    ? "integrationMention"
+    : node?.type.name === "linkCard" ? "integrationCard" : null;
+  const type = target && editor.schema.nodes[target];
+  if (!editor.isEditable || !type || typeof node?.attrs.url !== "string") return false;
+
+  return editor.commands.command(({ tr }) => {
+    const selected = tr.selection instanceof NodeSelection && tr.selection.from === pos;
+    tr.setNodeMarkup(pos, type, { url: node.attrs.url, provider });
+    if (selected) tr.setSelection(NodeSelection.create(tr.doc, pos));
+    return true;
+  });
 }
