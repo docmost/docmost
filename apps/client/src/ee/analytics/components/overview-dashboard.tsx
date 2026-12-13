@@ -25,7 +25,8 @@ import {
 } from "@/ee/analytics/components/charts/bar-list";
 import { useProfileUrl } from "@/ee/analytics/hooks/use-profile-url";
 import { CustomAvatar } from "@/components/ui/custom-avatar";
-import { buildPageUrl } from "@/features/page/page.utils";
+import { buildPageUrl, getPageTitle } from "@/features/page/page.utils";
+import { PageListIcon } from "@/components/common/page-list-icon";
 import { formatCount } from "@/ee/analytics/lib/analytics-format";
 import { AvatarIconType } from "@/features/attachments/types/attachment.types";
 
@@ -82,18 +83,14 @@ export function OverviewDashboard({
         valueLabel={(value) => t("{{count}} views", { count: value })}
         items={data.topPages.map((row) => ({
           key: row.page.id,
-          label: row.page.title || t("Untitled"),
+          label: getPageTitle(row.page.title, row.page.isBase, t),
           value: row.views,
           href: buildPageUrl(row.page.spaceSlug, row.page.slugId, row.page.title),
           title:
             scope === "workspace"
-              ? `${row.page.title || t("Untitled")} · ${row.page.spaceName ?? ""}`
+              ? `${getPageTitle(row.page.title, row.page.isBase, t)} · ${row.page.spaceName ?? ""}`
               : undefined,
-          icon: row.page.icon ? (
-            <span aria-hidden>{row.page.icon}</span>
-          ) : (
-            <IconFileDescription size={16} stroke={1.5} aria-hidden />
-          ),
+          icon: <PageListIcon icon={row.page.icon} isBase={row.page.isBase} />,
         }))}
       />
     </AnalyticsCard>,

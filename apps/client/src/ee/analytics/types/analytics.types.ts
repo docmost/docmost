@@ -25,6 +25,7 @@ export interface IAnalyticsPage {
   slugId: string;
   title: string | null;
   icon: string | null;
+  isBase: boolean;
   spaceId: string;
   spaceName: string | null;
   spaceSlug: string;

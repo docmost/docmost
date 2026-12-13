@@ -14,7 +14,6 @@ import { useDebouncedValue } from "@mantine/hooks";
 import {
   IconClockExclamation,
   IconDownload,
-  IconFileDescription,
 } from "@tabler/icons-react";
 import clsx from "clsx";
 import classes from "@/ee/analytics/styles/analytics.module.css";
@@ -27,7 +26,8 @@ import { SortHeader } from "@/ee/analytics/components/sort-header";
 import NoTableResults from "@/components/common/no-table-results";
 import Paginate from "@/components/common/paginate";
 import { SearchInput } from "@/components/ui/search-input";
-import { buildPageUrl } from "@/features/page/page.utils";
+import { buildPageUrl, getPageTitle } from "@/features/page/page.utils";
+import { PageListIcon } from "@/components/common/page-list-icon";
 import { shortTimeAgo } from "@/lib/time";
 import {
   csvFilename,
@@ -128,7 +128,7 @@ export function PagesTable({
   const handleExport = () => {
     if (!data) return;
     const csv = toCsv(sorted, [
-      { header: t("Page"), value: (row) => row.page.title || t("Untitled") },
+      { header: t("Page"), value: (row) => getPageTitle(row.page.title, row.page.isBase, t) },
       { header: t("Space"), value: (row) => row.page.spaceName },
       { header: t("Views"), value: (row) => row.views },
       { header: t("Unique viewers"), value: (row) => row.viewers },
@@ -229,11 +229,7 @@ export function PagesTable({
                 <Table.Tr key={row.page.id}>
                   <Table.Td maw={250}>
                     <Group gap={8} wrap="nowrap">
-                      {row.page.icon ? (
-                        <span aria-hidden>{row.page.icon}</span>
-                      ) : (
-                        <IconFileDescription size={16} stroke={1.5} aria-hidden />
-                      )}
+                      <PageListIcon icon={row.page.icon} isBase={row.page.isBase} />
                       <div style={{ minWidth: 0 }}>
                         <Text
                           component={Link}
@@ -248,7 +244,7 @@ export function PagesTable({
                           className={classes.titleLink}
                           display="block"
                         >
-                          {row.page.title || t("Untitled")}
+                          {getPageTitle(row.page.title, row.page.isBase, t)}
                         </Text>
                         {scope === "workspace" && (
                           <Text size="xs" c="dimmed" truncate>
