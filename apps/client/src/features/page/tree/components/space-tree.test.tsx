@@ -8,8 +8,11 @@ import {
 } from "@testing-library/react";
 import { BrowserRouter, Route, Routes, useParams } from "react-router-dom";
 import { MantineProvider } from "@mantine/core";
-import { Provider } from "jotai";
+import { createStore, Provider } from "jotai";
 import { afterEach, expect, it, vi } from "vitest";
+import { treeDataAtom } from "../atoms/tree-data-atom";
+import { openTreeNodesAtom } from "../atoms/open-tree-nodes-atom";
+import type { PageTreeSort } from "@/features/user/types/user.types";
 import SpaceTree from "./space-tree";
 
 const pages = {
@@ -54,12 +57,16 @@ afterEach(() => {
   window.history.replaceState(null, "", "/");
 });
 
-function renderTree() {
+function stubMatchMedia() {
   vi.stubGlobal("matchMedia", () => ({
     matches: false,
     addEventListener() {},
     removeEventListener() {},
   }));
+}
+
+function renderTree() {
+  stubMatchMedia();
   window.history.replaceState(null, "", "/s/team/p/first-0");
   let resume: () => void;
   let blocked = true;
@@ -100,6 +107,59 @@ function renderTree() {
 }
 
 const row = (name: string) => screen.getByRole("treeitem", { name });
+
+it("sorts siblings independently and restores the editable tree without moving pages", () => {
+  stubMatchMedia();
+  const store = createStore();
+  const view = (sortBy?: PageTreeSort) => (
+    <MantineProvider env="test">
+      <Provider store={store}>
+        <BrowserRouter>
+          <SpaceTree spaceId="team" readOnly={false} sortBy={sortBy} />
+        </BrowserRouter>
+      </Provider>
+    </MantineProvider>
+  );
+  const { rerender } = render(view());
+  const [first, second, third] = store.get(treeDataAtom);
+  const tree = [
+    { ...first, name: "Zulu", updatedAt: new Date(1) },
+    {
+      ...second,
+      name: "Alpha",
+      updatedAt: new Date(2),
+      children: [
+        { ...first, id: "a", name: "Item 10", updatedAt: new Date(4) },
+        { ...third, id: "b", name: "item 2", updatedAt: new Date(3) },
+      ],
+    },
+    { ...third, name: "Beta", updatedAt: new Date(2), canEdit: false },
+  ];
+  act(() => {
+    store.set(treeDataAtom, tree);
+    store.set(openTreeNodesAtom, { Second: true });
+  });
+  const names = () =>
+    screen.getAllByRole("treeitem").map((item) => item.textContent);
+  const manual = ["Zulu", "Alpha", "Item 10", "item 2", "Beta"];
+  expect(names()).toEqual(manual);
+  expect(row("Zulu").draggable).toBe(true);
+  rerender(view("title"));
+  expect(names()).toEqual(["Alpha", "item 2", "Item 10", "Beta", "Zulu"]);
+  expect(row("Zulu").draggable).toBe(false);
+  expect(
+    screen.getAllByRole("button", { name: /Create subpage of/ }),
+  ).toHaveLength(4);
+  rerender(view("updatedAt"));
+  expect(names()).toEqual(["Alpha", "Item 10", "item 2", "Beta", "Zulu"]);
+  expect(row("Alpha").draggable).toBe(false);
+  rerender(view("tree"));
+  expect(names()).toEqual(manual);
+  expect(store.get(treeDataAtom)).toBe(tree);
+  expect(row("Zulu").draggable).toBe(true);
+  expect(row("Beta").draggable).toBe(false);
+});
+
 function mousePointer(link: HTMLElement, type: "pointerdown" | "pointerup") {
   // jsdom does not provide a PointerEvent constructor.
   fireEvent(

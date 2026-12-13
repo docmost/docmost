@@ -58,6 +58,14 @@ export class UserService {
       );
     }
 
+    if (updateUserDto.pageTreeSort !== undefined) {
+      return this.userRepo.updatePreference(
+        userId,
+        'pageTreeSort',
+        updateUserDto.pageTreeSort,
+      );
+    }
+
     if (typeof updateUserDto.editorToolbar !== 'undefined') {
       return this.userRepo.updatePreference(
         userId,
