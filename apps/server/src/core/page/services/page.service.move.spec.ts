@@ -89,7 +89,7 @@ describe('PageService movePage', () => {
   it('resolves slugs when moving under a new parent', async () => {
     const { service, pageRepo } = makeService();
 
-    await service.movePage(
+    const result = await service.movePage(
       {
         pageId: MOVED_SLUG,
         parentPageId: NEW_PARENT_SLUG,
@@ -103,8 +103,13 @@ describe('PageService movePage', () => {
       NEW_PARENT_ID,
       trx,
     );
+    expect(result.updatedAt).toBeInstanceOf(Date);
     expect(pageRepo.updatePage).toHaveBeenCalledWith(
-      { position: POSITION, parentPageId: NEW_PARENT_ID },
+      {
+        position: POSITION,
+        parentPageId: NEW_PARENT_ID,
+        updatedAt: result.updatedAt,
+      },
       MOVED_ID,
       trx,
     );

@@ -39,6 +39,7 @@ export function BaseEmbedTitle({ pageId }: { pageId: string }) {
         id: updated.id,
         payload: {
           title: updated.title,
+          updatedAt: updated.updatedAt,
           slugId: updated.slugId,
           parentPageId: updated.parentPageId,
           icon: updated.icon,

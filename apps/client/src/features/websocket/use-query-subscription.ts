@@ -109,7 +109,10 @@ export const useQuerySubscription = () => {
           break;
         }
         case "addTreeNode":
-          invalidateOnCreatePage(data.payload.data);
+          invalidateOnCreatePage({
+            ...data.payload.data,
+            title: data.payload.data.name,
+          });
           if (data.payload.restored) refreshPageTrashQueries(data.spaceId);
           break;
         case "moveTreeNode":
@@ -150,6 +153,7 @@ export const useQuerySubscription = () => {
               data.id,
               data.payload.title,
               data.payload.icon,
+              data.payload.updatedAt,
             );
           }
           break;

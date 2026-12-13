@@ -61,7 +61,6 @@ export function UserProvider({
       withCredentials: true,
     });
 
-    // @ts-ignore
     setSocket(newSocket);
 
     newSocket.on("connect", () => {

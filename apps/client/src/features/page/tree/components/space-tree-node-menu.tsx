@@ -1,4 +1,4 @@
-import { useAtom } from "jotai";
+import { useSetAtom, useStore } from "jotai";
 import { useTranslation } from "react-i18next";
 import { useNavigate, useParams } from "react-router-dom";
 import { ActionIcon, Menu, Tooltip, rem } from "@mantine/core";
@@ -35,6 +35,7 @@ import { treeDataAtom } from "@/features/page/tree/atoms/tree-data-atom.ts";
 import { treeModel } from "@/features/page/tree/model/tree-model";
 import {
   spaceRoots,
+  toSpaceTreeNode,
   updateSpaceRoots,
 } from "@/features/page/tree/utils/utils.ts";
 import { useTreeMutation } from "@/features/page/tree/hooks/use-tree-mutation.ts";
@@ -54,7 +55,8 @@ export function NodeMenu({ node, canEdit }: NodeMenuProps) {
   const navigate = useNavigate();
   const { openDeleteModal } = useDeletePageModal();
   const { handleDelete } = useTreeMutation(node.spaceId);
-  const [data, setData] = useAtom(treeDataAtom);
+  const store = useStore();
+  const setData = useSetAtom(treeDataAtom);
   const emit = useQueryEmit();
   const [exportOpened, { open: openExportModal, close: closeExportModal }] =
     useDisclosure(false);
@@ -84,29 +86,23 @@ export function NodeMenu({ node, canEdit }: NodeMenuProps) {
 
       // figure out parent + insertion index
       const siblings = treeModel.siblingsOf(
-        spaceRoots(data, node.spaceId),
+        spaceRoots(store.get(treeDataAtom), node.spaceId),
         node.id,
       );
       const parentId = siblings?.parentId ?? null;
       const currentIndex = siblings?.index ?? 0;
       const newIndex = currentIndex + 1;
 
-      const treeNodeData: SpaceTreeNode = {
-        id: duplicatedPage.id,
-        slugId: duplicatedPage.slugId,
-        name: duplicatedPage.title,
-        position: duplicatedPage.position,
-        spaceId: duplicatedPage.spaceId,
-        parentPageId: duplicatedPage.parentPageId,
-        icon: duplicatedPage.icon,
-        hasChildren: duplicatedPage.hasChildren,
-        canEdit: true,
-        children: [],
-      };
+      const treeNodeData = toSpaceTreeNode(duplicatedPage);
 
       setData((prev) =>
         updateSpaceRoots(prev, node.spaceId, (roots) =>
-          treeModel.insert(roots, parentId, treeNodeData, newIndex),
+          treeModel.insert(
+            roots,
+            parentId,
+            { ...treeNodeData, canEdit: true },
+            newIndex,
+          ),
         ),
       );
 

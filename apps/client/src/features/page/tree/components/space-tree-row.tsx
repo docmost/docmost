@@ -1,5 +1,5 @@
 import { Link, useParams } from "react-router-dom";
-import { useAtom } from "jotai";
+import { useAtom, useSetAtom } from "jotai";
 import { useTranslation } from "react-i18next";
 import { ActionIcon, rem } from "@mantine/core";
 import {
@@ -28,7 +28,8 @@ import type { SpaceTreeNode } from "@/features/page/tree/types.ts";
 import type { RenderRowProps } from "./doc-tree";
 import { NodeMenu } from "./space-tree-node-menu";
 import classes from "@/features/page/tree/styles/tree.module.css";
-import { updateTreeNodeIcon } from "@/features/page/tree/utils/utils.ts";
+import localEmitter from "@/lib/local-emitter";
+import type { UpdateEvent } from "@/features/websocket/types";
 
 type SpaceTreeRowProps = RenderRowProps<SpaceTreeNode> & {
   readOnly: boolean;
@@ -62,7 +63,7 @@ export function SpaceTreeRow({
   const { t } = useTranslation();
   const { spaceSlug } = useParams();
   const updatePageMutation = useUpdatePageMutation();
-  const [, setTreeData] = useAtom(treeDataAtom);
+  const setTreeData = useSetAtom(treeDataAtom);
   const emit = useQueryEmit();
   const { prefetch: prefetchPage, cancel: cancelPagePrefetch } =
     usePagePrefetch();
@@ -72,47 +73,30 @@ export function SpaceTreeRow({
   const canEdit = !readOnly && node.canEdit !== false;
   const pageUrl = buildPageUrl(spaceSlug, node.slugId, node.name);
 
-  const handleUpdateNodeIcon = (nodeId: string, newIcon: string | null) => {
-    setTreeData((prev) =>
-      updateTreeNodeIcon(prev, nodeId, newIcon),
-    );
-  };
-
   const handleEmojiIconClick = (e: React.MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();
   };
 
-  const handleEmojiSelect = (emoji: { native: string }) => {
-    handleUpdateNodeIcon(node.id, emoji.native);
+  const updateIcon = (icon: string | null) => {
+    setTreeData((tree) => treeModel.update(tree, node.id, { icon }));
     updatePageMutation
-      .mutateAsync({ pageId: node.id, icon: emoji.native })
+      .mutateAsync({ pageId: node.id, icon })
       .then((data) => {
-        setTimeout(() => {
-          emit({
-            operation: "updateOne",
-            spaceId: node.spaceId,
-            entity: ["pages"],
-            id: node.id,
-            payload: { icon: emoji.native, parentPageId: data.parentPageId },
-          });
-        }, 50);
+        const event: UpdateEvent = {
+          operation: "updateOne",
+          spaceId: node.spaceId,
+          entity: ["pages"],
+          id: node.id,
+          payload: {
+            icon,
+            parentPageId: data.parentPageId,
+            updatedAt: data.updatedAt,
+          },
+        };
+        localEmitter.emit("message", event);
+        emit(event);
       });
-  };
-
-  const handleRemoveEmoji = () => {
-    handleUpdateNodeIcon(node.id, null);
-    updatePageMutation.mutateAsync({ pageId: node.id, icon: null });
-
-    setTimeout(() => {
-      emit({
-        operation: "updateOne",
-        spaceId: node.spaceId,
-        entity: ["pages"],
-        id: node.id,
-        payload: { icon: null },
-      });
-    }, 50);
   };
 
   const handleLoadChildren = async () => {
@@ -134,6 +118,7 @@ export function SpaceTreeRow({
     <Link
       ref={rowRef as React.Ref<HTMLAnchorElement>}
       to={pageUrl}
+      draggable={false}
       className={classes.node}
       tabIndex={tabIndex}
       {...treeItemProps}
@@ -161,10 +146,10 @@ export function SpaceTreeRow({
 
       <div data-page-action onClick={handleEmojiIconClick} style={{ marginRight: "4px" }}>
         <EmojiPicker
-          onEmojiSelect={handleEmojiSelect}
+          onEmojiSelect={(emoji) => updateIcon(emoji.native)}
           icon={node.icon || <DefaultPageIcon isBase={node.isBase} />}
           readOnly={!canEdit}
-          removeEmojiAction={handleRemoveEmoji}
+          removeEmojiAction={() => updateIcon(null)}
           actionIconProps={{ tabIndex: -1 }}
         />
       </div>
@@ -178,7 +163,6 @@ export function SpaceTreeRow({
           <CreateNode
             node={node}
             isOpen={isOpen}
-            hasChildren={hasChildren}
             onToggle={toggleOpen}
             onExpandTree={handleLoadChildren}
           />
@@ -239,7 +223,6 @@ function PageArrow({ isOpen, hasChildren, onToggle }: PageArrowProps) {
 interface CreateNodeProps {
   node: SpaceTreeNode;
   isOpen: boolean;
-  hasChildren: boolean;
   onToggle: () => void;
   onExpandTree: () => Promise<void> | void;
 }
@@ -247,7 +230,6 @@ interface CreateNodeProps {
 function CreateNode({
   node,
   isOpen,
-  hasChildren,
   onToggle,
   onExpandTree,
 }: CreateNodeProps) {
@@ -255,14 +237,10 @@ function CreateNode({
   const { handleCreate } = useTreeMutation(node.spaceId);
 
   async function handleClickCreate() {
-    if (node.hasChildren && !hasChildren) {
-      // Expand and lazy-load before creating a child. handleCreate reads the
-      // latest tree imperatively (via useStore) so we no longer need a
-      // setTimeout to wait for React to rerun the closure with fresh data.
-      if (!isOpen) onToggle();
+    if (!isOpen) onToggle();
+    // The new page belongs after its siblings in manual order.
+    if (node.hasChildren && !node.children?.length) {
       await onExpandTree();
-    } else if (!isOpen) {
-      onToggle();
     }
     handleCreate(node.id);
   }

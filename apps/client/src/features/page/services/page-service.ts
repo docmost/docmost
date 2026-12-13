@@ -54,8 +54,9 @@ export async function restorePage(pageId: string): Promise<IPage> {
   return response.data;
 }
 
-export async function movePage(data: IMovePage): Promise<void> {
-  await api.post<void>("/pages/move", data);
+export async function movePage(data: IMovePage) {
+  const req = await api.post<Pick<IPage, "updatedAt">>("/pages/move", data);
+  return req.data;
 }
 
 export async function movePageToSpace(data: IMovePageToSpace): Promise<void> {
