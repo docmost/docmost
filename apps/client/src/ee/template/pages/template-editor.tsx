@@ -87,6 +87,7 @@ export default function TemplateEditor() {
   const user = useAtomValue(userAtom);
   const editorToolbarEnabled =
     user?.settings?.preferences?.editorToolbar ?? false;
+  const fullPageWidth = user?.settings?.preferences?.fullPageWidth;
 
   const { data: existingTemplate } = useGetTemplateByIdQuery(templateId || "");
   const { exportDisabledLabel } = useExportDisabled(existingTemplate?.spaceId);
@@ -357,7 +358,12 @@ export default function TemplateEditor() {
       )}
 
       <div className={classes.header}>
-        <Container size={900} h="100%" px={0}>
+        <Container
+          fluid={fullPageWidth}
+          size={!fullPageWidth && 900}
+          h="100%"
+          px={0}
+        >
         <Group justify="space-between" h="100%" wrap="nowrap">
           <Link to="/templates" className={classes.backLink}>
             <IconArrowLeft size={16} />
@@ -456,7 +462,11 @@ export default function TemplateEditor() {
         </Container>
       </div>
 
-      <Container size={900} className={classes.editor}>
+      <Container
+        fluid={fullPageWidth}
+        size={!fullPageWidth && 900}
+        className={classes.editor}
+      >
         <div className={classes.titleArea}>
           <div className={classes.emojiButton}>
             <EmojiPicker
