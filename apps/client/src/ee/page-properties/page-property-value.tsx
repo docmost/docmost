@@ -1,6 +1,5 @@
 import { useTranslation } from "react-i18next";
 import { IconCalendar, IconCircleFilled } from "@tabler/icons-react";
-import { diffDays } from "@docmost/base-formula/client";
 import { isHttpUrl } from "@docmost/editor-ext";
 import { StatusPill } from "@/components/ui/status-pill";
 import { toStatusPillColor } from "@/components/ui/status-pill.utils";
@@ -12,9 +11,6 @@ import type { VerificationStatus } from "@/ee/page-verification/types/page-verif
 import { choiceColor } from "@/ee/base/components/cells/choice-color";
 import { formatNumber } from "@/ee/base/components/cells/cell-number";
 import { useDateCellDisplay } from "@/ee/base/hooks/use-date-cell-display";
-import { useViewerDateContext } from "@/ee/base/hooks/use-viewer-date-context";
-import { partDayIn } from "@/ee/base/utils/date-cell";
-import { dateTypeOptionsOf } from "@/ee/base/utils/date-format";
 import type {
   NumberTypeOptions,
   SelectTypeOptions,
@@ -44,30 +40,14 @@ export function hasPagePropertyValue({
 }
 
 function DateValue({ property, compact }: ValueProps) {
-  const { i18n } = useTranslation();
-  const { timeZone, today } = useViewerDateContext();
-  const { cell, text } = useDateCellDisplay(
+  const { text } = useDateCellDisplay(
     { type: "date", typeOptions: property.typeOptions },
     property.value,
   );
-  const startDay = cell && partDayIn(cell.start, timeZone);
-  const relative =
-    !compact &&
-    startDay &&
-    !cell.end &&
-    dateTypeOptionsOf(property.typeOptions).dateFormat !== "relative"
-      ? new Intl.RelativeTimeFormat(i18n.language, { numeric: "auto" }).format(
-          diffDays(today, startDay),
-          "day",
-        )
-      : null;
   return (
     <span className={classes.dateValue}>
       {compact && <IconCalendar size={14} aria-hidden />}
-      <span>
-        {text}
-        {relative && <span className={classes.muted}> · {relative}</span>}
-      </span>
+      <span>{text}</span>
     </span>
   );
 }
