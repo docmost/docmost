@@ -1,4 +1,4 @@
-import { Modal, Button, Group, Text } from "@mantine/core";
+import { Modal, Button, Text } from "@mantine/core";
 import { duplicatePage } from "@/features/page/services/page-service.ts";
 import { useState } from "react";
 import { notifications } from "@mantine/notifications";
@@ -7,6 +7,7 @@ import { ISpace } from "@/features/space/types/space.types.ts";
 import { queryClient } from "@/main.tsx";
 import { SpaceSelect } from "@/features/space/components/sidebar/space-select.tsx";
 import { useNavigate } from "react-router-dom";
+import { ModalFooter } from "@/components/ui/modal-footer";
 import { buildPageUrl } from "@/features/page/page.utils.ts";
 
 interface CopyPageModalProps {
@@ -70,7 +71,6 @@ export default function CopyPageModal({
       opened={open}
       onClose={onClose}
       size={500}
-      padding="xl"
       yOffset="10vh"
       xOffset={0}
       mah={400}
@@ -78,8 +78,8 @@ export default function CopyPageModal({
     >
       <Modal.Overlay />
       <Modal.Content style={{ overflow: "hidden" }}>
-        <Modal.Header py={0}>
-          <Modal.Title fw={500}>{t("Copy page")}</Modal.Title>
+        <Modal.Header>
+          <Modal.Title>{t("Copy page")}</Modal.Title>
           <Modal.CloseButton aria-label={t("Close")} />
         </Modal.Header>
         <Modal.Body>
@@ -92,12 +92,12 @@ export default function CopyPageModal({
             clearable={false}
             onChange={handleChange}
           />
-          <Group justify="end" mt="md">
+          <ModalFooter>
             <Button onClick={onClose} variant="default">
               {t("Cancel")}
             </Button>
             <Button onClick={handleCopy}>{t("Copy")}</Button>
-          </Group>
+          </ModalFooter>
         </Modal.Body>
       </Modal.Content>
     </Modal.Root>

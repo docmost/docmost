@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  SlashMenuGroupedItemsType,
+  CommandListProps,
   SlashMenuItemType,
 } from "@/features/editor/components/slash-menu/types";
 import {
@@ -14,6 +14,7 @@ import {
   VisuallyHidden,
 } from "@mantine/core";
 import classes from "./slash-menu.module.css";
+import bubble from "../bubble-menu/bubble-menu.module.css";
 import clsx from "clsx";
 import { useTranslation } from "react-i18next";
 import { useAtomValue } from "jotai";
@@ -27,12 +28,11 @@ const CommandList = ({
   items,
   command,
   editor,
-  range,
-}: {
-  items: SlashMenuGroupedItemsType;
-  command: any;
-  editor: any;
-  range: any;
+  embedded = false,
+}: Pick<CommandListProps, "items" | "command"> & {
+  editor: { isDestroyed: boolean };
+  range?: CommandListProps["range"];
+  embedded?: boolean;
 }) => {
   const { t } = useTranslation();
   const [selectedIndex, setSelectedIndex] = useState(0);
@@ -121,17 +121,27 @@ const CommandList = ({
   }, [selectedIndex, flatItems, t]);
 
   useEffect(() => {
-    viewportRef.current
-      ?.querySelector(`[data-item-index="${selectedIndex}"]`)
-      ?.scrollIntoView({ block: "nearest" });
+    const viewport = viewportRef.current;
+    if (!viewport) return;
+    const item = viewport.querySelector(`[data-item-index="${selectedIndex}"]`);
+    if (!item) return;
+    // Only scroll the list. The floating panel may still be positioning itself.
+    const bounds = viewport.getBoundingClientRect();
+    const row = item.getBoundingClientRect();
+    if (selectedIndex === 0) viewport.scrollTop = 0;
+    else if (row.top < bounds.top) viewport.scrollTop += row.top - bounds.top;
+    else if (row.bottom > bounds.bottom) viewport.scrollTop += row.bottom - bounds.bottom;
   }, [selectedIndex]);
+
+  const ListScroll = embedded ? ScrollArea.Autosize : ScrollArea;
+  let nextIndex = 0;
 
   return flatItems.length > 0 ? (
     <Paper
       id="slash-command"
-      shadow="md"
-      p="xs"
-      withBorder
+      shadow={embedded ? undefined : "md"}
+      p={embedded ? 0 : "xs"}
+      withBorder={!embedded}
       role="listbox"
       aria-label={t("Slash commands")}
       aria-activedescendant={`slash-command-option-${selectedIndex}`}
@@ -142,68 +152,81 @@ const CommandList = ({
       <VisuallyHidden role="status" aria-live="polite" aria-atomic="true">
         {selectionAnnouncement}
       </VisuallyHidden>
-      <ScrollArea
+      <ListScroll
         viewportRef={viewportRef}
-        h={350}
-        w={270}
+        h={embedded ? undefined : 350}
+        mah={embedded ? "min(350px, 44dvh)" : undefined}
+        w={embedded ? "100%" : 270}
         scrollbarSize={8}
         overscrollBehavior="contain"
       >
-        {(() => {
-          let flatIndex = -1;
-          return Object.entries(items).map(([category, categoryItems]) => (
+        {Object.entries(items).map(([category, categoryItems]) => (
           <div key={category} role="group" aria-label={category}>
-            <Text c="dimmed" mb={4} fw={500} tt="capitalize">
+            <Text
+              c="dimmed"
+              mb={embedded ? 0 : 4}
+              fw={500}
+              tt="capitalize"
+              className={embedded ? bubble.menuLabel : undefined}
+            >
               {category}
             </Text>
             {categoryItems.map((item: SlashMenuItemType) => {
-              flatIndex += 1;
-              const itemIndex = flatIndex;
+              const itemIndex = nextIndex++;
+              const selected = itemIndex === selectedIndex;
               const disabled = isItemDisabled(item);
               return (
-              <Tooltip
-                key={itemIndex}
-                label={upgradeLabel}
-                disabled={!disabled}
-                position="right"
-              >
-              <UnstyledButton
-                data-item-index={itemIndex}
-                id={`slash-command-option-${itemIndex}`}
-                role="option"
-                aria-selected={itemIndex === selectedIndex}
-                aria-disabled={disabled}
-                onClick={() => selectItem(itemIndex)}
-                className={clsx(classes.menuBtn, {
-                  [classes.selectedItem]: itemIndex === selectedIndex,
-                  [classes.gatedItem]: disabled,
-                })}
-              >
-                <Group wrap="nowrap">
-                  <ActionIcon variant="default" component="div" aria-hidden="true">
-                    <item.icon size={18} />
-                  </ActionIcon>
+                <Tooltip
+                  key={itemIndex}
+                  label={upgradeLabel}
+                  disabled={!disabled}
+                  position="right"
+                >
+                  <UnstyledButton
+                    data-item-index={itemIndex}
+                    id={`slash-command-option-${itemIndex}`}
+                    role="option"
+                    aria-selected={selected}
+                    aria-disabled={disabled}
+                    onClick={() => selectItem(itemIndex)}
+                    data-selected={(embedded && selected) || undefined}
+                    className={clsx(embedded ? bubble.menuItem : classes.menuBtn, {
+                      [classes.selectedItem]: !embedded && selected,
+                      [classes.gatedItem]: disabled,
+                    })}
+                  >
+                    {embedded ? (
+                      <>
+                        <item.icon size={16} />
+                        <span className={bubble.menuItemLabel}>{t(item.title)}</span>
+                        {disabled && <UpgradeBadge />}
+                      </>
+                    ) : (
+                      <Group wrap="nowrap">
+                        <ActionIcon variant="default" component="div" aria-hidden="true">
+                          <item.icon size={18} />
+                        </ActionIcon>
 
-                  <div style={{ flex: 1 }}>
-                    <Text size="sm" fw={500}>
-                      {t(item.title)}
-                    </Text>
+                        <div style={{ flex: 1 }}>
+                          <Text size="sm" fw={500}>
+                            {t(item.title)}
+                          </Text>
 
-                    <Text c="dimmed" size="xs">
-                      {t(item.description)}
-                    </Text>
-                  </div>
+                          <Text c="dimmed" size="xs">
+                            {t(item.description)}
+                          </Text>
+                        </div>
 
-                  {disabled && <UpgradeBadge />}
-                </Group>
-              </UnstyledButton>
-              </Tooltip>
+                        {disabled && <UpgradeBadge />}
+                      </Group>
+                    )}
+                  </UnstyledButton>
+                </Tooltip>
               );
             })}
           </div>
-          ));
-        })()}
-      </ScrollArea>
+        ))}
+      </ListScroll>
     </Paper>
   ) : null;
 };

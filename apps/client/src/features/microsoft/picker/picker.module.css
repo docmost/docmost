@@ -1,18 +1,11 @@
-.list {
-  max-height: 52vh;
-  overflow-y: auto;
-  border: 1px solid var(--mantine-color-default-border);
-  border-radius: var(--mantine-radius-sm);
-}
-
 .row {
   display: flex;
   align-items: center;
-  gap: var(--mantine-spacing-sm);
+  gap: var(--mantine-spacing-xs);
   width: 100%;
-  padding: 6px 10px;
-  border-bottom: 1px solid var(--mantine-color-default-border);
-  text-align: left;
+  padding: var(--mantine-spacing-xs) var(--dds-space-card);
+  border-bottom: rem(1px) solid var(--dds-line-row, var(--mantine-color-default-border));
+  text-align: start;
 }
 
 .row:last-child {
@@ -23,20 +16,20 @@
   background: var(--mantine-color-default-hover);
 }
 
-.rowSelected {
-  background: var(--mantine-primary-color-light);
+.row:focus-visible {
+  outline-offset: rem(-2px);
 }
 
-.rowSelected:hover {
-  background: var(--mantine-primary-color-light-hover);
+.row[aria-selected="true"] {
+  background: var(--dds-hover-ghost, var(--mantine-color-default-hover));
+}
+
+.selection {
+  display: flex;
+  flex: 0 0 var(--dds-checkbox-size);
 }
 
 .rowMain {
   flex: 1;
   min-width: 0;
-}
-
-.empty {
-  padding: var(--mantine-spacing-xl);
-  text-align: center;
 }

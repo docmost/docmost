@@ -1,0 +1,360 @@
+/* Layout of the dev-only UI kit page. The components inside keep their own styles. */
+
+.page {
+  display: grid;
+  grid-template-columns: rem(200px) minmax(0, 1fr);
+  grid-template-areas:
+    "header header"
+    "nav main";
+  column-gap: var(--mantine-spacing-xl);
+  row-gap: var(--mantine-spacing-lg);
+  max-width: rem(1440px);
+  margin-inline: auto;
+  padding: var(--mantine-spacing-xl);
+}
+
+.header {
+  grid-area: header;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--mantine-spacing-md);
+}
+
+.nav {
+  grid-area: nav;
+  position: sticky;
+  top: var(--mantine-spacing-md);
+  align-self: start;
+}
+
+.navList {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--mantine-spacing-xs) / 4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.navLink {
+  display: block;
+  padding: calc(var(--mantine-spacing-xs) / 2) var(--mantine-spacing-sm);
+  border-radius: var(--mantine-radius-sm);
+  color: var(--mantine-color-text);
+  font-size: var(--mantine-font-size-sm);
+  text-decoration: none;
+}
+
+.navLink:hover {
+  background-color: var(--mantine-color-default-hover);
+}
+
+.navLink:focus-visible {
+  outline: rem(2px) solid var(--mantine-primary-color-filled);
+  outline-offset: rem(2px);
+}
+
+.main {
+  grid-area: main;
+  min-width: 0;
+}
+
+@media (max-width: $mantine-breakpoint-md) {
+  .page {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      "header"
+      "nav"
+      "main";
+    padding: var(--mantine-spacing-md);
+  }
+
+  .nav {
+    position: static;
+  }
+
+  .navList {
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: var(--mantine-spacing-xs);
+  }
+}
+
+/* Sections and groups */
+
+.section {
+  scroll-margin-top: var(--mantine-spacing-md);
+  padding-block: var(--mantine-spacing-xl);
+  border-top: rem(1px) solid var(--mantine-color-default-border);
+}
+
+.section:first-of-type {
+  padding-top: 0;
+  border-top: 0;
+}
+
+.sectionTitle {
+  margin-bottom: var(--mantine-spacing-xs);
+}
+
+.group {
+  margin-top: var(--mantine-spacing-xl);
+}
+
+.group > * + * {
+  margin-top: var(--mantine-spacing-sm);
+}
+
+.group > .groupDescription {
+  margin-top: calc(var(--mantine-spacing-xs) / 2);
+}
+
+/* State grids and matrices scroll sideways instead of squashing. */
+
+.scroll {
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.stateGrid {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--mantine-spacing-lg);
+  width: max-content;
+  /* Room for focus outlines, which the scroll container would clip. */
+  padding: var(--mantine-spacing-xs);
+}
+
+.cell {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--mantine-spacing-xs);
+  margin: 0;
+}
+
+.caption {
+  color: var(--mantine-color-dimmed);
+  font-size: var(--mantine-font-size-xs);
+  line-height: var(--mantine-line-height-xs);
+}
+
+.matrix {
+  border-collapse: separate;
+  border-spacing: var(--mantine-spacing-md) var(--mantine-spacing-sm);
+}
+
+.matrix th {
+  color: var(--mantine-color-dimmed);
+  font-size: var(--mantine-font-size-xs);
+  font-weight: var(--mantine-font-weight-medium);
+  text-align: start;
+  white-space: nowrap;
+}
+
+.matrix thead th {
+  vertical-align: bottom;
+}
+
+.matrix tbody th,
+.matrix td {
+  vertical-align: top;
+}
+
+.field {
+  width: rem(220px);
+}
+
+.wideField {
+  width: rem(280px);
+}
+
+/* Custom combobox options laid out like Mantine's own: icon, label, then the check. */
+.optionRow {
+  display: flex;
+  align-items: center;
+}
+
+.optionLabel {
+  flex: 1;
+  min-width: 0;
+}
+
+/* Inline notification samples, stacked like the live container. */
+
+.noticeStack {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: rem(8px);
+}
+
+/* Overlay frames: room for dropdowns, tooltips and inline modals. */
+
+.frames {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--mantine-spacing-lg);
+}
+
+.frame {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mantine-spacing-xs);
+  max-width: 100%;
+  margin: 0;
+}
+
+.frameBody {
+  position: relative;
+  max-width: 100%;
+  padding: var(--mantine-spacing-md);
+  border: rem(1px) dashed var(--mantine-color-default-border);
+  border-radius: var(--mantine-radius-md);
+}
+
+/* A transformed ancestor contains position: fixed, so an inline Modal stays inside its frame. */
+.modalFrame {
+  padding: 0;
+  overflow: hidden;
+  transform: translateZ(0);
+}
+
+/* Foundations */
+
+.swatchGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(rem(240px), 1fr));
+  gap: var(--mantine-spacing-sm);
+}
+
+.swatch {
+  display: flex;
+  align-items: center;
+  gap: var(--mantine-spacing-sm);
+  min-width: 0;
+}
+
+.chip {
+  flex: none;
+  width: rem(40px);
+  height: rem(40px);
+  border-radius: var(--mantine-radius-sm);
+  box-shadow: inset 0 0 0 rem(1px) var(--mantine-color-default-border);
+}
+
+.statusPill {
+  display: inline-flex;
+  align-items: center;
+  gap: rem(6px);
+  height: rem(22px);
+  padding-inline: rem(7px) rem(8px);
+  border-radius: var(--dds-radius-pill);
+  font-size: var(--dds-caption-size);
+  font-weight: var(--dds-label-weight);
+  white-space: nowrap;
+}
+
+.statusDot {
+  width: rem(6px);
+  height: rem(6px);
+  border-radius: 50%;
+  background-color: currentColor;
+}
+
+.typeSample {
+  margin: 0;
+  color: var(--mantine-color-text);
+  font-family: var(--dds-font-family);
+  font-feature-settings: var(--dds-font-features);
+}
+
+.radiusBox {
+  width: rem(72px);
+  height: rem(48px);
+  border: rem(1px) solid var(--mantine-color-default-border);
+  background-color: var(--mantine-color-default-hover);
+}
+
+.shadowStage {
+  padding: var(--mantine-spacing-lg);
+  border-radius: var(--mantine-radius-md);
+  background-color: var(--dds-canvas);
+}
+
+.shadowCard {
+  width: rem(150px);
+  height: rem(72px);
+  border-radius: var(--dds-radius-card);
+  background-color: var(--dds-panel);
+}
+
+.spaceRow {
+  display: flex;
+  align-items: center;
+  gap: var(--mantine-spacing-sm);
+}
+
+.spaceBar {
+  flex: none;
+  height: rem(12px);
+  background-color: var(--mantine-primary-color-filled);
+}
+
+.focusField {
+  width: rem(220px);
+  padding: rem(7px) rem(12px);
+  border: rem(1px) solid var(--dds-accent);
+  border-radius: var(--dds-radius-control);
+  background-color: var(--dds-panel);
+  box-shadow: 0 0 0 var(--dds-focus-ring) var(--dds-accent-ring);
+  color: var(--dds-text);
+  font-size: var(--dds-body-size);
+}
+
+.focusButton {
+  display: inline-flex;
+  align-items: center;
+  height: rem(36px);
+  padding-inline: rem(14px);
+  border: rem(1px) solid var(--dds-button-border);
+  border-radius: var(--dds-radius-control);
+  background-color: var(--dds-panel);
+  color: var(--dds-text);
+  font-size: var(--dds-body-size);
+  font-weight: var(--dds-label-weight);
+  outline: var(--dds-focus-outline) solid var(--dds-accent);
+  outline-offset: var(--dds-focus-offset);
+}
+
+.iconRow {
+  display: flex;
+  align-items: center;
+  gap: var(--mantine-spacing-sm);
+}
+
+/* Component samples */
+
+.settingsDemo {
+  max-width: rem(640px);
+}
+
+/* The property popover's content width: 320px less its 12px padding on each side. */
+.settingsRowSample {
+  width: rem(296px);
+}
+
+.surface {
+  width: rem(200px);
+}
+
+/* Puts a tooltip target at the bottom center of its frame, leaving room above for the tooltip. */
+.tooltipStage {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  height: 100%;
+}

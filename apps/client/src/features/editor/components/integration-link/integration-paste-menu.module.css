@@ -40,7 +40,7 @@
 }
 
 .actionButton:focus-visible {
-  outline: 2px solid var(--mantine-color-blue-6);
+  outline: 2px solid var(--mantine-primary-color-6);
   outline-offset: -2px;
 }
 

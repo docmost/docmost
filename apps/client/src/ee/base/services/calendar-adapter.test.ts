@@ -46,7 +46,7 @@ const row = (id: string, due: unknown, extra: Partial<IBaseRow> = {}) =>
     ...extra,
   }) as IBaseRow;
 const draw = (rows: IBaseRow[], source: IBaseProperty, timeZone: string, window = NOVEMBER) =>
-  toCalendarEvents(rows, { property: source, primaryPropertyId: "title", window, timeZone, untitledLabel: "Untitled" });
+  toCalendarEvents(rows, { property: source, primaryPropertyId: "title", window, timeZone, untitledLabel: "Untitled", color: "blue" });
 const span = (value: unknown, source: IBaseProperty, timeZone: string) =>
   draw([row("r1", value)], source, timeZone, ALWAYS).map((event) => [event.start, event.end]);
 

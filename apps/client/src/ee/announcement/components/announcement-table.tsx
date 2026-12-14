@@ -1,6 +1,5 @@
 import {
   ActionIcon,
-  Badge,
   ColorSwatch,
   Group,
   Menu,
@@ -18,6 +17,7 @@ import {
 } from "@tabler/icons-react";
 import { useTranslation } from "react-i18next";
 import NoTableResults from "@/components/common/no-table-results";
+import { StatusPill, type StatusPillProps } from "@/components/ui/status-pill";
 import {
   ANNOUNCEMENT_COLOR_STYLES,
   ANNOUNCEMENT_TYPE_LABELS,
@@ -33,11 +33,11 @@ import type {
 
 const STATUS_BADGES: Record<
   AnnouncementStatus,
-  { label: string; color: string }
+  { label: string; color: StatusPillProps["color"] }
 > = {
   active: { label: "Active", color: "green" },
   scheduled: { label: "Scheduled", color: "blue" },
-  archived: { label: "Archived", color: "gray" },
+  archived: { label: "Archived", color: "neutral" },
 };
 
 type AnnouncementTableProps = {
@@ -99,7 +99,7 @@ export function AnnouncementTable({
 
   return (
     <Table.ScrollContainer minWidth={760}>
-      <Table highlightOnHover verticalSpacing="sm" aria-busy={isLoading}>
+      <Table highlightOnHover aria-busy={isLoading}>
         <Table.Thead>
           <Table.Tr>
             <Table.Th>{t("Title")}</Table.Th>
@@ -167,13 +167,13 @@ export function AnnouncementTable({
                     </Text>
                   </Table.Td>
                   <Table.Td>
-                    <Text fz="sm" style={{ whiteSpace: "nowrap" }}>
+                    <Text fz="sm" c="var(--dds-text-secondary)" style={{ whiteSpace: "nowrap" }}>
                       {formatAnnouncementTime(
                         announcement.startsAt,
                         i18n.language,
                       )}
                     </Text>
-                    <Text fz="sm" style={{ whiteSpace: "nowrap" }}>
+                    <Text fz="sm" c="var(--dds-text-secondary)" style={{ whiteSpace: "nowrap" }}>
                       {announcement.endsAt
                         ? formatAnnouncementTime(
                             announcement.endsAt,
@@ -183,9 +183,9 @@ export function AnnouncementTable({
                     </Text>
                   </Table.Td>
                   <Table.Td>
-                    <Badge variant="light" color={status?.color ?? "gray"}>
+                    <StatusPill color={status?.color ?? "neutral"}>
                       {status ? t(status.label) : announcement.status}
-                    </Badge>
+                    </StatusPill>
                   </Table.Td>
                   <Table.Td>
                     <Menu shadow="md" width={180} position="bottom-end">

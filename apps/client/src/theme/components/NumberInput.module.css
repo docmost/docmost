@@ -1,0 +1,37 @@
+/* Zero-specificity rules, so feature styles override them. Colors are light only. */
+
+/* Narrower controls column at sm and xs. */
+:where(.root) {
+  --ni-right-section-width-xs: var(--dds-field-number-controls-width);
+  --ni-right-section-width-sm: var(--dds-field-number-controls-width);
+}
+
+/* Chevrons fill the column so the divider sits on its edge. */
+:where(.controls) {
+  --ni-chevron-size-xs: var(--dds-field-number-chevron-size);
+  --ni-chevron-size-sm: var(--dds-field-number-chevron-size);
+  max-width: none;
+}
+
+/* Error keeps the tertiary chevrons, like the field text. */
+:where(.control) {
+  @mixin where-light {
+    --control-border: rem(1px) solid var(--dds-line-section);
+    color: var(--dds-text-tertiary);
+  }
+}
+
+:where(.control:not(:disabled)) {
+  @mixin where-hover {
+    @mixin where-light {
+      background-color: var(--dds-hover-ghost);
+    }
+  }
+}
+
+:where(.control:disabled) {
+  @mixin where-light {
+    color: var(--dds-disabled-text);
+    opacity: 1;
+  }
+}

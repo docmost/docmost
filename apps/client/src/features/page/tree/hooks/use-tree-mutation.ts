@@ -1,5 +1,5 @@
 import { useCallback } from "react";
-import { useAtom, useStore } from "jotai";
+import { useSetAtom, useStore } from "jotai";
 import { notifications } from "@mantine/notifications";
 import { useTranslation } from "react-i18next";
 import { useNavigate, useParams } from "react-router-dom";
@@ -9,10 +9,11 @@ import { treeModel } from "@/features/page/tree/model/tree-model";
 import type { DropOp } from "@/features/page/tree/model/tree-model.types";
 import {
   spaceRoots,
+  toSpaceTreeNode,
   updateSpaceRoots,
 } from "@/features/page/tree/utils/utils.ts";
 import { dropOpToMovePayload } from "./drop-op-to-move-payload";
-import { SpaceTreeNode } from "@/features/page/tree/types.ts";
+import type { SpaceTreeNode, TreePage } from "@/features/page/tree/types.ts";
 import { IPage } from "@/features/page/types/page.types.ts";
 import {
   useCreatePageMutation,
@@ -34,7 +35,7 @@ export type UseTreeMutation = {
 
 export function useTreeMutation(spaceId: string): UseTreeMutation {
   const { t } = useTranslation();
-  const [, setData] = useAtom(treeDataAtom);
+  const setData = useSetAtom(treeDataAtom);
   // `store` reads the *current* treeDataAtom imperatively in handlers — avoids
   // stale-closure issues when the caller updates the tree (e.g. lazy-load
   // children) and then immediately invokes a handler.
@@ -86,8 +87,10 @@ export function useTreeMutation(spaceId: string): UseTreeMutation {
 
       setData((prev) => updateSpaceRoots(prev, spaceId, () => optimistic));
 
+      let updatedAt: Date;
       try {
-        await movePageMutation.mutateAsync(payload);
+        const moved = await movePageMutation.mutateAsync(payload);
+        updatedAt = moved.updatedAt;
       } catch {
         setData((prev) => updateSpaceRoots(prev, spaceId, () => before));
         notifications.show({
@@ -97,13 +100,16 @@ export function useTreeMutation(spaceId: string): UseTreeMutation {
         return;
       }
 
-      const pageData: Partial<IPage> = {
+      setData((tree) => treeModel.update(tree, sourceId, { updatedAt }));
+      const pageData: TreePage = {
         id: source.id,
         slugId: source.slugId,
         title: source.name,
         icon: source.icon,
+        isBase: source.isBase,
         position: payload.position,
         spaceId: source.spaceId,
+        updatedAt,
         parentPageId: payload.parentPageId,
         hasChildren: source.hasChildren,
       };
@@ -146,16 +152,7 @@ export function useTreeMutation(spaceId: string): UseTreeMutation {
         throw new Error("Failed to create page");
       }
 
-      const newNode: SpaceTreeNode = {
-        id: createdPage.id,
-        slugId: createdPage.slugId,
-        name: "",
-        position: createdPage.position,
-        spaceId: createdPage.spaceId,
-        parentPageId: createdPage.parentPageId,
-        hasChildren: false,
-        children: [],
-      };
+      const newNode = toSpaceTreeNode(createdPage);
 
       // Read latest tree at call time. Without this, callers that mutate the
       // tree (e.g. lazy-load children on expand) immediately before calling
@@ -172,7 +169,13 @@ export function useTreeMutation(spaceId: string): UseTreeMutation {
 
       setData((prev) =>
         updateSpaceRoots(prev, spaceId, (roots) =>
-          treeModel.insert(roots, parentId, newNode, lastIndex),
+          treeModel.insert(
+            roots,
+            parentId,
+            // this user's edit right; other tabs get the node without it
+            { ...newNode, canEdit: createdPage.permissions?.canEdit },
+            lastIndex,
+          ),
         ),
       );
 

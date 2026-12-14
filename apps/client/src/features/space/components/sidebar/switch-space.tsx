@@ -86,12 +86,11 @@ export function SwitchSpace({
           )}
         </Button>
       </Popover.Target>
-      <Popover.Dropdown>
+      <Popover.Dropdown className={classes.dropdown}>
         <SpaceSelect
           label={spaceName}
           value={spaceSlug}
           onChange={(space) => handleSelect(space.slug)}
-          width={300}
           opened={true}
           withinPortal={false}
         />

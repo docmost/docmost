@@ -132,8 +132,10 @@
 
 .sidebarFlex {
   display: flex;
-  /* the window height minus the modal's offsets, header and bottom padding */
-  max-height: calc(100dvh - var(--modal-y-offset) * 2 - rem(76px));
+  /* the window height minus the modal's offsets, header and body padding */
+  max-height: calc(
+    100dvh - var(--modal-y-offset) * 2 - var(--dds-modal-header-height) - var(--mb-padding) * 2
+  );
 }
 
 .sidebarMain {

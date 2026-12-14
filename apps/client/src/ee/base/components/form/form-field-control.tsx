@@ -308,7 +308,7 @@ export function FormFieldControl({
                   )
                 }
               >
-                <Checkbox.Indicator size="sm" radius="sm" />
+                <Checkbox.Indicator size="sm" />
                 <span className={classes.optionLabel}>{choice.name}</span>
               </Checkbox.Card>
             );
@@ -401,7 +401,7 @@ export function FormFieldControl({
             {...labelling}
             onClick={() => onChange(value !== true)}
           >
-            <Checkbox.Indicator size="sm" radius="sm" />
+            <Checkbox.Indicator size="sm" />
             <span className={classes.optionLabel}>{t("Yes")}</span>
           </Checkbox.Card>
         </div>,

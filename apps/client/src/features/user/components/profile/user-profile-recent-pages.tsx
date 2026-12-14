@@ -4,9 +4,7 @@ import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import clsx from "clsx";
 import { PageListIcon } from "@/components/common/page-list-icon";
-import { CustomAvatar } from "@/components/ui/custom-avatar";
 import { EmptyState } from "@/components/ui/empty-state";
-import { AvatarIconType } from "@/features/attachments/types/attachment.types";
 import { formatLabelListDate } from "@/features/label/utils/format-label-date";
 import { buildPageUrl, getPageTitle } from "@/features/page/page.utils";
 import { UserProfileCard } from "@/features/user/components/profile/user-profile-card";
@@ -46,7 +44,7 @@ export function UserProfileRecentPages({
         </div>
       ) : pages.length > 0 ? (
         <>
-          <div>
+          <div className={classes.recentList}>
             {pages.map((page) => (
               <RecentPageRow key={page.id} page={page} />
             ))}
@@ -111,18 +109,10 @@ function RecentPageRow({ page }: { page: IUserRecentPage }) {
           <PageListIcon icon={page.icon} isBase={page.isBase} />
         </div>
         <div className={labelClasses.rowBody}>
-          <div className={labelClasses.rowTitle}>
+          <div className={clsx(labelClasses.rowTitle, classes.recentTitle)}>
             {getPageTitle(page.title, page.isBase, t)}
           </div>
-          <div className={labelClasses.rowMeta}>
-            <CustomAvatar
-              name={page.space.name}
-              avatarUrl={page.space.logo}
-              type={AvatarIconType.SPACE_ICON}
-              color="initials"
-              variant="filled"
-              size={18}
-            />
+          <div className={clsx(labelClasses.rowMeta, classes.recentMeta)}>
             <span>{page.space.name}</span>
             <span className={labelClasses.metaDot} aria-hidden="true">
               •

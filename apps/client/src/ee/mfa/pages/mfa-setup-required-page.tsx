@@ -51,7 +51,7 @@ export function MfaSetupRequiredPage() {
       <Paper radius="lg" p={40}>
         <Stack align="center" gap="xl">
           <Center>
-            <ThemeIcon size={80} radius="xl" variant="light" color="blue">
+            <ThemeIcon size={80} radius="xl" variant="light">
               <IconShieldCheck size={40} stroke={1.5} />
             </ThemeIcon>
           </Center>

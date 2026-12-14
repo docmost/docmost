@@ -1,0 +1,142 @@
+diff --git a/dist/index.cjs b/dist/index.cjs
+index 68918b0008d27d2548b002ce98cb4b43e9ae87cd..85f1aa42cb1be41ceb2529cbb3bc0fe7988cbc29 100644
+--- a/dist/index.cjs
++++ b/dist/index.cjs
+@@ -210,7 +210,13 @@ function findBestDragTarget(view, coords, options) {
+ 	});
+ 	if (!posInfo) return null;
+ 	const { doc } = view.state;
+-	const $pos = doc.resolve(posInfo.pos);
++	// A caret in the lower half of a block atom is AFTER it. Use the
++	// node under the pointer, including when another atom comes next.
++	let $pos = doc.resolve(posInfo.pos);
++	if (posInfo.inside >= 0 && posInfo.inside !== posInfo.pos && (!$pos.depth || $pos.before() !== posInfo.inside)) {
++		const inside = doc.resolve(posInfo.inside);
++		if (inside.nodeAfter?.isBlock && inside.nodeAfter.isAtom) $pos = inside;
++	}
+ 	const rules = [];
+ 	if (options.defaultRules) rules.push(...defaultRules);
+ 	rules.push(...options.rules);
+@@ -245,7 +251,7 @@ function findBestDragTarget(view, coords, options) {
+ 	}).filter((candidate) => candidate !== null);
+ 	const nodeAfter = $pos.nodeAfter;
+ 	if (nodeAfter && nodeAfter.isAtom && !nodeAfter.isInline) {
+-		const nodePos = posInfo.pos;
++		const nodePos = $pos.pos;
+ 		const depth = $pos.depth + 1;
+ 		const parent = $pos.parent;
+ 		const index = $pos.index();
+@@ -551,6 +557,9 @@ function dragHandler(event, editor, nestedOptions, dragContext, dragImagePropert
+ 	wrapper.style.top = "-10000px";
+ 	document.body.append(wrapper);
+ 	event.dataTransfer.clearData();
++	const serialized = view.serializeForClipboard(slice);
++	event.dataTransfer.setData("text/html", serialized.dom.innerHTML);
++	event.dataTransfer.setData("text/plain", serialized.text);
+ 	const dragImageX = getDragImageOffset(direction, wrapper.getBoundingClientRect().width);
+ 	event.dataTransfer.setDragImage(wrapper, dragImageX, 0);
+ 	let cleanedUp = false;
+@@ -733,7 +742,9 @@ const DragHandlePlugin = ({ pluginKey = dragHandlePluginDefaultKey, element, edi
+ 	}
+ 	function onDragStart(e) {
+ 		onElementDragStart === null || onElementDragStart === void 0 || onElementDragStart(e);
+-		dragHandler(e, editor, nestedOptions, {
++		// Respect a node view's custom drag preview without stopping dragstart.
++		// Other plugins (notably UniqueID) need to observe the original event.
++		if (!editor.view.dragging) dragHandler(e, editor, nestedOptions, {
+ 			node: currentNode,
+ 			pos: currentNodePos
+ 		}, dragImageProperties);
+@@ -854,6 +865,21 @@ const DragHandlePlugin = ({ pluginKey = dragHandlePluginDefaultKey, element, edi
+ 						if (locked) element.draggable = false;
+ 						else element.draggable = true;
+ 						if (view.state.doc.eq(oldState.doc) || currentNodePos === -1) return;
++						// Never promote a hovered nested block to its container after a document update.
++						if (nestedOptions?.enabled) {
++							if (locked) return;
++							const dom = view.nodeDOM(currentNodePos);
++							if (dom && view.state.doc.nodeAt(currentNodePos) === currentNode) {
++								onNodeChange?.({ editor, node: currentNode, pos: currentNodePos });
++								repositionDragHandle(dom);
++							} else {
++								hideHandle();
++								currentNode = null;
++								currentNodePos = -1;
++								onNodeChange?.({ editor, node: null, pos: -1 });
++							}
++							return;
++						}
+ 						let domNode = view.nodeDOM(currentNodePos);
+ 						domNode = getOuterDomNode(view, domNode);
+ 						if (domNode === view.dom) return;
+diff --git a/dist/index.js b/dist/index.js
+index 260b9cce27da1eeab3772c703300a52d29dde06c..b2e61340c82c25ab0714ae748fbc40f6840dfb9b 100644
+--- a/dist/index.js
++++ b/dist/index.js
+@@ -206,7 +206,13 @@ function findBestDragTarget(view, coords, options) {
+ 	});
+ 	if (!posInfo) return null;
+ 	const { doc } = view.state;
+-	const $pos = doc.resolve(posInfo.pos);
++	// A caret in the lower half of a block atom is AFTER it. Use the
++	// node under the pointer, including when another atom comes next.
++	let $pos = doc.resolve(posInfo.pos);
++	if (posInfo.inside >= 0 && posInfo.inside !== posInfo.pos && (!$pos.depth || $pos.before() !== posInfo.inside)) {
++		const inside = doc.resolve(posInfo.inside);
++		if (inside.nodeAfter?.isBlock && inside.nodeAfter.isAtom) $pos = inside;
++	}
+ 	const rules = [];
+ 	if (options.defaultRules) rules.push(...defaultRules);
+ 	rules.push(...options.rules);
+@@ -241,7 +247,7 @@ function findBestDragTarget(view, coords, options) {
+ 	}).filter((candidate) => candidate !== null);
+ 	const nodeAfter = $pos.nodeAfter;
+ 	if (nodeAfter && nodeAfter.isAtom && !nodeAfter.isInline) {
+-		const nodePos = posInfo.pos;
++		const nodePos = $pos.pos;
+ 		const depth = $pos.depth + 1;
+ 		const parent = $pos.parent;
+ 		const index = $pos.index();
+@@ -547,6 +553,9 @@ function dragHandler(event, editor, nestedOptions, dragContext, dragImagePropert
+ 	wrapper.style.top = "-10000px";
+ 	document.body.append(wrapper);
+ 	event.dataTransfer.clearData();
++	const serialized = view.serializeForClipboard(slice);
++	event.dataTransfer.setData("text/html", serialized.dom.innerHTML);
++	event.dataTransfer.setData("text/plain", serialized.text);
+ 	const dragImageX = getDragImageOffset(direction, wrapper.getBoundingClientRect().width);
+ 	event.dataTransfer.setDragImage(wrapper, dragImageX, 0);
+ 	let cleanedUp = false;
+@@ -729,7 +738,9 @@ const DragHandlePlugin = ({ pluginKey = dragHandlePluginDefaultKey, element, edi
+ 	}
+ 	function onDragStart(e) {
+ 		onElementDragStart === null || onElementDragStart === void 0 || onElementDragStart(e);
+-		dragHandler(e, editor, nestedOptions, {
++		// Respect a node view's custom drag preview without stopping dragstart.
++		// Other plugins (notably UniqueID) need to observe the original event.
++		if (!editor.view.dragging) dragHandler(e, editor, nestedOptions, {
+ 			node: currentNode,
+ 			pos: currentNodePos
+ 		}, dragImageProperties);
+@@ -850,6 +861,21 @@ const DragHandlePlugin = ({ pluginKey = dragHandlePluginDefaultKey, element, edi
+ 						if (locked) element.draggable = false;
+ 						else element.draggable = true;
+ 						if (view.state.doc.eq(oldState.doc) || currentNodePos === -1) return;
++						// Never promote a hovered nested block to its container after a document update.
++						if (nestedOptions?.enabled) {
++							if (locked) return;
++							const dom = view.nodeDOM(currentNodePos);
++							if (dom && view.state.doc.nodeAt(currentNodePos) === currentNode) {
++								onNodeChange?.({ editor, node: currentNode, pos: currentNodePos });
++								repositionDragHandle(dom);
++							} else {
++								hideHandle();
++								currentNode = null;
++								currentNodePos = -1;
++								onNodeChange?.({ editor, node: null, pos: -1 });
++							}
++							return;
++						}
+ 						let domNode = view.nodeDOM(currentNodePos);
+ 						domNode = getOuterDomNode(view, domNode);
+ 						if (domNode === view.dom) return;

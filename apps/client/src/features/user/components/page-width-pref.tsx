@@ -1,27 +1,22 @@
 import { userAtom } from "@/features/user/atoms/current-user-atom.ts";
 import { updateUser } from "@/features/user/services/user-service.ts";
-import { MantineSize, Switch, Text } from "@mantine/core";
+import { MantineSize, Switch } from "@mantine/core";
 import { useAtom } from "jotai/index";
 import React, { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { ResponsiveSettingsRow, ResponsiveSettingsContent, ResponsiveSettingsControl } from "@/components/ui/responsive-settings-row";
+import { notifications } from "@mantine/notifications";
+import { SettingsRow } from "@/components/ui/settings-row";
 
 export default function PageWidthPref() {
   const { t } = useTranslation();
 
   return (
-    <ResponsiveSettingsRow>
-      <ResponsiveSettingsContent>
-        <Text size="md">{t("Full page width")}</Text>
-        <Text size="sm" c="dimmed">
-          {t("Choose your preferred page width.")}
-        </Text>
-      </ResponsiveSettingsContent>
-
-      <ResponsiveSettingsControl>
-        <PageWidthToggle />
-      </ResponsiveSettingsControl>
-    </ResponsiveSettingsRow>
+    <SettingsRow
+      label={t("Full page width")}
+      description={t("Choose your preferred page width.")}
+    >
+      <PageWidthToggle />
+    </SettingsRow>
   );
 }
 
@@ -43,6 +38,7 @@ export function PageWidthToggle({ size, label }: PageWidthToggleProps) {
     try {
       const updatedUser = await updateUser({ fullPageWidth: value });
       setUser(updatedUser);
+      notifications.show({ message: t("Updated successfully") });
     } catch {
       setChecked(!value);
     }

@@ -1,10 +1,11 @@
 import {
-  keepPreviousData,
   useInfiniteQuery,
   useMutation,
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
+import { useAtomValue } from "jotai";
+import { userAtom } from "@/features/user/atoms/current-user-atom";
 import {
   getNotifications,
   getUnreadCount,
@@ -16,15 +17,17 @@ export const NOTIFICATION_KEY = ["notifications"];
 export const UNREAD_COUNT_KEY = ["notifications", "unread-count"];
 
 export function useNotificationsQuery(type?: string) {
+  const user = useAtomValue(userAtom);
   return useInfiniteQuery({
-    queryKey: [...NOTIFICATION_KEY, type],
+    queryKey: [...NOTIFICATION_KEY, user?.workspaceId, user?.id, type],
+    enabled: !!user?.id,
     queryFn: ({ pageParam }) => getNotifications({ cursor: pageParam, type }),
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (lastPage) =>
       lastPage.meta.hasNextPage ? lastPage.meta.nextCursor : undefined,
-    staleTime: 0,
-    gcTime: 0,
-    placeholderData: keepPreviousData,
+    staleTime: 15_000,
+    gcTime: 60_000,
+    refetchOnMount: true,
   });
 }
 

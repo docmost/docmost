@@ -22,7 +22,7 @@ export function BacklinksModal({
       <Modal.Overlay />
       <Modal.Content>
         <Modal.Header>
-          <Modal.Title fw={500}>{t("Backlinks")}</Modal.Title>
+          <Modal.Title>{t("Backlinks")}</Modal.Title>
           <Modal.CloseButton aria-label={t("Close")} />
         </Modal.Header>
         <Modal.Body>

@@ -1,4 +1,4 @@
-import { Group, Text, Switch } from "@mantine/core";
+import { Divider, Text, Switch } from "@mantine/core";
 import { modals } from "@mantine/modals";
 import { useAtom } from "jotai";
 import { workspaceAtom } from "@/features/user/atoms/current-user-atom.ts";
@@ -6,6 +6,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { updateWorkspace } from "@/features/workspace/services/workspace-service.ts";
 import { notifications } from "@mantine/notifications";
+import { SettingsDependents, SettingsRow } from "@/components/ui/settings-row";
 
 export default function AllowPublicSpaces() {
   const { t } = useTranslation();
@@ -13,28 +14,25 @@ export default function AllowPublicSpaces() {
 
   return (
     <>
-      <Group justify="space-between" wrap="nowrap" gap="xl">
-        <div>
-          <Text size="md">{t("Allow public spaces")}</Text>
-          <Text size="sm" c="dimmed">
-            {t("Space admins can publish their spaces to the web.")}
-          </Text>
-        </div>
-
+      <SettingsRow
+        label={t("Allow public spaces")}
+        description={t("Space admins can publish their spaces to the web.")}
+      >
         <AllowPublicSpacesToggle />
-      </Group>
+      </SettingsRow>
 
       {workspace?.settings?.publicSpaces?.enabled === true && (
-        <Group justify="space-between" wrap="nowrap" gap="xl" mt="md">
-          <div>
-            <Text size="md">{t("Show public directory")}</Text>
-            <Text size="sm" c="dimmed">
-              {t("List published spaces at /docs for anyone to browse.")}
-            </Text>
-          </div>
-
-          <PublicSpacesDirectoryToggle />
-        </Group>
+        <SettingsDependents>
+          <Divider my="lg" />
+          <SettingsRow
+            label={t("Show public directory")}
+            description={t(
+              "List published spaces at /docs for anyone to browse.",
+            )}
+          >
+            <PublicSpacesDirectoryToggle />
+          </SettingsRow>
+        </SettingsDependents>
       )}
     </>
   );
@@ -55,6 +53,7 @@ function PublicSpacesDirectoryToggle() {
       });
       setChecked(value);
       setWorkspace(updatedWorkspace);
+      notifications.show({ message: t("Updated successfully") });
     } catch (err) {
       notifications.show({
         message: err?.response?.data?.message,
@@ -86,6 +85,7 @@ function AllowPublicSpacesToggle() {
       });
       setChecked(value);
       setWorkspace(updatedWorkspace);
+      notifications.show({ message: t("Updated successfully") });
     } catch (err) {
       notifications.show({
         message: err?.response?.data?.message,

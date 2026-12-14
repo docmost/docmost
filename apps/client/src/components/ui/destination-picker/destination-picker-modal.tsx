@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
-import { Modal, Button, Group, Divider } from "@mantine/core";
+import { Modal, Button } from "@mantine/core";
 import { useTranslation } from "react-i18next";
+import { ModalFooter } from "@/components/ui/modal-footer";
 import { DestinationPicker } from "./destination-picker";
 import {
   DestinationPickerModalProps,
@@ -39,8 +40,8 @@ export function DestinationPickerModal({
     >
       <Modal.Overlay />
       <Modal.Content>
-        <Modal.Header py={0}>
-          <Modal.Title fw={500}>{title}</Modal.Title>
+        <Modal.Header>
+          <Modal.Title>{title}</Modal.Title>
           <Modal.CloseButton aria-label={t("Close")} />
         </Modal.Header>
         <Modal.Body>
@@ -52,9 +53,7 @@ export function DestinationPickerModal({
             searchSpacesOnly={searchSpacesOnly}
           />
 
-          <Divider my="md" />
-
-          <Group justify="flex-end">
+          <ModalFooter>
             <Button variant="default" onClick={onClose}>
               {t("Close")}
             </Button>
@@ -65,7 +64,7 @@ export function DestinationPickerModal({
             >
               {actionLabel}
             </Button>
-          </Group>
+          </ModalFooter>
         </Modal.Body>
       </Modal.Content>
     </Modal.Root>

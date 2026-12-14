@@ -60,6 +60,7 @@ export class SpaceController {
   async getWorkspaceSpaces(@Body() dto: ListSpacesDto, @AuthUser() user: User) {
     const result = await this.spaceMemberService.getUserSpaces(user.id, dto, {
       status: dto.status,
+      includeMemberCount: dto.includeMemberCount,
     });
 
     if (result.items.length > 0) {

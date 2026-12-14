@@ -1,7 +1,8 @@
-import "@mantine/core/styles.css";
-import "@mantine/spotlight/styles.css";
-import "@mantine/notifications/styles.css";
-import '@mantine/dates/styles.css';
+// Mantine CSS sits in @layer mantine, so the app's unlayered styles win over it.
+import "@mantine/core/styles.layer.css";
+import "@mantine/spotlight/styles.layer.css";
+import "@mantine/notifications/styles.layer.css";
+import '@mantine/dates/styles.layer.css';
 import "@/styles/a11y-overrides.css";
 
 import ReactDOM from "react-dom/client";
@@ -25,6 +26,8 @@ import { installChunkLoadRecovery } from "@/lib/chunk-load-recovery.ts";
 import { AppErrorBoundary } from "@/components/ui/app-error-boundary.tsx";
 import posthog from "posthog-js";
 import { DatesLocaleProvider } from "@/components/dates-locale-provider";
+import { docmostModalsProviderProps } from "@/theme/modals-provider";
+import { docmostNotificationsProps, keepErrorsOpen } from "@/theme/notifications";
 
 export const queryClient = new QueryClient({
   defaultOptions: {
@@ -47,6 +50,7 @@ if (isCloud() && isPostHogEnabled) {
 }
 
 installChunkLoadRecovery();
+keepErrorsOpen();
 
 const container = document.getElementById("root") as HTMLElement;
 const root = (container as any).__reactRoot ??= ReactDOM.createRoot(container);
@@ -55,9 +59,9 @@ root.render(
   <BrowserRouter>
     <MantineProvider theme={theme} cssVariablesResolver={mantineCssResolver}>
       <DatesLocaleProvider>
-        <ModalsProvider>
+        <ModalsProvider {...docmostModalsProviderProps}>
           <QueryClientProvider client={queryClient}>
-            <Notifications position="bottom-center" limit={3} zIndex={10000} />
+            <Notifications position="bottom-center" limit={3} zIndex={10000} {...docmostNotificationsProps} />
             <HelmetProvider>
               <PostHogProvider client={posthog}>
                 <AppErrorBoundary>

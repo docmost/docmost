@@ -90,7 +90,7 @@
 }
 
 .urlLink {
-  color: light-dark(var(--mantine-color-blue-6), var(--mantine-color-blue-4));
+  color: light-dark(var(--mantine-primary-color-6), var(--mantine-primary-color-4));
   text-decoration: none;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -103,7 +103,7 @@
 }
 
 .emailLink {
-  color: light-dark(var(--mantine-color-blue-6), var(--mantine-color-blue-4));
+  color: light-dark(var(--mantine-primary-color-6), var(--mantine-primary-color-4));
   text-decoration: none;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -330,7 +330,6 @@
 .selectOptionCheck {
   margin-left: auto;
   flex-shrink: 0;
-  color: light-dark(var(--mantine-color-gray-7), var(--mantine-color-dark-1));
 }
 
 /* Same dimming as a field that can't be hidden in the properties list. */
@@ -339,13 +338,13 @@
   cursor: default;
 }
 
+/* Same as the theme's select group labels. */
 .selectCategoryLabel {
-  font-size: 11px;
-  font-weight: 600;
-  text-transform: uppercase;
-  color: light-dark(var(--mantine-color-gray-5), var(--mantine-color-dark-3));
-  padding: 8px 8px 4px;
-  letter-spacing: 0.5px;
+  font-size: var(--dds-caption-size);
+  font-weight: var(--dds-label-weight);
+  color: light-dark(var(--dds-text-tertiary), var(--mantine-color-dark-3));
+  padding: var(--dds-select-group-label-padding-top) var(--dds-select-option-padding-x)
+    var(--dds-select-group-label-padding-bottom);
 }
 
 .menuItem {
@@ -459,7 +458,7 @@
 
 /* Active-edit border on the long-text popover dropdown. */
 .longTextDropdown {
-  border: 2px solid var(--mantine-color-blue-3);
+  border: 2px solid var(--mantine-primary-color-3);
 }
 
 /* Inline name span inside CellSystemUser. */

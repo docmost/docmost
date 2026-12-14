@@ -5,7 +5,7 @@ import {
 import { useNavigate, useParams } from "react-router-dom";
 import { Menu, ActionIcon, Text } from "@mantine/core";
 import React from "react";
-import { IconDots, IconShieldSearch, IconTrash } from "@tabler/icons-react";
+import { IconDots, IconEdit, IconShieldSearch, IconTrash } from "@tabler/icons-react";
 import { useDisclosure } from "@mantine/hooks";
 import EditGroupModal from "@/features/group/components/edit-group-modal.tsx";
 import { modals } from "@mantine/modals";
@@ -81,7 +81,11 @@ export default function GroupActionMenu(props: GroupActionMenuProps = {}) {
             </Menu.Target>
 
             <Menu.Dropdown>
-              <Menu.Item onClick={open} disabled={group.isDefault}>
+              <Menu.Item
+                onClick={open}
+                disabled={group.isDefault}
+                leftSection={<IconEdit size={16} />}
+              >
                 {t("Edit group")}
               </Menu.Item>
               {hasAccessOverview && (

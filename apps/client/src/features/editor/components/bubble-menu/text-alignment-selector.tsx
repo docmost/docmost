@@ -4,7 +4,6 @@ import {
   IconAlignJustified,
   IconAlignLeft,
   IconAlignRight,
-  IconCheck,
   IconChevronDown,
 } from "@tabler/icons-react";
 import { Menu, Button, Tooltip, rem } from "@mantine/core";
@@ -12,6 +11,7 @@ import type { Editor } from "@tiptap/react";
 import { useEditorState } from "@tiptap/react";
 import { useTranslation } from "react-i18next";
 import { isEditorReady } from "@docmost/editor-ext";
+import { OptionCheck } from "@/components/ui/option-check";
 import classes from "./bubble-menu.module.css";
 
 interface TextAlignmentProps {
@@ -124,8 +124,9 @@ export const TextAlignmentSelector: FC<TextAlignmentProps> = ({
             key={index}
             leftSection={<item.icon size={16} />}
             rightSection={
-              activeItem.name === item.name ? <IconCheck size={16} /> : null
+              activeItem.name === item.name ? <OptionCheck /> : null
             }
+            fw={activeItem.name === item.name ? 500 : undefined}
             onClick={() => {
               if (isEditorReady(editor)) item.command();
               setIsOpen(false);

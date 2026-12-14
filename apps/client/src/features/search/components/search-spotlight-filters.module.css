@@ -20,8 +20,8 @@
 }
 
 .filterButtonActive {
-  color: var(--mantine-color-blue-light-color);
+  color: var(--mantine-primary-color-light-color);
   &:hover {
-    color: var(--mantine-color-blue-light-color);
+    color: var(--mantine-primary-color-light-color);
   }
 }

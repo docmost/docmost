@@ -108,6 +108,7 @@ export function useAltTextControl({
         {t("Describe this for accessibility.")}
       </Text>
       <Textarea
+        aria-label={t("Alt text")}
         size="xs"
         placeholder={t("Add a description")}
         value={draft}

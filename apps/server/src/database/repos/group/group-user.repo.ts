@@ -5,7 +5,8 @@ import {
 } from '@nestjs/common';
 import { InjectKysely } from 'nestjs-kysely';
 import { KyselyDB, KyselyTransaction } from '@docmost/db/types/kysely.types';
-import { dbOrTx, executeTx } from '@docmost/db/utils';
+import { dbOrTx, executeTx, invalidateAfterCommit } from '@docmost/db/utils';
+import { SpaceMemberRepo } from '@docmost/db/repos/space/space-member.repo';
 import { sql } from 'kysely';
 import { GroupUser, InsertableGroupUser } from '@docmost/db/types/entity.types';
 import { PaginationOptions } from '../../pagination/pagination-options';
@@ -19,6 +20,7 @@ export class GroupUserRepo {
     @InjectKysely() private readonly db: KyselyDB,
     private readonly groupRepo: GroupRepo,
     private readonly userRepo: UserRepo,
+    private readonly spaceMemberRepo: SpaceMemberRepo,
   ) {}
 
   async getGroupUserById(
@@ -162,6 +164,12 @@ export class GroupUserRepo {
           },
           trx,
         );
+
+        // Invitations can add other groups later in the same transaction.
+        await invalidateAfterCommit(trx, async () => {
+          const ids = await this.spaceMemberRepo.getUserSpaceIds(userId);
+          await this.spaceMemberRepo.invalidateMemberCounts(ids);
+        });
       },
       trx,
     );

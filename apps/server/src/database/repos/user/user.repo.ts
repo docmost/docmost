@@ -1,9 +1,11 @@
 import { Injectable } from '@nestjs/common';
+import { EventEmitter2 } from '@nestjs/event-emitter';
+import { EventName } from '../../../common/events/event.contants';
 import { InjectKysely } from 'nestjs-kysely';
 import { KyselyDB, KyselyTransaction } from '@docmost/db/types/kysely.types';
 import { DB, Users } from '@docmost/db/types/db';
 import { hashPassword } from '../../../common/helpers';
-import { dbOrTx } from '@docmost/db/utils';
+import { dbOrTx, invalidateAfterCommit } from '@docmost/db/utils';
 import {
   InsertableUser,
   UpdatableUser,
@@ -18,7 +20,10 @@ import { WorkspaceUserListStatus } from '../../../core/workspace/workspace.const
 
 @Injectable()
 export class UserRepo {
-  constructor(@InjectKysely() private readonly db: KyselyDB) {}
+  constructor(
+    @InjectKysely() private readonly db: KyselyDB,
+    private readonly eventEmitter: EventEmitter2,
+  ) {}
 
   // timezone is private to its owner, see findById's includeTimezone
   public baseFields: Array<keyof Users> = [
@@ -131,12 +136,25 @@ export class UserRepo {
   ) {
     const db = dbOrTx(this.db, trx);
 
-    return await db
+    const result = await db
       .updateTable('users')
       .set({ ...updatableUser, updatedAt: new Date() })
       .where('id', '=', userId)
       .where('workspaceId', '=', workspaceId)
       .execute();
+
+    if (
+      updatableUser.name !== undefined ||
+      updatableUser.avatarUrl !== undefined
+    ) {
+      await invalidateAfterCommit(trx, () => {
+        this.eventEmitter.emit(EventName.USER_PROFILE_CHANGED, {
+          workspaceId,
+          userId,
+        });
+      });
+    }
+    return result;
   }
 
   async updateLastLogin(userId: string, workspaceId: string) {

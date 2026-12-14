@@ -1,4 +1,5 @@
 import {
+  Box,
   ColorInput,
   Group,
   Text,
@@ -19,6 +20,7 @@ import { usePublishSpaceMutation } from "@/features/public-space/queries/public-
 import { useHasFeature } from "@/ee/hooks/use-feature.ts";
 import { useUpgradeLabel } from "@/ee/hooks/use-upgrade-label.ts";
 import { Feature } from "@/ee/features.ts";
+import { SettingsRow } from "@/components/ui/settings-row";
 import classes from "./appearance-settings.module.css";
 
 type AppearanceSettingsProps = {
@@ -83,13 +85,11 @@ export default function AppearanceSettings({
   ]);
 
   return (
-    <div>
-      <Text size="md" mt="md">
-        {t("Appearance")}
-      </Text>
-      <Text size="sm" c="dimmed">
-        {t("Choose the primary color of the public docs site.")}
-      </Text>
+    <Box mt="md">
+      <SettingsRow
+        label={t("Appearance")}
+        description={t("Choose the primary color of the public docs site.")}
+      />
 
       <Tooltip
         label={upgradeLabel}
@@ -160,6 +160,6 @@ export default function AppearanceSettings({
           />
         </Group>
       )}
-    </div>
+    </Box>
   );
 }

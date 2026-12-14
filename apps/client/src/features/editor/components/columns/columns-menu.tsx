@@ -6,7 +6,7 @@ import {
   EditorMenuProps,
   ShouldShowProps,
 } from "@/features/editor/components/table/types/types.ts";
-import { ActionIcon, Tooltip, Popover, Button } from "@mantine/core";
+import { ActionIcon, Tooltip, Popover, Button, useMantineTheme } from "@mantine/core";
 import clsx from "clsx";
 import {
   IconChevronDown,
@@ -24,6 +24,7 @@ import type { WidthMode, ColumnsLayout } from "@docmost/editor-ext";
 import { useTranslation } from "react-i18next";
 import classes from "../common/toolbar-menu.module.css";
 import { copyNodeToClipboard } from "@/features/editor/utils";
+import { OptionCheck } from "@/components/ui/option-check";
 
 type LayoutPreset = {
   layout: ColumnsLayout;
@@ -68,6 +69,7 @@ function getPresetsForCount(count: number): LayoutPreset[] {
 
 export function ColumnsMenu({ editor }: EditorMenuProps) {
   const { t } = useTranslation();
+  const theme = useMantineTheme();
   const [isCountOpen, setIsCountOpen] = useState(false);
   const [copied, setCopied] = useState(false);
   const copyTimerRef = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -255,12 +257,10 @@ export function ColumnsMenu({ editor }: EditorMenuProps) {
                 <Button
                   key={n}
                   variant={n === columnCount ? "light" : "subtle"}
-                  color={n === columnCount ? "blue" : "dark"}
+                  color={n === columnCount ? theme.primaryColor : "dark"}
                   justify="space-between"
                   fullWidth
-                  rightSection={
-                    n === columnCount ? <IconCheck size={14} /> : null
-                  }
+                  rightSection={n === columnCount ? <OptionCheck /> : null}
                   onClick={() => setColumnCount(n)}
                   size="xs"
                 >

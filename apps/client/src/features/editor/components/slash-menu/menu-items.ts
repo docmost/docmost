@@ -60,6 +60,8 @@ import i18n from "@/i18n.ts";
 import { isBetaBaseForms } from "@/lib/config.ts";
 import {
   AirtableIcon,
+  BoxIcon,
+  DropboxIcon,
   FigmaIcon,
   FramerIcon,
   GoogleDriveIcon,
@@ -73,9 +75,19 @@ import {
 import { insertBaseEmbedBlock } from "@/features/editor/components/base-embed/insert-base-embed";
 import { notifications } from "@mantine/notifications";
 import { isIntegrationInstalled } from "@/features/integration/utils/installed-integrations";
-import { requestMicrosoftPicker } from "@/features/microsoft/atoms/microsoft-atoms";
-import { isCloud } from "@/lib/config";
+import { requestFilePicker } from "@/features/integration/hooks/use-file-picker";
+import { canInsertStorage } from "@/features/cloud-storage/storage-availability";
 import { Feature } from "@/ee/features";
+
+export const TEMPLATE_EXCLUDED_SLASH_ITEMS = new Set([
+  "Synced block",
+  "Base (Inline)",
+  "Kanban",
+  "Calendar",
+  "Timeline",
+  "Form",
+  "SharePoint file"
+]);
 
 const CommandGroups: SlashMenuGroupedItemsType = {
   basic: [
@@ -867,12 +879,27 @@ const CommandGroups: SlashMenuGroupedItemsType = {
           .run();
       },
     },
+    ...(["box", "dropbox"] as const).map((provider) => ({
+      title: provider === "box" ? "Box" : "Dropbox",
+      description: provider === "box" ? "Embed Box files and folders" : "Embed Dropbox files and folders",
+      icon: provider === "box" ? BoxIcon : DropboxIcon,
+      searchTerms: [provider, "file", "folder", "storage"],
+      disable: () => !canInsertStorage(provider),
+      command: ({ editor, range }: CommandProps) => {
+        if (!canInsertStorage(provider)) return;
+        editor
+          .chain()
+          .focus()
+          .deleteRange(range)
+          .setCloudFile({ provider, items: [], pendingKey: requestFilePicker(editor) })
+          .run();
+      },
+    })),
     {
       title: "SharePoint file",
       description: "Embed a SharePoint file",
       searchTerms: ["sharepoint", "onedrive", "microsoft", "office", "word", "excel", "powerpoint", "m365"],
       icon: Microsoft365Icon,
-      disable: () => isCloud(),
       command: ({ editor, range }: CommandProps) => {
         if (!isIntegrationInstalled("microsoft_365")) {
           notifications.show({
@@ -881,13 +908,11 @@ const CommandGroups: SlashMenuGroupedItemsType = {
           });
           return;
         }
-        const pendingKey = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
-        requestMicrosoftPicker(pendingKey);
         editor
           .chain()
           .focus()
           .deleteRange(range)
-          .setMicrosoftFile({ items: [], pendingKey })
+          .setMicrosoftFile({ items: [], pendingKey: requestFilePicker(editor) })
           .run();
       },
     },

@@ -26,30 +26,30 @@ export default function WorkspaceSettings() {
 
       {isAdmin && (
         <>
-          <Divider my="md" />
+          <Divider my="lg" />
           <AllowMemberTemplates />
 
-          <Divider my="md" />
+          <Divider my="lg" />
           <PersonalSpacesSetting />
 
           {isBetaPublicSpaces() && (
             <>
-              <Divider my="md" />
+              <Divider my="lg" />
               <AllowPublicSpaces />
             </>
           )}
 
           {isCloud() && (
             <>
-              <Divider my="md" />
+              <Divider my="lg" />
               <ManageHostname />
             </>
           )}
 
-          <Divider my="md" />
+          <Divider my="lg" />
           <WorkspaceDefaultLanguage />
 
-          <Divider my="md" />
+          <Divider my="lg" />
           <WorkspaceDefaultPageEditMode />
         </>
       )}

@@ -7,7 +7,7 @@ import {
 } from "@mantine/core";
 import { DatePicker } from "@mantine/dates";
 import { isYmd, resolveOperand } from "@docmost/base-formula/client";
-import { IconCheck, IconChevronDown } from "@tabler/icons-react";
+import { IconChevronDown } from "@tabler/icons-react";
 import clsx from "clsx";
 import { useTranslation } from "react-i18next";
 import type {
@@ -20,6 +20,7 @@ import {
   DATE_ANCHOR_PRESETS,
   DATE_RANGE_PRESETS,
 } from "./relative-date-presets";
+import { OptionCheck } from "@/components/ui/option-check";
 import cellClasses from "@/ee/base/styles/cells.module.css";
 
 type FilterDateInputProps = {
@@ -92,8 +93,13 @@ export function FilterDateInput({ op, value, onChange }: FilterDateInputProps) {
       )}
       onClick={onClick}
     >
-      <span className={cellClasses.personOptionName}>{label}</span>
-      {selected && <IconCheck size={14} aria-hidden className={cellClasses.selectOptionCheck} />}
+      <span
+        className={cellClasses.personOptionName}
+        style={selected ? { fontWeight: 500 } : undefined}
+      >
+        {label}
+      </span>
+      {selected && <OptionCheck className={cellClasses.selectOptionCheck} />}
     </div>
   );
 

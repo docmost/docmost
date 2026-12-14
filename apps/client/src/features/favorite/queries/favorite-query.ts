@@ -15,6 +15,8 @@ import {
 } from "../services/favorite-service";
 import { FavoriteType } from "../types/favorite.types";
 import { queryClient as appQueryClient } from "@/main.tsx";
+import { notifications } from "@mantine/notifications";
+import { useTranslation } from "react-i18next";
 
 const favoritesQuery = (type?: FavoriteType, spaceId?: string) =>
   infiniteQueryOptions({
@@ -53,8 +55,10 @@ function getEntityId(variables: ToggleFavoriteParams): string | undefined {
   return undefined;
 }
 
-export function useAddFavoriteMutation() {
+// name: the item's name for the notification, when the caller has one.
+export function useAddFavoriteMutation(name?: string) {
   const queryClient = useQueryClient();
+  const { t } = useTranslation();
 
   return useMutation<void, Error, ToggleFavoriteParams>({
     mutationFn: (data) => addFavorite(data),
@@ -73,12 +77,19 @@ export function useAddFavoriteMutation() {
       queryClient.invalidateQueries({
         queryKey: ["favorites", variables.type],
       });
+      notifications.show({
+        message: name
+          ? t("Added {{name}} to favorites", { name })
+          : t("Added to favorites"),
+      });
     },
   });
 }
 
-export function useRemoveFavoriteMutation() {
+// name: the item's name for the notification, when the caller has one.
+export function useRemoveFavoriteMutation(name?: string) {
   const queryClient = useQueryClient();
+  const { t } = useTranslation();
 
   return useMutation<void, Error, ToggleFavoriteParams>({
     mutationFn: (data) => removeFavorite(data),
@@ -95,6 +106,11 @@ export function useRemoveFavoriteMutation() {
       }
       queryClient.invalidateQueries({
         queryKey: ["favorites", variables.type],
+      });
+      notifications.show({
+        message: name
+          ? t("Removed {{name}} from favorites", { name })
+          : t("Removed from favorites"),
       });
     },
   });

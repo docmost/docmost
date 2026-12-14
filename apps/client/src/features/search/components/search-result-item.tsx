@@ -3,7 +3,6 @@ import {
   Group,
   Center,
   Text,
-  Badge,
   ActionIcon,
   Tooltip,
   getDefaultZIndex,
@@ -16,6 +15,7 @@ import {
   IconRosetteDiscountCheckFilled,
 } from "@tabler/icons-react";
 import { buildPageUrl } from "@/features/page/page.utils";
+import { Tag } from "@/components/ui/tag";
 import { getPageIcon } from "@/lib";
 import {
   IAttachmentSearch,
@@ -95,14 +95,7 @@ export function SearchResultItem({
                 {attachmentResult.space.name} • {attachmentResult.page.title}
               </Text>
               {showSpace && attachmentResult.space.archivedAt && (
-                <Badge
-                  variant="light"
-                  size="xs"
-                  color="gray"
-                  style={{ flexShrink: 0 }}
-                >
-                  {t("Archived")}
-                </Badge>
+                <Tag style={{ flexShrink: 0 }}>{t("Archived")}</Tag>
               )}
             </Group>
 
@@ -125,7 +118,12 @@ export function SearchResultItem({
             zIndex={getDefaultZIndex("max")}
             withArrow
           >
-            <ActionIcon variant="subtle" color="gray" onClick={handleDownload}>
+            <ActionIcon
+              variant="subtle"
+              color="gray"
+              aria-label={t("Download attachment")}
+              onClick={handleDownload}
+            >
               <IconDownload size={18} />
             </ActionIcon>
           </Tooltip>
@@ -185,14 +183,8 @@ export function SearchResultItem({
 
             {showSpace && pageResult.space && (
               <Group justify="space-between" gap="xs">
-                <Badge variant="light" size="xs" color="gray">
-                  {pageResult.space.name}
-                </Badge>
-                {pageResult.space.archivedAt && (
-                  <Badge variant="light" size="xs" color="gray">
-                    {t("Archived")}
-                  </Badge>
-                )}
+                <Tag>{pageResult.space.name}</Tag>
+                {pageResult.space.archivedAt && <Tag>{t("Archived")}</Tag>}
               </Group>
             )}
 

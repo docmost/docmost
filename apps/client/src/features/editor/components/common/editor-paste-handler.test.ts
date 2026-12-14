@@ -12,6 +12,9 @@ import { Editor, Node, type JSONContent } from "@tiptap/core";
 import { StarterKit } from "@tiptap/starter-kit";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { queryClient } from "@/main.tsx";
+import { getDefaultStore } from "jotai";
+import { entitlementAtom } from "@/ee/entitlement/entitlement-atom";
+import { Feature } from "@/ee/features";
 import { TiptapDocument } from "@/features/editor/extensions/document";
 import {
   IntegrationPasteMenuExtension,
@@ -26,6 +29,7 @@ import {
   linkPasteMenuKey,
 } from "@/features/editor/extensions/link-paste-menu";
 import { handlePaste } from "./editor-paste-handler";
+import { storageApi } from "@/features/cloud-storage/storage-service";
 import { uploadImageAction } from "@/features/editor/components/image/upload-image-action.tsx";
 import { uploadVideoAction } from "@/features/editor/components/video/upload-video-action.tsx";
 import { uploadAttachmentAction } from "../attachment/upload-attachment-action";
@@ -179,6 +183,96 @@ describe("handlePaste integration links", () => {
   afterEach(() => {
     editor?.destroy();
     queryClient.clear();
+  });
+
+  it.each([
+    ["box", "https://app.box.com/file/109"],
+    ["box", "https://app.box.com/notes/109"],
+    ["dropbox", "https://www.dropbox.com/scl/fi/key/Notes.pdf?rlkey=key"],
+  ])("offers the card and inline mention displays for a licensed %s link", (provider, url) => {
+    const store = getDefaultStore();
+    store.set(entitlementAtom, {tier:"enterprise",cloud:false,features:[Feature.INTEGRATIONS_ADVANCED]});
+    try {
+      queryClient.setQueryData(["installed-integrations"], [{type:provider}]);
+      createEditor([paragraph(text("Files"))], 6);
+      expect(paste(url).handled).toBe(true);
+      expect(hasIntegrationCard()).toBe(true);
+      expect(choosePasteOption("mention")).toBe(true);
+      expect(editor.getJSON().content[0].content).toContainEqual({type:"integrationMention",attrs:{url,provider}});
+    } finally {
+      store.set(entitlementAtom,null);
+    }
+  });
+  describe("Dropbox home links", () => {
+    const url = "https://www.dropbox.com/home/Design?preview=Notes.pdf";
+    const reference = "https://www.dropbox.com/home?docmost_item_id=id%3Aoriginal";
+    const item = {
+      provider: "dropbox", kind: "file", itemId: "id:original",
+      name: "Notes.pdf", webUrl: url,
+    } as const;
+
+    beforeEach(() => {
+      getDefaultStore().set(entitlementAtom, {
+        tier: "enterprise", cloud: false, features: [Feature.INTEGRATIONS_ADVANCED],
+      });
+      queryClient.setQueryData(["installed-integrations"], [{ type: "dropbox" }]);
+      createEditor([paragraph(text("Files"))], 6);
+    });
+
+    afterEach(() => {
+      getDefaultStore().set(entitlementAtom, null);
+      vi.restoreAllMocks();
+    });
+
+    it("pins the author's file across card and mention displays without writing its path", async () => {
+      const resolve = vi.spyOn(storageApi, "resolve").mockResolvedValue(item);
+      expect(paste(url).handled).toBe(true);
+      expect(JSON.stringify(editor.getJSON())).not.toContain("Design");
+      await vi.waitFor(() => expect(hasIntegrationCard()).toBe(true));
+      expect(resolve).toHaveBeenCalledWith("dropbox", url);
+      expect(resolve).toHaveBeenCalledTimes(1);
+      expect(editor.getHTML()).toContain(reference);
+      expect(choosePasteOption("mention")).toBe(true);
+      expect(editor.getJSON().content[0].content).toContainEqual({
+        type: "integrationMention", attrs: { provider: "dropbox", url: reference },
+      });
+      expect(editor.getHTML()).not.toMatch(/Design|Notes\.pdf/);
+    });
+
+    it("strips a copied viewer path without looking up an existing ID again", () => {
+      const resolve = vi.spyOn(storageApi, "resolve");
+      paste(url + "&docmost_item_id=id%3Aoriginal");
+      expect(resolve).not.toHaveBeenCalled();
+      expect(editor.getHTML()).toContain(reference);
+      expect(editor.getHTML()).not.toContain("Design");
+    });
+
+    it("retains an ordinary link if Dropbox cannot resolve the path", async () => {
+      vi.spyOn(storageApi, "resolve").mockRejectedValue(new Error("Unavailable"));
+      paste(url);
+      await vi.waitFor(() => expect(editor.getText()).toBe("Files" + url));
+      expect(editor.getHTML()).toContain(`href="${url}"`);
+      expect(hasIntegrationCard()).toBe(false);
+      expect(integrationPasteMenuKey.getState(editor.state)).toBeNull();
+    });
+
+    it("keeps new text and the cursor when the lookup completes after typing", async () => {
+      vi.spyOn(storageApi, "resolve").mockResolvedValue(item);
+      paste(url);
+      editor.commands.insertContent(" next");
+      await vi.waitFor(() => expect(editor.getHTML()).toContain(reference));
+      expect(editor.getJSON().content[0].content.at(-1)).toEqual(text(" next"));
+      expect(editor.state.selection.$from.nodeBefore?.text).toBe(" next");
+      expect(integrationPasteMenuKey.getState(editor.state)).toBeNull();
+    });
+
+    it("leaves replacement content alone while the lookup is pending", async () => {
+      vi.spyOn(storageApi, "resolve").mockResolvedValue(item);
+      paste(url);
+      editor.commands.setContent("<p>Replaced</p>");
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      expect(editor.getHTML()).toBe("<p>Replaced</p>");
+    });
   });
 
   it("inserts a card in a paragraph when the provider is installed", () => {

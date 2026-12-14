@@ -128,7 +128,11 @@ export function PageLoading({ page }: { page?: IPage }) {
 export function BaseLoadingTitle({ title }: { title: string | null | undefined }) {
   const { t } = useTranslation();
   return (
-    <h1 className={clsx(classes.loadingTitle, classes.loadingBaseTitle)} dir="auto">
+    <h1
+      className={clsx(classes.loadingTitle, classes.loadingBaseTitle)}
+      data-empty={!title || undefined}
+      dir="auto"
+    >
       {getPageTitle(title, true, t)}
     </h1>
   );
@@ -179,7 +183,11 @@ export function PageLoadingContent({
         )}
         <div className={classes.loadingContent}>
           {preview ? (
-            <h1 className={classes.loadingTitle} dir="auto">
+            <h1
+              className={classes.loadingTitle}
+              data-empty={!preview.title || undefined}
+              dir="auto"
+            >
               {getPageTitle(preview.title, preview.isBase, t)}
             </h1>
           ) : (

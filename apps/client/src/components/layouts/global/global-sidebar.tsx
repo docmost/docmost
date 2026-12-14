@@ -210,10 +210,7 @@ export default function GlobalSidebar() {
         title={t("Invite new members")}
         centered
       >
-        <Divider size="xs" mb="xs" />
-        <ScrollArea h="80%">
-          <WorkspaceInviteForm onClose={closeInvite} />
-        </ScrollArea>
+        <WorkspaceInviteForm onClose={closeInvite} />
       </Modal>
     </div>
   );

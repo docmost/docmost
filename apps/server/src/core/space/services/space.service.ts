@@ -322,16 +322,16 @@ export class SpaceService {
     return updatedSpace;
   }
 
-  async getSpaceInfo(spaceId: string, workspaceId: string): Promise<Space> {
+  async getSpaceInfo(spaceId: string, workspaceId: string) {
     const space = await this.spaceRepo.findById(spaceId, workspaceId, {
-      includeMemberCount: true,
       includeArchivedBy: true,
     });
     if (!space) {
       throw new NotFoundException('Space not found');
     }
 
-    return space;
+    const memberCount = await this.spaceMemberService.getMemberCount(space.id);
+    return { ...space, memberCount };
   }
 
   async getHomePage(

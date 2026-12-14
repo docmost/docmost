@@ -10,6 +10,10 @@
 </div>
 <br />
 
+<p align="center">
+<img alt="editor" src="https://docmost.com/screenshots/editor.png" width="70%">
+</p>
+
 ## Getting started
 
 To get started with Docmost, please refer to our [documentation](https://docmost.com/docs) or try our [cloud version](https://docmost.com/pricing) .
@@ -17,22 +21,65 @@ To get started with Docmost, please refer to our [documentation](https://docmost
 ## Features
 
 - Real-time collaboration
-- Diagrams (Draw.io, Excalidraw and Mermaid)
+- Bases with table, kanban, calendar and timeline views (paid)
+- Integrations with GitHub, GitLab, Jira, Azure DevOps, Linear, Figma and Microsoft 365 (paid)
 - Spaces
 - Permissions management
 - Groups
-- Comments
+- Nested pages with drag-and-drop
+- Tables (resizable columns, merged cells, header rows and cell colors)
+- Diagrams (Draw.io, Excalidraw and Mermaid)
+- Math equations (KaTeX)
+- Callouts and toggle blocks
+- Synced blocks
+- Page labels
+- Comments with resolvable threads
 - Page history
+- Public sharing
 - Search
 - File attachments
 - Embeds (Airtable, Loom, Miro and more)
-- Translations (10+ languages)
+- Import and export (Markdown, HTML, ZIP and Notion import)
+- Print to PDF
+- @mentions for people and pages
+- Markdown and keyboard shortcuts
+- Dark mode
+- Default viewing or editing mode for pages
+- Translations (12+ languages)
+
+### Paid editions
+
+- Bases (table, kanban, calendar and timeline views)
+- Integrations (GitHub, GitLab, Jira, Azure DevOps, Linear, Figma and Microsoft 365)
+- SSO (SAML 2.0 and OIDC)
+- LDAP
+- SCIM provisioning
+- MFA (TOTP)
+- AI (chat, writing assistant, AI answers and MCP), with cloud or local models
+- REST API
+- Full-text search in PDF and DOCX attachments
+- Confluence, DOCX and PDF import
+- Templates
+- Page-level permissions
+- Page verification and approval
+- Public sharing and export controls per workspace or space
 
 ### Screenshots
 
 <p align="center">
 <img alt="home" src="https://docmost.com/screenshots/home.png" width="70%">
-<img alt="editor" src="https://docmost.com/screenshots/editor.png" width="70%">
+    
+#### Bases
+<img alt="base" src="https://docmost.com/screenshots/base_table.png" width="70%">
+    
+#### Timeline
+<img alt="timeline" src="https://docmost.com/screenshots/features/timeline.png" width="70%">
+    
+#### Kanban
+<img alt="kanban" src="https://docmost.com/screenshots/base_kanban.png" width="70%">
+    
+#### Calendar
+<img alt="calendar" src="https://github.com/user-attachments/assets/a08d23e0-fea6-418d-ba21-69648f3ee95b" width="70%">
 </p>
 
 ### License

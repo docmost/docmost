@@ -105,7 +105,7 @@ export default function Trash() {
           <></>
         ) : hasPages ? (
           <Table.ScrollContainer minWidth={500}>
-            <Table highlightOnHover verticalSpacing="sm">
+            <Table highlightOnHover>
               <Table.Thead>
                 <Table.Tr>
                   <Table.Th>{t("Page")}</Table.Th>
@@ -143,7 +143,6 @@ export default function Trash() {
                         c="dimmed"
                         style={{ whiteSpace: "nowrap" }}
                         size="xs"
-                        fw={500}
                       >
                         {formattedDate(page.deletedAt)}
                       </Text>

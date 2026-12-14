@@ -8,7 +8,7 @@ import EnableAiChat from "@/ee/ai-chat/components/enable-ai-chat.tsx";
 import AiChatReadOnly from "@/ee/ai-chat/components/ai-chat-read-only.tsx";
 import AiChatWorkspaceKnowledgeOnly from "@/ee/ai-chat/components/ai-chat-workspace-knowledge-only.tsx";
 import McpSettings from "@/ee/ai/components/mcp-settings.tsx";
-import { Collapse, Stack, Tabs } from "@mantine/core";
+import { Collapse, Divider, Tabs } from "@mantine/core";
 import { useHasFeature } from "@/ee/hooks/use-feature";
 import { Feature } from "@/ee/features";
 import { UpgradeAlert } from "@/ee/components/upgrade-alert";
@@ -16,6 +16,7 @@ import { useLocation, useNavigate } from "react-router-dom";
 import { DocumentTitle } from "@/components/ui/document-title.tsx";
 import { useAtomValue } from "jotai";
 import { workspaceAtom } from "@/features/user/atoms/current-user-atom.ts";
+import { SettingsDependents } from "@/components/ui/settings-row";
 
 export default function AiSettings() {
   const { t } = useTranslation();
@@ -63,25 +64,19 @@ export default function AiSettings() {
             />
           )}
 
-          <Stack gap="md">
-            <EnableAiSearch />
-            <EnableGenerativeAi />
-            <EnableAiChat />
-            <Collapse expanded={aiChatEnabled}>
-              <Stack
-                gap="md"
-                pl="md"
-                ml="xs"
-                style={{
-                  borderLeft:
-                    "2px solid light-dark(var(--mantine-color-gray-3), var(--mantine-color-dark-4))",
-                }}
-              >
-                <AiChatReadOnly />
-                <AiChatWorkspaceKnowledgeOnly />
-              </Stack>
-            </Collapse>
-          </Stack>
+          <EnableAiSearch />
+          <Divider my="lg" />
+          <EnableGenerativeAi />
+          <Divider my="lg" />
+          <EnableAiChat />
+          <Collapse expanded={aiChatEnabled}>
+            <SettingsDependents>
+              <Divider my="lg" />
+              <AiChatReadOnly />
+              <Divider my="lg" />
+              <AiChatWorkspaceKnowledgeOnly />
+            </SettingsDependents>
+          </Collapse>
         </Tabs.Panel>
 
         <Tabs.Panel value="mcp" pt="md">

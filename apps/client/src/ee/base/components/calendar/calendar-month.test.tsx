@@ -75,6 +75,7 @@ function renderMonth(height: number, cells: Record<string, DateCell>, kind: Date
     window: calendarWindow,
     timeZone: "UTC",
     untitledLabel: "Untitled",
+    color: "blue",
   });
   render(
     <MantineProvider env="test">

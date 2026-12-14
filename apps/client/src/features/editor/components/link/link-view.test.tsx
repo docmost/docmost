@@ -15,6 +15,16 @@ import { convertLinkDisplay } from "@/features/editor/utils/link-display";
 import { markLinkPreviewPending } from "@/features/editor/components/link-preview/link-preview-pending";
 import { LINK_PREVIEW_NODES } from "@/features/editor/components/link-preview/link-preview-display";
 
+const dropbox = vi.hoisted(() => ({ unfurl: vi.fn(), copy: vi.fn() }));
+vi.mock("@docmost/editor-ext", async (importActual) => ({
+  ...(await importActual<typeof import("@docmost/editor-ext")>()),
+  copyToClipboard: dropbox.copy,
+}));
+vi.mock("@/features/cloud-storage/storage-access", () => ({
+  useStorageAccess: () => ({ state: "ready", session: { key: "viewer", provider: "dropbox" } }),
+}));
+vi.mock("../integration-link/use-unfurl", () => ({ useUnfurl: dropbox.unfurl }));
+
 vi.mock("@tiptap/core", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@tiptap/core")>()),
   getMarkRange: vi.fn(() => undefined),
@@ -145,6 +155,19 @@ describe("LinkView", () => {
     const { rerender, renderView } = renderDetachedLinkView();
 
     expect(() => rerender(renderView())).not.toThrow();
+  });
+
+  it("keeps the viewer destination when a Dropbox mention is displayed as a URL", async () => {
+    const href = "https://www.dropbox.com/home?docmost_item_id=id%3Axyz";
+    const destination = "https://www.dropbox.com/home/Shared?preview=Notes.pdf&docmost_item_id=id%3Axyz";
+    dropbox.unfurl.mockReturnValue({ state: "loaded", data: { provider: "dropbox", url: destination } });
+    const { container } = renderDetachedLinkView({ href, integrationProvider: "dropbox" });
+    const link = container.querySelector("a")!;
+    expect(link.getAttribute("href")).toBe(destination);
+    fireEvent.click(link);
+    const dialog = await screen.findByRole("dialog", { hidden: true });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Copy link", hidden: true }));
+    expect(dropbox.copy).toHaveBeenCalledWith(destination);
   });
 
   it("does not resolve a negative mark-view position after opening", () => {

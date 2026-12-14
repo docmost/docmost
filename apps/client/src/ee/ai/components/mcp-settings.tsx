@@ -1,5 +1,6 @@
 import {
   Anchor,
+  Divider,
   Group,
   List,
   Text,
@@ -23,6 +24,7 @@ import { UpgradeBadge } from "@/ee/components/upgrade-badge";
 import { getAppUrl } from "@/lib/config.ts";
 import { IconCheck, IconCopy } from "@tabler/icons-react";
 import { CopyButton } from "@/components/common/copy-button.tsx";
+import { SettingsRow } from "@/components/ui/settings-row";
 
 export default function McpSettings() {
   const { t } = useTranslation();
@@ -39,6 +41,7 @@ export default function McpSettings() {
       const updatedWorkspace = await updateWorkspace({ mcpEnabled: value });
       setChecked(value);
       setWorkspace(updatedWorkspace);
+      notifications.show({ message: t("Updated successfully") });
     } catch (err) {
       notifications.show({
         message: err?.response?.data?.message,
@@ -55,30 +58,31 @@ export default function McpSettings() {
         />
       )}
 
-      <Group justify="space-between" wrap="nowrap" gap="xl">
-        <div>
-          <Text size="md">{t("Model Context Protocol (MCP)")}</Text>
-          <Text size="sm" c="dimmed">
+      <SettingsRow
+        label={t("Model Context Protocol (MCP)")}
+        description={
+          <>
             {t(
               "Enable the MCP server to allow AI assistants and tools to interact with your workspace content.",
             )}{" "}
             <Trans
               i18nKey="View the <anchor>MCP documentation</anchor>."
               components={{
-                anchor: <Anchor href="https://docmost.com/docs/user-guide/mcp" target="_blank" size="sm" />,
+                anchor: <Anchor href="https://docmost.com/docs/user-guide/mcp" target="_blank" inherit />,
               }}
             />
-          </Text>
-        </div>
-
+          </>
+        }
+      >
         <Tooltip label={upgradeLabel} disabled={hasAccess} refProp="rootRef">
           <Switch
+            aria-label={t("Model Context Protocol (MCP)")}
             defaultChecked={checked}
             onChange={handleChange}
             disabled={!hasAccess}
           />
         </Tooltip>
-      </Group>
+      </SettingsRow>
 
       {checked && (
         <div>
@@ -86,7 +90,12 @@ export default function McpSettings() {
             {t("MCP Server URL")}
           </Text>
           <Group gap="xs">
-            <TextInput value={mcpUrl} readOnly style={{ flex: 1 }} />
+            <TextInput
+              value={mcpUrl}
+              readOnly
+              style={{ flex: 1 }}
+              aria-label={t("MCP Server URL")}
+            />
             <CopyButton value={mcpUrl} timeout={2000}>
               {({ copied, copy }) => (
                 <Tooltip
@@ -98,6 +107,7 @@ export default function McpSettings() {
                     color={copied ? "teal" : "gray"}
                     variant="subtle"
                     onClick={copy}
+                    aria-label={copied ? t("Copied") : t("Copy")}
                   >
                     {copied ? <IconCheck size={16} /> : <IconCopy size={16} />}
                   </ActionIcon>
@@ -109,10 +119,12 @@ export default function McpSettings() {
             {t("Connect AI assistants with your Docmost account via OAuth.")}
           </Text>
 
+          <Divider my="lg" />
           <McpEnforceOauthSetting />
+          <Divider my="lg" />
 
           <div>
-            <Text size="sm" fw={500} mt="md" mb={4}>
+            <Text size="sm" fw={500} mb={4}>
               {t("Supported tools")}
             </Text>
             <List size="sm" spacing={2}>
@@ -172,6 +184,7 @@ function McpEnforceOauthSetting() {
       const updatedWorkspace = await updateWorkspace({ enforceMcpOauth: value });
       setChecked(value);
       setWorkspace(updatedWorkspace);
+      notifications.show({ message: t("Updated successfully") });
     } catch (err) {
       notifications.show({
         message: err?.response?.data?.message,
@@ -181,21 +194,17 @@ function McpEnforceOauthSetting() {
   };
 
   return (
-    <Group justify="space-between" wrap="nowrap" gap="xl" mt="md">
-      <div>
-        <Group gap="xs" align="center">
-          <Text size="sm" fw={500}>
-            {t("Enforce OAuth")}
-          </Text>
+    <SettingsRow
+      label={
+        <>
+          {t("Enforce OAuth")}
           {!hasAccess && <UpgradeBadge />}
-        </Group>
-        <Text size="sm" c="dimmed">
-          {t(
-            "AI assistants must connect with a Docmost account via OAuth. API keys cannot be used with the MCP server.",
-          )}
-        </Text>
-      </div>
-
+        </>
+      }
+      description={t(
+        "AI assistants must connect with a Docmost account via OAuth. API keys cannot be used with the MCP server.",
+      )}
+    >
       <Tooltip label={upgradeLabel} disabled={hasAccess} refProp="rootRef">
         <Switch
           defaultChecked={checked}
@@ -204,6 +213,6 @@ function McpEnforceOauthSetting() {
           aria-label={t("Toggle enforce OAuth for MCP")}
         />
       </Tooltip>
-    </Group>
+    </SettingsRow>
   );
 }

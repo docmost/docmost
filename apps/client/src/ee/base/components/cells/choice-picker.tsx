@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect, useCallback, useMemo } from "react";
-import { TextInput } from "@mantine/core";
-import { IconCheck, IconX } from "@tabler/icons-react";
+import { useTranslation } from "react-i18next";
+import { IconX } from "@tabler/icons-react";
 import clsx from "clsx";
 import {
   IBaseProperty,
@@ -11,6 +11,8 @@ import { choiceColor } from "@/ee/base/components/cells/choice-color";
 import { useUpdatePropertyMutation } from "@/ee/base/queries/base-property-query";
 import { generateBaseChoiceId } from "@/ee/base/utils/generate-base-id";
 import { useListKeyboardNav } from "@/ee/base/hooks/use-list-keyboard-nav";
+import { SearchInput } from "@/components/ui/search-input";
+import { OptionCheck } from "@/components/ui/option-check";
 import cellClasses from "@/ee/base/styles/cells.module.css";
 
 const CHOICE_COLORS = [
@@ -61,6 +63,7 @@ export function ChoicePicker({
   const selectedSet = useMemo(() => new Set(selectedIds), [selectedIds]);
   const selectedChoices = choices.filter((c) => selectedSet.has(c.id));
 
+  const { t } = useTranslation();
   const [search, setSearch] = useState("");
   const searchRef = useRef<HTMLInputElement>(null);
 
@@ -199,10 +202,10 @@ export function ChoicePicker({
           ))}
         </div>
       )}
-      <TextInput
+      <SearchInput
         ref={searchRef}
-        size="xs"
         placeholder="Search..."
+        aria-label={t("Search...")}
         value={search}
         onChange={(e) => setSearch(e.currentTarget.value)}
         onKeyDown={handleKeyDown}
@@ -238,7 +241,7 @@ export function ChoicePicker({
                     {choice.name}
                   </span>
                   {isSelected && (
-                    <IconCheck size={14} aria-hidden className={cellClasses.selectOptionCheck} />
+                    <OptionCheck className={cellClasses.selectOptionCheck} />
                   )}
                 </div>
               );

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Autocomplete, Button, Group, Select, Stack, Textarea } from "@mantine/core";
+import { Autocomplete, Button, Select, Stack, Textarea } from "@mantine/core";
 import { modals } from "@mantine/modals";
 import { useTranslation } from "react-i18next";
 import type { Editor } from "@tiptap/core";
@@ -11,6 +11,7 @@ import {
 } from "@docmost/editor-ext";
 import i18n from "@/i18n";
 import { templateVariableTypes } from "./template-variable-types";
+import { ModalFooter } from "@/components/ui/modal-footer";
 
 export function openTemplateVariableEditor(editor: Editor, selected?: TemplateVariable) {
   const fields = getTemplateVariables(editor.getJSON());
@@ -114,11 +115,11 @@ function VariableForm({ field, fields, onClose, onSave }: FormProps) {
             disabled={!!existing}
           />
         )}
-        <Group justify="flex-end" mt="xs">
-          <Button variant="default" onClick={onClose}>{t("Cancel")}</Button>
-          <Button type="submit" disabled={!canSave}>{t(field ? "Save" : "Insert")}</Button>
-        </Group>
       </Stack>
+      <ModalFooter>
+        <Button variant="default" onClick={onClose}>{t("Cancel")}</Button>
+        <Button type="submit" disabled={!canSave}>{t(field ? "Save" : "Insert")}</Button>
+      </ModalFooter>
     </form>
   );
 }

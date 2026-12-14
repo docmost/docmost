@@ -24,6 +24,7 @@ export default function Spaces() {
   const { data, isPlaceholderData } = useGetSpacesQuery({
     cursor,
     limit: SPACES_PAGE_SIZE,
+    includeMemberCount: true,
     query: search,
     status,
   });

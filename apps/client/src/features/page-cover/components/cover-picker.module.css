@@ -69,7 +69,7 @@
     box-shadow:
       0 0 0 2px var(--mantine-color-body),
       0 0 0 4px
-        light-dark(var(--mantine-primary-color-filled), var(--mantine-color-blue-4));
+        light-dark(var(--mantine-primary-color-filled), var(--mantine-primary-color-4));
   }
 }
 
@@ -174,7 +174,7 @@
   box-shadow:
     0 0 0 2px var(--mantine-color-body),
     0 0 0 4px
-      light-dark(var(--mantine-primary-color-filled), var(--mantine-color-blue-4));
+      light-dark(var(--mantine-primary-color-filled), var(--mantine-primary-color-4));
 }
 
 .photoImage {

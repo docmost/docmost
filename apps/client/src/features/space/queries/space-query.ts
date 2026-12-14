@@ -20,6 +20,7 @@ import {
   getSpaceById,
   getSpaceMembers,
   getSpaces,
+  type SpaceListParams,
   removeSpaceMember,
   createSpace,
   updateSpace,
@@ -38,9 +39,13 @@ import { useEffect } from "react";
 import { getApiErrorMessage } from "@/lib/api-error.ts";
 import { validate as isValidUuid } from "uuid";
 
-const ARCHIVED_PROBE_PARAMS: QueryParams = { status: "archived", limit: 1 };
+const ARCHIVED_PROBE_PARAMS: SpaceListParams = {
+  status: "archived",
+  limit: 1,
+  includeMemberCount: false,
+};
 
-const spacesQuery = (params?: QueryParams) =>
+const spacesQuery = (params: SpaceListParams) =>
   queryOptions({
     queryKey: ["spaces", params],
     queryFn: () => getSpaces(params),
@@ -49,10 +54,14 @@ const spacesQuery = (params?: QueryParams) =>
   });
 
 export function useGetSpacesQuery(
-  params?: QueryParams,
+  params?: SpaceListParams,
   enabled = true,
 ): UseQueryResult<IPagination<ISpace>, Error> {
-  return useQuery({ ...spacesQuery(params), enabled });
+  // Pickers need the space list only. Screens showing counts opt in.
+  return useQuery({
+    ...spacesQuery({ includeMemberCount: false, ...params }),
+    enabled,
+  });
 }
 
 export const SPACES_PAGE_SIZE = 30;
@@ -60,7 +69,12 @@ export const SPACES_PAGE_SIZE = 30;
 // The spaces page opens on the first page of active spaces, unfiltered.
 export function prefetchSpacesPage() {
   void queryClient.prefetchQuery(
-    spacesQuery({ limit: SPACES_PAGE_SIZE, query: "", status: "active" }),
+    spacesQuery({
+      limit: SPACES_PAGE_SIZE,
+      query: "",
+      status: "active",
+      includeMemberCount: true,
+    }),
   );
 }
 
@@ -268,6 +282,7 @@ export function usePermanentlyDeleteSpaceMutation() {
 
 const ARCHIVE_REFRESHED_QUERIES = [
   "spaces",
+  "notifications",
   "recent-changes",
   "favorites",
   "unified-search",
@@ -375,6 +390,7 @@ export function useAddSpaceMemberMutation() {
     mutationFn: (data) => addSpaceMember(data),
     onSuccess: (data, variables) => {
       notifications.show({ message: t("Members added successfully") });
+      queryClient.invalidateQueries({ queryKey: ["spaces"] });
       queryClient.invalidateQueries({
         queryKey: ["spaceMembers", variables.spaceId],
       });
@@ -396,6 +412,7 @@ export function useRemoveSpaceMemberMutation() {
     mutationFn: (data) => removeSpaceMember(data),
     onSuccess: (data, variables) => {
       notifications.show({ message: t("Member removed successfully") });
+      queryClient.invalidateQueries({ queryKey: ["spaces"] });
       queryClient.invalidateQueries({
         queryKey: ["spaceMembers", variables.spaceId],
       });

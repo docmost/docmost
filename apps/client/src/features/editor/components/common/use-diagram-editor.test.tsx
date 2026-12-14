@@ -802,6 +802,7 @@ it.each([
     expect(session.recovered).toBe(true);
     expect(session.previousAttachmentId).toBeUndefined();
     expect(notifications.show).toHaveBeenCalledWith({
+      color: "gray",
       message:
         "Your private draft was recovered. Saving will create a new diagram.",
     });
@@ -848,6 +849,7 @@ it("keeps the published revision when its SVG cannot be read from storage", asyn
   expect(session?.initial).toBe(privateSvg);
   expect(session.previousAttachmentId).toBe(revisionId);
   expect(notifications.show).toHaveBeenCalledWith({
+    color: "gray",
     message: "Your unpublished diagram draft was recovered.",
   });
 });

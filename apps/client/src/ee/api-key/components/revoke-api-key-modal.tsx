@@ -1,8 +1,9 @@
-import { Modal, Text, Button, Group, Stack } from "@mantine/core";
+import { Modal, Text, Button, Stack } from "@mantine/core";
 import { useTranslation } from "react-i18next";
 
 import { useRevokeApiKeyMutation } from "@/ee/api-key/queries/api-key-query.ts";
 import { IApiKey } from "@/ee/api-key";
+import { ModalFooter } from "@/components/ui/modal-footer";
 
 interface RevokeApiKeyModalProps {
   opened: boolean;
@@ -46,20 +47,19 @@ export function RevokeApiKeyModal({
             "This action cannot be undone. Any applications using this API key will stop working.",
           )}
         </Text>
-
-        <Group justify="flex-end" mt="md">
-          <Button variant="default" onClick={onClose}>
-            {t("Cancel")}
-          </Button>
-          <Button
-            color="red"
-            onClick={handleRevoke}
-            loading={revokeApiKeyMutation.isPending}
-          >
-            {t("Revoke")}
-          </Button>
-        </Group>
       </Stack>
+      <ModalFooter>
+        <Button variant="default" onClick={onClose}>
+          {t("Cancel")}
+        </Button>
+        <Button
+          color="red"
+          onClick={handleRevoke}
+          loading={revokeApiKeyMutation.isPending}
+        >
+          {t("Revoke")}
+        </Button>
+      </ModalFooter>
     </Modal>
   );
 }

@@ -1,6 +1,5 @@
-import { Button, Menu, Select, Text } from "@mantine/core";
+import { Button, Menu, Select } from "@mantine/core";
 import {
-  IconCheck,
   IconChevronDown,
   IconEye,
   IconPencil,
@@ -10,28 +9,24 @@ import { userAtom } from "@/features/user/atoms/current-user-atom.ts";
 import { updateUser } from "@/features/user/services/user-service.ts";
 import React, { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { notifications } from "@mantine/notifications";
 import { PageEditMode } from "@/features/user/types/user.types.ts";
-import { ResponsiveSettingsRow, ResponsiveSettingsContent, ResponsiveSettingsControl } from "@/components/ui/responsive-settings-row";
+import { SettingsRow } from "@/components/ui/settings-row";
 import { usePageEditMode } from "@/ee/page-verification/hooks/use-page-edit-mode";
 import { RadioMenuItem } from "@/components/ui/radio-menu-item";
+import { OptionCheck } from "@/components/ui/option-check";
 import classes from "./page-state-pref.module.css";
 
 export default function PageStatePref() {
   const { t } = useTranslation();
 
   return (
-    <ResponsiveSettingsRow>
-      <ResponsiveSettingsContent>
-        <Text size="md">{t("Default page edit mode")}</Text>
-        <Text size="sm" c="dimmed">
-          {t("Choose your preferred page edit mode. Avoid accidental edits.")}
-        </Text>
-      </ResponsiveSettingsContent>
-
-      <ResponsiveSettingsControl>
-        <PageEditModeSelect />
-      </ResponsiveSettingsControl>
-    </ResponsiveSettingsRow>
+    <SettingsRow
+      label={t("Default page edit mode")}
+      description={t("Choose your preferred page edit mode. Avoid accidental edits.")}
+    >
+      <PageEditModeSelect />
+    </SettingsRow>
   );
 }
 
@@ -49,11 +44,12 @@ function PageEditModeSelect() {
       try {
         const updatedUser = await updateUser({ pageEditMode: newValue });
         setUser(updatedUser);
+        notifications.show({ message: t("Updated successfully") });
       } catch {
         setValue(prevValue);
       }
     },
-    [value, setUser],
+    [value, setUser, t],
   );
 
   useEffect(() => {
@@ -112,9 +108,8 @@ export function PageEditModeToggle({ pageId }: { pageId?: string }) {
             component={RadioMenuItem}
             aria-checked={editMode === value}
             leftSection={<Icon size={16} />}
-            rightSection={
-              editMode === value ? <IconCheck size={14} aria-hidden /> : null
-            }
+            rightSection={editMode === value ? <OptionCheck /> : null}
+            fw={editMode === value ? 500 : undefined}
             onClick={() => changeEditMode(value)}
           >
             {label}

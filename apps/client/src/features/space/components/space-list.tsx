@@ -1,4 +1,4 @@
-import { Badge, Group, Table, Text } from "@mantine/core";
+import { Group, Table, Text } from "@mantine/core";
 import React, { useState } from "react";
 import {
   useGetSpacesQuery,
@@ -12,6 +12,7 @@ import Paginate from "@/components/common/paginate.tsx";
 import { CustomAvatar } from "@/components/ui/custom-avatar.tsx";
 import { AvatarIconType } from "@/features/attachments/types/attachment.types.ts";
 import { AutoTooltipText } from "@/components/ui/auto-tooltip-text.tsx";
+import { Tag } from "@/components/ui/tag";
 import { SearchInput } from "@/components/common/search-input.tsx";
 import NoTableResults from "@/components/common/no-table-results.tsx";
 import { usePaginateAndSearch } from "@/hooks/use-paginate-and-search.tsx";
@@ -27,7 +28,12 @@ export default function SpaceList() {
   const [status, setStatus] = useState<SpaceListView>("active");
   const inTrash = status === "trash";
   const { data, isPlaceholderData } = useGetSpacesQuery(
-    { cursor, query: search, status: inTrash ? undefined : status },
+    {
+      cursor,
+      query: search,
+      status: inTrash ? undefined : status,
+      includeMemberCount: true,
+    },
     !inTrash,
   );
   const [opened, { open, close }] = useDisclosure(false);
@@ -71,7 +77,7 @@ export default function SpaceList() {
       ) : (
         <>
       <Table.ScrollContainer minWidth={500}>
-        <Table highlightOnHover verticalSpacing="sm" layout="fixed">
+        <Table highlightOnHover layout="fixed">
           <Table.Thead>
             <Table.Tr>
               <Table.Th>{t("Space")}</Table.Th>
@@ -111,14 +117,7 @@ export default function SpaceList() {
                           {space.name}
                         </AutoTooltipText>
                         {space.archivedAt && (
-                          <Badge
-                            variant="light"
-                            size="xs"
-                            color="gray"
-                            style={{ flexShrink: 0 }}
-                          >
-                            {t("Archived")}
-                          </Badge>
+                          <Tag style={{ flexShrink: 0 }}>{t("Archived")}</Tag>
                         )}
                       </Group>
                       <Text fz="xs" c="dimmed" lineClamp={2}>
@@ -128,7 +127,7 @@ export default function SpaceList() {
                   </Group>
                 </Table.Td>
                 <Table.Td>
-                  <Text size="sm" style={{ whiteSpace: "nowrap" }}>
+                  <Text size="sm" c="var(--dds-text-secondary)" style={{ whiteSpace: "nowrap" }}>
                     {formatMemberCount(space.memberCount, t)}
                   </Text>
                 </Table.Td>

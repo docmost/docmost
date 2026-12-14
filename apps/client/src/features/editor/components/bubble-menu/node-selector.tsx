@@ -2,7 +2,6 @@ import React, { Dispatch, FC, SetStateAction } from "react";
 import {
   IconBlockquote,
   IconCaretRightFilled,
-  IconCheck,
   IconCheckbox,
   IconChevronDown,
   IconCode,
@@ -27,6 +26,7 @@ import { useEditorState } from "@tiptap/react";
 import { useTranslation } from "react-i18next";
 import { isEditorReady } from "@docmost/editor-ext";
 import clsx from "clsx";
+import { OptionCheck } from "@/components/ui/option-check";
 import classes from "./bubble-menu.module.css";
 
 interface NodeSelectorProps {
@@ -191,6 +191,7 @@ export const NodeSelector: FC<NodeSelectorProps> = ({
             <UnstyledButton
               key={index}
               className={classes.menuItem}
+              fw={activeItem.name === item.name ? 500 : undefined}
               onClick={() => {
                 if (isEditorReady(editor)) item.command();
                 setIsOpen(false);
@@ -198,7 +199,7 @@ export const NodeSelector: FC<NodeSelectorProps> = ({
             >
               <item.icon size={16} />
               <span className={classes.menuItemLabel}>{t(item.name)}</span>
-              {activeItem.name === item.name && <IconCheck size={16} />}
+              {activeItem.name === item.name && <OptionCheck />}
             </UnstyledButton>
           ))}
         </ScrollArea.Autosize>

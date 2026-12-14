@@ -34,12 +34,7 @@ export default function OssDetails() {
   return (
     <Stack gap="lg">
       <Table.ScrollContainer minWidth={500} py="md">
-        <Table
-          variant="vertical"
-          verticalSpacing="sm"
-          layout="fixed"
-          withTableBorder
-        >
+        <Table variant="vertical" layout="fixed">
           <Table.Tbody>
             <Table.Tr>
               <Table.Th w={160}>Edition</Table.Th>

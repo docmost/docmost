@@ -125,6 +125,7 @@ describe('treeModel.insert', () => {
   it('initializes children array when parent had no children', () => {
     const t = treeModel.insert(fixture, 'b', leaf('b1'));
     expect(treeModel.find(t, 'b')?.children?.map((n) => n.id)).toEqual(['b1']);
+    expect(t[0]).toBe(fixture[0]);
   });
 });
 
@@ -162,8 +163,8 @@ describe('treeModel.update', () => {
     ]);
   });
   it('preserves reference identity of unrelated subtrees', () => {
-    const t = treeModel.update(fixture, 'a1', { name: 'X' });
-    expect(t[1]).toBe(fixture[1]);
+    const t = treeModel.update(fixture, 'b', { name: 'X' });
+    expect(t[0]).toBe(fixture[0]);
   });
 });
 
@@ -179,6 +180,7 @@ describe('treeModel.appendChildren', () => {
   it('initializes children when parent had none', () => {
     const t = treeModel.appendChildren(fixture, 'b', [kid('b1')]);
     expect(treeModel.find(t, 'b')?.children?.map((n) => n.id)).toEqual(['b1']);
+    expect(t[0]).toBe(fixture[0]);
   });
   it('returns same array reference for unknown parentId', () => {
     expect(treeModel.appendChildren(fixture, 'ghost', [kid('zz')])).toBe(

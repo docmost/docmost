@@ -28,7 +28,7 @@ export default function TrashPageContentModal({
       <Modal.Content style={{ overflow: "hidden" }}>
         <Modal.Header>
           <Modal.Title>
-            <Text size="md" fw={500}>
+            <Text inherit>
               {t("Preview")}
             </Text>
           </Modal.Title>

@@ -97,8 +97,6 @@
 .emptyStateBrand {
   font-size: var(--mantine-font-size-xs);
   font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
   color: var(--mantine-color-dimmed);
   margin-bottom: var(--mantine-spacing-xs);
 }
@@ -128,8 +126,6 @@
   font-size: var(--mantine-font-size-xs);
   font-weight: 500;
   color: var(--mantine-color-dimmed);
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
   margin-top: 0;
   margin-bottom: var(--mantine-spacing-sm);
 }

@@ -38,7 +38,8 @@ export function usePageCover(page: IPage) {
 
   const applySavedCover = (saved: IPage) => {
     if (hasNewerChange()) return;
-    const fields: PageCoverFields = {
+    const fields = {
+      updatedAt: saved.updatedAt,
       coverPhoto: saved.coverPhoto,
       coverPosition: saved.coverPosition,
       coverAttribution: saved.coverAttribution ?? null,

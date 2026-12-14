@@ -18,7 +18,7 @@ import {
   getActiveTabIndex,
 } from "@docmost/editor-ext";
 import TabsView from "./tabs-view";
-import GlobalDragHandle from "@/features/editor/extensions/drag-handle";
+import { startBlockDrag } from "../block-handle/block-drag";
 
 vi.mock("react-i18next", () => ({
   useTranslation: () => ({
@@ -437,11 +437,8 @@ async function moveFocus(element: HTMLElement, action: "focus" | "blur") {
 
 describe("TabsView block drag", () => {
   it("drags the block by its handle with a preview of its tabs, not a snapshot of the page", async () => {
-    const { editor } = await mountTabs(true, [GlobalDragHandle]);
+    const { editor } = await mountTabs(true);
     const blockDom = editor.view.nodeDOM(0) as HTMLElement;
-    const elementsFromPoint = document.elementsFromPoint;
-    document.elementsFromPoint = () => [blockDom];
-    editor.view.posAtCoords = () => ({ pos: 1, inside: 0 });
     const setDragImage = vi.fn();
     const dragStart = new Event("dragstart", { bubbles: true, cancelable: true });
     Object.assign(dragStart, {
@@ -456,9 +453,8 @@ describe("TabsView block drag", () => {
       },
     });
     await act(async () => {
-      document.querySelector(".drag-handle")!.dispatchEvent(dragStart);
+      startBlockDrag(editor, { node: editor.state.doc.firstChild!, pos: 0 }, dragStart as DragEvent);
     });
-    document.elementsFromPoint = elementsFromPoint;
 
     expect(editor.state.selection.from).toBe(0);
     const [image] = setDragImage.mock.calls[0] as [HTMLElement];

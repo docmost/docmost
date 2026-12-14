@@ -1,0 +1,96 @@
+/* View tabs as a segmented control: the selected view raised in white on a gray track. Colors are light only. */
+.track {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  padding: var(--dds-segmented-track-padding);
+  border-radius: var(--dds-radius-track);
+
+  @mixin light {
+    background-color: var(--dds-canvas);
+  }
+}
+
+/* As tall as the track, so the add button stays beside the first row when the tabs wrap. */
+.addView {
+  display: flex;
+  align-items: center;
+  height: calc(var(--dds-segmented-item-height) + 2 * var(--dds-segmented-track-padding));
+}
+
+.tab {
+  display: inline-flex;
+  align-items: center;
+  height: var(--dds-segmented-item-height);
+  padding: 0 var(--dds-segmented-item-padding-x);
+  border-radius: var(--dds-radius-pill);
+  font-size: var(--dds-label-size);
+  font-weight: var(--dds-label-weight);
+
+  @mixin where-light {
+    color: var(--dds-text-secondary);
+  }
+}
+
+/* Dark inherits the surrounding text color as today, so only the unselected label is dimmed. */
+.tab:not([data-active]) .tabLabel {
+  @mixin where-dark {
+    color: var(--mantine-color-dimmed);
+  }
+}
+
+.tab[data-active] {
+  background-color: light-dark(var(--dds-panel), var(--mantine-color-dark-5));
+
+  @mixin where-light {
+    color: var(--mantine-color-text);
+  }
+
+  @mixin light {
+    box-shadow: var(--dds-shadow-selected);
+  }
+}
+
+.tab:not([data-active]):hover {
+  @mixin light {
+    color: var(--dds-text);
+  }
+}
+
+.tabIcon {
+  flex-shrink: 0;
+  width: var(--dds-icon-size);
+  height: var(--dds-icon-size);
+}
+
+/* Dark keeps today's faded icons on unselected views. */
+.tab:not([data-active]) .tabIcon {
+  @mixin dark {
+    opacity: 0.5;
+  }
+}
+
+/* Inline rename keeps the tab's size, styled as a focused field. */
+.renameField {
+  display: inline-flex;
+  align-items: center;
+  height: var(--dds-segmented-item-height);
+  padding: 0 var(--dds-segmented-item-padding-x);
+  border: 1px solid light-dark(var(--dds-accent), var(--mantine-color-default-border));
+  border-radius: var(--dds-radius-pill);
+
+  @mixin light {
+    background-color: var(--dds-panel);
+    box-shadow: 0 0 0 var(--dds-focus-ring) var(--dds-accent-ring);
+  }
+}
+
+.renameInput {
+  width: 100px;
+  height: auto;
+  min-height: 0;
+  padding: 0;
+  font-size: var(--dds-label-size);
+  font-weight: var(--dds-label-weight);
+  line-height: 1.2;
+}

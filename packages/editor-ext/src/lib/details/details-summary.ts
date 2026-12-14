@@ -1,5 +1,6 @@
 import { Node, defaultBlockAt, mergeAttributes } from "@tiptap/core";
 import { Selection } from "@tiptap/pm/state";
+import { isDetailsBodyShown } from "./details.utils";
 
 export interface DetailsSummaryOptions {
   HTMLAttributes: Record<string, any>;
@@ -56,18 +57,25 @@ export const DetailsSummary = Node.create<DetailsSummaryOptions>({
         if (head.parent.type.name !== this.name) {
           return false;
         }
+        // a stray title outside a toggle keeps the default Enter
+        if (head.node(-1).type.name !== "details") {
+          return false;
+        }
 
-        const hasOffset =
-          // @ts-ignore
-          view.domAtPos(head.after() + 1).node.offsetParent !== null;
-        const findNode = hasOffset
+        // the doc, not the layout, says whether the body shows
+        const bodyShown = isDetailsBodyShown(
+          state,
+          head.node(-1),
+          head.before(-1),
+        );
+        const findNode = bodyShown
           ? state.doc.nodeAt(head.after())
           : head.node(-2);
         if (!findNode) {
           return false;
         }
 
-        const indexAfter = hasOffset ? 0 : head.indexAfter(-1);
+        const indexAfter = bodyShown ? 0 : head.indexAfter(-2);
         const nodeType = defaultBlockAt(findNode.contentMatchAt(indexAfter));
         if (
           !nodeType ||
@@ -82,7 +90,7 @@ export const DetailsSummary = Node.create<DetailsSummaryOptions>({
         }
 
         const tr = state.tr;
-        const after = hasOffset ? head.after() + 1 : head.after(-1);
+        const after = bodyShown ? head.after() + 1 : head.after(-1);
         tr.replaceWith(after, after, defaultNode);
         tr.setSelection(Selection.near(tr.doc.resolve(after), 1));
 

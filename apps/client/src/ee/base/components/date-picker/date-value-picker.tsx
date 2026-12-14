@@ -2,8 +2,9 @@ import { Ref, useCallback, useEffect, useRef, useState } from "react";
 import clsx from "clsx";
 import { Button, Collapse, Menu, Switch, UnstyledButton } from "@mantine/core";
 import { DatePicker, TimePicker } from "@mantine/dates";
-import { IconCheck, IconChevronDown } from "@tabler/icons-react";
+import { IconChevronDown } from "@tabler/icons-react";
 import { useTranslation } from "react-i18next";
+import { OptionCheck } from "@/components/ui/option-check";
 import {
   INVALID_DATE,
   instantToWall,
@@ -629,7 +630,7 @@ function FormatMenu<T extends string>({
       shadow="md"
       withinPortal={false}
       hideDetached={false}
-      checkIcon={<IconCheck size={14} />}
+      checkIcon={<OptionCheck />}
     >
       <Menu.Target>
         <UnstyledButton className={classes.row}>
@@ -656,7 +657,11 @@ function FormatMenu<T extends string>({
                 )
               }
             >
-              {option.label}
+              <span
+                style={option.value === value ? { fontWeight: 500 } : undefined}
+              >
+                {option.label}
+              </span>
             </Menu.RadioItem>
           ))}
         </Menu.RadioGroup>

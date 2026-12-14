@@ -8,9 +8,9 @@ import {
   useCombobox,
 } from "@mantine/core";
 import { useDebouncedValue } from "@mantine/hooks";
-import { IconCheck } from "@tabler/icons-react";
 import { useTranslation } from "react-i18next";
 import { CustomAvatar } from "@/components/ui/custom-avatar";
+import { OptionCheck } from "@/components/ui/option-check";
 import { UserRef } from "@/ee/base/types/base.types";
 import {
   PersonSuggestion,
@@ -185,7 +185,7 @@ export function FormPersonPicker({
                     radius="xl"
                   />
                   <div className={classes.personOptionText}>
-                    <Text size="sm" truncate>
+                    <Text size="sm" truncate fw={selected ? 500 : undefined}>
                       {name}
                     </Text>
                     {user.name && user.email && (
@@ -194,7 +194,7 @@ export function FormPersonPicker({
                       </Text>
                     )}
                   </div>
-                  {selected && <IconCheck size={16} />}
+                  {selected && <OptionCheck />}
                 </Combobox.Option>
               );
             })

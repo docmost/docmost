@@ -5,7 +5,10 @@ import {
   mergeAttributes,
   wrappingInputRule,
 } from "@tiptap/core";
+import { Plugin, PluginKey } from "@tiptap/pm/state";
+import { Decoration, DecorationSet } from "@tiptap/pm/view";
 import { icon, setAttributes } from "../utils";
+import { findTextCursor, findVisibleSelection } from "./details.utils";
 
 declare module "@tiptap/core" {
   interface Commands<ReturnType> {
@@ -67,6 +70,8 @@ export const Details = Node.create<DetailsOptions>({
       const btn = document.createElement("button");
       const ico = document.createElement("div");
       const div = document.createElement("div");
+      let current = node;
+      let wasEditable = editor.isEditable;
 
       for (const [key, value] of Object.entries(
         mergeAttributes(this.options.HTMLAttributes),
@@ -80,13 +85,25 @@ export const Details = Node.create<DetailsOptions>({
       btn.setAttribute("data-type", `${this.name}Button`);
       div.setAttribute("data-type", `${this.name}Container`);
 
-      if (editor.isEditable) {
-        if (node.attrs.open) {
+      const syncOpen = () => {
+        if (current.attrs.open) {
           dom.setAttribute("open", "true");
         } else {
           dom.removeAttribute("open");
         }
+      };
+
+      if (editor.isEditable) {
+        syncOpen();
       }
+
+      // switching to editing redraws nothing, so drop the open state kept while viewing
+      const onEditorUpdate = () => {
+        if (editor.isEditable === wasEditable) return;
+        wasEditable = editor.isEditable;
+        if (wasEditable) syncOpen();
+      };
+      editor.on("update", onEditorUpdate);
 
       ico.innerHTML = icon("right-line");
       btn.addEventListener("click", () => {
@@ -100,7 +117,7 @@ export const Details = Node.create<DetailsOptions>({
             dom.removeAttribute("open");
           }
         } else {
-          setAttributes(editor, getPos, { ...node.attrs, open });
+          setAttributes(editor, getPos, { ...current.attrs, open });
         }
 
         if (
@@ -129,13 +146,13 @@ export const Details = Node.create<DetailsOptions>({
           if (updatedNode.type !== this.type) {
             return false;
           }
+          current = updatedNode;
           if (!editor.isEditable) return true;
-          if (updatedNode.attrs.open) {
-            dom.setAttribute("open", "true");
-          } else {
-            dom.removeAttribute("open");
-          }
+          syncOpen();
           return true;
+        },
+        destroy: () => {
+          editor.off("update", onEditorUpdate);
         },
       };
     };
@@ -255,5 +272,50 @@ export const Details = Node.create<DetailsOptions>({
     return {
       "Mod-Alt-d": () => this.editor.commands.toggleDetails(),
     };
+  },
+
+  addProseMirrorPlugins() {
+    const editor = this.editor;
+    return [
+      // Enter and typing in a hidden body would edit text no one can see
+      new Plugin({
+        key: new PluginKey("detailsSelection"),
+        appendTransaction(_transactions, oldState, newState) {
+          if (!editor.isEditable) return null;
+          // only a pure selection move, such as an arrow key, has a direction
+          const previousHead =
+            oldState.doc === newState.doc ? oldState.selection.head : null;
+          // keys from such a cursor would skip the toggle's own rules
+          const cursor = findTextCursor(newState.selection);
+          const next =
+            findVisibleSelection(
+              newState,
+              cursor ?? newState.selection,
+              previousHead,
+            ) ?? cursor;
+          return next ? newState.tr.setSelection(next) : null;
+        },
+      }),
+      // the innermost toggle holding the selection shows its outline while editing
+      new Plugin({
+        key: new PluginKey("detailsFocus"),
+        props: {
+          decorations: (state) => {
+            if (!editor.isEditable) return DecorationSet.empty;
+            const parent = findParentNode((node) => node.type === this.type)(
+              state.selection,
+            );
+            if (!parent) return DecorationSet.empty;
+            return DecorationSet.create(state.doc, [
+              Decoration.node(
+                parent.pos,
+                parent.pos + parent.node.nodeSize,
+                { class: "has-focus" },
+              ),
+            ]);
+          },
+        },
+      }),
+    ];
   },
 });

@@ -1,5 +1,4 @@
 import { ActionIcon, Tooltip } from "@mantine/core";
-import { notifications } from "@mantine/notifications";
 import { IconStar, IconStarFilled } from "@tabler/icons-react";
 import {
   useFavoriteIds,
@@ -31,8 +30,8 @@ export default function StarButton(props: StarButtonProps) {
   const { type, name, size = 18 } = props;
   const { t } = useTranslation();
   const favoriteIds = useFavoriteIds(type);
-  const addMutation = useAddFavoriteMutation();
-  const removeMutation = useRemoveFavoriteMutation();
+  const addMutation = useAddFavoriteMutation(name);
+  const removeMutation = useRemoveFavoriteMutation(name);
 
   const entityId = getEntityId(props);
   const isFavorited = entityId ? favoriteIds.has(entityId) : false;
@@ -50,25 +49,9 @@ export default function StarButton(props: StarButtonProps) {
     };
 
     if (isFavorited) {
-      removeMutation.mutate(params, {
-        onSuccess: () => {
-          notifications.show({
-            message: name
-              ? t("Removed {{name}} from favorites", { name })
-              : t("Removed from favorites"),
-          });
-        },
-      });
+      removeMutation.mutate(params);
     } else {
-      addMutation.mutate(params, {
-        onSuccess: () => {
-          notifications.show({
-            message: name
-              ? t("Added {{name}} to favorites", { name })
-              : t("Added to favorites"),
-          });
-        },
-      });
+      addMutation.mutate(params);
     }
   };
 

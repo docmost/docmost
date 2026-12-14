@@ -10,8 +10,10 @@ import {
 import { PaginationOptions } from '@docmost/db/pagination/pagination-options';
 import { SpaceMemberRepo } from './space-member.repo';
 import { SpaceRepo } from './space.repo';
+import { createCache } from 'cache-manager';
+import { SPACE_MEMBER_COUNT_TTL_MS } from '../../../common/helpers/cache-keys';
 
-function buildRepo() {
+function buildRepo(cache = createCache()) {
   const queries: CompiledQuery[] = [];
   const db = new Kysely<any>({
     dialect: {
@@ -29,10 +31,61 @@ function buildRepo() {
     db as any,
     {} as any,
     new SpaceRepo(db as any, {} as any),
-    {} as any,
+    cache,
   );
   return { repo, queries };
 }
+
+describe('space display counts', () => {
+  it('batches misses, including after eviction, and reuses zero counts', async () => {
+    const cache = createCache();
+    const { repo } = buildRepo(cache);
+    const load = jest
+      .spyOn(repo, 'loadMemberCounts')
+      .mockResolvedValueOnce([
+        { id: 'a', memberCount: 0 },
+        { id: 'b', memberCount: 2 },
+      ])
+      .mockResolvedValueOnce([{ id: 'c', memberCount: 3 }])
+      .mockResolvedValueOnce([{ id: 'b', memberCount: 1 }]);
+
+    await repo.getMemberCounts(['a', 'b']);
+    expect(load).toHaveBeenCalledWith(['a', 'b']);
+    const counts = await repo.getMemberCounts(['b', 'c', 'a']);
+    expect(load).toHaveBeenLastCalledWith(['c']);
+    expect(counts).toEqual(
+      new Map([
+        ['a', 0],
+        ['b', 2],
+        ['c', 3],
+      ]),
+    );
+    await repo.invalidateMemberCounts(['b']);
+    expect((await repo.getMemberCounts(['a', 'b'])).get('b')).toBe(1);
+    expect(load).toHaveBeenLastCalledWith(['b']);
+  });
+
+  it('expires counts and falls back to SQL if the cache fails', async () => {
+    jest.useFakeTimers();
+    try {
+      const cache = createCache();
+      const { repo } = buildRepo(cache);
+      const load = jest
+        .spyOn(repo, 'loadMemberCounts')
+        .mockResolvedValue([{ id: 'a', memberCount: 2 }]);
+      await repo.getMemberCounts(['a']);
+      jest.advanceTimersByTime(SPACE_MEMBER_COUNT_TTL_MS + 1);
+      await repo.getMemberCounts(['a']);
+      expect(load).toHaveBeenCalledTimes(2);
+      jest.spyOn(cache, 'mget').mockRejectedValueOnce(new Error('offline'));
+      jest.spyOn(cache, 'mset').mockRejectedValueOnce(new Error('offline'));
+      expect((await repo.getMemberCounts(['a'])).get('a')).toBe(2);
+      expect(load).toHaveBeenCalledTimes(3);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+});
 
 const countOf = (sql: string, needle: string) => sql.split(needle).length - 1;
 

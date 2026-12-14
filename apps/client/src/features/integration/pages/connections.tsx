@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { Text, Alert, Stack, Button, Group, List } from "@mantine/core";
+import { Text, Alert, Stack, Button, List } from "@mantine/core";
 import { modals } from "@mantine/modals";
 import { Helmet } from "react-helmet-async";
 import { useTranslation } from "react-i18next";
@@ -18,6 +18,7 @@ import {
 import * as integrationService from "../services/integration-service";
 import { resolveConnectPrompt } from "../utils/connect-prompt";
 import type { IntegrationDefinition } from "../types/integration.types";
+import { ModalFooter } from "@/components/ui/modal-footer";
 
 export default function Connections() {
   const { t } = useTranslation();
@@ -220,52 +221,53 @@ function ConnectPromptBody({
   const { t } = useTranslation();
 
   return (
-    <Stack gap="sm">
-      {definition.type === "slack" ? (
-        <>
-          <Text size="sm">
-            {t("Link your Slack account to your Docmost account to:")}
-          </Text>
-          <List size="sm" spacing="xs">
-            <List.Item>
-              {t("Search and open Docmost pages from Slack")}
-            </List.Item>
-            <List.Item>
-              {t("Create pages and save Slack messages to Docmost")}
-            </List.Item>
-            <List.Item>
-              {t("Ask AI questions about your workspace docs")}
-            </List.Item>
-            <List.Item>
-              {t("Get your Docmost notifications as Slack DMs")}
-            </List.Item>
-            <List.Item>
+    <>
+      <Stack gap="sm">
+        {definition.type === "slack" ? (
+          <>
+            <Text size="sm">
+              {t("Link your Slack account to your Docmost account to:")}
+            </Text>
+            <List size="sm" spacing="xs">
+              <List.Item>
+                {t("Search and open Docmost pages from Slack")}
+              </List.Item>
+              <List.Item>
+                {t("Create pages and save Slack messages to Docmost")}
+              </List.Item>
+              <List.Item>
+                {t("Ask AI questions about your workspace docs")}
+              </List.Item>
+              <List.Item>
+                {t("Get your Docmost notifications as Slack DMs")}
+              </List.Item>
+              <List.Item>
+                {t(
+                  "See previews of Docmost links in Slack and Slack links in Docmost",
+                )}
+              </List.Item>
+            </List>
+            <Text size="sm" c="dimmed">
               {t(
-                "See previews of Docmost links in Slack and Slack links in Docmost",
+                "You will sign in with Slack to confirm which Slack account is yours. It must use the same email as your Docmost account.",
               )}
-            </List.Item>
-          </List>
-          <Text size="sm" c="dimmed">
+            </Text>
+          </>
+        ) : (
+          <Text size="sm">
             {t(
-              "You will sign in with Slack to confirm which Slack account is yours. It must use the same email as your Docmost account.",
+              "Connect your {{name}} account so links you paste show rich previews.",
+              { name: definition.name },
             )}
           </Text>
-        </>
-      ) : (
-        <Text size="sm">
-          {t(
-            "Connect your {{name}} account so links you paste show rich previews.",
-            { name: definition.name },
-          )}
-        </Text>
-      )}
-
-      <Group justify="flex-end">
+        )}
+      </Stack>
+      <ModalFooter>
         <Button variant="default" onClick={onCancel}>
           {t("Cancel")}
         </Button>
         <Button onClick={onConnect}>{t("Connect")}</Button>
-      </Group>
-    </Stack>
+      </ModalFooter>
+    </>
   );
 }

@@ -23,6 +23,8 @@ export function notifyRowsZone(
   if (notifiedZones.get(pageId) === serverZone) return;
   notifiedZones.set(pageId, serverZone);
   notifications.show({
+    // a notice, not a success, so no tick
+    color: "gray",
     id: "base-rows-zone:" + pageId,
     message:
       source === "calendar"

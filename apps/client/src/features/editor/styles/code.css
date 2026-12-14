@@ -1,8 +1,12 @@
 .ProseMirror {
   .codeBlock {
-    padding: 4px;
     border-radius: var(--mantine-radius-default);
     background-color: light-dark(var(--mantine-color-gray-0),  var(--mantine-color-dark-8));
+
+    > pre {
+      margin: 0;
+      padding: var(--mantine-spacing-sm) var(--mantine-spacing-md);
+    }
     }
 
   pre {

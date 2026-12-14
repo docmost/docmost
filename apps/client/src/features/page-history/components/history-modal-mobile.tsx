@@ -15,7 +15,7 @@ import {
 import HistoryView from "@/features/page-history/components/history-view";
 import { useCallback, useEffect, useMemo, useRef } from "react";
 import HistoryDiffBar from "@/features/page-history/components/history-diff-bar";
-import { IconCheck } from "@tabler/icons-react";
+import { OptionCheck } from "@/components/ui/option-check";
 import { useTranslation } from "react-i18next";
 import { usePageHistoryListQuery } from "@/features/page-history/queries/page-history-query";
 import { formattedDate } from "@/lib/time";
@@ -124,17 +124,20 @@ export default function HistoryModalMobile({ pageId, pageTitle }: Props) {
           value={activeHistoryId}
           onChange={handleSelectVersion}
           placeholder={t("Select version")}
+          aria-label={t("Select version")}
           checkIconPosition="right"
           maxDropdownHeight={300}
           renderOption={({ option, checked }) => (
             <Group justify="space-between" wrap="nowrap" w="100%">
               <div>
-                <Text size="sm">{option.label}</Text>
+                <Text size="sm" fw={checked ? 500 : undefined}>
+                  {option.label}
+                </Text>
                 <Text size="xs" c="dimmed">
                   {(option as { userName?: string }).userName}
                 </Text>
               </div>
-              {checked && <IconCheck size={16} />}
+              {checked && <OptionCheck />}
             </Group>
           )}
           comboboxProps={{ withinPortal: false }}

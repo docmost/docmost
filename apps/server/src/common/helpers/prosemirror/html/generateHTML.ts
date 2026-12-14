@@ -1,4 +1,5 @@
-import { type Extensions, type JSONContent, getSchema } from '@tiptap/core';
+import type { Extensions, JSONContent } from '@tiptap/core';
+import { getDocumentSchema } from '../schema';
 import { Node } from '@tiptap/pm/model';
 import { getHTMLFromFragment } from './getHTMLFromFragment';
 
@@ -22,7 +23,7 @@ export function generateHTML(doc: JSONContent, extensions: Extensions): string {
     );
   }
 
-  const schema = getSchema(extensions);
+  const schema = getDocumentSchema(extensions);
   const contentNode = Node.fromJSON(schema, doc);
 
   return getHTMLFromFragment(contentNode, schema);

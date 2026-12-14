@@ -1,126 +1,99 @@
 import { useEffect } from "react";
 import { socketAtom } from "@/features/websocket/atoms/socket-atom.ts";
-import { useAtom } from "jotai";
+import { useAtomValue, useSetAtom } from "jotai";
 import { treeDataAtom } from "@/features/page/tree/atoms/tree-data-atom.ts";
 import { WebSocketEvent } from "@/features/websocket/types";
 import { SpaceTreeNode } from "@/features/page/tree/types.ts";
 import { treeModel } from "@/features/page/tree/model/tree-model";
-import { updateSpaceRoots } from "@/features/page/tree/utils/utils.ts";
+import {
+  toSpaceTreeNode,
+  updateSpaceRoots,
+} from "@/features/page/tree/utils/utils.ts";
 import localEmitter from "@/lib/local-emitter.ts";
 
+function insertReceivedNode(
+  roots: SpaceTreeNode[],
+  parentId: string | null,
+  node: SpaceTreeNode,
+  index: number,
+) {
+  if (!parentId) return treeModel.insert(roots, null, node, index);
+
+  const parent = treeModel.find(roots, parentId);
+  // A single child would suppress loading the full sibling list on expand.
+  if (!parent || (parent.hasChildren && !parent.children?.length)) return roots;
+
+  const next = treeModel.insert(roots, parentId, node, index);
+  return parent.hasChildren
+    ? next
+    : treeModel.update(next, parentId, { hasChildren: true });
+}
+
 export const useTreeSocket = () => {
-  const [socket] = useAtom(socketAtom);
-  const [, setTreeData] = useAtom(treeDataAtom);
+  const socket = useAtomValue(socketAtom);
+  const setTreeData = useSetAtom(treeDataAtom);
 
   useEffect(() => {
-    const updateNodeName = (event) => {
-      if (event.payload?.title === undefined) return;
-      setTreeData((prev) => {
-        if (!treeModel.find(prev, event?.id)) return prev;
-        return treeModel.update(prev, event.id, {
-          name: event.payload.title,
-        } as Partial<SpaceTreeNode>);
-      });
-    };
-
-    localEmitter.on("message", updateNodeName);
-    return () => {
-      localEmitter.off("message", updateNodeName);
-    };
-  }, []);
-
-  useEffect(() => {
-    socket?.on("message", (event: WebSocketEvent) => {
+    const onMessage = (event: WebSocketEvent) => {
       switch (event.operation) {
         case "updateOne":
-          if (event.entity[0] === "pages") {
-            setTreeData((prev) => {
-              if (!treeModel.find(prev, event.id)) return prev;
-              let next = prev;
-              if (event.payload?.title !== undefined) {
-                next = treeModel.update(next, event.id, {
-                  name: event.payload.title,
-                } as Partial<SpaceTreeNode>);
-              }
-              if (event.payload?.icon !== undefined) {
-                next = treeModel.update(next, event.id, {
-                  icon: event.payload.icon,
-                } as Partial<SpaceTreeNode>);
-              }
-              if (event.payload?.isBase !== undefined) {
-                next = treeModel.update(next, event.id, {
-                  isBase: event.payload.isBase,
-                } as Partial<SpaceTreeNode>);
-              }
-              return next;
-            });
+          if (event.entity[0] === "pages" && event.payload) {
+            const { title, icon, isBase, updatedAt } = event.payload;
+            const patch: Partial<SpaceTreeNode> = {};
+            if (title !== undefined) patch.name = title;
+            if (icon !== undefined) patch.icon = icon;
+            if (isBase !== undefined) patch.isBase = isBase;
+            if (updatedAt) patch.updatedAt = updatedAt;
+            if (Object.keys(patch).length) {
+              setTreeData((tree) => treeModel.update(tree, event.id, patch));
+            }
           }
           break;
         case "addTreeNode":
           setTreeData((prev) => {
-            if (treeModel.find(prev, event.payload.data.id)) return prev;
-            const newParentId = event.payload.parentId as string | null;
-            return updateSpaceRoots(prev, event.spaceId, (roots) => {
-              let next = treeModel.insert(
-                roots,
-                newParentId,
-                event.payload.data,
-                event.payload.index,
-              );
-              // Mirror the emitter: flip new parent's hasChildren to true so
-              // the chevron renders on the receiver.
-              if (newParentId) {
-                next = treeModel.update(next, newParentId, {
-                  hasChildren: true,
-                } as Partial<SpaceTreeNode>);
-              }
-              return next;
-            });
+            const { data, parentId, index } = event.payload;
+            if (treeModel.find(prev, data.id)) return prev;
+            return updateSpaceRoots(prev, event.spaceId, (roots) =>
+              insertReceivedNode(roots, parentId, data, index),
+            );
           });
           break;
         case "moveTreeNode":
           setTreeData((prev) =>
             updateSpaceRoots(prev, event.spaceId, (roots) => {
-              const sourceBefore = treeModel.find(roots, event.payload.id);
-              if (!sourceBefore) return roots;
-              const oldParentId =
-                (sourceBefore as SpaceTreeNode).parentPageId ?? null;
-              const newParentId = event.payload.parentId as string | null;
-
-              const placed = treeModel.place(roots, event.payload.id, {
-                parentId: newParentId,
-                index: event.payload.index,
-              });
-              // `place` silently returns the same reference if the destination
-              // parent isn't loaded on this client. Falling back to removing the
-              // source keeps the UI consistent (the source will reappear when
-              // the user expands the new parent and lazy-load fetches it).
-              if (placed === roots) {
-                return treeModel.remove(roots, event.payload.id);
+              const { id, parentId, index, position, pageData } = event.payload;
+              const source = treeModel.find(roots, id);
+              // The sender may have expanded the old parent before we did.
+              if (!source) {
+                return insertReceivedNode(
+                  roots,
+                  parentId,
+                  toSpaceTreeNode(pageData),
+                  index,
+                );
               }
-
-              let next = treeModel.update(placed, event.payload.id, {
-                position: event.payload.position,
-                parentPageId: newParentId,
-              } as Partial<SpaceTreeNode>);
-
-              // Mirror the emitter's hasChildren bookkeeping so both clients
-              // converge to the same chevron state.
+              let next = treeModel.remove(roots, id);
+              const oldParentId = source.parentPageId;
               if (oldParentId) {
                 const oldParent = treeModel.find(next, oldParentId);
                 if (!oldParent?.children?.length) {
                   next = treeModel.update(next, oldParentId, {
                     hasChildren: false,
-                  } as Partial<SpaceTreeNode>);
+                  });
                 }
               }
-              if (newParentId) {
-                next = treeModel.update(next, newParentId, {
-                  hasChildren: true,
-                } as Partial<SpaceTreeNode>);
-              }
 
-              return next;
+              return insertReceivedNode(
+                next,
+                parentId,
+                {
+                  ...source,
+                  position,
+                  parentPageId: parentId,
+                  updatedAt: pageData.updatedAt,
+                },
+                index,
+              );
             }),
           );
           break;
@@ -143,6 +116,12 @@ export const useTreeSocket = () => {
           });
           break;
       }
-    });
-  }, [socket]);
+    };
+    localEmitter.on("message", onMessage);
+    socket?.on("message", onMessage);
+    return () => {
+      localEmitter.off("message", onMessage);
+      socket?.off("message", onMessage);
+    };
+  }, [socket, setTreeData]);
 };

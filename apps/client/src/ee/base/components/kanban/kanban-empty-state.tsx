@@ -79,6 +79,7 @@ export function KanbanEmptyState({ base, view, pageId, editable }: KanbanEmptySt
       {groupableProperties.length > 0 ? (
         <Select
           placeholder={t("Choose a property")}
+          aria-label={t("Choose a property")}
           data={selectData}
           value={view.config?.groupByPropertyId ?? null}
           onChange={handleSelect}

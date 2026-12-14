@@ -60,11 +60,12 @@ export const FieldShell = forwardRef<HTMLDivElement, FieldShellProps>(
   },
 );
 
-function FieldCheckbox({ value, readOnly, onChange }: FieldProps) {
+function FieldCheckbox({ property, value, readOnly, onChange }: FieldProps) {
   const checked = value === true;
   return (
     <FieldShell>
       <Checkbox
+        aria-label={property.name}
         size="sm"
         checked={checked}
         disabled={readOnly}

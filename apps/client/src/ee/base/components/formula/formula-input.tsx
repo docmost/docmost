@@ -1,5 +1,6 @@
 import { forwardRef } from "react";
 import { Textarea } from "@mantine/core";
+import { useTranslation } from "react-i18next";
 
 type Props = {
   value: string;
@@ -9,9 +10,11 @@ type Props = {
 
 export const FormulaInput = forwardRef<HTMLTextAreaElement, Props>(
   function FormulaInput({ value, onChange, hasError }, ref) {
+    const { t } = useTranslation();
     return (
       <Textarea
         ref={ref}
+        aria-label={t("Formula")}
         autosize
         minRows={3}
         maxRows={8}
@@ -27,11 +30,11 @@ export const FormulaInput = forwardRef<HTMLTextAreaElement, Props>(
             backgroundColor: "var(--mantine-color-gray-0)",
             borderColor: hasError
               ? "var(--mantine-color-red-6)"
-              : "var(--mantine-color-blue-6)",
+              : "var(--mantine-primary-color-6)",
             borderWidth: 1.5,
             boxShadow: hasError
               ? "0 0 0 3px var(--mantine-color-red-1)"
-              : "0 0 0 3px var(--mantine-color-blue-1)",
+              : "0 0 0 3px var(--mantine-primary-color-1)",
           },
         }}
       />

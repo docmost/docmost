@@ -5,7 +5,7 @@
   gap: 6px;
   padding: 4px 0;
   font-size: var(--mantine-font-size-xs);
-  color: var(--mantine-color-blue-6);
+  color: var(--mantine-primary-color-6);
 }
 
 .fieldNameText {

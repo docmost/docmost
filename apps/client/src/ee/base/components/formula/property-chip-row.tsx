@@ -1,7 +1,8 @@
 import { useState, useMemo } from "react";
-import { Group, TextInput, UnstyledButton, Text } from "@mantine/core";
-import { IconSearch } from "@tabler/icons-react";
+import { Group, UnstyledButton, Text } from "@mantine/core";
+import { useTranslation } from "react-i18next";
 import type { IBaseProperty } from "@/ee/base/types/base.types";
+import { SearchInput } from "@/components/ui/search-input";
 import classes from "@/ee/base/styles/formula.module.css";
 
 export function PropertyChipRow({
@@ -11,6 +12,7 @@ export function PropertyChipRow({
   properties: IBaseProperty[];
   onInsert: (name: string) => void;
 }) {
+  const { t } = useTranslation();
   const [query, setQuery] = useState("");
 
   const visible = useMemo(() => {
@@ -25,10 +27,9 @@ export function PropertyChipRow({
         <Text size="xs" fw={600} c="gray.7">
           Properties
         </Text>
-        <TextInput
-          size="xs"
+        <SearchInput
           placeholder="Search"
-          leftSection={<IconSearch size={12} />}
+          aria-label={t("Search")}
           value={query}
           onChange={(e) => setQuery(e.currentTarget.value)}
           w={140}

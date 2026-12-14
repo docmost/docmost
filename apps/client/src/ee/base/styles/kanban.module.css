@@ -124,7 +124,7 @@
 }
 
 .card:focus-visible {
-  outline: 2px solid var(--mantine-color-blue-5);
+  outline: 2px solid var(--mantine-primary-color-5);
   outline-offset: 1px;
 }
 
@@ -172,7 +172,7 @@
 }
 
 .addCard:focus-visible {
-  outline: 2px solid var(--mantine-color-blue-5);
+  outline: 2px solid var(--mantine-primary-color-5);
   outline-offset: 1px;
 }
 

@@ -57,7 +57,7 @@ export function PageShareModal({ readOnly }: PageShareModalProps) {
   return (
     <>
       <Button
-        style={{ border: "none" }}
+        style={{ border: "none", boxShadow: "none" }}
         size="compact-sm"
         c="var(--mantine-color-dark-light-color)"
         leftSection={

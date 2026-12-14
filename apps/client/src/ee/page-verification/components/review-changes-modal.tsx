@@ -307,7 +307,7 @@ function ReviewChangesContent({
     <>
       <Modal.Header>
         <Modal.Title>
-          <Text size="md" fw={500}>
+          <Text inherit>
             {copy.title}
           </Text>
         </Modal.Title>
@@ -322,7 +322,7 @@ function ReviewChangesContent({
             <Button variant="default" onClick={onClose}>
               {t("Close")}
             </Button>
-            <Button color="dark" onClick={handleOpenVerification}>
+            <Button onClick={handleOpenVerification}>
               {t("Verify page")}
             </Button>
           </Group>

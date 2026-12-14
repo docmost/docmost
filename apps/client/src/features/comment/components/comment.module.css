@@ -42,7 +42,7 @@
 
     .focused {
         border-radius: var(--mantine-radius-sm);
-        box-shadow: 0 0 0 2px var(--mantine-color-blue-3);
+        box-shadow: 0 0 0 2px var(--mantine-primary-color-3);
     }
 
     .ProseMirror :global(.ProseMirror){

@@ -1,7 +1,8 @@
 import { Grid, Group, Paper, Skeleton, Stack } from "@mantine/core";
 import { useTranslation } from "react-i18next";
-import { LabelPageRowSkeleton } from "@/features/label/components/label-page-row-skeleton";
+import clsx from "clsx";
 import { UserProfileCard } from "@/features/user/components/profile/user-profile-card";
+import labelClasses from "@/features/label/label.module.css";
 import classes from "@/features/user/components/profile/user-profile.module.css";
 
 export function UserProfileSkeleton() {
@@ -48,11 +49,34 @@ export function UserProfileSkeleton() {
 
 export function UserProfileRecentPagesSkeleton() {
   return (
-    <div>
-      <LabelPageRowSkeleton titleWidth={200} metaWidth={150} />
-      <LabelPageRowSkeleton titleWidth={150} metaWidth={120} />
-      <LabelPageRowSkeleton titleWidth={180} metaWidth={160} />
-      <LabelPageRowSkeleton titleWidth={120} metaWidth={130} />
+    <div className={classes.recentList}>
+      <UserProfileRecentRowSkeleton titleWidth={200} metaWidth={150} />
+      <UserProfileRecentRowSkeleton titleWidth={150} metaWidth={120} />
+      <UserProfileRecentRowSkeleton titleWidth={180} metaWidth={160} />
+      <UserProfileRecentRowSkeleton titleWidth={120} metaWidth={130} />
+    </div>
+  );
+}
+
+// Margins pad the bars to the title and caption line heights, so rows keep their height when the pages load.
+function UserProfileRecentRowSkeleton({
+  titleWidth,
+  metaWidth,
+}: {
+  titleWidth: number;
+  metaWidth: number;
+}) {
+  return (
+    <div className={clsx(labelClasses.row, classes.recentRow)} aria-hidden="true">
+      <div className={labelClasses.rowMain}>
+        <div className={clsx(labelClasses.rowIcon, classes.pageIcon)}>
+          <Skeleton height={18} width={18} radius="sm" />
+        </div>
+        <div className={labelClasses.rowBody}>
+          <Skeleton height={14} width={titleWidth} radius="xs" my={2} />
+          <Skeleton height={12} width={metaWidth} radius="xs" my={3} />
+        </div>
+      </div>
     </div>
   );
 }

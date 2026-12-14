@@ -9,8 +9,8 @@ import {
 } from 'kysely';
 import { WorkspaceRepo } from './workspace.repo';
 
-describe('WorkspaceRepo.getActiveUserCountByLicenseKey', () => {
-  it('counts active members of the workspace holding the license key', async () => {
+describe('WorkspaceRepo active member counts', () => {
+  function setup() {
     const queries: CompiledQuery[] = [];
     const driver = new DummyDriver();
     driver.acquireConnection = async () =>
@@ -31,7 +31,20 @@ describe('WorkspaceRepo.getActiveUserCountByLicenseKey', () => {
       },
     });
     const repo = new WorkspaceRepo(db as any);
+    return { repo, queries };
+  }
 
+  it('counts active members in SQL without loading the users', async () => {
+    const { repo, queries } = setup();
+    await expect(repo.getActiveUserCount('ws')).resolves.toBe(3);
+    expect(queries[0].sql).toContain('count(*)');
+    expect(queries[0].sql).toContain('"deleted_at" is null');
+    expect(queries[0].sql).toContain('"deactivated_at" is null');
+    expect(queries[0].parameters).toEqual(['ws']);
+  });
+
+  it('counts active members of the workspace holding the license key', async () => {
+    const { repo, queries } = setup();
     await expect(repo.getActiveUserCountByLicenseKey('the-key')).resolves.toBe(3);
 
     expect(queries).toHaveLength(1);

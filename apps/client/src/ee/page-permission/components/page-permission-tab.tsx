@@ -9,6 +9,7 @@ import {
   Stack,
   Text,
   ThemeIcon,
+  useMantineTheme,
 } from "@mantine/core";
 import { useTranslation } from "react-i18next";
 import { Link, useParams } from "react-router-dom";
@@ -39,6 +40,7 @@ export function PagePermissionTab({
   restrictionInfo,
 }: PagePermissionTabProps) {
   const { t } = useTranslation();
+  const theme = useMantineTheme();
   const { spaceSlug } = useParams();
   const [memberIds, setMemberIds] = useState<string[]>([]);
   const [role, setRole] = useState<string>(PagePermissionRole.WRITER);
@@ -115,10 +117,10 @@ export function PagePermissionTab({
                     style={{ textDecoration: "none" }}
                   >
                     <Group gap={2}>
-                      <Text size="xs" fw={500} c="blue">
+                      <Text size="xs" fw={500} c={theme.primaryColor}>
                         {restrictionInfo.inheritedFrom.title || t("Untitled")}
                       </Text>
-                      <IconArrowRight size={12} color="var(--mantine-color-blue-6)" />
+                      <IconArrowRight size={12} color="var(--mantine-primary-color-6)" />
                     </Group>
                   </Link>
                 )}
@@ -157,6 +159,7 @@ export function PagePermissionTab({
                 <MultiMemberSelect value={memberIds} onChange={setMemberIds} />
               </Box>
               <Select
+                aria-label={t("Role")}
                 data={pagePermissionRoleData.map((r) => ({
                   label: t(r.label),
                   value: r.value,

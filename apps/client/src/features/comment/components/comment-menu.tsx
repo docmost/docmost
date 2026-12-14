@@ -58,7 +58,7 @@ function CommentMenu({
       <Menu.Target>
         <ActionIcon
           variant="default"
-          style={{ border: "none" }}
+          style={{ border: "none", boxShadow: "none" }}
           aria-label={t("Comment menu")}
         >
           <IconDots size={20} stroke={2} />
@@ -96,6 +96,7 @@ function CommentMenu({
         </Menu.Item>
         {canManage && (
           <Menu.Item
+            color="red"
             leftSection={<IconTrash size={14} />}
             onClick={openDeleteModal}
           >

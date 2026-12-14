@@ -18,7 +18,6 @@ export function UserProfilePopover({
       position="right-start"
       offset={12}
       shadow="md"
-      radius="md"
       width={280}
       withArrow
       withinPortal={withinPortal}

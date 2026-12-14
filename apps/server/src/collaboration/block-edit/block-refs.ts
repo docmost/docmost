@@ -1,5 +1,6 @@
 import { createHash } from 'crypto';
-import { getSchema, type JSONContent } from '@tiptap/core';
+import type { JSONContent } from '@tiptap/core';
+import { getDocumentSchema } from '../../common/helpers/prosemirror/schema';
 import type { MarkType, Node, NodeType, Schema } from '@tiptap/pm/model';
 import { tiptapExtensions } from '../collaboration.util';
 import {
@@ -32,7 +33,6 @@ export type BlockRefIndex = {
   byNode: Map<Node, string>;
 };
 
-let pageSchema: Schema;
 const revisions = new WeakMap<Node, string>();
 
 function checkAttributes(
@@ -139,7 +139,7 @@ function checkedNode(
 }
 
 function documentSchema(json: JSONContent) {
-  const schema = (pageSchema ??= getSchema(tiptapExtensions));
+  const schema = getDocumentSchema(tiptapExtensions);
   if (json?.type !== schema.topNodeType.name) {
     throw new RangeError('Expected a page document.');
   }
@@ -159,7 +159,7 @@ export function validateStoredContentForEdit(
     return;
   }
   // Native Yjs owns the page. Only compare mark runs around stored elements.
-  const schema = (pageSchema ??= getSchema(tiptapExtensions));
+  const schema = getDocumentSchema(tiptapExtensions);
   function check(node: JSONContent) {
     if (!Array.isArray(node?.content)) return;
     const marked = node.content.filter(

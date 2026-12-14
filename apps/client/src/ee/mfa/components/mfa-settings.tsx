@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { Group, Text, Button, Tooltip } from "@mantine/core";
+import { Group, Button, Tooltip } from "@mantine/core";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { notifications } from "@mantine/notifications";
 import { useTranslation } from "react-i18next";
@@ -10,7 +10,7 @@ import { MfaBackupCodesModal } from "@/ee/mfa";
 import { useHasFeature } from "@/ee/hooks/use-feature";
 import { Feature } from "@/ee/features";
 import { useUpgradeLabel } from "@/ee/hooks/use-upgrade-label";
-import { ResponsiveSettingsRow, ResponsiveSettingsContent, ResponsiveSettingsControl } from "@/components/ui/responsive-settings-row";
+import { SettingsRow } from "@/components/ui/settings-row";
 
 export function MfaSettings() {
   const { t } = useTranslation();
@@ -48,62 +48,57 @@ export function MfaSettings() {
     notifications.show({
       title: t("Success"),
       message: t("Two-factor authentication has been disabled"),
-      color: "blue",
     });
   };
 
   return (
     <>
-      <ResponsiveSettingsRow>
-        <ResponsiveSettingsContent>
-          <Text size="md">{t("2-step verification")}</Text>
-          <Text size="sm" c="dimmed">
-            {!isMfaEnabled
-              ? t(
-                  "Protect your account with an additional verification layer when signing in.",
-                )
-              : t("Two-factor authentication is active on your account.")}
-          </Text>
-        </ResponsiveSettingsContent>
-
-        <ResponsiveSettingsControl>
-          {!isMfaEnabled ? (
-            <Tooltip
-              label={upgradeLabel}
-              disabled={canUseMfa}
+      <SettingsRow
+        label={t("2-step verification")}
+        description={
+          !isMfaEnabled
+            ? t(
+                "Protect your account with an additional verification layer when signing in.",
+              )
+            : t("Two-factor authentication is active on your account.")
+        }
+      >
+        {!isMfaEnabled ? (
+          <Tooltip
+            label={upgradeLabel}
+            disabled={canUseMfa}
+          >
+            <Button
+              disabled={!canUseMfa}
+              variant="default"
+              onClick={() => setSetupModalOpen(true)}
+              style={{ whiteSpace: "nowrap" }}
             >
-              <Button
-                disabled={!canUseMfa}
-                variant="default"
-                onClick={() => setSetupModalOpen(true)}
-                style={{ whiteSpace: "nowrap" }}
-              >
-                {t("Add 2FA method")}
-              </Button>
-            </Tooltip>
-          ) : (
-            <Group gap="sm" wrap="nowrap">
-              <Button
-                variant="default"
-                size="sm"
-                onClick={() => setBackupCodesModalOpen(true)}
-                style={{ whiteSpace: "nowrap" }}
-              >
-                {t("Backup codes")} ({mfaStatus?.backupCodesCount || 0})
-              </Button>
-              <Button
-                variant="default"
-                size="sm"
-                color="red"
-                onClick={() => setDisableModalOpen(true)}
-                style={{ whiteSpace: "nowrap" }}
-              >
-                {t("Disable")}
-              </Button>
-            </Group>
-          )}
-        </ResponsiveSettingsControl>
-      </ResponsiveSettingsRow>
+              {t("Add 2FA method")}
+            </Button>
+          </Tooltip>
+        ) : (
+          <Group gap="sm" wrap="nowrap">
+            <Button
+              variant="default"
+              size="sm"
+              onClick={() => setBackupCodesModalOpen(true)}
+              style={{ whiteSpace: "nowrap" }}
+            >
+              {t("Backup codes")} ({mfaStatus?.backupCodesCount || 0})
+            </Button>
+            <Button
+              variant="default"
+              size="sm"
+              color="red"
+              onClick={() => setDisableModalOpen(true)}
+              style={{ whiteSpace: "nowrap" }}
+            >
+              {t("Disable")}
+            </Button>
+          </Group>
+        )}
+      </SettingsRow>
 
       <MfaSetupModal
         opened={setupModalOpen}

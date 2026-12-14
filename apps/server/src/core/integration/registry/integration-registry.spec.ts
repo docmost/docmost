@@ -24,9 +24,16 @@ describe('IntegrationRegistry', () => {
   });
 
   describe('available integrations', () => {
-    const types = ['github', 'figma', 'linear', 'jira', 'gitlab'];
+    const types = [
+      'github',
+      'figma',
+      'linear',
+      'jira',
+      'gitlab',
+      'microsoft_365',
+    ];
 
-    it('offers only GitHub, GitLab and Linear on Cloud', () => {
+    it('offers only GitHub, GitLab, Linear and Microsoft 365 on Cloud', () => {
       const registry = new IntegrationRegistry(true);
       types.forEach((type) => registry.register(provider(type)));
 
@@ -34,6 +41,7 @@ describe('IntegrationRegistry', () => {
         'github',
         'linear',
         'gitlab',
+        'microsoft_365',
       ]);
       // Existing installs of the others keep unfurling.
       expect(registry.getProvider('figma')).toBeDefined();

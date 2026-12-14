@@ -3,13 +3,13 @@ import {
   Text,
   Group,
   ActionIcon,
-  Badge,
   Box,
   Space,
   Menu,
   Anchor,
   Tooltip,
   VisuallyHidden,
+  useMantineTheme,
 } from "@mantine/core";
 import { IconDots, IconSettings, IconEye, IconEyeOff } from "@tabler/icons-react";
 import StarButton from "@/features/favorite/components/star-button";
@@ -37,9 +37,11 @@ import clsx from "clsx";
 import { CustomAvatar } from "@/components/ui/custom-avatar.tsx";
 import { AvatarIconType } from "@/features/attachments/types/attachment.types.ts";
 import { AutoTooltipText } from "@/components/ui/auto-tooltip-text.tsx";
+import { Tag } from "@/components/ui/tag";
 
 function WatchButton({ spaceId, watchedIds, size = 16 }: { spaceId: string; watchedIds: Set<string>; size?: number }) {
   const { t } = useTranslation();
+  const theme = useMantineTheme();
   const watchMutation = useWatchSpaceMutation();
   const unwatchMutation = useUnwatchSpaceMutation();
   const isWatching = watchedIds.has(spaceId);
@@ -61,7 +63,7 @@ function WatchButton({ spaceId, watchedIds, size = 16 }: { spaceId: string; watc
     <Tooltip label={label} openDelay={250} withArrow>
       <ActionIcon
         variant="subtle"
-        color={isWatching ? "blue" : "gray"}
+        color={isWatching ? theme.primaryColor : "gray"}
         aria-label={label}
         aria-pressed={isWatching}
         onClick={handleToggle}
@@ -121,7 +123,7 @@ export default function AllSpacesList({
       <Space h="md" />
 
       <Table.ScrollContainer minWidth={500}>
-        <Table highlightOnHover verticalSpacing="sm" layout="fixed">
+        <Table highlightOnHover layout="fixed">
           <Table.Caption>
             <VisuallyHidden>
               {t("List of spaces in this workspace")}
@@ -173,14 +175,7 @@ export default function AllSpacesList({
                               {space.name}
                             </AutoTooltipText>
                             {space.archivedAt && (
-                              <Badge
-                                variant="light"
-                                size="xs"
-                                color="gray"
-                                style={{ flexShrink: 0 }}
-                              >
-                                {t("Archived")}
-                              </Badge>
+                              <Tag style={{ flexShrink: 0 }}>{t("Archived")}</Tag>
                             )}
                           </Group>
                           {space.description && (
@@ -193,7 +188,7 @@ export default function AllSpacesList({
                     </Anchor>
                   </Table.Td>
                   <Table.Td>
-                    <Text size="sm" style={{ whiteSpace: "nowrap" }}>
+                    <Text size="sm" c="var(--dds-text-secondary)" style={{ whiteSpace: "nowrap" }}>
                       {formatMemberCount(space.memberCount, t)}
                     </Text>
                   </Table.Td>

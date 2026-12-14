@@ -1,4 +1,5 @@
 import { EditorView } from "@tiptap/pm/view";
+import { queryClient } from "@/main.tsx";
 import { getPageById } from "@/features/page/services/page-service.ts";
 import { IPage } from "@/features/page/types/page.types.ts";
 import { v7 } from "uuid";
@@ -66,13 +67,11 @@ export const handleInternalLink =
   };
 
 export const createMentionAction = handleInternalLink({
-  onResolveLink: async (linkedPageId: string): Promise<any> => {
-    // eslint-disable-next-line no-useless-catch
-    try {
-      return await getPageById({ pageId: linkedPageId });
-    } catch (err) {
-      throw err;
-    }
+  onResolveLink: async (linkedPageId: string) => {
+    const page = await getPageById({ pageId: linkedPageId });
+    // The new mention immediately reads this slug through usePageQuery.
+    queryClient.setQueryData(["pages", page.slugId], page);
+    return page;
   },
   validateFn: (url: string, view: EditorView) => {
     // validation is already done on the paste handler

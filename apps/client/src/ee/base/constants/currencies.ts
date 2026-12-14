@@ -15,6 +15,8 @@ export const CURRENCIES: Currency[] = [
 export const DEFAULT_CURRENCY_CODE = "USD";
 
 const CURRENCY_CODES = new Set(CURRENCIES.map((c) => c.code));
+const currencyFormats = new Map<string, Intl.NumberFormat>();
+const MAX_CACHED_FORMATS = 100;
 
 // Renders value with locale symbol and grouping. Falls back to USD for unknown codes,
 // plain string if Intl throws. precision overrides the currency's natural decimal places.
@@ -26,13 +28,21 @@ export function formatCurrency(
   const currency =
     code && CURRENCY_CODES.has(code) ? code : DEFAULT_CURRENCY_CODE;
   try {
-    return new Intl.NumberFormat(undefined, {
-      style: "currency",
-      currency,
-      ...(precision != null
-        ? { minimumFractionDigits: precision, maximumFractionDigits: precision }
-        : {}),
-    }).format(value);
+    const key = `${currency}|${precision ?? "auto"}`;
+    let formatter = currencyFormats.get(key);
+    if (!formatter) {
+      formatter = new Intl.NumberFormat(undefined, {
+        style: "currency",
+        currency,
+        minimumFractionDigits: precision ?? undefined,
+        maximumFractionDigits: precision ?? undefined,
+      });
+      if (currencyFormats.size >= MAX_CACHED_FORMATS) {
+        currencyFormats.delete(currencyFormats.keys().next().value as string);
+      }
+      currencyFormats.set(key, formatter);
+    }
+    return formatter.format(value);
   } catch {
     return String(value);
   }

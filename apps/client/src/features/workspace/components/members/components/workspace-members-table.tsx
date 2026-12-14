@@ -1,9 +1,10 @@
-import { Anchor, Group, Table, Text, Badge } from "@mantine/core";
+import { Anchor, Group, Table, Text } from "@mantine/core";
 import {
   useChangeMemberRoleMutation,
   useWorkspaceMembersQuery,
 } from "@/features/workspace/queries/workspace-query.ts";
 import { CustomAvatar } from "@/components/ui/custom-avatar.tsx";
+import { StatusPill } from "@/components/ui/status-pill";
 import React, { useState } from "react";
 import RoleSelectMenu from "@/components/ui/role-select-menu.tsx";
 import {
@@ -75,7 +76,7 @@ export default function WorkspaceMembersTable() {
         )}
       </Group>
       <Table.ScrollContainer minWidth={600}>
-        <Table highlightOnHover verticalSpacing="sm">
+        <Table highlightOnHover>
           <Table.Thead>
             <Table.Tr>
               <Table.Th>{t("User")}</Table.Th>
@@ -131,15 +132,11 @@ export default function WorkspaceMembersTable() {
                   </Table.Td>
                   <Table.Td>
                     {user.deletedAt ? (
-                      <Badge variant="light" color="red">
-                        {t("Deleted")}
-                      </Badge>
+                      <StatusPill color="red">{t("Deleted")}</StatusPill>
                     ) : user.deactivatedAt ? (
-                      <Badge variant="light" color="orange">
-                        {t("Deactivated")}
-                      </Badge>
+                      <StatusPill color="orange">{t("Deactivated")}</StatusPill>
                     ) : (
-                      <Badge variant="light">{t("Active")}</Badge>
+                      <StatusPill color="blue">{t("Active")}</StatusPill>
                     )}
                   </Table.Td>
                   <Table.Td>

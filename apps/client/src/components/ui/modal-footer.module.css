@@ -1,0 +1,40 @@
+/* Colors are light only. The confirm modal repeats these rules in theme/modals-provider.module.css. */
+
+/* Sticks to the bottom of the scrolling body and spans its padding to reach the modal edges. */
+.root {
+  position: sticky;
+  bottom: 0;
+  z-index: 3;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--mantine-spacing-md);
+  margin: var(--mb-padding, var(--dds-space-modal)) calc(var(--mb-padding, var(--dds-space-modal)) * -1)
+    calc(var(--mb-padding, var(--dds-space-modal)) * -1);
+  padding: var(--dds-modal-footer-padding-y) var(--mb-padding, var(--dds-space-modal));
+  border-top: rem(1px) solid transparent;
+
+  @mixin where-light {
+    background-color: var(--dds-surface-subtle);
+    border-top-color: var(--dds-line-header);
+  }
+
+  @mixin where-dark {
+    background-color: var(--mantine-color-body);
+    border-top-color: var(--mantine-color-default-border);
+  }
+}
+
+/* Hidden when its conditional actions are all absent. */
+.root:not(:has(button, a, input)) {
+  display: none;
+}
+
+/* The left slot pushes the actions to the right. */
+.left {
+  display: flex;
+  align-items: center;
+  gap: var(--mantine-spacing-sm);
+  margin-inline-end: auto;
+}

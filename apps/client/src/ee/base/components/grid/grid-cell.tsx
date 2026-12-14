@@ -14,6 +14,7 @@ import {
   FormulaEditorTarget,
 } from "@/ee/base/atoms/base-atoms";
 import { FormulaPropertyEditor } from "@/ee/base/components/formula/formula-property-editor";
+import { FormulaCellCopyButton } from "@/ee/base/components/cells/cell-formula";
 import {
   isSystemPropertyType,
   getDescriptor,
@@ -214,6 +215,13 @@ export const GridCell = memo(function GridCell({
         onCancel={handleCancel}
         onTabNavigate={handleTabNavigate}
       />
+      {property.type === "formula" && (
+        <FormulaCellCopyButton
+          value={value}
+          property={property}
+          rowNumber={rowIndex + 1}
+        />
+      )}
       {property.isPrimary && onExpandRow && !isEditing && (
         <span className={classes.rowExpandAnchor}>
           <Tooltip label={t("Expand")} position="bottom" openDelay={400}>

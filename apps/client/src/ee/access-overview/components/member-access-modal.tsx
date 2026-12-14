@@ -1,10 +1,12 @@
 import { useState } from "react";
-import { Badge, Button, Group, Modal, Tabs, Text } from "@mantine/core";
+import { Button, Group, Modal, Tabs, Text } from "@mantine/core";
 import { useDebouncedValue } from "@mantine/hooks";
 import { IconUsersGroup } from "@tabler/icons-react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import { CustomAvatar } from "@/components/ui/custom-avatar";
+import { StatusPill } from "@/components/ui/status-pill";
+import { Tag } from "@/components/ui/tag";
 import { getUserProfileUrl } from "@/lib/config";
 import { formatMemberCount } from "@/lib/utils";
 import { getUserRoleLabel } from "@/features/workspace/types/user-role-data";
@@ -82,9 +84,7 @@ export function MemberAccessModal({
             {roleLabel ? ` · ${t(roleLabel)}` : ""}
           </Text>
           {member.deactivatedAt && (
-            <Badge variant="light" color="orange" size="sm">
-              {t("Deactivated")}
-            </Badge>
+            <StatusPill color="orange">{t("Deactivated")}</StatusPill>
           )}
         </Group>
         <Button
@@ -162,9 +162,7 @@ export function MemberAccessModal({
                   <Group gap={6} wrap="nowrap">
                     <span className={classes.rowName}>{group.name}</span>
                     {group.isDefault && (
-                      <Badge variant="light" color="gray" size="sm">
-                        {t("Default")}
-                      </Badge>
+                      <Tag>{t("Default")}</Tag>
                     )}
                   </Group>
                   <Text fz="xs" c="dimmed" lineClamp={1}>

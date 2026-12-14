@@ -4,6 +4,7 @@ import { NodeSelection, PluginKey, Plugin, Selection, TextSelection } from '@tip
 import { GapCursor } from '@tiptap/pm/gapcursor';
 import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
 import { Decoration, DecorationSet, type EditorView } from '@tiptap/pm/view';
+import { findHidingDetails } from './details/details.utils';
 
 export interface TrailingNodeExtensionOptions {
   node: string,
@@ -39,7 +40,10 @@ function canMoveToTrailingLine(
     selection.$head.after(1) !== end
   )
     return false;
-  const last = Selection.findFrom(doc.resolve(end), -1, true);
+  let last = Selection.findFrom(doc.resolve(end), -1, true);
+  // a closed toggle's last line is its title, not the end of its hidden body
+  const hiding = last && findHidingDetails(view.state, last.$head);
+  if (hiding) last = TextSelection.create(doc, hiding.titleEnd);
   if (!last || last.$head.parent !== selection.$head.parent) return false;
   if (key === 'ArrowRight' && last.head !== selection.head) return false;
   return view.endOfTextblock(key === 'ArrowDown' ? 'down' : 'right');

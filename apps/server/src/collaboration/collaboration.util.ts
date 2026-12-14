@@ -65,15 +65,18 @@ import {
   TabPanel,
   MicrosoftFile,
   MicrosoftFolder,
+  CloudFile,
+  CloudFolder,
 } from '@docmost/editor-ext';
 import {
   extensions as coreExtensions,
-  generateText,
-  getSchema,
+  getText,
+  getTextSerializersFromSchema,
   JSONContent,
   type Extensions,
 } from '@tiptap/core';
 import { generateHTML, generateJSON } from '../common/helpers/prosemirror/html';
+import { getDocumentSchema } from '../common/helpers/prosemirror/schema';
 import { collapseBlankLines } from '../common/helpers';
 // @tiptap/html library works best for generating prosemirror json state but not HTML
 // see: https://github.com/ueberdosis/tiptap/issues/5352
@@ -168,6 +171,8 @@ export const tiptapExtensions = [
   LinkMention,
   MicrosoftFile,
   MicrosoftFolder,
+  CloudFile,
+  CloudFolder,
 ] as any;
 
 export const templateExtensions: Extensions = [
@@ -198,10 +203,13 @@ const linkPreviewText = ({ node }: { node: Node }) =>
   [node.attrs.title, node.attrs.url].filter(Boolean).join(' ');
 
 export function jsonToText(tiptapJson: JSONContent) {
+  const schema = getDocumentSchema(templateExtensions);
   // Public search snippets use this stored text before the page is rendered.
   return collapseBlankLines(
-    generateText(tiptapJson, templateExtensions, {
+    getText(Node.fromJSON(schema, tiptapJson), {
+      blockSeparator: '\n\n',
       textSerializers: {
+        ...getTextSerializersFromSchema(schema),
         itemsByLabel: () => '',
         linkCard: linkPreviewText,
         linkMention: linkPreviewText,
@@ -214,7 +222,7 @@ export function parseDocumentJson(
   content: JSONContent,
   extensions: Extensions = tiptapExtensions,
 ) {
-  const schema = getSchema(extensions);
+  const schema = getDocumentSchema(extensions);
   try {
     return { content, node: Node.fromJSON(schema, content) };
   } catch (error) {

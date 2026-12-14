@@ -1,5 +1,6 @@
-import { Badge, type BadgeProps } from "@mantine/core";
+import type { BadgeProps } from "@mantine/core";
 import { useTranslation } from "react-i18next";
+import { Tag } from "@/components/ui/tag";
 
 type UpgradeBadgeProps = {
   label?: string;
@@ -9,8 +10,8 @@ export function UpgradeBadge({ label, mt, ml }: UpgradeBadgeProps) {
   const { t } = useTranslation();
 
   return (
-    <Badge color="gray" variant="light" size="sm" radius="sm" mt={mt} ml={ml}>
+    <Tag mt={mt} ml={ml}>
       {label ?? t("Upgrade")}
-    </Badge>
+    </Tag>
   );
 }

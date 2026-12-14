@@ -172,9 +172,11 @@ export class WsService {
   async removeUsersWithoutSpaceAccess(
     userIds: string[],
     spaceIds: string[],
+    opts?: { lostPageGrants: boolean },
   ): Promise<void> {
     if (userIds.length === 0) return;
 
+    const affected = new Set(opts?.lostPageGrants ? userIds : []);
     for (const spaceId of spaceIds) {
       try {
         const usersWithAccess =
@@ -186,6 +188,7 @@ export class WsService {
           (id) => !usersWithAccess.has(id),
         );
         if (revokedUserIds.length === 0) continue;
+        for (const id of revokedUserIds) affected.add(id);
 
         this.server
           .in(revokedUserIds.map((id) => getUserRoomName(id)))
@@ -200,6 +203,18 @@ export class WsService {
           `Failed to remove revoked users from space ${spaceId} rooms`,
         );
       }
+    }
+    this.refreshUserNotifications([...affected]);
+  }
+
+  refreshUserNotifications(userIds: string[]): void {
+    if (userIds.length === 0) return;
+    try {
+      this.server
+        .to(userIds.map(getUserRoomName))
+        .emit('notification', { refresh: true });
+    } catch (err) {
+      this.logger.error({ err }, 'Failed to refresh notification lists');
     }
   }
 

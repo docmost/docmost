@@ -1,4 +1,5 @@
 import { Badge, Table } from "@mantine/core";
+import { StatusPill } from "@/components/ui/status-pill";
 import { useLicenseInfo } from "@/ee/licence/queries/license-query.ts";
 import { getEditionName, isLicenseExpired } from "@/ee/licence/license.utils.ts";
 import { useAtom } from "jotai";
@@ -21,12 +22,7 @@ export default function LicenseDetails() {
 
   return (
     <Table.ScrollContainer minWidth={500} py="md">
-      <Table
-        variant="vertical"
-        verticalSpacing="sm"
-        layout="fixed"
-        withTableBorder
-      >
+      <Table variant="vertical" layout="fixed">
         <Table.Caption>
           Renew or manage your license at{" "}
           <a
@@ -57,9 +53,7 @@ export default function LicenseDetails() {
             <Table.Td>
               {license.seatCount} ({workspace?.memberCount} used){" "}
               {isOverSeatLimit && (
-                <Badge color="red" variant="light">
-                  Over seat limit
-                </Badge>
+                <StatusPill color="red">Over seat limit</StatusPill>
               )}
             </Table.Td>
           </Table.Tr>
@@ -85,13 +79,9 @@ export default function LicenseDetails() {
             <Table.Th>Status</Table.Th>
             <Table.Td>
               {isLicenseExpired(license) ? (
-                <Badge color="red" variant="light">
-                  Expired
-                </Badge>
+                <StatusPill color="red">Expired</StatusPill>
               ) : (
-                <Badge color="blue" variant="light">
-                  Valid
-                </Badge>
+                <StatusPill color="blue">Valid</StatusPill>
               )}
             </Table.Td>
           </Table.Tr>

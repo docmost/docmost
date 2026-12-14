@@ -16,6 +16,7 @@ export const LinkSelector: FC = () => {
         variant="default"
         size="md"
         className={classes.control}
+        aria-label={t("Add link")}
         onClick={() => setShowLinkMenu(true)}
       >
         <IconLink size={16} />

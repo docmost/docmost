@@ -140,6 +140,7 @@ export function ViewSortConfigPopover({
           {sorts.map((sort, index) => (
             <Group key={index} gap="xs" wrap="nowrap">
               <Select
+                aria-label={t("Sort by")}
                 size="xs"
                 comboboxProps={{ withinPortal: false }}
                 data={propertyOptions}
@@ -159,6 +160,7 @@ export function ViewSortConfigPopover({
                 variant="subtle"
                 color="gray"
                 size="sm"
+                aria-label={t("Remove")}
                 onClick={() => handleRemove(index)}
               >
                 <IconTrash size={14} />
@@ -170,6 +172,7 @@ export function ViewSortConfigPopover({
             <Stack gap={6}>
               <Group gap="xs" wrap="nowrap">
                 <Select
+                  aria-label={t("Sort by")}
                   size="xs"
                   comboboxProps={{ withinPortal: false }}
                   data={propertyOptions}

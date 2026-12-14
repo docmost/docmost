@@ -1,11 +1,13 @@
 import { ReactNode } from "react";
-import { Badge, Button, Group, Paper, Text, Title } from "@mantine/core";
+import { Button, Group, Paper, Text, Title } from "@mantine/core";
 import { notifications } from "@mantine/notifications";
 import { IconLink, IconMail, IconPencil } from "@tabler/icons-react";
 import { useAtomValue } from "jotai";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import { CustomAvatar } from "@/components/ui/custom-avatar";
+import { StatusPill } from "@/components/ui/status-pill";
+import { Tag } from "@/components/ui/tag";
 import { userAtom } from "@/features/user/atoms/current-user-atom";
 import { IUserProfile } from "@/features/user/types/user.types";
 import { getUserRoleLabel } from "@/features/workspace/types/user-role-data";
@@ -45,17 +47,11 @@ export function UserProfileHeader({ profile, actions }: UserProfileHeaderProps) 
             <Title order={1} size="h2" className={classes.name}>
               {profile.name}
             </Title>
-            <Badge variant="light" color="gray">
-              {t(getUserRoleLabel(profile.role))}
-            </Badge>
+            <Tag>{t(getUserRoleLabel(profile.role))}</Tag>
             {profile.deletedAt ? (
-              <Badge variant="light" color="red">
-                {t("Deleted")}
-              </Badge>
+              <StatusPill color="red">{t("Deleted")}</StatusPill>
             ) : profile.deactivatedAt ? (
-              <Badge variant="light" color="orange">
-                {t("Deactivated")}
-              </Badge>
+              <StatusPill color="orange">{t("Deactivated")}</StatusPill>
             ) : null}
           </Group>
 

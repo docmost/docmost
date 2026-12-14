@@ -36,15 +36,15 @@
 }
 
 .option[aria-checked="true"] {
-  color: light-dark(var(--mantine-color-blue-7), var(--mantine-color-blue-3));
+  color: light-dark(var(--mantine-primary-color-7), var(--mantine-primary-color-3));
   background: light-dark(
-    var(--mantine-color-blue-0),
-    color-mix(in srgb, var(--mantine-color-blue-9) 55%, transparent)
+    var(--mantine-primary-color-0),
+    color-mix(in srgb, var(--mantine-primary-color-9) 55%, transparent)
   );
 }
 
 .option:focus-visible {
-  outline: 2px solid var(--mantine-color-blue-6);
+  outline: 2px solid var(--mantine-primary-color-6);
   outline-offset: -2px;
 }
 
@@ -63,10 +63,10 @@
   height: 32px;
   padding: 0 4px;
   border-radius: 6px;
-  color: light-dark(var(--mantine-color-blue-7), var(--mantine-color-blue-3));
+  color: light-dark(var(--mantine-primary-color-7), var(--mantine-primary-color-3));
   background: light-dark(
-    var(--mantine-color-blue-0),
-    color-mix(in srgb, var(--mantine-color-blue-9) 55%, transparent)
+    var(--mantine-primary-color-0),
+    color-mix(in srgb, var(--mantine-primary-color-9) 55%, transparent)
   );
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
@@ -77,26 +77,18 @@
 
 .menuTrigger:hover {
   background: light-dark(
-    var(--mantine-color-blue-1),
-    color-mix(in srgb, var(--mantine-color-blue-8) 70%, transparent)
+    var(--mantine-primary-color-1),
+    color-mix(in srgb, var(--mantine-primary-color-8) 70%, transparent)
   );
 }
 
 .menuTrigger:focus-visible {
-  outline: 2px solid var(--mantine-color-blue-6);
+  outline: 2px solid var(--mantine-primary-color-6);
   outline-offset: -2px;
 }
 
 .menuChevron {
   margin-inline-end: -2px;
-}
-
-.menuDropdown {
-  border-color: light-dark(
-    var(--mantine-color-gray-3),
-    var(--mantine-color-dark-4)
-  );
-  border-radius: 9px;
 }
 
 .menuLabel {
@@ -129,21 +121,25 @@
 }
 
 .menuItem[aria-checked="true"] {
-  color: light-dark(var(--mantine-color-blue-7), var(--mantine-color-blue-3));
+  color: light-dark(var(--mantine-primary-color-7), var(--mantine-primary-color-3));
   background: light-dark(
-    var(--mantine-color-blue-0),
-    color-mix(in srgb, var(--mantine-color-blue-9) 45%, transparent)
+    var(--mantine-primary-color-0),
+    color-mix(in srgb, var(--mantine-primary-color-9) 45%, transparent)
   );
 }
 
 .menuItem:focus-visible {
-  outline: 2px solid var(--mantine-color-blue-6);
+  outline: 2px solid var(--mantine-primary-color-6);
   outline-offset: -2px;
 }
 
 .menuItem:disabled {
   opacity: 0.44;
   cursor: not-allowed;
+}
+
+.menuCheck {
+  margin-inline-start: auto;
 }
 
 .visuallyHidden {

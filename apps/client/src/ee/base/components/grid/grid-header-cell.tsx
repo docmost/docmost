@@ -1,6 +1,6 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Header, flexRender } from "@tanstack/react-table";
-import { Badge, Popover } from "@mantine/core";
+import { Popover } from "@mantine/core";
 import { useTranslation } from "react-i18next";
 import { useAtom } from "jotai";
 import { combine } from "@atlaskit/pragmatic-drag-and-drop/combine";
@@ -16,6 +16,7 @@ import {
 import { getReorderDestinationIndex } from "@atlaskit/pragmatic-drag-and-drop-hitbox/util/get-reorder-destination-index";
 import { triggerPostMoveFlash } from "@atlaskit/pragmatic-drag-and-drop-flourish/trigger-post-move-flash";
 import * as liveRegion from "@atlaskit/pragmatic-drag-and-drop-live-region";
+import { StatusPill } from "@/components/ui/status-pill";
 import { IBaseRow, IBaseProperty, EditingCell } from "@/ee/base/types/base.types";
 import {
   activePropertyMenuAtomFamily,
@@ -253,9 +254,9 @@ export const GridHeaderCell = memo(function GridHeaderCell({
             {flexRender(header.column.columnDef.header, header.getContext())}
           </span>
           {property && isPropertyConverting(property) && (
-            <Badge size="xs" color="gray" variant="light" ml={6}>
+            <StatusPill color="neutral" ml={6}>
               {t("Converting…")}
-            </Badge>
+            </StatusPill>
           )}
         </div>
       )}

@@ -1,4 +1,4 @@
-import { Select, Text } from "@mantine/core";
+import { Select } from "@mantine/core";
 import { useAtom } from "jotai";
 import { workspaceAtom } from "@/features/user/atoms/current-user-atom.ts";
 import { useState, useEffect } from "react";
@@ -7,30 +7,20 @@ import { updateWorkspace } from "@/features/workspace/services/workspace-service
 import { notifications } from "@mantine/notifications";
 import { getApiErrorMessage } from "@/lib/api-error.ts";
 import { PageEditMode } from "@/features/user/types/user.types.ts";
-import {
-  ResponsiveSettingsContent,
-  ResponsiveSettingsControl,
-  ResponsiveSettingsRow,
-} from "@/components/ui/responsive-settings-row";
+import { SettingsRow } from "@/components/ui/settings-row";
 
 export default function WorkspaceDefaultPageEditMode() {
   const { t } = useTranslation();
 
   return (
-    <ResponsiveSettingsRow>
-      <ResponsiveSettingsContent>
-        <Text size="md">{t("Default page edit mode")}</Text>
-        <Text size="sm" c="dimmed">
-          {t(
-            "Choose the page edit mode new members start with. Existing members are not affected.",
-          )}
-        </Text>
-      </ResponsiveSettingsContent>
-
-      <ResponsiveSettingsControl>
-        <DefaultPageEditModeControl />
-      </ResponsiveSettingsControl>
-    </ResponsiveSettingsRow>
+    <SettingsRow
+      label={t("Default page edit mode")}
+      description={t(
+        "Choose the page edit mode new members start with. Existing members are not affected.",
+      )}
+    >
+      <DefaultPageEditModeControl />
+    </SettingsRow>
   );
 }
 
@@ -49,6 +39,7 @@ function DefaultPageEditModeControl() {
         defaultPageEditMode: newValue,
       });
       setWorkspace(updatedWorkspace);
+      notifications.show({ message: t("Updated successfully") });
     } catch (err) {
       setValue(prevValue);
       notifications.show({

@@ -280,6 +280,8 @@ export function useDiagramEditor(editor: Editor, type: DiagramType) {
         if (choice === "published") recovered = null;
       } else if (recovered) {
         notifications.show({
+          // a notice, not a success, so no tick
+          color: "gray",
           message: recoverAsNew
             ? i18n.t(
                 "Your private draft was recovered. Saving will create a new diagram.",

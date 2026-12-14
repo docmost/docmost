@@ -1,5 +1,7 @@
 export type IntegrationCapability = "oauth" | "unfurl" | "actions";
 
+export type FileInsertMode = "embed" | "mention";
+
 export type OAuthConfig = {
   authUrl: string;
   tokenUrl: string;
@@ -36,6 +38,7 @@ export type UserConnection = {
   providerUserId: string | null;
   providerDisplayName: string | null;
   connectedAt: string;
+  updatedAt?: string;
   invalidatedAt: string | null;
 };
 

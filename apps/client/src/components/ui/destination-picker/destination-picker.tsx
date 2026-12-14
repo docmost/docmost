@@ -1,7 +1,7 @@
 import { useState, useCallback, useEffect, useMemo, useRef } from "react";
-import { ActionIcon, TextInput, ScrollArea, Loader } from "@mantine/core";
+import { ActionIcon, ScrollArea, Loader } from "@mantine/core";
 import { useDebouncedValue } from "@mantine/hooks";
-import { IconSearch, IconFileDescription } from "@tabler/icons-react";
+import { IconFileDescription } from "@tabler/icons-react";
 import { useTranslation } from "react-i18next";
 import {
   useGetSpacesQuery,
@@ -11,6 +11,7 @@ import { useSearchSuggestionsQuery } from "@/features/search/queries/search-quer
 import { ISpace } from "@/features/space/types/space.types";
 import { includeSpace } from "@/features/space/space.utils";
 import { IPage } from "@/features/page/types/page.types";
+import { SearchInput } from "@/components/ui/search-input";
 import { DestinationSelection } from "./destination-picker.types";
 import { SpaceRow } from "./space-row";
 import classes from "./destination-picker.module.css";
@@ -135,8 +136,7 @@ export function DestinationPicker({
 
   return (
     <>
-      <TextInput
-        leftSection={<IconSearch size={16} />}
+      <SearchInput
         placeholder={
           searchSpacesOnly
             ? t("Search spaces...")

@@ -63,8 +63,8 @@ export class WorkspaceController {
   @HttpCode(HttpStatus.OK)
   @Post('/info')
   @OAuthScope('read')
-  async getWorkspace(@AuthWorkspace() workspace: Workspace) {
-    return this.workspaceService.getWorkspaceInfo(workspace.id);
+  getWorkspace(@AuthWorkspace() workspace: Workspace) {
+    return this.workspaceRepo.baseWorkspace(workspace);
   }
 
   @ApiKeyScope('read')

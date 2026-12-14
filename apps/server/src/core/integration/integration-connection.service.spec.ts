@@ -14,6 +14,14 @@ function buildService(rows: Record<string, unknown>[]) {
 }
 
 describe('IntegrationConnectionService connections list', () => {
+  it('exposes a new connection epoch after reconnect without returning credentials', async () => {
+    const updatedAt = new Date('2026-12-03T03:00:00Z');
+    const service = buildService([{ integrationId: 'i-box', type: 'box', createdAt: connectedAt, updatedAt, accessToken: 'secret' }]);
+    const [connection] = await service.getUserConnections('user-1', 'workspace-1');
+    expect(connection).toMatchObject({ connectedAt, updatedAt });
+    expect(connection).not.toHaveProperty('accessToken');
+  });
+
   it("shows the Slack link's account name and id", async () => {
     const service = buildService([
       {
@@ -25,6 +33,7 @@ describe('IntegrationConnectionService connections list', () => {
           notifyEnabled: true,
         },
         createdAt: connectedAt,
+        updatedAt: connectedAt,
         invalidatedAt: null,
       },
     ]);
@@ -38,6 +47,7 @@ describe('IntegrationConnectionService connections list', () => {
         providerUserId: 'U04ABCD1234',
         providerDisplayName: 'Philip',
         connectedAt,
+        updatedAt: connectedAt,
         invalidatedAt: null,
       },
     ]);
@@ -53,6 +63,7 @@ describe('IntegrationConnectionService connections list', () => {
           account: { id: '583231', displayName: 'Philip', username: 'Philipinho' },
         },
         createdAt: connectedAt,
+        updatedAt: connectedAt,
         invalidatedAt: null,
       },
     ]);
@@ -66,6 +77,7 @@ describe('IntegrationConnectionService connections list', () => {
         providerUserId: null,
         providerDisplayName: null,
         connectedAt,
+        updatedAt: connectedAt,
         invalidatedAt: null,
       },
     ]);

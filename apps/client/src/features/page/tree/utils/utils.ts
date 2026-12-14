@@ -1,5 +1,5 @@
 import { IPage } from "@/features/page/types/page.types.ts";
-import { SpaceTreeNode } from "@/features/page/tree/types.ts";
+import type { SpaceTreeNode, TreePage } from "@/features/page/tree/types.ts";
 
 export function findPageInTree(
   nodes: SpaceTreeNode[],
@@ -23,32 +23,28 @@ export function sortPositionKeys(keys: any[]) {
   });
 }
 
+export function toSpaceTreeNode(page: TreePage): SpaceTreeNode {
+  return {
+    id: page.id,
+    slugId: page.slugId,
+    name: page.title,
+    icon: page.icon,
+    position: page.position,
+    updatedAt: page.updatedAt,
+    hasChildren: page.hasChildren ?? false,
+    spaceId: page.spaceId,
+    parentPageId: page.parentPageId,
+    isBase: page.isBase,
+    children: [],
+  };
+}
+
 export function buildTree(pages: IPage[]): SpaceTreeNode[] {
-  const pageMap: Record<string, SpaceTreeNode> = {};
-
-  const tree: SpaceTreeNode[] = [];
-
-  pages.forEach((page) => {
-    pageMap[page.id] = {
-      id: page.id,
-      slugId: page.slugId,
-      name: page.title,
-      icon: page.icon,
-      coverPhoto: page.coverPhoto,
-      position: page.position,
-      hasChildren: page.hasChildren,
-      spaceId: page.spaceId,
-      parentPageId: page.parentPageId,
-      isBase: page.isBase,
-      canEdit: page.canEdit ?? page.permissions?.canEdit,
-      children: [],
-    };
-  });
-
-  pages.forEach((page) => {
-    tree.push(pageMap[page.id]);
-  });
-
+  const tree = pages.map((page) => ({
+    ...toSpaceTreeNode(page),
+    coverPhoto: page.coverPhoto,
+    canEdit: page.canEdit ?? page.permissions?.canEdit,
+  }));
   return sortPositionKeys(tree);
 }
 
@@ -88,25 +84,6 @@ export const updateTreeNodeName = (
       return {
         ...node,
         children: updateTreeNodeName(node.children, nodeId, newName),
-      };
-    }
-    return node;
-  });
-};
-
-export const updateTreeNodeIcon = (
-  nodes: SpaceTreeNode[],
-  nodeId: string,
-  newIcon: string,
-): SpaceTreeNode[] => {
-  return nodes.map((node) => {
-    if (node.id === nodeId) {
-      return { ...node, icon: newIcon };
-    }
-    if (node.children && node.children.length > 0) {
-      return {
-        ...node,
-        children: updateTreeNodeIcon(node.children, nodeId, newIcon),
       };
     }
     return node;
@@ -211,9 +188,7 @@ export function appendNodeChildren(
   });
 }
 
-/**
- * Merge root nodes; keep existing ones intact, append new ones,
- */
+// Refresh sort fields without losing loaded children or pending moves.
 export function mergeRootTrees(
   prevRoots: SpaceTreeNode[],
   incomingRoots: SpaceTreeNode[],
@@ -227,8 +202,17 @@ export function mergeRootTrees(
   };
   collect(prevRoots);
 
-  // add new roots that were not present before
-  const merged = [...prevRoots];
+  const incoming = new Map(incomingRoots.map((node) => [node.id, node]));
+  const merged = prevRoots.map((node) => {
+    const fresh = incoming.get(node.id);
+    if (
+      !fresh?.updatedAt ||
+      (node.updatedAt && fresh.updatedAt <= node.updatedAt)
+    ) {
+      return node;
+    }
+    return { ...node, updatedAt: fresh.updatedAt, name: fresh.name };
+  });
   incomingRoots.forEach((node) => {
     if (!seen.has(node.id)) merged.push(node);
   });

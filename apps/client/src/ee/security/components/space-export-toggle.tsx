@@ -1,4 +1,4 @@
-import { Group, Text, Switch, Tooltip } from "@mantine/core";
+import { Text, Switch, Tooltip } from "@mantine/core";
 import { modals } from "@mantine/modals";
 import { useAtom } from "jotai";
 import { workspaceAtom } from "@/features/user/atoms/current-user-atom.ts";
@@ -9,6 +9,7 @@ import { useUpdateSpaceMutation } from "@/features/space/queries/space-query.ts"
 import { useHasFeature } from "@/ee/hooks/use-feature.ts";
 import { Feature } from "@/ee/features.ts";
 import { useUpgradeLabel } from "@/ee/hooks/use-upgrade-label.ts";
+import { SettingsRow } from "@/components/ui/settings-row";
 
 type SpaceExportToggleProps = {
   space: ISpace;
@@ -57,15 +58,14 @@ export default function SpaceExportToggle({ space }: SpaceExportToggleProps) {
   };
 
   return (
-    <Group justify="space-between" wrap="nowrap" gap="xl">
-      <div>
-        <Text size="md">{t("Disable export")}</Text>
-        <Text size="sm" c="dimmed">
-          {workspaceDisabled
-            ? t("Export has been disabled at the workspace level.")
-            : t("Prevent pages in this space from being exported.")}
-        </Text>
-      </div>
+    <SettingsRow
+      label={t("Disable export")}
+      description={
+        workspaceDisabled
+          ? t("Export has been disabled at the workspace level.")
+          : t("Prevent pages in this space from being exported.")
+      }
+    >
       <Tooltip
         label={
           workspaceDisabled
@@ -83,6 +83,6 @@ export default function SpaceExportToggle({ space }: SpaceExportToggleProps) {
           aria-label={t("Toggle space export")}
         />
       </Tooltip>
-    </Group>
+    </SettingsRow>
   );
 }

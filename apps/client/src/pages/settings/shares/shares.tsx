@@ -18,7 +18,7 @@ export default function Shares() {
 
   const sharedPages = (
     <>
-      <Alert variant="light" color="blue" icon={<IconInfoCircle />}>
+      <Alert variant="light" color="blue" icon={<IconInfoCircle />} mb="md">
         {t(
           "Publicly shared pages from spaces you are a member of will appear here",
         )}
@@ -49,7 +49,7 @@ export default function Shares() {
           </Tabs.Panel>
 
           <Tabs.Panel value="spaces" pt="md">
-            <Alert variant="light" color="blue" icon={<IconInfoCircle />}>
+            <Alert variant="light" color="blue" icon={<IconInfoCircle />} mb="md">
               {t("Spaces published to the web will appear here")}
             </Alert>
 
