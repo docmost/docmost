@@ -127,6 +127,75 @@ describe('Notion callouts', () => {
   });
 });
 
+describe('Notion columns', () => {
+  const block = (html: string) =>
+    `<div style="display:contents" dir="auto">${html}</div>`;
+  const columnList = (...columns: string[][]) =>
+    '<div class="column-list" data-notion-column-list="" dir="auto">' +
+    columns
+      .map((blocks) =>
+        block(
+          `<div style="width:50%" class="column" dir="auto">${blocks.map(block).join('')}</div>`,
+        ),
+      )
+      .join('') +
+    '</div>';
+  const paragraph = (value: string) => ({
+    type: 'paragraph',
+    content: [{ text: value }],
+  });
+  const column = (...content: object[]) => ({ type: 'column', content });
+
+  it('converts each column of a current export', async () => {
+    const doc = await toDoc(
+      columnList(['<p>Left</p>', '<p>More</p>'], ['<p>Right</p>']),
+    );
+
+    expect(doc.content).toMatchObject([
+      {
+        type: 'columns',
+        attrs: { layout: 'two_equal' },
+        content: [
+          column(paragraph('Left'), paragraph('More')),
+          column(paragraph('Right')),
+        ],
+      },
+    ]);
+  });
+
+  it('keeps columns placed inside a column', async () => {
+    const doc = await toDoc(
+      columnList(
+        ['<p>Left</p>', columnList(['<p>Inner left</p>'], ['<p>Inner right</p>'])],
+        ['<p>Right</p>'],
+      ),
+    );
+
+    expect(doc.content).toMatchObject([
+      {
+        type: 'columns',
+        attrs: { layout: 'two_equal' },
+        content: [
+          column(paragraph('Left'), {
+            type: 'columns',
+            content: [
+              column(paragraph('Inner left')),
+              column(paragraph('Inner right')),
+            ],
+          }),
+          column(paragraph('Right')),
+        ],
+      },
+    ]);
+  });
+
+  it('keeps the blocks of a single column', async () => {
+    const doc = await toDoc(columnList(['<p>One</p>', '<p>Two</p>']));
+
+    expect(doc.content).toMatchObject([paragraph('One'), paragraph('Two')]);
+  });
+});
+
 describe('Notion to-do lists', () => {
   const toDo = (checked: boolean, label: string, nested = '') =>
     '<div style="display:contents" dir="auto"><ul class="to-do-list"><li>' +

@@ -193,29 +193,30 @@ export function notionFormatter($: CheerioAPI, $root: Cheerio<any>) {
     if (!$(el).text().trim()) $(el).remove();
   });
 
-  // columns
+  // columns, converted in place so the nested lists found here stay in the page
   $root.find('div.column-list').each((_, el) => {
     const $list = $(el);
-    const $cols = $list.find('div.column');
+    // current exports wrap each column in a display:contents div
+    $list.children('div[style*="display:contents"]').each((_, wrapper) => {
+      $(wrapper).replaceWith($(wrapper).contents());
+    });
+    const $cols = $list.children('div.column');
 
     if ($cols.length <= 1) {
-      $list.replaceWith($cols.html() || '');
+      $list.replaceWith($cols.contents());
       return;
     }
 
     const layout = COLUMN_LAYOUTS[$cols.length] ?? 'two_equal';
-    let cells = '';
+    $list.contents().not($cols).remove();
     $cols.each((_, col) => {
       const $col = $(col);
       $col.children('div[style*="display:contents"]').each((_, wrapper) => {
-        $(wrapper).replaceWith($(wrapper).html() || '');
+        $(wrapper).replaceWith($(wrapper).contents());
       });
-      cells += `<div data-type="column">${$col.html()}</div>`;
+      col.attribs = { 'data-type': 'column' };
     });
-
-    $list.replaceWith(
-      `<div data-type="columns" data-layout="${layout}">${cells}</div>`,
-    );
+    el.attribs = { 'data-type': 'columns', 'data-layout': layout };
   });
 
   // block math → mathBlock
