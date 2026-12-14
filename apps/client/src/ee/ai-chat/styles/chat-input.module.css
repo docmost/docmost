@@ -117,7 +117,8 @@
     color: var(--mantine-color-placeholder);
     content: attr(data-placeholder);
     float: left;
-    height: 0;
+    height: 1lh;
+    margin-bottom: -1lh;
     pointer-events: none;
   }
 }
