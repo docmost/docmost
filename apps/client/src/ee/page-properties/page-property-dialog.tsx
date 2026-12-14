@@ -67,7 +67,7 @@ export function PagePropertyDialog(props: Props) {
       <Stack>
         <Text size="sm">
           {t(
-            "Removing {{name}} only changes what this page shows in Properties and reports.",
+            "Removing {{name}} only changes what this page shows in Properties.",
             { name: pagePropertyName(property, t) },
           )}
         </Text>

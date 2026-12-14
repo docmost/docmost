@@ -1,6 +1,6 @@
 import { MantineProvider } from "@mantine/core";
 import { EventEmitter } from "node:events";
-import { type ReactNode, useState } from "react";
+import type { ReactNode } from "react";
 import { MemoryRouter } from "react-router-dom";
 import type { Socket } from "socket.io-client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -28,8 +28,6 @@ import {
 } from "./page-properties-panel";
 import type { SelectTypeOptions } from "@/ee/base/types/base.types";
 import type { PageProperty } from "./page-property.types";
-import { PagePropertyReport } from "./report/page-property-report";
-import { refreshPropertyReports } from "./report/refresh-property-reports";
 
 const translations = vi.hoisted(() => ({}) as Record<string, string>);
 
@@ -154,19 +152,6 @@ function panel(
       <PagePropertiesPanel pageId={pageId} editable={editable} />
     </>,
     env,
-  );
-}
-
-function ReportDialog({ properties }: { properties: PageProperty[] }) {
-  const [opened, setOpened] = useState(true);
-  return (
-    <PagePropertyReport
-      pageId="one"
-      spaceId="space"
-      properties={properties}
-      opened={opened}
-      onClose={() => setOpened(false)}
-    />
   );
 }
 
@@ -343,131 +328,6 @@ describe("page properties", () => {
     expect(screen.queryByText("No creator recorded")).toBeNull();
   });
 
-  it.each([
-    { column: 0, display: "Unverified changes", operator: "eq", value: "none" },
-    {
-      column: 1,
-      display: "release-notes",
-      operator: "contains",
-      value: "release-notes",
-    },
-    { column: 2, display: "Avery Woods", operator: "eq", value: creator.id },
-  ])(
-    "renders, filters and sorts the system report column with value $display",
-    async ({ column, display, operator, value }) => {
-      const field = systemFields[column];
-      const localized = `Translated ${field.name}`;
-      translations[field.name] = localized;
-      translations["No verification"] = "Translated no verification";
-      vi.mocked(api.post).mockImplementation(async (url) => {
-        if (url === "/labels") return { data: { items: pageLabels } };
-        if (url === "/search/suggest") return { data: { users: [creator] } };
-        return {
-          data: {
-            items: [
-              {
-                id: "other-page",
-                slugId: "other",
-                title: "Release notes",
-                spaceSlug: "product",
-                spaceName: "Product",
-                properties: [{ ...field, column: 0 }],
-              },
-            ],
-            nextCursor: null,
-          },
-        };
-      });
-      render(withProviders(<ReportDialog properties={[field]} />));
-      const report = within(
-        await screen.findByRole("dialog", { name: "Property report" }),
-      );
-      expect(
-        await report.findByRole("columnheader", { name: localized }),
-      ).toBeTruthy();
-      expect(report.getByText(display)).toBeTruthy();
-      fireEvent.click(report.getByRole("button", { name: "Configure report" }));
-      fireEvent.click(report.getByRole("button", { name: "Add filter" }));
-      await choose("Filter operator", "Is not empty");
-      expect(
-        report.queryByRole("combobox", { name: "Filter value" }),
-      ).toBeNull();
-      expect(report.queryByRole("button", { name: "Filter value" })).toBeNull();
-      expect(report.getByRole("button", { name: "Apply" })).toHaveProperty(
-        "disabled",
-        false,
-      );
-      await choose("Filter operator", operator === "eq" ? "Is" : "Contains");
-      if (column === 0) {
-        await choose("Filter value", "Translated no verification");
-      } else if (column === 1) {
-        fireEvent.change(
-          report.getByRole("combobox", { name: "Filter value" }),
-          {
-            target: { value: " Release Notes " },
-          },
-        );
-      } else {
-        fireEvent.click(report.getByRole("button", { name: "Filter value" }));
-        fireEvent.click(
-          await screen.findByRole("menuitemradio", { name: /Avery Woods/ }),
-        );
-      }
-      await choose("Sort by", localized);
-      fireEvent.click(report.getByRole("button", { name: "Apply" }));
-      await waitFor(() =>
-        expect(api.post).toHaveBeenCalledWith(
-          read + "/report",
-          expect.objectContaining({
-            fields: [{ name: field.name, type: field.type }],
-            filters: [{ field: 0, operator, value }],
-            sort: { field: 0, direction: "asc" },
-          }),
-          expect.anything(),
-        ),
-      );
-      if (field.type === "pageCreator") {
-        fireEvent.click(
-          report.getByRole("button", { name: "Configure report" }),
-        );
-        const trigger = report.getByRole("button", { name: "Filter value" });
-        expect(trigger.textContent).toContain("Avery Woods");
-        fireEvent.click(trigger);
-        fireEvent.click(
-          await screen.findByRole("menuitemradio", { name: "Anyone" }),
-        );
-        expect(
-          report.queryByRole("combobox", { name: "Filter property" }),
-        ).toBeNull();
-        expect(report.getByRole("button", { name: "Apply" })).toHaveProperty(
-          "disabled",
-          false,
-        );
-      }
-    },
-  );
-
-  it("coalesces changes during a report read and runs a trailing fresh query", async () => {
-    let finish!: () => void;
-    const requests = vi
-      .spyOn(client, "invalidateQueries")
-      .mockImplementationOnce(
-        () =>
-          new Promise<void>((resolve) => {
-            finish = resolve;
-          }),
-      )
-      .mockResolvedValue(undefined);
-    const pending = refreshPropertyReports(client);
-    await Promise.all(
-      Array.from({ length: 12 }, () => refreshPropertyReports(client)),
-    );
-    expect(requests).toHaveBeenCalledTimes(1);
-    finish();
-    await pending;
-    expect(requests).toHaveBeenCalledTimes(2);
-  });
-
   it("removes the current value and open definition while access is being checked", async () => {
     const socket = new EventEmitter();
     store.set(
@@ -530,39 +390,6 @@ describe("page properties", () => {
       await screen.findByRole("button", { name: "Unsaved edit" }),
     );
     expect(await screen.findByDisplayValue("Local draft")).toBeTruthy();
-  });
-
-  it("keeps the filter and sort tied to the selected column after an earlier field is deleted", async () => {
-    const columns = [fields[3], fields[2], fields[4]];
-    vi.mocked(api.post).mockResolvedValue({
-      data: { items: [], nextCursor: null },
-    });
-    const view = render(withProviders(<ReportDialog properties={columns} />));
-    fireEvent.click(
-      await screen.findByRole("button", { name: "Configure report" }),
-    );
-    fireEvent.click(screen.getByRole("button", { name: "Add filter" }));
-    await choose("Filter property", "Estimate");
-    await choose("Filter operator", "Is empty");
-    await choose("Sort by", "Estimate");
-    view.rerender(
-      withProviders(<ReportDialog properties={columns.slice(1)} />),
-    );
-    fireEvent.click(screen.getByRole("button", { name: "Apply" }));
-    await waitFor(() =>
-      expect(api.post).toHaveBeenCalledWith(
-        read + "/report",
-        expect.objectContaining({
-          fields: [
-            { name: "Estimate", type: "number" },
-            { name: "Approved", type: "checkbox" },
-          ],
-          filters: [expect.objectContaining({ field: 0, operator: "empty" })],
-          sort: { field: 0, direction: "asc" },
-        }),
-        expect.anything(),
-      ),
-    );
   });
 
   it("keeps an empty page clear before creating its first field and after deleting its last", async () => {
@@ -638,85 +465,6 @@ describe("page properties", () => {
     expect(screen.getByDisplayValue("Email")).toBe(
       screen.getByRole("combobox", { name: "Type" }),
     );
-  });
-
-  it.each([
-    ["access changes", { operation: "accessChanged" }],
-    [
-      "another page's labels change",
-      {
-        operation: "invalidate",
-        entity: ["page-labels"],
-        id: "other-page",
-        spaceId: "space",
-      },
-    ],
-    [
-      "a reported page becomes a Base",
-      {
-        operation: "updateOne",
-        entity: ["pages"],
-        id: "other-page",
-        spaceId: "space",
-        payload: { isBase: true, slugId: "evaluation" },
-      },
-    ],
-  ])("clears stale report rows when %s", async (_change, event) => {
-    const socket = new EventEmitter();
-    store.set(
-      socketAtom as PrimitiveAtom<Socket | null>,
-      socket as unknown as Socket,
-    );
-    const row = {
-      id: "other-page",
-      title: "Private evaluation",
-      slugId: "evaluation",
-      spaceName: "Engineering",
-      spaceSlug: "engineering",
-      isBase: false,
-      properties: [{ ...fields[3], column: 0, value: "Sensitive notes" }],
-    };
-    let finishRead: () => void;
-    const reports = vi
-      .fn()
-      .mockResolvedValueOnce({ data: { items: [row], nextCursor: null } })
-      .mockImplementationOnce(
-        () =>
-          new Promise((resolve) => {
-            finishRead = () =>
-              resolve({ data: { items: [], nextCursor: null } });
-          }),
-      );
-    vi.mocked(api.post).mockImplementation(reports);
-    render(withProviders(<ReportDialog properties={[fields[3]]} />));
-    expect(await screen.findByRole("link", { name: row.title })).toBeTruthy();
-    expect(screen.getByText("Sensitive notes")).toBeTruthy();
-
-    act(() => {
-      socket.emit("message", event);
-    });
-    await waitFor(() => expect(reports).toHaveBeenCalledTimes(2));
-    expect(screen.queryByRole("link", { name: row.title })).toBeNull();
-    expect(screen.queryByText("Sensitive notes")).toBeNull();
-    await act(async () => finishRead());
-    expect(await screen.findByText("No pages match this report.")).toBeTruthy();
-  });
-
-  it("cancels an outstanding report read when the dialog closes", async () => {
-    let signal: AbortSignal | undefined;
-    vi.mocked(api.post).mockImplementation(async (_url, _body, config) => {
-      signal = config?.signal as AbortSignal;
-      return new Promise(() => {});
-    });
-    render(withProviders(<ReportDialog properties={fields} />));
-    await waitFor(() => expect(signal?.aborted).toBe(false));
-    expect(api.post).toHaveBeenCalledWith(
-      "/pages/properties/report",
-      expect.any(Object),
-      { signal },
-    );
-    fireEvent.click(screen.getByRole("button", { name: "Close" }));
-    await waitFor(() => expect(signal?.aborted).toBe(true));
   });
 
   it("only fetches for an entitled, signed-in account and keeps view-only fields static", async () => {

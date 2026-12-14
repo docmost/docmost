@@ -27,10 +27,6 @@ export async function up(db: Kysely<any>): Promise<void> {
 
   await sql`CREATE UNIQUE INDEX page_properties_page_name_unique
     ON page_properties (page_id, lower(trim(name)))`.execute(db);
-  await sql`CREATE INDEX idx_page_properties_workspace_field
-    ON page_properties (workspace_id, lower(trim(name)), type, page_id)`.execute(
-    db,
-  );
 
   await db.schema
     .alterTable('page_verifications')
