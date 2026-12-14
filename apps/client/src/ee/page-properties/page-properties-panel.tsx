@@ -1,5 +1,6 @@
 import { isAxiosError } from "axios";
 import { useEffect, useId, useMemo, useState } from "react";
+import { flushSync } from "react-dom";
 import {
   ActionIcon,
   MantineThemeProvider,
@@ -25,6 +26,7 @@ import { Feature } from "@/ee/features";
 import { PagePropertyDialog } from "./page-property-dialog";
 import type { PropertyDrafts } from "./page-property-input";
 import { PagePropertyRow } from "./page-property-row";
+import { PrintedPageProperties } from "./printed-page-properties";
 import { hasPagePropertyValue, PagePropertyValue } from "./page-property-value";
 import { usePageProperties } from "./page-property-query";
 import type { CustomPageProperty, PageProperty } from "./page-property.types";
@@ -93,6 +95,26 @@ export function PagePropertiesPanel(props: PanelProps) {
       )}
     </>
   );
+}
+
+function BrowserPrintProperties({
+  properties,
+}: {
+  properties: PageProperty[];
+}) {
+  const [printing, setPrinting] = useState(false);
+  useEffect(() => {
+    // The browser snapshots the DOM as soon as beforeprint listeners return.
+    const show = () => flushSync(() => setPrinting(true));
+    const hide = () => setPrinting(false);
+    window.addEventListener("beforeprint", show);
+    window.addEventListener("afterprint", hide);
+    return () => {
+      window.removeEventListener("beforeprint", show);
+      window.removeEventListener("afterprint", hide);
+    };
+  }, []);
+  return printing ? <PrintedPageProperties properties={properties} /> : null;
 }
 
 function Properties({
@@ -189,6 +211,9 @@ function Properties({
   const Chevron = collapsed ? IconChevronRight : IconChevronDown;
   return (
     <>
+      {loaded && query.data.properties.length > 0 && (
+        <BrowserPrintProperties properties={query.data.properties} />
+      )}
       {query.isError && (
         <div className={className}>
           <button

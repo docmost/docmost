@@ -51,6 +51,7 @@ export type JwtApiKeyPayload = {
 };
 
 export type JwtPdfRenderPayload = {
+  sub: string;
   pageId: string;
   workspaceId: string;
   type: 'pdf_render';

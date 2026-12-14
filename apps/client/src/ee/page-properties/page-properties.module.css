@@ -1,3 +1,45 @@
+.printed {
+  --property-muted: #59636e;
+  color-scheme: light;
+  print-color-adjust: exact;
+  color: #20262e;
+  margin: 0 0 1rem;
+  padding-block: 0.5rem;
+  border-block: 1px solid #dee2e6;
+  font-size: var(--mantine-font-size-sm);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+
+  > div {
+    display: grid;
+    grid-template-columns: 25% minmax(0, 1fr);
+    gap: 1rem;
+    padding-block: 3px;
+    break-inside: avoid;
+
+    &[data-type="longText"],
+    &[data-type="multiSelect"],
+    &[data-type="pageLabels"] {
+      break-inside: auto;
+    }
+  }
+
+  dt {
+    color: var(--property-muted);
+    font-weight: 500;
+  }
+
+  dd {
+    margin: 0;
+  }
+
+  [data-type="pageLabels"] .choices > span {
+    height: auto;
+    min-height: 24px;
+    white-space: normal;
+  }
+}
+
 .panel {
   --property-muted: light-dark(
     var(--mantine-color-gray-7),

@@ -209,6 +209,63 @@ afterEach(() => {
 });
 
 describe("page properties", () => {
+  it("prints all saved fields in order even when the panel is collapsed", async () => {
+    const saved = [...fields, ...systemFields];
+    vi.mocked(api.post).mockResolvedValue({ data: listResult(saved) });
+    const { container } = render(panel("one", false));
+    const toggle = await screen.findByRole("button", { name: "Properties 9" });
+    fireEvent.click(toggle);
+    expect(container.querySelector("dl")).toBeNull();
+    fireEvent(window, new Event("beforeprint"));
+    const printed = container.querySelector("dl");
+    expect(
+      [...printed.querySelectorAll("dt")].map((term) => term.textContent),
+    ).toEqual(saved.map((field) => field.name));
+    expect(printed.textContent).toContain("0 days");
+    expect(printed.textContent).toContain("No value");
+    expect(printed.textContent).toContain("In review");
+    expect(printed.textContent).toContain("release-notes");
+    expect(printed.textContent).toContain(creator.name);
+    expect(printed.querySelector("input, button, textarea")).toBeNull();
+    fireEvent(window, new Event("afterprint"));
+    expect(container.querySelector("dl")).toBeNull();
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
+    expect(api.post).toHaveBeenCalledTimes(1);
+  });
+
+  it("omits unacknowledged changes and does not disturb the edit when printing", async () => {
+    let finish!: () => void;
+    vi.mocked(api.post)
+      .mockResolvedValueOnce({ data: listResult([fields[3]]) })
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            finish = () =>
+              resolve({ data: [{ ...fields[3], value: "Editing" }] });
+          }),
+      );
+    const { container } = render(panel("one", true));
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Edit value for Notes" }),
+    );
+    const input = screen.getByRole("textbox", { name: "Notes" });
+    fireEvent.change(input, { target: { value: "Editing" } });
+    await waitFor(() => expect(finish).toBeDefined(), { timeout: 2500 });
+    fireEvent(window, new Event("beforeprint"));
+    const printed = container.querySelector("dl[aria-label='Properties']");
+    expect(printed.querySelector("dd").textContent).toBe("Draft");
+    expect(printed.querySelector("button, input, textarea")).toBeNull();
+    fireEvent(window, new Event("afterprint"));
+    expect(input).toHaveProperty("value", "Editing");
+    await act(async () => finish());
+    await waitFor(() => expect(client.isMutating()).toBe(0));
+    fireEvent(window, new Event("beforeprint"));
+    expect(
+      container.querySelector("dl[aria-label='Properties'] dd").textContent,
+    ).toBe("Editing");
+    fireEvent(window, new Event("afterprint"));
+  });
+
   it.each(systemFields)(
     "adds the $name system property without writing its value or a translated name",
     async (field) => {
