@@ -1302,10 +1302,8 @@ export class PageService {
     });
 
     if (mayLoseAccess) {
-      await this.collabAccessService.recheckAccess(
-        { pageIds: [movedPage.id] },
-        [movedPage.spaceId],
-      );
+      await this.collabAccessService.recheckAccess({ pageIds: [movedPage.id] });
+      this.wsService.notifyAccessChanged([], [movedPage.spaceId]);
       await this.wsService.removeBaseSubscribersWithoutAccess([movedPage.id]);
     }
   }
