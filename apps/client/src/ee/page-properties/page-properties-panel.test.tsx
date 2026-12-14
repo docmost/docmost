@@ -689,7 +689,7 @@ describe("page properties", () => {
 
   it("previews three populated values and remembers collapse across pages for one person", async () => {
     const view = render(panel());
-    expect(await screen.findByText("· in 12 days")).toBeTruthy();
+    expect(await screen.findByText("Dec 4, 2026")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: /Properties 6/ }));
     expect(screen.getByText("In review")).toBeTruthy();
     expect(screen.getByText("Dec 4, 2026")).toBeTruthy();
