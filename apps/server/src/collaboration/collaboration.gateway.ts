@@ -1,9 +1,10 @@
-import { Hocuspocus } from '@hocuspocus/server';
+import { Extension, Hocuspocus } from '@hocuspocus/server';
 import { IncomingMessage } from 'http';
 import { WebSocket } from 'ws';
 import { AuthenticationExtension } from './extensions/authentication.extension';
 import { PersistenceExtension } from './extensions/persistence.extension';
-import { Injectable, Logger } from '@nestjs/common';
+import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
+import { COLLAB_ANALYTICS_EXTENSION } from './constants';
 import { EnvironmentService } from '../integrations/environment/environment.service';
 import {
   createRetryStrategy,
@@ -45,6 +46,8 @@ export class CollaborationGateway {
     private loggerExtension: LoggerExtension,
     private environmentService: EnvironmentService,
     private collabEventsService: CollaborationHandler,
+    @Optional() @Inject(COLLAB_ANALYTICS_EXTENSION)
+    analyticsExtension?: Extension,
   ) {
     this.redisConfig = parseRedisUrl(this.environmentService.getRedisUrl());
     this.withRedis = !this.environmentService.isCollabDisableRedis();
@@ -57,6 +60,7 @@ export class CollaborationGateway {
         this.authenticationExtension,
         this.persistenceExtension,
         this.loggerExtension,
+        ...(analyticsExtension ? [analyticsExtension] : []),
       ],
     });
     this.eventHandlers = this.collabEventsService.getHandlers(this.hocuspocus);

@@ -1,6 +1,7 @@
 import { ForbiddenException } from '@nestjs/common';
 import { WorkspaceService } from './workspace.service';
 import { Feature } from '../../../common/features';
+import { EventName } from '../../../common/events/event.contants';
 
 const buildService = (features: Set<string>) => {
   const ws = { id: 'ws-1', licenseKey: 'key', plan: 'business' };
@@ -24,6 +25,7 @@ const buildService = (features: Set<string>) => {
     updateWorkspace: jest.fn().mockResolvedValue(undefined),
   };
   service.auditService = { log: jest.fn() };
+  service.eventEmitter = { emit: jest.fn() };
   service.environmentService = { isBetaPublicSpaces: () => true };
   return service;
 };
@@ -36,6 +38,7 @@ describe('WorkspaceService.update analytics settings gate', () => {
       await expect(service.update('ws-1', dto as any)).rejects.toThrow(
         new ForbiddenException('This feature requires a valid license'),
       );
+      expect(service.eventEmitter.emit).not.toHaveBeenCalled();
     },
   );
 });
@@ -64,5 +67,23 @@ describe('WorkspaceService.update analytics settings audit', () => {
       'ws-1',
       expect.anything(),
     );
+    expect(service.eventEmitter.emit).toHaveBeenCalledWith(
+      EventName.WORKSPACE_UPDATED,
+      { workspaceId: 'ws-1' },
+    );
+  });
+
+  it('does not announce a rolled back settings change', async () => {
+    const service = buildService(new Set([Feature.ANALYTICS]));
+    service.db.transaction = () => ({
+      execute: async (cb: (trx: object) => Promise<void>) => {
+        await cb({});
+        throw new Error('commit failed');
+      },
+    });
+    await expect(
+      service.update('ws-1', { disableAnalytics: true }),
+    ).rejects.toThrow('commit failed');
+    expect(service.eventEmitter.emit).not.toHaveBeenCalled();
   });
 });

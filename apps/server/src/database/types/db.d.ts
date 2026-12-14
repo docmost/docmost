@@ -716,7 +716,6 @@ export interface PageViews {
   pageId: string;
   source: Generated<string>;
   spaceId: string;
-  type: Generated<string>;
   userId: string | null;
   visitorId: string;
   workspaceId: string;

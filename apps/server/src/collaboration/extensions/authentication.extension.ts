@@ -119,6 +119,12 @@ export class AuthenticationExtension implements Extension {
 
     return {
       user,
+      page: {
+        id: page.id,
+        spaceId: page.spaceId,
+        isBase: page.isBase,
+        deletedAt: page.deletedAt,
+      },
     };
   }
 

@@ -17,8 +17,23 @@ import { CacheModule } from '@nestjs/cache-manager';
 import KeyvRedis, { defaultReconnectStrategy } from '@keyv/redis';
 import { parseRedisUrl } from '../../common/helpers';
 
+const enterpriseModules = [];
+try {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const analytics = require('../../ee/analytics/analytics-collab.module');
+  enterpriseModules.push(analytics.AnalyticsCollabModule);
+} catch (err) {
+  if (
+    (err as NodeJS.ErrnoException).code !== 'MODULE_NOT_FOUND' ||
+    process.env.CLOUD === 'true'
+  ) {
+    throw err;
+  }
+}
+
 @Module({
   imports: [
+    ...enterpriseModules,
     LoggerModule,
     // the API server runs migrations
     DatabaseModule.forRoot({ runMigrations: false }),

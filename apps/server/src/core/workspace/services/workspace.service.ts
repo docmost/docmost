@@ -6,6 +6,8 @@ import {
   Logger,
   NotFoundException,
 } from '@nestjs/common';
+import { EventEmitter2 } from '@nestjs/event-emitter';
+import { EventName } from '../../../common/events/event.contants';
 import { LicenseCheckService } from '../../../integrations/environment/license-check.service';
 import { UserSessionRepo } from '@docmost/db/repos/session/user-session.repo';
 import { CreateWorkspaceDto } from '../dto/create-workspace.dto';
@@ -91,6 +93,7 @@ export class WorkspaceService {
     private wsService: WsService,
     private readonly collabAccessService: CollabAccessService,
     private readonly workspaceSeatService: WorkspaceSeatService,
+    private readonly eventEmitter: EventEmitter2,
   ) {}
 
   async findById(workspaceId: string) {
@@ -823,6 +826,13 @@ export class WorkspaceService {
         trx,
       );
     });
+
+    if (
+      after.disableAnalytics !== undefined ||
+      after.restrictAnalyticsToAdmins !== undefined
+    ) {
+      this.eventEmitter.emit(EventName.WORKSPACE_UPDATED, { workspaceId });
+    }
 
     if (after.aiSearch === true) {
       await this.aiQueue.add(QueueJob.WORKSPACE_CREATE_EMBEDDINGS, {

@@ -1,7 +1,5 @@
 export type AnalyticsPeriodDays = 7 | 30 | 90 | 365;
 
-export type PageViewType = "view" | "engaged";
-
 export interface IAnalyticsPeriod {
   from: string;
   to: string;
@@ -45,8 +43,6 @@ export interface IAnalyticsSpace {
 export interface IViewTotals {
   views: number;
   viewers: number;
-  engagedViews: number;
-  engagedViewers: number;
   memberViewers: number;
   pages: number;
 }
@@ -87,7 +83,6 @@ export interface IPageAnalytics {
     user: IAnalyticsUser;
     views: number;
     lastViewedAt: string;
-    engaged: boolean;
   }[];
   contributors: {
     user: IAnalyticsUser;
@@ -123,7 +118,6 @@ export interface IPageActivityRow {
   page: IAnalyticsPage;
   views: number;
   viewers: number;
-  engagedViews: number;
   lastViewedAt: string | null;
   edits: number;
   comments: number;
@@ -167,7 +161,6 @@ export interface IMemberActivityRow {
   role: string | null;
   views: number;
   pagesViewed: number;
-  engagedViews: number;
   edits: number;
   pagesEdited: number;
   pagesCreated: number;

@@ -1,12 +1,4 @@
 import api from "@/lib/api-client";
-import { PageViewType } from "@/ee/analytics/types/analytics.types";
-
-export async function trackPageView(data: {
-  pageId: string;
-  type: PageViewType;
-}): Promise<void> {
-  await api.post("/analytics/track", data);
-}
 
 export async function trackSearch(data: {
   query: string;

@@ -53,6 +53,10 @@ function buildService() {
     { log: jest.fn() } as any,
     userSessionRepo as any,
     integrationConnectionRepo as any,
+    { disconnectUser: jest.fn() } as any,
+    { recheckAccess: jest.fn() } as any,
+    { refreshSeatUsage: jest.fn() } as any,
+    { emit: jest.fn() } as any,
   );
 
   return { service, trx, integrationConnectionRepo };

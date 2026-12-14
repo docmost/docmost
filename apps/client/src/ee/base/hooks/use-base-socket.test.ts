@@ -9,6 +9,7 @@ import {
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { getDefaultStore } from "jotai";
 import type { Socket } from "socket.io-client";
+import { socketAtom } from "@/features/websocket/atoms/socket-atom";
 import { baseImportProgressAtomFamily } from "@/ee/base/atoms/base-atoms";
 import type { IPagination } from "@/lib/types";
 import type { IBase, IBaseRow } from "@/ee/base/types/base.types";
@@ -29,7 +30,7 @@ vi.mock("react-i18next", () => ({
   useTranslation: () => ({ t: (key: string) => key }),
 }));
 
-const { retainBaseSubscription } = await import("./use-base-socket");
+const { retainBaseSubscription, useBaseSocket } = await import("./use-base-socket");
 const { updateRelationLinks } = await import("@/ee/base/services/base-relation-service");
 const { expandRows } = await import("@/ee/base/services/base-service");
 const { useUpdateRelationLinksMutation } = await import("@/ee/base/queries/base-relation-query");
@@ -61,6 +62,10 @@ function createFakeSocket() {
     socket: socket as unknown as Socket,
     handlers,
     emitted,
+    reconnect: () => {
+      listenersFor("disconnect").forEach((handler) => handler(null));
+      listenersFor("connect").forEach((handler) => handler(null));
+    },
     receive: (raw: unknown) => handlers.forEach((handler) => handler(raw)),
   };
 }
@@ -110,6 +115,58 @@ describe("retainBaseSubscription", () => {
       { operation: "base:unsubscribe", pageId: "page-1" },
     ]);
     expect(handlers.size).toBe(0);
+  });
+
+  it("changes modes only for the first and last standalone consumer, including reconnects", () => {
+    const { socket, emitted, handlers, reconnect } = createFakeSocket();
+    const queryClient = new QueryClient();
+    const pageId = "base";
+    const embedded = { operation: "base:subscribe", pageId };
+    const standalone = { ...embedded, standalone: true };
+    const releaseEmbed = retainBaseSubscription(socket, pageId, queryClient);
+    const retainPage = () => retainBaseSubscription(socket, pageId, queryClient, { standalone: true });
+    const first = retainPage();
+    const second = retainPage();
+    first();
+    reconnect();
+    expect(handlers.size).toBe(1);
+    expect(emitted).toEqual([embedded, standalone, standalone]);
+    second();
+    reconnect();
+    expect(emitted).toEqual([embedded, standalone, standalone, embedded, embedded]);
+    releaseEmbed();
+    expect(emitted.at(-1)).toEqual({ operation: "base:unsubscribe", pageId });
+  });
+
+  it("waits for first visibility on each standalone page and keeps a joined room when hidden", () => {
+    const { socket, emitted, receive } = createFakeSocket();
+    getDefaultStore().set(socketAtom, socket);
+    const visibility = vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden");
+    const client = new QueryClient();
+    const invalidate = vi.spyOn(client, "invalidateQueries");
+    const { rerender, unmount } = renderHook(
+      ({ pageId, standalone }) => useBaseSocket(pageId, { standalone }),
+      {
+        initialProps: { pageId: "a", standalone: true },
+        wrapper: ({ children }) => createElement(QueryClientProvider, { client }, children),
+      },
+    );
+    expect(emitted).toEqual([]);
+    visibility.mockReturnValue("visible");
+    act(() => document.dispatchEvent(new Event("visibilitychange")));
+    expect(emitted).toEqual([{ operation: "base:subscribe", pageId: "a", standalone: true }]);
+    receive({ operation: "base:subscribed", pageId: "a", schemaVersion: 1 });
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ["base-rows", "a"] });
+    visibility.mockReturnValue("hidden");
+    act(() => document.dispatchEvent(new Event("visibilitychange")));
+    expect(emitted).toHaveLength(1);
+    rerender({ pageId: "b", standalone: true });
+    expect(emitted.at(-1)).toEqual({ operation: "base:unsubscribe", pageId: "a" });
+    rerender({ pageId: "b", standalone: false });
+    expect(emitted.at(-1)).toEqual({ operation: "base:subscribe", pageId: "b" });
+    unmount();
+    visibility.mockRestore();
+    getDefaultStore().set(socketAtom, null);
   });
 
   it("applies a created row once while two views of the base are mounted", () => {

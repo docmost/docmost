@@ -33,7 +33,6 @@ import {
   PageLoadError,
   usePageLayout,
 } from "./page-loading";
-import { usePageViewTracking } from "@/ee/analytics/hooks/use-page-view-tracking";
 import { pageAnalyticsAtom } from "@/ee/analytics/atoms/page-analytics-atom";
 import { useAnalyticsDisabled } from "@/ee/analytics/hooks/use-analytics-disabled";
 const MemoizedFullEditor = React.memo(FullEditor);
@@ -92,13 +91,8 @@ function PageContent({ pageSlug }: { pageSlug: string | undefined }) {
 
   useCommentDeepLink(page?.id);
 
-  const hasAnalytics = useHasFeature(Feature.ANALYTICS);
   const analyticsDisabled = useAnalyticsDisabled();
   const [analyticsPageId, setAnalyticsPageId] = useAtom(pageAnalyticsAtom);
-  usePageViewTracking(
-    page?.id,
-    hasAnalytics && !analyticsDisabled && !!page && !page.deletedAt,
-  );
 
   useEffect(() => {
     setAnalyticsPageId(null);

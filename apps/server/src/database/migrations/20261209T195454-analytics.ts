@@ -14,7 +14,6 @@ export async function up(db: Kysely<any>): Promise<void> {
     .addColumn('page_id', 'uuid', (col) => col.notNull())
     .addColumn('user_id', 'uuid')
     .addColumn('visitor_id', 'uuid', (col) => col.notNull())
-    .addColumn('type', 'varchar', (col) => col.notNull().defaultTo('view'))
     .addColumn('source', 'varchar', (col) => col.notNull().defaultTo('app'))
     .addColumn('created_at', 'timestamptz', (col) =>
       col.notNull().defaultTo(sql`now()`),
