@@ -5,7 +5,7 @@ export interface IAnalyticsPeriod {
   to: string;
   previousFrom: string;
   previousTo: string;
-  days: number;
+  days: AnalyticsPeriodDays;
   interval: "day" | "week";
   timezone: string;
 }
@@ -79,25 +79,17 @@ export interface IPageAnalytics {
   totals: IViewTotals;
   previousTotals: IViewTotals | null;
   series: IViewSeriesPoint[];
-  viewers: {
+  viewers: IPageViewers;
+}
+
+export interface IPageViewers {
+  limit: number;
+  items: {
     user: IAnalyticsUser;
     views: number;
     lastViewedAt: string;
   }[];
-  contributors: {
-    user: IAnalyticsUser;
-    edits: number;
-    lastEditedAt: string;
-  }[];
-  creator: IAnalyticsUser | null;
-  lastUpdatedBy: IAnalyticsUser | null;
-  createdAt: string;
-  updatedAt: string;
-}
-
-export interface IPageAnalyticsSummary {
-  views: number;
-  viewers: number;
+  nextCursor: string | null;
 }
 
 export interface IAnalyticsOverview {

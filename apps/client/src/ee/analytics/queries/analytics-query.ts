@@ -1,11 +1,12 @@
 import {
   keepPreviousData,
+  useInfiniteQuery,
   useQuery,
   UseQueryResult,
 } from "@tanstack/react-query";
 import {
   getPageAnalytics,
-  getPageAnalyticsSummary,
+  getPageViewers,
   getSpaceMembers,
   getSpaceOverview,
   getSpacePages,
@@ -19,11 +20,12 @@ import {
   IAnalyticsMembers,
   IAnalyticsOverview,
   IAnalyticsPages,
+  IAnalyticsPeriod,
   IAnalyticsSearches,
   IAnalyticsSpaces,
   IMembersParams,
   IPageAnalytics,
-  IPageAnalyticsSummary,
+  IPageViewers,
   IPeriodParams,
 } from "@/ee/analytics/types/analytics.types";
 
@@ -35,21 +37,30 @@ export function usePageAnalyticsQuery(
 ): UseQueryResult<IPageAnalytics, Error> {
   return useQuery({
     queryKey: ["analytics", "page", pageId, period],
-    queryFn: () => getPageAnalytics({ pageId, ...period }),
+    queryFn: ({ signal }) => getPageAnalytics({ pageId, ...period }, signal),
     enabled: !!pageId,
     placeholderData: keepPreviousData,
     staleTime: ANALYTICS_STALE_TIME,
+    gcTime: 0,
   });
 }
 
-export function usePageAnalyticsSummaryQuery(
-  pageId: string | undefined,
-): UseQueryResult<IPageAnalyticsSummary, Error> {
-  return useQuery({
-    queryKey: ["analytics", "page-summary", pageId],
-    queryFn: () => getPageAnalyticsSummary(pageId),
-    enabled: !!pageId,
-    staleTime: ANALYTICS_STALE_TIME,
+export function usePageViewersQuery(
+  pageId: string,
+  { days, timezone, to }: IAnalyticsPeriod,
+  firstPage: IPageViewers,
+) {
+  return useInfiniteQuery({
+    queryKey: ["analytics", "page-viewers", pageId, days, timezone, to],
+    initialData: { pages: [firstPage], pageParams: [null] },
+    initialPageParam: null as string | null,
+    queryFn: ({ pageParam, signal }) =>
+      pageParam
+        ? getPageViewers({ pageId, days, timezone, cursor: pageParam }, signal)
+        : firstPage,
+    getNextPageParam: (lastPage) => lastPage.nextCursor,
+    staleTime: Infinity,
+    gcTime: 0,
   });
 }
 

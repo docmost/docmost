@@ -1,21 +1,26 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { useAtom } from "jotai";
 import {
   Button,
+  Center,
   Group,
+  Loader,
   Modal,
-  SimpleGrid,
+  ScrollArea,
   Skeleton,
   Stack,
   Text,
 } from "@mantine/core";
 import { useLocalStorage, useMediaQuery } from "@mantine/hooks";
-import { IconEye, IconHistory, IconSearch } from "@tabler/icons-react";
+import { IconEye } from "@tabler/icons-react";
 import clsx from "clsx";
 import classes from "@/ee/analytics/styles/analytics.module.css";
 import { pageAnalyticsAtom } from "@/ee/analytics/atoms/page-analytics-atom";
-import { usePageAnalyticsQuery } from "@/ee/analytics/queries/analytics-query";
+import {
+  usePageAnalyticsQuery,
+  usePageViewersQuery,
+} from "@/ee/analytics/queries/analytics-query";
 import {
   AnalyticsPeriodDays,
   IPageAnalytics,
@@ -28,12 +33,17 @@ import { TrendChart } from "@/ee/analytics/components/charts/trend-chart";
 import { CustomAvatar } from "@/components/ui/custom-avatar";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ModalTitle } from "@/components/ui/modal-title";
-import { SearchInput } from "@/components/ui/search-input";
 import { shortTimeAgo } from "@/lib/time";
 import {
   browserTimezone,
   formatDate,
 } from "@/ee/analytics/lib/analytics-format";
+
+const VISIBLE_VIEWERS = 5;
+const VIEWER_ROW_HEIGHT = 38;
+const VIEWER_ROW_GAP = 8;
+const VIEWERS_HEIGHT =
+  VISIBLE_VIEWERS * VIEWER_ROW_HEIGHT + (VISIBLE_VIEWERS - 1) * VIEWER_ROW_GAP;
 
 type PageAnalyticsModalProps = {
   pageTitle?: string | null;
@@ -47,17 +57,13 @@ export default function PageAnalyticsModal({
   const isMobile = useMediaQuery("(max-width: 800px)");
   const isCompact = useMediaQuery("(max-height: 1000px)");
   const isShort = useMediaQuery("(max-height: 820px)");
-  const visibleRows = isCompact ? 4 : 6;
   const chartHeight = isShort ? 120 : isCompact ? 160 : 200;
   const [days, setDays] = useLocalStorage<AnalyticsPeriodDays>({
     key: "analytics-period",
     defaultValue: 30,
     getInitialValueInEffect: false,
   });
-  const period = useMemo(
-    () => ({ days, timezone: browserTimezone() }),
-    [days],
-  );
+  const period = useMemo(() => ({ days, timezone: browserTimezone() }), [days]);
   const { data, isPlaceholderData } = usePageAnalyticsQuery(
     pageId ?? undefined,
     period,
@@ -95,9 +101,9 @@ export default function PageAnalyticsModal({
         <Modal.Body>
           {data ? (
             <PageAnalyticsBody
+              pageId={pageId}
               data={data}
               isRefetching={isPlaceholderData}
-              visibleRows={visibleRows}
               chartHeight={chartHeight}
             />
           ) : (
@@ -110,37 +116,18 @@ export default function PageAnalyticsModal({
 }
 
 function PageAnalyticsBody({
+  pageId,
   data,
   isRefetching,
-  visibleRows,
   chartHeight,
 }: {
+  pageId: string;
   data: IPageAnalytics;
   isRefetching: boolean;
-  visibleRows: number;
   chartHeight: number;
 }) {
   const { t } = useTranslation();
-  const [search, setSearch] = useState("");
-  const [showAllViewers, setShowAllViewers] = useState(false);
-  const [showAllContributors, setShowAllContributors] = useState(false);
   const { totals, previousTotals, period } = data;
-
-  const viewers = useMemo(() => {
-    const needle = search.trim().toLowerCase();
-    return data.viewers.filter(
-      (viewer) =>
-        !needle ||
-        viewer.user.name?.toLowerCase().includes(needle) ||
-        viewer.user.email.toLowerCase().includes(needle),
-    );
-  }, [data.viewers, search]);
-
-  const visibleViewers =
-    search || showAllViewers ? viewers : viewers.slice(0, visibleRows);
-  const visibleContributors = showAllContributors
-    ? data.contributors
-    : data.contributors.slice(0, visibleRows);
 
   const metrics = [
     {
@@ -207,133 +194,176 @@ function PageAnalyticsBody({
         </div>
       </AnalyticsCard>
 
-      <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="md">
-        <AnalyticsCard
-          title={t("Viewers")}
-          action={
-            <Text size="xs" c="dimmed">
-              {t("Members only")}
-            </Text>
+      <PageViewers
+        key={`${pageId}:${period.days}:${period.timezone}:${period.to}`}
+        pageId={pageId}
+        period={period}
+        firstPage={data.viewers}
+        total={totals.memberViewers}
+      />
+    </Stack>
+  );
+}
+
+function PageViewers({
+  pageId,
+  period,
+  firstPage,
+  total,
+}: {
+  pageId: string;
+  period: IPageAnalytics["period"];
+  firstPage: IPageAnalytics["viewers"];
+  total: number;
+}) {
+  const { t, i18n } = useTranslation();
+  const {
+    data,
+    fetchNextPage,
+    hasNextPage,
+    isFetchingNextPage,
+    isFetchNextPageError,
+  } = usePageViewersQuery(pageId, period, firstPage);
+  const viewers = useMemo(
+    () => data.pages.flatMap((page) => page.items),
+    [data.pages],
+  );
+  const scrollable = viewers.length > VISIBLE_VIEWERS;
+  const canLoadMore =
+    hasNextPage && !isFetchingNextPage && !isFetchNextPageError;
+  const viewportRef = useRef<HTMLDivElement>(null);
+  const sentinelRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const sentinel = sentinelRef.current;
+    if (!sentinel || !canLoadMore) return;
+
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting) {
+          void fetchNextPage({ cancelRefetch: false });
+        }
+      },
+      { root: viewportRef.current, rootMargin: "0px 0px 80px 0px" },
+    );
+    observer.observe(sentinel);
+    return () => observer.disconnect();
+  }, [canLoadMore, fetchNextPage, data.pages.length]);
+
+  return (
+    <AnalyticsCard
+      title={t("Top viewers")}
+      action={
+        total > firstPage.limit && (
+          <Text
+            size="xs"
+            c="dimmed"
+            className={classes.numeric}
+            aria-live="polite"
+          >
+            {t("{{current}} of {{total}}", {
+              current: viewers.length.toLocaleString(i18n.language),
+              total: total.toLocaleString(i18n.language),
+            })}
+          </Text>
+        )
+      }
+    >
+      {viewers.length === 0 && !hasNextPage ? (
+        <EmptyState
+          compact
+          icon={IconEye}
+          title={
+            total
+              ? t("No users found")
+              : t("No members viewed this page in this period")
+          }
+        />
+      ) : (
+        <ScrollArea.Autosize
+          viewportRef={viewportRef}
+          mah={VIEWERS_HEIGHT}
+          scrollbars="y"
+          offsetScrollbars="present"
+          scrollbarSize={6}
+          type="auto"
+          viewportProps={
+            scrollable
+              ? { role: "region", "aria-label": t("Top viewers"), tabIndex: 0 }
+              : undefined
           }
         >
-          {data.viewers.length > visibleRows && (
-            <SearchInput
-              mb="sm"
-              placeholder={t("Search viewers")}
-              aria-label={t("Search viewers")}
-              value={search}
-              onChange={(event) => setSearch(event.currentTarget.value)}
-            />
-          )}
-          {viewers.length === 0 ? (
-            <EmptyState
-              compact
-              icon={search ? IconSearch : IconEye}
-              title={
-                search
-                  ? t("No viewers match your search")
-                  : t("No members viewed this page in this period")
-              }
-            />
-          ) : (
-            <Stack gap={10}>
-              {visibleViewers.map((viewer) => (
-                  <Group key={viewer.user.id} gap="sm" wrap="nowrap">
-                    <CustomAvatar
-                      name={viewer.user.name || viewer.user.email}
-                      avatarUrl={viewer.user.avatarUrl}
-                      size={28}
-                    />
-                    <div style={{ flex: 1, minWidth: 0 }}>
-                      <UserName user={viewer.user} />
-                      <Text size="xs" c="dimmed">
-                        {t("{{count}} views", { count: viewer.views })}
-                      </Text>
-                    </div>
-                    <Text
-                      size="xs"
-                      c="dimmed"
-                      className={classes.numeric}
-                      title={formatDate(viewer.lastViewedAt)}
-                    >
-                      {shortTimeAgo(new Date(viewer.lastViewedAt))}
-                    </Text>
-                  </Group>
-              ))}
-            </Stack>
-          )}
-          {!search && viewers.length > visibleRows && (
-            <Button
-              variant="subtle"
-              color="gray"
-              size="compact-sm"
-              mt="sm"
-              onClick={() => setShowAllViewers((value) => !value)}
-            >
-              {showAllViewers ? t("Show less") : t("Show all")}
-            </Button>
-          )}
-        </AnalyticsCard>
-
-        <AnalyticsCard title={t("Contributors")}>
-          {data.creator && (
-            <Group gap="sm" wrap="nowrap" mb="md">
-              <CustomAvatar
-                name={data.creator.name || data.creator.email}
-                avatarUrl={data.creator.avatarUrl}
-                size={28}
-              />
-              <div style={{ minWidth: 0 }}>
-                <UserName user={data.creator} />
-                <Text size="xs" c="dimmed">
-                  {t("Created {{date}}", { date: formatDate(data.createdAt) })}
+          <Stack gap={VIEWER_ROW_GAP} pe={scrollable ? 8 : 0}>
+            {viewers.map((viewer) => (
+              <Group
+                key={viewer.user.id}
+                gap="sm"
+                wrap="nowrap"
+                mih={VIEWER_ROW_HEIGHT}
+              >
+                <CustomAvatar
+                  name={viewer.user.name || viewer.user.email}
+                  avatarUrl={viewer.user.avatarUrl}
+                  size={28}
+                />
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <UserName user={viewer.user} />
+                  <Text size="xs" c="dimmed">
+                    {t("{{count}} views", { count: viewer.views })}
+                  </Text>
+                </div>
+                <Text
+                  size="xs"
+                  c="dimmed"
+                  className={classes.numeric}
+                  title={formatDate(viewer.lastViewedAt)}
+                >
+                  {shortTimeAgo(new Date(viewer.lastViewedAt))}
                 </Text>
-              </div>
+              </Group>
+            ))}
+          </Stack>
+          {hasNextPage && <div ref={sentinelRef} style={{ height: 1 }} />}
+          {isFetchingNextPage && (
+            <Center py="xs" role="status" aria-label={t("Loading")}>
+              <Loader size="xs" />
+            </Center>
+          )}
+          {isFetchNextPageError && (
+            <Group justify="center" gap="xs" py="xs">
+              <Text size="sm" c="dimmed" role="alert">
+                {t("Could not load viewers")}
+              </Text>
+              <Button
+                size="compact-sm"
+                variant="default"
+                onClick={() => fetchNextPage()}
+              >
+                {t("Try again")}
+              </Button>
             </Group>
           )}
-          {data.contributors.length === 0 ? (
-            <EmptyState compact icon={IconHistory} title={t("No saved versions yet")} />
-          ) : (
-            <Stack gap={10}>
-              {visibleContributors.map((contributor) => (
-                  <Group key={contributor.user.id} gap="sm" wrap="nowrap">
-                    <CustomAvatar
-                      name={contributor.user.name || contributor.user.email}
-                      avatarUrl={contributor.user.avatarUrl}
-                      size={28}
-                    />
-                    <div style={{ flex: 1, minWidth: 0 }}>
-                      <UserName user={contributor.user} />
-                      <Text size="xs" c="dimmed">
-                        {t("{{count}} edits", { count: contributor.edits })}
-                      </Text>
-                    </div>
-                    <Text
-                      size="xs"
-                      c="dimmed"
-                      className={classes.numeric}
-                      title={formatDate(contributor.lastEditedAt)}
-                    >
-                      {shortTimeAgo(new Date(contributor.lastEditedAt))}
-                    </Text>
-                  </Group>
-              ))}
-            </Stack>
-          )}
-          {data.contributors.length > visibleRows && (
-            <Button
-              variant="subtle"
-              color="gray"
-              size="compact-sm"
-              mt="sm"
-              onClick={() => setShowAllContributors((value) => !value)}
-            >
-              {showAllContributors ? t("Show less") : t("Show all")}
-            </Button>
-          )}
-        </AnalyticsCard>
-      </SimpleGrid>
+        </ScrollArea.Autosize>
+      )}
+    </AnalyticsCard>
+  );
+}
 
+function ViewerRowsSkeleton() {
+  const { t } = useTranslation();
+  return (
+    <Stack
+      gap={VIEWER_ROW_GAP}
+      role="status"
+      aria-busy
+      aria-label={t("Loading")}
+    >
+      {Array.from({ length: VISIBLE_VIEWERS }, (_, row) => (
+        <Group key={row} gap="sm" h={VIEWER_ROW_HEIGHT}>
+          <Skeleton circle height={28} />
+          <Skeleton height={12} width={130 + (row % 3) * 24} />
+        </Group>
+      ))}
     </Stack>
   );
 }
@@ -353,19 +383,10 @@ function PageAnalyticsSkeleton({ chartHeight }: { chartHeight: number }) {
         </Group>
         <Skeleton height={chartHeight} mt="md" />
       </AnalyticsCard>
-      <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="md">
-        {Array.from({ length: 2 }, (_, index) => (
-          <AnalyticsCard key={index}>
-            <Skeleton height={12} width={100} mb="md" />
-            {Array.from({ length: 4 }, (_, row) => (
-              <Group key={row} gap="sm" mb="sm">
-                <Skeleton circle height={28} />
-                <Skeleton height={12} width={`${60 - row * 8}%`} />
-              </Group>
-            ))}
-          </AnalyticsCard>
-        ))}
-      </SimpleGrid>
+      <AnalyticsCard>
+        <Skeleton height={12} width={100} mb="md" />
+        <ViewerRowsSkeleton />
+      </AnalyticsCard>
     </Stack>
   );
 }

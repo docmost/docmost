@@ -22,7 +22,6 @@ import { useAtom, useSetAtom } from "jotai";
 import { userAtom } from "@/features/user/atoms/current-user-atom.ts";
 import { CustomAvatar } from "@/components/ui/custom-avatar.tsx";
 import { UserProfilePopover } from "@/features/user/components/user-profile-popover";
-import { PageViewsBadge } from "@/ee/analytics/components/page-views-badge";
 import {
   PageVerificationBadge,
   usePageEditLockSync,
@@ -65,7 +64,6 @@ export interface FullEditorProps {
   creator?: PageUser;
   contributors?: IContributor[];
   canComment?: boolean;
-  canViewAnalytics?: boolean;
   hasCover?: boolean;
   showToolbar: boolean;
 }
@@ -81,7 +79,6 @@ export function FullEditor({
   creator,
   contributors,
   canComment,
-  canViewAnalytics,
   hasCover,
   showToolbar,
 }: FullEditorProps) {
@@ -158,11 +155,9 @@ export function FullEditor({
         />
       </div>
       <PageByline
-        pageId={pageId}
         creator={creator}
         contributors={contributors}
         readOnly={!editable}
-        canViewAnalytics={canViewAnalytics}
       />
       <div
         className={clsx(classes.documentBody, classes.documentReveal)}
@@ -187,19 +182,15 @@ export function FullEditor({
 }
 
 type PageBylineProps = {
-  pageId: string;
   creator?: PageUser;
   contributors?: IContributor[];
   readOnly?: boolean;
-  canViewAnalytics?: boolean;
 };
 
 function PageByline({
-  pageId,
   creator,
   contributors,
   readOnly,
-  canViewAnalytics,
 }: PageBylineProps) {
   const { t } = useTranslation();
   const detailsTriggerProps = useAsideTriggerProps("details");
@@ -300,7 +291,6 @@ function PageByline({
       </Tooltip>
 
       <PageVerificationBadge readOnly={readOnly} />
-      <PageViewsBadge pageId={pageId} canView={canViewAnalytics ?? false} />
     </Group>
   );
 }

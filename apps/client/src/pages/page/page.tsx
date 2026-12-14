@@ -34,7 +34,6 @@ import {
   usePageLayout,
 } from "./page-loading";
 import { pageAnalyticsAtom } from "@/ee/analytics/atoms/page-analytics-atom";
-import { useAnalyticsDisabled } from "@/ee/analytics/hooks/use-analytics-disabled";
 const MemoizedFullEditor = React.memo(FullEditor);
 const MemoizedTitleEditor = React.memo(TitleEditor);
 const MemoizedPageHeader = React.memo(PageHeader);
@@ -91,7 +90,6 @@ function PageContent({ pageSlug }: { pageSlug: string | undefined }) {
 
   useCommentDeepLink(page?.id);
 
-  const analyticsDisabled = useAnalyticsDisabled();
   const [analyticsPageId, setAnalyticsPageId] = useAtom(pageAnalyticsAtom);
 
   useEffect(() => {
@@ -237,11 +235,6 @@ function PageContent({ pageSlug }: { pageSlug: string | undefined }) {
             creator={page.creator}
             contributors={page.contributors}
             canComment={canComment}
-            canViewAnalytics={
-              canEdit &&
-              !analyticsDisabled &&
-              (page.permissions?.canViewAnalytics ?? false)
-            }
             hasCover={layout.hasCover}
             showToolbar={layout.showToolbar}
           />

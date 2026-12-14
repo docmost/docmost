@@ -7,21 +7,23 @@ import {
   IAnalyticsSpaces,
   IMembersParams,
   IPageAnalytics,
-  IPageAnalyticsSummary,
+  IPageViewers,
   IPeriodParams,
 } from "@/ee/analytics/types/analytics.types";
 
 export async function getPageAnalytics(
   params: IPeriodParams & { pageId: string },
+  signal?: AbortSignal,
 ): Promise<IPageAnalytics> {
-  const req = await api.post("/analytics/page", params);
+  const req = await api.post("/analytics/page", params, { signal });
   return req.data;
 }
 
-export async function getPageAnalyticsSummary(
-  pageId: string,
-): Promise<IPageAnalyticsSummary> {
-  const req = await api.post("/analytics/page/summary", { pageId });
+export async function getPageViewers(
+  params: IPeriodParams & { pageId: string; cursor: string },
+  signal?: AbortSignal,
+): Promise<IPageViewers> {
+  const req = await api.post("/analytics/page/viewers", params, { signal });
   return req.data;
 }
 

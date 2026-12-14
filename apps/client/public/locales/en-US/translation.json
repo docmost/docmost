@@ -2678,15 +2678,9 @@
   "Page metrics": "Page metrics",
   "Views and unique viewers over time": "Views and unique viewers over time",
   "Viewers": "Viewers",
-  "Members only": "Members only",
-  "Search viewers": "Search viewers",
-  "No viewers match your search": "No viewers match your search",
+  "Top viewers": "Top viewers",
+  "Could not load viewers": "Could not load viewers",
   "No members viewed this page in this period": "No members viewed this page in this period",
-  "Created {{date}}": "Created {{date}}",
-  "No saved versions yet": "No saved versions yet",
-  "{{count}} people viewed_one": "{{formattedCount}} person viewed",
-  "{{count}} people viewed_other": "{{formattedCount}} people viewed",
-  "Open page analytics": "Open page analytics",
   "Last viewed": "Last viewed",
   "Not updated in 90 days": "Not updated in 90 days",
   "Updated": "Updated",
@@ -2736,6 +2730,5 @@
   "Are you sure you want to show page analytics to everyone who can edit the page?": "Are you sure you want to show page analytics to everyone who can edit the page?",
   "Toggle restrict page analytics to admins": "Toggle restrict page analytics to admins",
   "Analytics is disabled in this workspace": "Analytics is disabled in this workspace",
-  "Analytics settings": "Analytics settings",
-  "Show less": "Show less"
+  "Analytics settings": "Analytics settings"
 }
