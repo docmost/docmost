@@ -76,7 +76,9 @@ export class VerificationNotificationService {
   ) {
     const verification = await this.db
       .selectFrom('pageVerifications')
-      .selectAll()
+      .select([
+        'id', 'pageId', 'workspaceId', 'spaceId', 'invalidatedAt', 'expiresAt', 'type',
+      ])
       .where('id', '=', data.verificationId)
       .executeTakeFirst();
 
@@ -155,7 +157,9 @@ export class VerificationNotificationService {
   ) {
     const verification = await this.db
       .selectFrom('pageVerifications')
-      .selectAll()
+      .select([
+        'id', 'pageId', 'workspaceId', 'spaceId', 'invalidatedAt', 'expiresAt', 'type',
+      ])
       .where('id', '=', data.verificationId)
       .executeTakeFirst();
 

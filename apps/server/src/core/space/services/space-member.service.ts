@@ -351,7 +351,7 @@ export class SpaceMemberService {
       }
 
       if (spaceMember.role === dto.role) {
-        return { changed: false, space, spaceMember, demotedUserIds: [] };
+        return { changed: false, space, spaceMember, affectedUserIds: [] };
       }
 
       if (spaceMember.role === SpaceRole.ADMIN) {
@@ -365,25 +365,22 @@ export class SpaceMemberService {
         trx,
       );
 
-      let demotedUserIds: string[] = [];
-      if (dto.role === SpaceRole.READER) {
-        demotedUserIds = spaceMember.userId
-          ? [spaceMember.userId]
-          : await this.groupUserRepo.getUserIdsByGroupId(spaceMember.groupId, {
-              trx,
-            });
-      }
+      const affectedUserIds = spaceMember.userId
+        ? [spaceMember.userId]
+        : await this.groupUserRepo.getUserIdsByGroupId(spaceMember.groupId, {
+            trx,
+          });
 
-      return { changed: true, space, spaceMember, demotedUserIds };
+      return { changed: true, space, spaceMember, affectedUserIds };
     });
 
     if (!result.changed) {
       return;
     }
 
-    const { space, spaceMember, demotedUserIds } = result;
+    const { space, spaceMember, affectedUserIds } = result;
 
-    await this.collabAccessService.recheckAccess({ userIds: demotedUserIds });
+    await this.collabAccessService.recheckAccess({ userIds: affectedUserIds });
 
     this.auditService.log({
       event: AuditEvent.SPACE_MEMBER_ROLE_CHANGED,

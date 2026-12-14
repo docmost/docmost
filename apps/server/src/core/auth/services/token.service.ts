@@ -125,8 +125,10 @@ export class TokenService {
   async generatePdfRenderToken(
     pageId: string,
     workspaceId: string,
+    userId: string,
   ): Promise<string> {
     const payload: JwtPdfRenderPayload = {
+      sub: userId,
       pageId,
       workspaceId,
       type: JwtType.PDF_RENDER,
@@ -137,8 +139,10 @@ export class TokenService {
   async generatePdfExportDownloadToken(
     fileTaskId: string,
     workspaceId: string,
+    userId: string,
   ): Promise<string> {
     const payload: JwtPdfExportDownloadPayload = {
+      sub: userId,
       fileTaskId,
       workspaceId,
       type: JwtType.PDF_EXPORT_DOWNLOAD,

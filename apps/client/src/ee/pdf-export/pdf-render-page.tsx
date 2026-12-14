@@ -3,11 +3,16 @@ import { useEffect, useState } from "react";
 import { useParams, useSearchParams } from "react-router-dom";
 import ReadonlyPageEditor from "@/features/editor/readonly-page-editor";
 import { Container } from "@mantine/core";
+import {
+  PrintedPageProperties,
+  type PrintedProperty,
+} from "@/ee/page-properties/printed-page-properties";
 
 type PdfRenderData = {
   pageId: string;
   title: string;
   content: any;
+  properties: PrintedProperty[];
 };
 
 export default function PdfRenderPage() {
@@ -58,6 +63,7 @@ export default function PdfRenderPage() {
         title={data.title}
         content={data.content}
         pageId={data.pageId}
+        byline={<PrintedPageProperties properties={data.properties} />}
         printMode
       />
     </Container>

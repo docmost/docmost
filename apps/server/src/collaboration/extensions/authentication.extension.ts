@@ -186,9 +186,14 @@ export class AuthenticationExtension implements Extension {
       access = await this.getAccess(user, page);
     }
 
-    if (access === 'write' || (access === 'read' && connection.readOnly)) {
+    if (access === 'write') {
+      // Keep the existing connection read-only until a fresh room handshake.
+      if (connection.readOnly) {
+        connection.sendStateless(JSON.stringify({ type: 'page.reauthenticate' }));
+      }
       return;
     }
+    if (access === 'read' && connection.readOnly) return;
 
     connection.sendStateless(
       JSON.stringify({ type: 'page.permissions', access }),

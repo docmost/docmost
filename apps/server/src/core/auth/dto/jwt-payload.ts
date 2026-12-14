@@ -51,12 +51,14 @@ export type JwtApiKeyPayload = {
 };
 
 export type JwtPdfRenderPayload = {
+  sub: string;
   pageId: string;
   workspaceId: string;
   type: 'pdf_render';
 };
 
 export type JwtPdfExportDownloadPayload = {
+  sub?: string;
   fileTaskId: string;
   workspaceId: string;
   type: 'pdf_export_download';
