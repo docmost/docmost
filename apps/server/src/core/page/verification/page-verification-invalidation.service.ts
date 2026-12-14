@@ -1,5 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { InjectQueue } from '@nestjs/bullmq';
+import { sql } from 'kysely';
 import { Queue } from 'bullmq';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { EventName } from '../../../common/events/event.contants';
@@ -85,6 +86,7 @@ export class PageVerificationInvalidationService {
           rejectedById: null,
           rejectionComment: null,
           rejectedHistoryId: null,
+          rejectedProperties: sql`DEFAULT`,
         }),
       })
       .where('id', '=', verification.id)
@@ -104,7 +106,7 @@ export class PageVerificationInvalidationService {
   async notifyInvalidated(
     invalidation: PageVerificationInvalidation,
     actorId: string | null,
-    source: 'content' | 'title',
+    source: IVerificationInvalidatedJob['source'],
   ): Promise<void> {
     this.eventEmitter.emit(EventName.PAGE_UPDATED, {
       pageIds: [invalidation.pageId],

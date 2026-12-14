@@ -79,6 +79,8 @@ const toDraft = (value: unknown) =>
   typeof value === "number" ? String(value) : "";
 
 export function sanitizeNumberInput(text: string): string {
+  const trimmed = text.trim();
+  if (/^[+-]?(?:\d+\.?\d*|\.\d+)[eE][+-]?\d+$/.test(trimmed)) return trimmed;
   return text.replace(/[^0-9.-]/g, "");
 }
 

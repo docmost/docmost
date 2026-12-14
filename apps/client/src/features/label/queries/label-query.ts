@@ -18,6 +18,7 @@ import {
   ILabel,
   IRemoveLabel,
 } from "@/features/label/types/label.types.ts";
+import { refreshSystemPageProperties } from "@/ee/page-properties/refresh-system-page-properties";
 import { IPagination } from "@/lib/types.ts";
 import { notifications } from "@mantine/notifications";
 import { useTranslation } from "react-i18next";
@@ -43,15 +44,16 @@ export function useWorkspaceLabelsQuery(query: string, enabled: boolean) {
   });
 }
 
-export function useAddLabelsMutation(pageId: string | undefined) {
+export function useAddLabelsMutation() {
   const queryClient = useQueryClient();
   const { t } = useTranslation();
 
   return useMutation<ILabel[], Error, IAddLabels>({
     mutationFn: (data) => addLabelsToPage(data),
-    onSuccess: (added) => {
+    onSuccess: (added, { pageId }) => {
+      void refreshSystemPageProperties(queryClient, "pageLabels", pageId);
       queryClient.setQueryData<IPagination<ILabel>>(
-        PAGE_LABELS_KEY(pageId ?? ""),
+        PAGE_LABELS_KEY(pageId),
         (cache) => {
           if (!cache) return cache;
           const existing = new Set(cache.items.map((l) => l.id));
@@ -89,22 +91,23 @@ export function useAddLabelsMutation(pageId: string | undefined) {
   });
 }
 
-export function useRemoveLabelMutation(pageId: string | undefined) {
+export function useRemoveLabelMutation() {
   const queryClient = useQueryClient();
   const { t } = useTranslation();
 
   return useMutation<void, Error, IRemoveLabel>({
     mutationFn: (data) => removeLabelFromPage(data),
-    onSuccess: (_data, variables) => {
+    onSuccess: (_data, { pageId, labelId }) => {
+      void refreshSystemPageProperties(queryClient, "pageLabels", pageId);
       const cache = queryClient.getQueryData<IPagination<ILabel>>(
-        PAGE_LABELS_KEY(pageId ?? ""),
+        PAGE_LABELS_KEY(pageId),
       );
       if (cache) {
         queryClient.setQueryData<IPagination<ILabel>>(
-          PAGE_LABELS_KEY(pageId ?? ""),
+          PAGE_LABELS_KEY(pageId),
           {
             ...cache,
-            items: cache.items.filter((l) => l.id !== variables.labelId),
+            items: cache.items.filter((l) => l.id !== labelId),
           },
         );
       }

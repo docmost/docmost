@@ -36,6 +36,10 @@ export class PageInfoDto extends PageIdDto {
   includeContent: boolean;
 
   @IsOptional()
+  @IsBoolean()
+  includeProperties?: boolean;
+
+  @IsOptional()
   @Transform(({ value }) => value?.toLowerCase())
   @IsIn(['json', 'markdown', 'html'])
   format?: ContentFormat;

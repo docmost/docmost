@@ -30,6 +30,16 @@ function makeService(accessBySpace: Record<string, string[]>) {
   return { service, server, socketsLeave, baseRealtime, emit };
 }
 
+it('rechecks only the affected user and space rooms', () => {
+  const { service, server, emit } = makeService({});
+  service.notifyAccessChanged([], []);
+  service.notifyAccessChanged(['1'], ['2', '3']);
+  expect(server.to.mock.calls).toEqual([[['user-1', 'space-2', 'space-3']]]);
+  expect(emit.mock.calls).toEqual([
+    ['message', { operation: 'accessChanged' }],
+  ]);
+});
+
 describe('WsService.removeUsersWithoutSpaceAccess', () => {
   it('removes users who lost access from the space room and its bases', async () => {
     const { service, server, socketsLeave, baseRealtime } = makeService({
