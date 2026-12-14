@@ -1,6 +1,8 @@
 import { PageHistoryRecorderService } from './page-history-recorder.service';
 import { QueueJob } from '../../integrations/queue/constants';
 import { HistoryProcessor } from '../processors/history.processor';
+import * as comparison from '../content-comparison.util';
+import type { Page, PageHistory } from '@docmost/db/types/entity.types';
 import type { Job } from 'bullmq';
 
 const emptyDoc = { type: 'doc', content: [{ type: 'paragraph' }] };
@@ -18,8 +20,9 @@ describe('PageHistoryRecorderService', () => {
   let generalQueue: any;
   let service: PageHistoryRecorderService;
 
-  const page = (over: any = {}) => ({
+  const page = (over: Partial<Page> & { revision?: string } = {}) => ({
     id: 'page-1',
+    revision: '101',
     spaceId: 'space-1',
     workspaceId: 'ws-1',
     title: 'Title',
@@ -28,13 +31,37 @@ describe('PageHistoryRecorderService', () => {
     ...over,
   });
 
+  let storedPage: ReturnType<typeof page>;
+  let storedVersion: Partial<PageHistory>;
+
+  const comparisonRow = (
+    current: typeof storedPage,
+    latest?: typeof storedVersion,
+  ) =>
+    current && {
+      title: current.title,
+      content: current.content,
+      revision: current.revision,
+      lastId: latest?.id,
+      lastTitle: latest?.title,
+      lastContent: latest?.content,
+    };
+
   beforeEach(() => {
+    storedPage = page();
+    storedVersion = undefined;
     historyRepo = {
-      findPageLastHistory: jest.fn(),
+      findHistoryComparison: jest.fn(() =>
+        comparisonRow(storedPage, storedVersion),
+      ),
+      findPageLastHistory: jest.fn(() => storedVersion),
       saveHistory: jest.fn().mockResolvedValue({ id: 'new-history' }),
       updateAttributions: jest.fn(),
     };
-    pageRepo = { findById: jest.fn(), clearPendingAttributions: jest.fn() };
+    pageRepo = {
+      findById: jest.fn(() => storedPage),
+      clearPendingAttributions: jest.fn(),
+    };
     const db = {
       transaction: () => ({ execute: (callback) => callback(trx) }),
     };
@@ -61,8 +88,8 @@ describe('PageHistoryRecorderService', () => {
     const processor = new HistoryProcessor(service, { getOrThrow: () => redis } as any);
     const job = { name: 'page-history', data: { pageId: 'page-1' } } as Job;
     const ai = { userId: 'u1', source: 'docmost_ai' };
-    pageRepo.findById.mockResolvedValue(page({ pendingHistoryAttributions: [ai] }));
-    historyRepo.findPageLastHistory.mockResolvedValue({ content: textDoc('old') });
+    storedPage = page({ pendingHistoryAttributions: [ai] });
+    storedVersion = { id: 'last', content: textDoc('old') };
     historyRepo.saveHistory.mockRejectedValueOnce(new Error('rollback'));
 
     await expect(processor.process(job)).rejects.toThrow('rollback');
@@ -71,6 +98,7 @@ describe('PageHistoryRecorderService', () => {
     expect(historyRepo.saveHistory).toHaveBeenLastCalledWith(expect.anything(), {
       contributorIds: ['u1', 'u2'],
       attributions: [ai],
+      copyCurrentContent: true,
       trx,
     });
     expect(watcherService.addPageWatchers.mock.calls[1][0]).toEqual(['u1', 'u2']);
@@ -83,11 +111,11 @@ describe('PageHistoryRecorderService', () => {
     async (first) => {
       const ai = [{ userId: 'u1', source: 'docmost_ai' }];
       const oldFirst = first === 'old worker';
-      pageRepo.findById.mockResolvedValue(page({
+      storedPage = page({
         updatedAt: new Date(100),
         pendingHistoryAttributions: oldFirst ? ai : null,
-      }));
-      historyRepo.findPageLastHistory.mockResolvedValue({
+      });
+      storedVersion = {
         id: 'last',
         title: 'Title',
         content: textDoc('hello'),
@@ -97,7 +125,7 @@ describe('PageHistoryRecorderService', () => {
         workspaceId: 'ws-1',
         contributorIds: oldFirst ? ['u2'] : ['u1'],
         attributions: oldFirst ? null : ai,
-      });
+      };
       const id = await service.recordPageHistory('page-1', {
         legacyContributorIds: oldFirst ? [] : ['u2'],
       });
@@ -114,23 +142,22 @@ describe('PageHistoryRecorderService', () => {
   );
 
   it('leaves a legacy version alone when newer edits reverted to its content', async () => {
-    pageRepo.findById.mockResolvedValue(page({ updatedAt: new Date(300) }));
-    historyRepo.findPageLastHistory.mockResolvedValue({
+    storedPage = page({ updatedAt: new Date(300) });
+    storedVersion = {
       id: 'last', title: 'Title', content: textDoc('hello'),
       attributions: null, createdAt: new Date(200),
-    });
+    };
     await service.recordPageHistory('page-1');
     expect(historyRepo.updateAttributions).not.toHaveBeenCalled();
     expect(pageRepo.clearPendingAttributions).toHaveBeenCalledWith('page-1', trx);
   });
 
   it('reuses the latest version when content and title are equal', async () => {
-    pageRepo.findById.mockResolvedValue(page());
-    historyRepo.findPageLastHistory.mockResolvedValue({
+    storedVersion = {
       id: 'last',
       title: 'Title',
       content: textDoc('hello'),
-    });
+    };
 
     await expect(service.recordPageHistory('page-1')).resolves.toBe('last');
     expect(historyRepo.saveHistory).not.toHaveBeenCalled();
@@ -138,25 +165,23 @@ describe('PageHistoryRecorderService', () => {
   });
 
   it('reuses the latest version when only block ids and defaults changed', async () => {
-    pageRepo.findById.mockResolvedValue(
-      page({
-        content: {
-          type: 'doc',
-          content: [
-            {
-              type: 'paragraph',
-              attrs: { id: 'block-1', dir: 'auto', indent: 0 },
-              content: [{ type: 'text', text: 'hello' }],
-            },
-          ],
-        },
-      }),
-    );
-    historyRepo.findPageLastHistory.mockResolvedValue({
+    storedPage = page({
+      content: {
+        type: 'doc',
+        content: [
+          {
+            type: 'paragraph',
+            attrs: { id: 'block-1', dir: 'auto', indent: 0 },
+            content: [{ type: 'text', text: 'hello' }],
+          },
+        ],
+      },
+    });
+    storedVersion = {
       id: 'last',
       title: 'Title',
       content: textDoc('hello'),
-    });
+    };
 
     await expect(service.recordPageHistory('page-1')).resolves.toBe('last');
     expect(historyRepo.saveHistory).not.toHaveBeenCalled();
@@ -164,59 +189,172 @@ describe('PageHistoryRecorderService', () => {
   });
 
   it('reuses the latest version when only a comment changed', async () => {
-    pageRepo.findById.mockResolvedValue(
-      page({
-        content: {
-          type: 'doc',
-          content: [
-            {
-              type: 'paragraph',
-              content: [
-                {
-                  type: 'text',
-                  text: 'hello',
-                  marks: [
-                    {
-                      type: 'comment',
-                      attrs: { commentId: 'comment-1', resolved: true },
-                    },
-                  ],
-                },
-              ],
-            },
-          ],
-        },
-      }),
-    );
-    historyRepo.findPageLastHistory.mockResolvedValue({
+    storedPage = page({
+      content: {
+        type: 'doc',
+        content: [
+          {
+            type: 'paragraph',
+            content: [
+              {
+                type: 'text',
+                text: 'hello',
+                marks: [
+                  {
+                    type: 'comment',
+                    attrs: { commentId: 'comment-1', resolved: true },
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+      },
+    });
+    storedVersion = {
       id: 'last',
       title: 'Title',
       content: textDoc('hello'),
-    });
+    };
 
     await expect(service.recordPageHistory('page-1')).resolves.toBe('last');
     expect(historyRepo.saveHistory).not.toHaveBeenCalled();
   });
 
   it('reuses the latest version when the title only differs in whitespace', async () => {
-    pageRepo.findById.mockResolvedValue(page({ title: ' Title  ' }));
-    historyRepo.findPageLastHistory.mockResolvedValue({
+    storedPage = page({ title: ' Title  ' });
+    storedVersion = {
       id: 'last',
       title: 'Title',
       content: textDoc('hello'),
-    });
+    };
 
     await expect(service.recordPageHistory('page-1')).resolves.toBe('last');
     expect(historyRepo.saveHistory).not.toHaveBeenCalled();
   });
 
+  it('loads both bodies and compares them before locking the page', async () => {
+    const compare = jest.spyOn(comparison, 'isSameDocumentContent');
+    storedVersion = { id: 'last', title: 'Title', content: textDoc('old') };
+    pageRepo.findById.mockImplementation((_, opts) => {
+      expect(compare).toHaveBeenCalledTimes(1);
+      expect(opts.withLock).toBe(true);
+      expect(opts.includeRevision).toBe(true);
+      expect(opts.includeContent).toBeFalsy();
+      return page({ content: undefined });
+    });
+
+    try {
+      await expect(service.recordPageHistory('page-1')).resolves.toBe(
+        'new-history',
+      );
+      expect(compare).toHaveBeenCalledTimes(1);
+      expect(historyRepo.findHistoryComparison).toHaveBeenCalledTimes(1);
+      expect(historyRepo.findPageLastHistory).toHaveBeenCalledWith('page-1', { trx });
+      expect(historyRepo.saveHistory.mock.calls[0][0].content).toEqual(
+        textDoc('hello'),
+      );
+    } finally {
+      compare.mockRestore();
+    }
+  });
+
+  it('rechecks a racing edit even with the same timestamp and includes all its sources', async () => {
+    const updatedAt = new Date(100);
+    const earlier = page({ updatedAt });
+    const edits = [
+      { userId: 'u1', source: 'editor' },
+      { userId: 'u2', source: 'mcp', client: 'claude' },
+    ];
+    const newer = page({
+      updatedAt,
+      revision: '102',
+      content: textDoc('changed'),
+      pendingHistoryAttributions: edits,
+    });
+    storedPage = newer;
+    storedVersion = {
+      id: 'last',
+      title: earlier.title,
+      content: earlier.content,
+    };
+    historyRepo.findHistoryComparison.mockResolvedValueOnce(
+      comparisonRow(earlier, storedVersion),
+    );
+
+    await expect(service.recordPageHistory('page-1')).resolves.toBe('new-history');
+    expect(historyRepo.findHistoryComparison).toHaveBeenCalledTimes(2);
+    expect(historyRepo.findHistoryComparison).toHaveBeenLastCalledWith(
+      'page-1',
+      undefined,
+    );
+    expect(pageRepo.findById).toHaveBeenCalledTimes(2);
+    expect(historyRepo.saveHistory).toHaveBeenCalledWith(
+      expect.objectContaining({ content: newer.content }),
+      expect.objectContaining({
+        contributorIds: ['u1', 'u2'],
+        attributions: edits,
+        trx,
+      }),
+    );
+    expect(pageRepo.clearPendingAttributions).toHaveBeenCalledTimes(1);
+    expect(notificationQueue.add).toHaveBeenCalledTimes(1);
+  });
+
+  it('finishes under lock on a second conflict and consumes only the final batch', async () => {
+    const edits = [
+      { userId: 'u1', source: 'docmost_ai' },
+      { userId: 'u2', source: 'mcp', client: 'chatgpt' },
+    ];
+    storedPage = page({
+      revision: '103',
+      content: textDoc('final'),
+      pendingHistoryAttributions: edits,
+    });
+    historyRepo.findHistoryComparison
+      .mockResolvedValueOnce(comparisonRow(page()))
+      .mockResolvedValueOnce(comparisonRow(page({ revision: '102' })));
+    pageRepo.findById.mockResolvedValueOnce(page({ revision: '102' }));
+
+    await expect(service.recordPageHistory('page-1')).resolves.toBe('new-history');
+    expect(pageRepo.findById).toHaveBeenCalledTimes(2);
+    expect(historyRepo.findHistoryComparison).toHaveBeenLastCalledWith('page-1', trx);
+    expect(pageRepo.clearPendingAttributions).toHaveBeenCalledTimes(1);
+    expect(historyRepo.saveHistory).toHaveBeenCalledTimes(1);
+    expect(historyRepo.saveHistory).toHaveBeenCalledWith(
+      expect.objectContaining({ content: textDoc('final') }),
+      expect.objectContaining({ attributions: edits, trx }),
+    );
+    expect(generalQueue.add).toHaveBeenCalledTimes(1);
+  });
+
+  it('reuses a version another worker inserted without changing the page', async () => {
+    const current = page({ pendingHistoryAttributions: null });
+    storedPage = current;
+    storedVersion = { id: 'winner', title: current.title, content: current.content };
+    historyRepo.findHistoryComparison.mockResolvedValueOnce(comparisonRow(current));
+
+    await expect(
+      service.recordPageHistory('page-1', { allowEmpty: true }),
+    ).resolves.toBe('winner');
+    expect(historyRepo.saveHistory).not.toHaveBeenCalled();
+    expect(generalQueue.add).not.toHaveBeenCalled();
+  });
+
+  it('does not consume credits or notify if the page disappeared before locking', async () => {
+    pageRepo.findById.mockResolvedValueOnce(undefined);
+    await expect(service.recordPageHistory('page-1')).resolves.toBeNull();
+    expect(pageRepo.clearPendingAttributions).not.toHaveBeenCalled();
+    expect(historyRepo.saveHistory).not.toHaveBeenCalled();
+    expect(generalQueue.add).not.toHaveBeenCalled();
+  });
+
   it('inserts a version when the content changed', async () => {
-    pageRepo.findById.mockResolvedValue(page());
-    historyRepo.findPageLastHistory.mockResolvedValue({
+    storedVersion = {
       id: 'last',
       title: 'Title',
       content: textDoc('old'),
-    });
+    };
 
     await expect(service.recordPageHistory('page-1')).resolves.toBe(
       'new-history',
@@ -224,6 +362,7 @@ describe('PageHistoryRecorderService', () => {
     expect(historyRepo.saveHistory).toHaveBeenCalledWith(expect.anything(), {
       contributorIds: ['u1'],
       attributions: [{ userId: 'u1', source: 'editor' }],
+      copyCurrentContent: true,
       trx,
     });
     expect(watcherService.addPageWatchers).toHaveBeenCalledWith(
@@ -245,15 +384,14 @@ describe('PageHistoryRecorderService', () => {
       { userId: 'u1', source: 'docmost_ai' },
       { userId: 'u2', source: 'mcp', client: 'claude' },
     ];
-    pageRepo.findById.mockResolvedValue(
-      page({ pendingHistoryAttributions: attributions }),
-    );
-    historyRepo.findPageLastHistory.mockResolvedValue({ content: textDoc('old') });
+    storedPage = page({ pendingHistoryAttributions: attributions });
+    storedVersion = { id: 'last', content: textDoc('old') };
 
     await service.recordPageHistory('page-1');
     expect(historyRepo.saveHistory).toHaveBeenCalledWith(expect.anything(), {
       contributorIds: ['u1', 'u2'],
       attributions,
+      copyCurrentContent: true,
       trx,
     });
     expect(watcherService.addPageWatchers.mock.calls[0][0]).toEqual(['u1', 'u2']);
@@ -261,12 +399,12 @@ describe('PageHistoryRecorderService', () => {
   });
 
   it('inserts a version when only the title changed', async () => {
-    pageRepo.findById.mockResolvedValue(page({ title: 'New title' }));
-    historyRepo.findPageLastHistory.mockResolvedValue({
+    storedPage = page({ title: 'New title' });
+    storedVersion = {
       id: 'last',
       title: 'Title',
       content: textDoc('hello'),
-    });
+    };
 
     await expect(service.recordPageHistory('page-1')).resolves.toBe(
       'new-history',
@@ -278,21 +416,22 @@ describe('PageHistoryRecorderService', () => {
     'includes a first title-only edit from %s',
     async (source) => {
       const attributions = [{ userId: 'u1', source }];
-      pageRepo.findById.mockResolvedValue(
-        page({ content: emptyDoc, pendingHistoryAttributions: attributions }),
-      );
+      storedPage = page({
+        content: emptyDoc,
+        pendingHistoryAttributions: attributions,
+      });
       await service.recordPageHistory('page-1');
       expect(historyRepo.saveHistory).toHaveBeenCalledWith(expect.anything(), {
         contributorIds: ['u1'],
         attributions,
+        copyCurrentContent: true,
         trx,
       });
     },
   );
 
   it('skips an empty first version by default', async () => {
-    pageRepo.findById.mockResolvedValue(page({ title: '', content: emptyDoc }));
-    historyRepo.findPageLastHistory.mockResolvedValue(undefined);
+    storedPage = page({ title: '', content: emptyDoc });
 
     await expect(service.recordPageHistory('page-1')).resolves.toBeNull();
     expect(pageRepo.clearPendingAttributions).toHaveBeenCalledWith('page-1', trx);
@@ -300,8 +439,7 @@ describe('PageHistoryRecorderService', () => {
   });
 
   it('records an empty first version with allowEmpty', async () => {
-    pageRepo.findById.mockResolvedValue(page({ title: '', content: emptyDoc }));
-    historyRepo.findPageLastHistory.mockResolvedValue(undefined);
+    storedPage = page({ title: '', content: emptyDoc });
 
     await expect(
       service.recordPageHistory('page-1', { allowEmpty: true }),
@@ -310,8 +448,7 @@ describe('PageHistoryRecorderService', () => {
   });
 
   it('records a first version for a never-edited page with allowEmpty', async () => {
-    pageRepo.findById.mockResolvedValue(page({ content: null }));
-    historyRepo.findPageLastHistory.mockResolvedValue(undefined);
+    storedPage = page({ content: null });
 
     await expect(
       service.recordPageHistory('page-1', { allowEmpty: true }),
@@ -320,8 +457,6 @@ describe('PageHistoryRecorderService', () => {
   });
 
   it('drains and inserts in the same transaction so both roll back on failure', async () => {
-    pageRepo.findById.mockResolvedValue(page());
-    historyRepo.findPageLastHistory.mockResolvedValue(undefined);
     historyRepo.saveHistory.mockRejectedValue(new Error('boom'));
 
     await expect(service.recordPageHistory('page-1')).rejects.toThrow('boom');
@@ -335,7 +470,7 @@ describe('PageHistoryRecorderService', () => {
   });
 
   it('returns null for a missing page', async () => {
-    pageRepo.findById.mockResolvedValue(undefined);
+    storedPage = undefined;
 
     await expect(service.recordPageHistory('page-1')).resolves.toBeNull();
     expect(pageRepo.clearPendingAttributions).not.toHaveBeenCalled();
@@ -345,8 +480,7 @@ describe('PageHistoryRecorderService', () => {
   it.each([null, emptyDoc])(
     'notifies on the first body edit after a title-only version with body %p',
     async (content) => {
-      pageRepo.findById.mockResolvedValue(page());
-      historyRepo.findPageLastHistory.mockResolvedValue({ id: 'last', title: 'Title', content });
+      storedVersion = { id: 'last', title: 'Title', content };
       await service.recordPageHistory('page-1');
       expect(notificationQueue.add).toHaveBeenCalledWith(
         QueueJob.PAGE_UPDATED,
@@ -356,22 +490,19 @@ describe('PageHistoryRecorderService', () => {
   );
 
   it('queues the page updated notification only with contributors and a previous version', async () => {
-    pageRepo.findById.mockResolvedValue(page());
-
-    historyRepo.findPageLastHistory.mockResolvedValue(undefined);
     await service.recordPageHistory('page-1');
     expect(notificationQueue.add).not.toHaveBeenCalled();
 
-    historyRepo.findPageLastHistory.mockResolvedValue({
+    storedVersion = {
       id: 'last',
       title: 'Title',
       content: textDoc('old'),
-    });
-    pageRepo.findById.mockResolvedValue(page({ pendingHistoryAttributions: null }));
+    };
+    storedPage = page({ pendingHistoryAttributions: null });
     await service.recordPageHistory('page-1');
     expect(notificationQueue.add).not.toHaveBeenCalled();
 
-    pageRepo.findById.mockResolvedValue(page());
+    storedPage = page();
     await service.recordPageHistory('page-1');
     expect(notificationQueue.add).toHaveBeenCalledWith(
       QueueJob.PAGE_UPDATED,

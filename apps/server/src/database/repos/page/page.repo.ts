@@ -56,6 +56,7 @@ export class PageRepo {
     pageId: string,
     opts?: {
       includeContent?: boolean;
+      includeRevision?: boolean;
       includePendingAttributions?: boolean;
       includeContentForEditCheck?: boolean;
       includeTextContent?: boolean;
@@ -69,13 +70,17 @@ export class PageRepo {
       withLock?: boolean;
       trx?: KyselyTransaction;
     },
-  ): Promise<Page & { hasStoredYdoc?: boolean }> {
+  ): Promise<Page & { hasStoredYdoc?: boolean; revision?: string }> {
     const db = dbOrTx(this.db, opts?.trx);
 
     let query = db
       .selectFrom('pages')
       .select(this.baseFields)
       .$if(opts?.includeContent, (qb) => qb.select('content'))
+      // Short-lived comparison token. Even writes that preserve updatedAt change xmin.
+      .$if(opts?.includeRevision, (qb) =>
+        qb.select(sql<string>`pages.xmin::text`.as('revision')),
+      )
       .$if(opts?.includePendingAttributions, (qb) =>
         qb.select('pendingHistoryAttributions'),
       )

@@ -24,6 +24,7 @@ import {
 } from '../page-edit-source';
 import { WatcherService } from '../../core/watcher/watcher.service';
 import { isEmptyParagraphDoc } from '../collaboration.util';
+import type { RecordPageHistoryOptions } from './page-history-recorder.types';
 import { isSameDocumentContent } from '../content-comparison.util';
 import { isSameTitle } from '../../core/page/verification/page-verification-invalidation.utils';
 
@@ -43,67 +44,13 @@ export class PageHistoryRecorderService {
   // Returns the id of the version holding the page's current title and content.
   async recordPageHistory(
     pageId: string,
-    opts?: { allowEmpty?: boolean; legacyContributorIds?: string[] },
+    opts: RecordPageHistoryOptions = {},
   ): Promise<string | null> {
-    const result = await executeTx(this.db, async (trx) => {
-      // Page writers take this same lock. Drain exactly the edits in this snapshot.
-      const page = await this.pageRepo.findById(pageId, {
-        includeContent: true,
-        includePendingAttributions: true,
-        withLock: true,
-        trx,
-      });
-      if (!page) return { historyId: null };
-
-      const lastHistory = await this.pageHistoryRepo.findPageLastHistory(pageId, {
-        includeContent: true,
-        trx,
-      });
-      const attributions =
-        (page.pendingHistoryAttributions as PageAttribution[]) ?? [];
-      const actorIds = contributorIds(attributions, opts?.legacyContributorIds);
-      if (page.pendingHistoryAttributions) {
-        await this.pageRepo.clearPendingAttributions(pageId, trx);
-      }
-
-      if (
-        !lastHistory &&
-        !opts?.allowEmpty &&
-        (!page.content || isEmptyParagraphDoc(page.content as any)) &&
-        !(actorIds.length && page.title?.trim())
-      ) {
-        return { historyId: null };
-      }
-
-      if (
-        lastHistory &&
-        isSameTitle(lastHistory.title, page.title) &&
-        isSameDocumentContent(lastHistory.content, page.content)
-      ) {
-        // Complete split credits only if this version already covers the edit.
-        if (
-          (lastHistory.attributions === null || opts?.legacyContributorIds?.length) &&
-          lastHistory.createdAt >= page.updatedAt
-        ) {
-          await this.completeLegacyAttribution(lastHistory, actorIds, attributions, trx);
-        }
-        return { historyId: lastHistory.id };
-      }
-
-      await this.watcherService.addPageWatchers(
-        actorIds,
-        pageId,
-        page.spaceId,
-        page.workspaceId,
-        trx,
-      );
-      const saved = await this.pageHistoryRepo.saveHistory(page, {
-        contributorIds: actorIds,
-        attributions,
-        trx,
-      });
-      return { historyId: saved.id, page, actorIds, notify: !!lastHistory };
-    });
+    // A conflicting first attempt releases the lock without consuming credits.
+    // Compare under lock only if a second edit races the retry.
+    const result =
+      (await this.saveSnapshot(pageId, opts, 'retry')) ??
+      (await this.saveSnapshot(pageId, opts, 'compare'));
 
     if (!result.page) return result.historyId;
     const { page, historyId, actorIds } = result;
@@ -144,6 +91,96 @@ export class PageHistoryRecorderService {
     }
 
     return historyId;
+  }
+
+  private async saveSnapshot(
+    pageId: string,
+    opts: RecordPageHistoryOptions,
+    onConflict: 'retry' | 'compare',
+  ) {
+    const prepared = await this.readSnapshot(pageId);
+    if (!prepared) return { historyId: null };
+
+    return executeTx(this.db, async (trx) => {
+      const locked = await this.pageRepo.findById(pageId, {
+        includeRevision: true,
+        includePendingAttributions: true,
+        withLock: true,
+        trx,
+      });
+      if (!locked) return { historyId: null };
+
+      // A verification can insert a version without updating the page. Check
+      // the latest id after acquiring the lock, including after a lock wait.
+      const lastHistory = await this.pageHistoryRepo.findPageLastHistory(pageId, {
+        trx,
+      });
+      const current =
+        locked.revision === prepared.revision &&
+        lastHistory?.id === prepared.lastId;
+      if (!current && onConflict === 'retry') return null;
+
+      const snapshot = current ? prepared : await this.readSnapshot(pageId, trx);
+      if (!snapshot) return { historyId: null };
+
+      const page = { ...locked, content: snapshot.content };
+      const attributions =
+        (page.pendingHistoryAttributions as PageAttribution[]) ?? [];
+      const actorIds = contributorIds(attributions, opts.legacyContributorIds);
+      if (page.pendingHistoryAttributions) {
+        await this.pageRepo.clearPendingAttributions(pageId, trx);
+      }
+
+      if (
+        !lastHistory &&
+        !opts.allowEmpty &&
+        (!page.content || isEmptyParagraphDoc(page.content as any)) &&
+        !(actorIds.length && page.title?.trim())
+      ) {
+        return { historyId: null };
+      }
+
+      if (lastHistory && snapshot.unchanged) {
+        // Complete split credits only if this version already covers the edit.
+        if (
+          (lastHistory.attributions === null || opts.legacyContributorIds?.length) &&
+          lastHistory.createdAt >= page.updatedAt
+        ) {
+          await this.completeLegacyAttribution(lastHistory, actorIds, attributions, trx);
+        }
+        return { historyId: lastHistory.id };
+      }
+
+      await this.watcherService.addPageWatchers(
+        actorIds,
+        pageId,
+        page.spaceId,
+        page.workspaceId,
+        trx,
+      );
+      const saved = await this.pageHistoryRepo.saveHistory(page, {
+        contributorIds: actorIds,
+        attributions,
+        copyCurrentContent: true,
+        trx,
+      });
+      return { historyId: saved.id, page, actorIds, notify: !!lastHistory };
+    });
+  }
+
+  private async readSnapshot(pageId: string, trx?: KyselyTransaction) {
+    const page = await this.pageHistoryRepo.findHistoryComparison(pageId, trx);
+    if (!page) return null;
+
+    return {
+      revision: page.revision,
+      content: page.content,
+      lastId: page.lastId ?? undefined,
+      unchanged:
+        !!page.lastId &&
+        isSameTitle(page.lastTitle, page.title) &&
+        isSameDocumentContent(page.lastContent, page.content),
+    };
   }
 
   private async completeLegacyAttribution(
