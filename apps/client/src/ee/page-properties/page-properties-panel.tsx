@@ -1,3 +1,4 @@
+import { isAxiosError } from "axios";
 import { useEffect, useId, useMemo, useState } from "react";
 import {
   ActionIcon,
@@ -22,6 +23,7 @@ import { userAtom } from "@/features/user/atoms/current-user-atom";
 import { useHasFeature } from "@/ee/hooks/use-feature";
 import { Feature } from "@/ee/features";
 import { PagePropertyDialog } from "./page-property-dialog";
+import type { PropertyDrafts } from "./page-property-input";
 import { PagePropertyRow } from "./page-property-row";
 import { hasPagePropertyValue, PagePropertyValue } from "./page-property-value";
 import { usePageProperties } from "./page-property-query";
@@ -95,7 +97,7 @@ export function PagePropertiesPanel(props: PanelProps) {
 
 function Properties({
   pageId,
-  editable,
+  editable: pageEditable,
   userId,
 }: PanelProps & { userId: string }) {
   const { t } = useTranslation();
@@ -108,7 +110,21 @@ function Properties({
   const [dialog, setDialog] = useState<PageProperty | "create" | null>(null);
   const setAddPropertyAction = useSetAtom(addPagePropertyActionAtom);
   const loaded = !query.isError && query.isFetchedAfterMount && !!query.data;
-  if (dialog && (!loaded || !editable)) setDialog(null);
+  // This map lives only as long as this user and page. A reset must hide
+  // the editor immediately without losing a draft on an unrelated event.
+  const [drafts] = useState<PropertyDrafts>(() => new Map());
+  const denied =
+    !pageEditable ||
+    query.data?.permissions.canEdit === false ||
+    (isAxiosError(query.error) &&
+      [401, 403, 404].includes(query.error.response?.status));
+  const editable = loaded && pageEditable && query.data.permissions.canEdit;
+  useEffect(() => {
+    if (denied) {
+      drafts.clear();
+      setDialog(null);
+    }
+  }, [denied, drafts]);
   const showBylineAction = editable && loaded && properties.length === 0;
   useEffect(() => {
     if (!showBylineAction) return;
@@ -120,21 +136,7 @@ function Properties({
 
   const rowsId = useId();
   const className = clsx("print-hide", classes.panel);
-  if (!loaded) {
-    return query.isError ? (
-      <div className={className}>
-        <button
-          className={classes.textButton}
-          onClick={() => query.refetch()}
-          type="button"
-        >
-          {t("Could not load properties. Try again")}
-        </button>
-      </div>
-    ) : null;
-  }
-
-  const move = (sourceId: string, targetId: string, edge: Edge) => {
+  const move = async (sourceId: string, targetId: string, edge: Edge) => {
     if (sourceId === targetId) return;
     const sourceIndex = properties.findIndex(({ id }) => id === sourceId);
     const rest = properties.filter(({ id }) => id !== sourceId);
@@ -142,14 +144,35 @@ function Properties({
     if (sourceIndex < 0 || targetIndex < 0) return;
     const index = targetIndex + (edge === "bottom" ? 1 : 0);
     if (index === sourceIndex) return;
-    const lower = rest[index - 1]?.position ?? null;
+    let lower = rest[index - 1]?.position ?? null;
     const upper = rest[index]?.position ?? null;
-    const position = generateJitteredKeyBetween(
-      lower,
-      upper === lower ? null : upper,
-    );
+    if (upper && lower === upper) {
+      // Make room between tied fields without changing their relative order.
+      let start = index - 1;
+      while (rest[start - 1]?.position === upper) start--;
+      lower = rest[start - 1]?.position ?? null;
+      for (const field of rest.slice(start, index)) {
+        lower = generateJitteredKeyBetween(lower, upper);
+        try {
+          await mutation.mutateAsync({
+            action: "reorder",
+            propertyId: field.id,
+            position: lower,
+            expectedSchemaVersion: field.schemaVersion,
+          });
+        } catch {
+          return; // The mutation refreshes the list and reports the conflict.
+        }
+      }
+    }
+    const position = generateJitteredKeyBetween(lower, upper);
     mutation.mutate(
-      { action: "reorder", propertyId: sourceId, position },
+      {
+        action: "reorder",
+        propertyId: sourceId,
+        position,
+        expectedSchemaVersion: properties[sourceIndex].schemaVersion,
+      },
       {
         onSuccess: () =>
           announce(
@@ -166,7 +189,18 @@ function Properties({
   const Chevron = collapsed ? IconChevronRight : IconChevronDown;
   return (
     <>
-      {properties.length > 0 && (
+      {query.isError && (
+        <div className={className}>
+          <button
+            className={classes.textButton}
+            onClick={() => query.refetch()}
+            type="button"
+          >
+            {t("Could not load properties. Try again")}
+          </button>
+        </div>
+      )}
+      {loaded && properties.length > 0 && (
         <section className={className} aria-label={t("Properties")}>
           <div className={classes.content}>
             <div className={classes.heading}>
@@ -208,6 +242,7 @@ function Properties({
                       key={property.id}
                       property={property}
                       editable={editable}
+                      drafts={drafts}
                       first={index === 0}
                       last={index === properties.length - 1}
                       onEdit={() => setDialog(property)}
@@ -215,8 +250,11 @@ function Properties({
                         mutation
                           .mutateAsync({ action: "values/update", ...edit })
                           .then(
-                            () => true,
-                            () => false,
+                            (result) =>
+                              Array.isArray(result)
+                                ? result.find((p) => p.id === property.id)
+                                : undefined,
+                            () => undefined,
                           )
                       }
                       onSaveChoices={(typeOptions, expectedSchemaVersion) =>
@@ -225,6 +263,7 @@ function Properties({
                           propertyId: property.id,
                           typeOptions,
                           expectedSchemaVersion,
+                          expectedValue: property.value,
                         }) as Promise<CustomPageProperty>
                       }
                       onReorder={move}
@@ -256,8 +295,9 @@ function Properties({
           </div>
         </section>
       )}
-      {editable && dialog && (
+      {!denied && dialog && (
         <PagePropertyDialog
+          suspended={!editable}
           pageId={pageId}
           properties={properties}
           property={dialog === "create" ? undefined : dialog}

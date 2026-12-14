@@ -59,6 +59,10 @@ type ChoiceUpdate = { typeOptions: SelectTypeOptions };
 let store: ReturnType<typeof createStore>;
 let client: QueryClient;
 const read = "/pages/properties";
+const listResult = (properties: PageProperty[], canEdit = true) => ({
+  properties,
+  permissions: { canEdit },
+});
 const user = (id: string) => ({ user: { id } }) as ICurrentUser;
 const license = {
   tier: "enterprise" as const,
@@ -157,7 +161,7 @@ function panel(
 
 function mockField(field: PageProperty) {
   vi.mocked(api.post).mockImplementation(async (url, body) => {
-    if (url === read) return { data: [field] };
+    if (url === read) return { data: listResult([field]) };
     return {
       data: {
         ...field,
@@ -194,7 +198,9 @@ beforeEach(() => {
   store.set(currentUserAtom, user("alice"));
   store.set(entitlementAtom, license);
   client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  vi.mocked(api.post).mockReset().mockResolvedValue({ data: fields });
+  vi.mocked(api.post)
+    .mockReset()
+    .mockResolvedValue({ data: listResult(fields) });
 });
 afterEach(() => {
   cleanup();
@@ -210,7 +216,7 @@ describe("page properties", () => {
       translations[field.name] = localized;
       let stored: PageProperty[] = [];
       vi.mocked(api.post).mockImplementation(async (url) => {
-        if (url === read) return { data: stored };
+        if (url === read) return { data: listResult(stored) };
         if (url === read + "/create") {
           stored = [field];
           return { data: field };
@@ -272,7 +278,7 @@ describe("page properties", () => {
   it("shows live system values as read-only fields and removes only the selected definition", async () => {
     let stored = systemFields;
     vi.mocked(api.post).mockImplementation(async (url) => {
-      if (url === read) return { data: stored };
+      if (url === read) return { data: listResult(stored) };
       if (url === read + "/delete") {
         stored = stored.filter((field) => field.id !== "pl");
         return { data: null };
@@ -308,7 +314,12 @@ describe("page properties", () => {
     ).toEqual([
       [
         read + "/delete",
-        { pageId: "one", propertyId: "pl", expectedSchemaVersion: 1 },
+        {
+          pageId: "one",
+          propertyId: "pl",
+          expectedSchemaVersion: 1,
+          expectedValue: null,
+        },
       ],
     ]);
   });
@@ -316,7 +327,9 @@ describe("page properties", () => {
   it("distinguishes empty system values from populated values in the panel preview", async () => {
     const empty = ["none", [], null];
     vi.mocked(api.post).mockResolvedValue({
-      data: systemFields.map((field, i) => ({ ...field, value: empty[i] })),
+      data: listResult(
+        systemFields.map((field, i) => ({ ...field, value: empty[i] })),
+      ),
     });
     render(panel("one"));
     expect(await screen.findByText("No verification")).toBeTruthy();
@@ -336,11 +349,11 @@ describe("page properties", () => {
     );
     let finishRead!: () => void;
     vi.mocked(api.post)
-      .mockResolvedValueOnce({ data: fields })
+      .mockResolvedValueOnce({ data: listResult(fields) })
       .mockImplementation(
         () =>
           new Promise((resolve) => {
-            finishRead = () => resolve({ data: fields });
+            finishRead = () => resolve({ data: listResult(fields) });
           }),
       );
     render(panel("one", true));
@@ -358,10 +371,133 @@ describe("page properties", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
+  it.each([1e-7, 1e21, 123.45])(
+    "leaves %s untouched after focus and blur",
+    async (value) => {
+      mockField({ ...fields[2], value });
+      render(panel("one", true));
+      fireEvent.click(
+        await screen.findByRole("button", { name: "Edit value for Estimate" }),
+      );
+      const editor = screen.getByRole("textbox", { name: "Estimate" });
+      expect(editor).toHaveProperty("value", String(value));
+      await act(async () => {
+        fireEvent.blur(editor);
+      });
+      expect(api.post).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  it.each(["type", "paste"])(
+    "retains exponents on %s and ignores incomplete drafts",
+    async (operation) => {
+      const field = fields[2];
+      vi.mocked(api.post)
+        .mockResolvedValueOnce({ data: listResult([field]) })
+        .mockResolvedValueOnce({ data: [{ ...field, value: 1e-7 }] });
+      render(panel("one", true));
+      const open = async () => {
+        fireEvent.click(
+          await screen.findByRole("button", {
+            name: "Edit value for Estimate",
+          }),
+        );
+        return screen.getByRole<HTMLInputElement>("textbox", {
+          name: "Estimate",
+        });
+      };
+      const invalid = await open();
+      fireEvent.change(invalid, { target: { value: "1e-" } });
+      fireEvent.blur(invalid);
+      const input = await open();
+      if (operation === "paste") {
+        input.select();
+        fireEvent.paste(input, { clipboardData: { getData: () => "1e-7" } });
+      } else {
+        for (const value of ["1", "1e", "1e-", "1e-7"]) {
+          fireEvent.change(input, { target: { value } });
+          expect(input.value).toBe(value);
+        }
+      }
+      fireEvent.blur(input);
+      await waitFor(() => expect(api.post).toHaveBeenCalledTimes(2));
+      expect(vi.mocked(api.post).mock.calls[1]).toEqual([
+        read + "/values/update",
+        expect.objectContaining({
+          values: { p2: 1e-7 },
+          expectedValues: { p2: 0 },
+        }),
+      ]);
+    },
+  );
+
+  it("keeps an autosave conflict recoverable when the response arrives after blur", async () => {
+    let rejectSave!: (reason: Error) => void;
+    const pending = new Promise<never>((_, reject) => {
+      rejectSave = reject;
+    });
+    vi.mocked(api.post)
+      .mockResolvedValueOnce({ data: listResult([fields[3]]) })
+      .mockImplementationOnce(() => pending)
+      .mockResolvedValue({
+        data: listResult([{ ...fields[3], value: "Remote text" }]),
+      });
+    render(panel("one", true));
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Edit value for Notes" }),
+    );
+    const editor = screen.getByRole("textbox", { name: "Notes" });
+    fireEvent.change(editor, { target: { value: "Local text" } });
+    await waitFor(() => expect(api.post).toHaveBeenCalledTimes(2), {
+      timeout: 2500,
+    });
+    fireEvent.blur(editor);
+    await act(async () => {
+      rejectSave(
+        Object.assign(new Error("Conflict"), {
+          isAxiosError: true,
+          response: { status: 409 },
+        }),
+      );
+    });
+    expect(await screen.findByText("Remote text")).toBeTruthy();
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Unsaved edit" }),
+    );
+    expect(await screen.findByDisplayValue("Local text")).toBeTruthy();
+  });
+
+  it("retains a text draft for recovery when the field becomes a checkbox", async () => {
+    mockField(fields[3]);
+    render(panel("one", true));
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Edit value for Notes" }),
+    );
+    fireEvent.change(screen.getByRole("textbox", { name: "Notes" }), {
+      target: { value: "Local text" },
+    });
+    act(() => {
+      client.setQueryData(
+        ["page-properties", "alice", "one"],
+        listResult([
+          { ...fields[3], type: "checkbox", value: false, schemaVersion: 2 },
+        ]),
+      );
+    });
+    expect(
+      await screen.findByRole("checkbox", { name: "Edit value for Notes" }),
+    ).toBeTruthy();
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Unsaved edit" }),
+    );
+    expect(await screen.findByDisplayValue("Local text")).toBeTruthy();
+    expect(api.post).toHaveBeenCalledTimes(1);
+  });
+
   it("sends the value seen when typing began even after a remote update", async () => {
     let stored = fields;
     vi.mocked(api.post).mockImplementation(async (url) => {
-      if (url === read) return { data: stored };
+      if (url === read) return { data: listResult(stored) };
       throw new Error("Property value changed");
     });
     render(panel("one", true));
@@ -374,7 +510,10 @@ describe("page properties", () => {
       field.id === "p3" ? { ...field, value: "Remote edit" } : field,
     );
     act(() => {
-      client.setQueryData(["page-properties", "alice", "one"], stored);
+      client.setQueryData(
+        ["page-properties", "alice", "one"],
+        listResult(stored),
+      );
     });
     fireEvent.keyDown(input, { key: "Enter" });
     await waitFor(() =>
@@ -396,7 +535,7 @@ describe("page properties", () => {
     const field = { ...fields[3], name: "Reviewer", value: null };
     let stored: PageProperty[] = [];
     vi.mocked(api.post).mockImplementation(async (url) => {
-      if (url === read) return { data: stored };
+      if (url === read) return { data: listResult(stored) };
       if (url === read + "/create") {
         stored = [field];
         return { data: field };
@@ -443,7 +582,7 @@ describe("page properties", () => {
   });
 
   it("keeps the type list in the private dialog and outside its scrolling form", async () => {
-    vi.mocked(api.post).mockResolvedValue({ data: [] });
+    vi.mocked(api.post).mockResolvedValue({ data: listResult([]) });
     render(panel("one", true, "default"));
     fireEvent.click(
       await screen.findByRole("button", { name: "Add property" }),
@@ -516,10 +655,36 @@ describe("page properties", () => {
     ).toBe("true");
   });
 
+  it("moves a field between legacy tied positions without reversing its neighbors", async () => {
+    const tied = [
+      fields[0],
+      { ...fields[1], position: fields[0].position },
+      fields[2],
+    ];
+    vi.mocked(api.post).mockImplementation(async (url, body) => {
+      if (url === read) return { data: listResult(tied) };
+      const { propertyId, position } = body as {
+        propertyId: string;
+        position: string;
+      };
+      return { data: { id: propertyId, position, schemaVersion: 2 } };
+    });
+    render(panel("one", true));
+    fireEvent.keyDown(
+      await screen.findByRole("button", { name: "Reorder Estimate" }),
+      { key: "ArrowUp" },
+    );
+    await waitFor(() => expect(api.post).toHaveBeenCalledTimes(3));
+    await waitFor(() => expect(client.isMutating()).toBe(0));
+    expect(screen.getAllByRole("term").map((term) => term.textContent)).toEqual(
+      ["Status", "Estimate", "Decision date"],
+    );
+  });
+
   it("moves a field with the keyboard and saves one edited value without touching other fields", async () => {
     let stored = fields;
     vi.mocked(api.post).mockImplementation(async (url, payload) => {
-      if (url === read) return { data: stored };
+      if (url === read) return { data: listResult(stored) };
       if (url === read + "/reorder") {
         const { propertyId, position } = payload as {
           propertyId: string;
@@ -534,7 +699,7 @@ describe("page properties", () => {
           .sort((a, b) =>
             a.position < b.position ? -1 : a.position > b.position ? 1 : 0,
           );
-        return { data: null };
+        return { data: stored.find((p) => p.id === propertyId) };
       }
       const updated = {
         ...fields[3],
@@ -555,7 +720,12 @@ describe("page properties", () => {
     );
     expect(vi.mocked(api.post).mock.calls[1]).toEqual([
       read + "/reorder",
-      { pageId: "one", propertyId: "p2", position: expect.any(String) },
+      {
+        pageId: "one",
+        propertyId: "p2",
+        position: expect.any(String),
+        expectedSchemaVersion: 1,
+      },
     ]);
     fireEvent.click(
       screen.getByRole("button", { name: "Edit value for Notes" }),
@@ -584,7 +754,7 @@ describe("page properties", () => {
       typeOptions: { choices: [], choiceOrder: [] },
     };
     vi.mocked(api.post).mockImplementation(async (url, payload) => {
-      if (url === read) return { data: [field] };
+      if (url === read) return { data: listResult([field]) };
       if (url === read + "/update") {
         field = {
           ...field,
@@ -641,7 +811,7 @@ describe("page properties", () => {
       typeOptions: { choices: [], choiceOrder: [] },
     };
     vi.mocked(api.post).mockImplementation(async (url, body) => {
-      if (url === read) return { data: [field] };
+      if (url === read) return { data: listResult([field]) };
       if (url === read + "/update") {
         field = {
           ...field,
@@ -716,7 +886,7 @@ describe("page properties", () => {
     act(() =>
       client.setQueryData(
         ["page-properties", "alice", "one"],
-        [{ ...field, schemaVersion: 4 }],
+        listResult([{ ...field, schemaVersion: 4 }]),
       ),
     );
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
@@ -725,6 +895,7 @@ describe("page properties", () => {
         pageId: "one",
         propertyId: field.id,
         expectedSchemaVersion: 3,
+        expectedValue: field.value,
         typeOptions: { precision: null, defaultValue: null, unit: null },
       }),
     );
@@ -799,6 +970,7 @@ describe("page properties", () => {
         pageId: "one",
         propertyId: field.id,
         expectedSchemaVersion: 1,
+        expectedValue: field.value,
         typeOptions: { includeTime: false },
         timeZone: "America/New_York",
       }),
@@ -835,7 +1007,7 @@ describe("page properties", () => {
     };
     let stored = field;
     vi.mocked(api.post).mockImplementation(async (url) => {
-      if (url === read) return { data: [stored] };
+      if (url === read) return { data: listResult([stored]) };
       throw new Error("The property changed");
     });
     render(panel("one", true));
@@ -876,5 +1048,357 @@ describe("page properties", () => {
         .mocked(api.post)
         .mock.calls.some(([url]) => url === read + "/values/update"),
     ).toBe(false);
+  });
+  it("retries a corrected email against the last successful save", async () => {
+    const email: PageProperty = {
+      ...fields[3],
+      name: "Contact",
+      type: "email",
+      value: null,
+    };
+    vi.mocked(api.post).mockImplementation(async (url, payload) => {
+      if (url === read) return { data: listResult([email]) };
+      const next = (payload as ValuePatch).values.p3;
+      if (next === "pat") throw new Error("Invalid property value");
+      return { data: [{ ...email, value: next }] };
+    });
+    render(panel("one", true));
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Edit value for Contact" }),
+    );
+    const input = screen.getByRole("textbox", { name: "Contact" });
+    fireEvent.change(input, { target: { value: "pat" } });
+    await waitFor(
+      () =>
+        expect(api.post).toHaveBeenCalledWith(
+          read + "/values/update",
+          expect.objectContaining({ values: { p3: "pat" } }),
+        ),
+      { timeout: 2400 },
+    );
+    await waitFor(() => expect(client.isMutating()).toBe(0));
+    fireEvent.change(input, { target: { value: "pat@example.org" } });
+    fireEvent.keyDown(input, { key: "Enter" });
+    await waitFor(() =>
+      expect(api.post).toHaveBeenCalledWith(
+        read + "/values/update",
+        expect.objectContaining({
+          values: { p3: "pat@example.org" },
+          expectedValues: { p3: null },
+        }),
+      ),
+    );
+    expect(await screen.findByText("pat@example.org")).toBeTruthy();
+  });
+
+  it("keeps URL and email limits aligned with the server", async () => {
+    const url = {
+      ...fields[3],
+      type: "url",
+      name: "URL",
+      value: "https://example.org/" + "x".repeat(1020),
+    } as PageProperty;
+    const email = {
+      ...fields[5],
+      type: "email",
+      name: "Email",
+    } as PageProperty;
+    vi.mocked(api.post).mockResolvedValue({ data: listResult([url, email]) });
+    render(panel("one", true));
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Edit value for URL" }),
+    );
+    const input = screen.getByRole("textbox", { name: "URL" });
+    expect(input).toHaveProperty("maxLength", 2048);
+    expect(input).toHaveProperty("value", url.value);
+    fireEvent.blur(input);
+    fireEvent.click(
+      screen.getByRole("button", { name: "Edit value for Email" }),
+    );
+    expect(screen.getByRole("textbox", { name: "Email" })).toHaveProperty(
+      "maxLength",
+      320,
+    );
+  });
+
+  it("replays an event received during the first read and ignores the stale response", async () => {
+    const socket = new EventEmitter();
+    store.set(
+      socketAtom as PrimitiveAtom<Socket | null>,
+      socket as unknown as Socket,
+    );
+    let finish!: () => void;
+    vi.mocked(api.post)
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            finish = () => resolve({ data: listResult([fields[3]]) });
+          }),
+      )
+      .mockResolvedValue({
+        data: listResult([{ ...fields[3], value: "Current text" }]),
+      });
+    render(panel("one", true));
+    await waitFor(() => expect(api.post).toHaveBeenCalledTimes(1));
+    act(() => {
+      socket.emit("message", {
+        operation: "pagePropertiesChanged",
+        pageId: "one",
+        propertyIds: ["p3"],
+      });
+    });
+    await act(async () => finish());
+    expect(await screen.findByText("Current text")).toBeTruthy();
+    expect(api.post).toHaveBeenCalledTimes(2);
+    expect(screen.queryByText("Draft")).toBeNull();
+  });
+
+  it("refreshes only changed values and coalesces edits received during a read", async () => {
+    const socket = new EventEmitter();
+    store.set(
+      socketAtom as PrimitiveAtom<Socket | null>,
+      socket as unknown as Socket,
+    );
+    let finish!: () => void;
+    vi.mocked(api.post)
+      .mockResolvedValueOnce({ data: listResult(fields) })
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            finish = () =>
+              resolve({
+                data: listResult([{ ...fields[3], value: "Earlier" }]),
+              });
+          }),
+      )
+      .mockResolvedValueOnce({
+        data: listResult([{ ...fields[3], value: "Latest" }]),
+      });
+    render(panel("one", true));
+    expect(await screen.findByText("Draft")).toBeTruthy();
+    act(() => {
+      for (let i = 0; i < 5; i++)
+        socket.emit("message", {
+          operation: "pagePropertiesChanged",
+          pageId: "one",
+          propertyIds: ["p3"],
+        });
+    });
+    expect(api.post).toHaveBeenCalledTimes(2);
+    await act(async () => finish());
+    expect(await screen.findByText("Latest")).toBeTruthy();
+    expect(screen.getAllByRole("term")).toHaveLength(fields.length);
+    expect(
+      vi
+        .mocked(api.post)
+        .mock.calls.slice(1)
+        .map(([, body]) => body),
+    ).toEqual([
+      { pageId: "one", propertyIds: ["p3"] },
+      { pageId: "one", propertyIds: ["p3"] },
+    ]);
+  });
+
+  it("applies a successful response without an extra list read and still receives remote edits", async () => {
+    const socket = new EventEmitter();
+    store.set(
+      socketAtom as PrimitiveAtom<Socket | null>,
+      socket as unknown as Socket,
+    );
+    vi.mocked(api.post)
+      .mockResolvedValueOnce({ data: listResult(fields) })
+      .mockResolvedValueOnce({ data: [{ ...fields[4], value: true }] })
+      .mockResolvedValueOnce({
+        data: listResult([{ ...fields[3], value: "Remote edit" }]),
+      });
+    render(panel("one", true));
+    fireEvent.click(
+      await screen.findByRole("checkbox", { name: "Edit value for Approved" }),
+    );
+    await waitFor(() => expect(client.isMutating()).toBe(0));
+    expect(api.post).toHaveBeenCalledTimes(2);
+    expect(
+      screen.getByRole("checkbox", { name: "Edit value for Approved" }),
+    ).toHaveProperty("checked", true);
+    act(() => {
+      socket.emit("message", {
+        operation: "pagePropertiesChanged",
+        pageId: "one",
+      });
+    });
+    expect(await screen.findByText("Remote edit")).toBeTruthy();
+    expect(api.post).toHaveBeenCalledTimes(3);
+  });
+
+  it("does not overwrite a newer socket update with a late save response", async () => {
+    const socket = new EventEmitter();
+    store.set(
+      socketAtom as PrimitiveAtom<Socket | null>,
+      socket as unknown as Socket,
+    );
+    let finish!: () => void;
+    const saved = { ...fields[3], value: "Saved" };
+    const remote = { ...fields[3], value: "Later edit" };
+    vi.mocked(api.post)
+      .mockResolvedValueOnce({ data: listResult(fields) })
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            finish = () => resolve({ data: [saved] });
+          }),
+      )
+      .mockResolvedValue({ data: listResult([remote]) });
+    render(panel("one", true));
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Edit value for Notes" }),
+    );
+    const input = screen.getByRole("textbox", { name: "Notes" });
+    fireEvent.change(input, { target: { value: "Saved" } });
+    fireEvent.keyDown(input, { key: "Enter" });
+    await waitFor(() => expect(finish).toBeDefined());
+    act(() => {
+      socket.emit("message", {
+        operation: "pagePropertiesChanged",
+        pageId: "one",
+      });
+    });
+    await act(async () => {
+      await Promise.resolve();
+      finish();
+    });
+    await waitFor(() => expect(client.isMutating()).toBe(0));
+    expect(await screen.findByText("Later edit")).toBeTruthy();
+    expect(api.post).toHaveBeenCalledTimes(3);
+  });
+
+  it("polls the system fields alone and screens the page when polling loses access", async () => {
+    vi.mocked(api.post)
+      .mockResolvedValueOnce({ data: listResult([...fields, ...systemFields]) })
+      .mockResolvedValueOnce({
+        data: listResult([systemFields[0], systemFields[2]]),
+      })
+      .mockRejectedValueOnce(new Error("Forbidden"))
+      .mockRejectedValueOnce(new Error("Forbidden"));
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+    try {
+      render(panel("one", true));
+      await screen.findByText("Draft");
+      await act(async () => vi.advanceTimersByTimeAsync(60_000).then(() => {}));
+      expect(api.post).toHaveBeenLastCalledWith(
+        read,
+        {
+          pageId: "one",
+          propertyIds: [systemFields[0].id, systemFields[2].id],
+        },
+        expect.anything(),
+      );
+      expect(screen.getByText("Draft")).toBeTruthy();
+      await act(async () => vi.advanceTimersByTimeAsync(60_000).then(() => {}));
+      await waitFor(() => expect(screen.queryByText("Draft")).toBeNull());
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  function recheckAccess() {
+    const socket = new EventEmitter();
+    store.set(
+      socketAtom as PrimitiveAtom<Socket | null>,
+      socket as unknown as Socket,
+    );
+    let finish!: (response: ReturnType<typeof listResult>) => void;
+    vi.mocked(api.post)
+      .mockResolvedValueOnce({ data: listResult(fields) })
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            finish = (data) => resolve({ data });
+          }),
+      );
+    return async (response: ReturnType<typeof listResult>) => {
+      act(() => {
+        socket.emit("message", { operation: "accessChanged" });
+      });
+      await waitFor(() =>
+        expect(screen.queryByRole("region", { name: "Properties" })).toBeNull(),
+      );
+      expect(screen.queryByDisplayValue("Current work")).toBeNull();
+      expect(screen.queryByRole("dialog")).toBeNull();
+      await act(async () => finish(response));
+      await screen.findByRole("region", { name: "Properties" });
+    };
+  }
+
+  it("restores a draft only after access to the unchanged field is confirmed", async () => {
+    const recheck = recheckAccess();
+    render(panel("one", true));
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Edit value for Notes" }),
+    );
+    fireEvent.change(screen.getByRole("textbox", { name: "Notes" }), {
+      target: { value: "Current work" },
+    });
+    await recheck(listResult(fields));
+    const input = await screen.findByDisplayValue("Current work");
+    expect(api.post).toHaveBeenCalledTimes(2);
+    vi.mocked(api.post).mockResolvedValueOnce({
+      data: [{ ...fields[3], value: "Current work" }],
+    });
+    fireEvent.keyDown(input, { key: "Enter" });
+    expect(await screen.findByText("Current work")).toBeTruthy();
+  });
+
+  it("keeps dirty property settings in memory during a permission reset", async () => {
+    const recheck = recheckAccess();
+    render(panel("one", true));
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Edit property Notes" }),
+    );
+    fireEvent.change(await screen.findByLabelText("Name"), {
+      target: { value: "Current work" },
+    });
+    await recheck(listResult(fields));
+    expect(await screen.findByDisplayValue("Current work")).toBeTruthy();
+  });
+
+  it("does not resume a draft over a remote change", async () => {
+    const recheck = recheckAccess();
+    render(panel("one", true));
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Edit value for Notes" }),
+    );
+    fireEvent.change(screen.getByRole("textbox", { name: "Notes" }), {
+      target: { value: "Current work" },
+    });
+    await recheck(listResult([{ ...fields[3], value: "Remote edit" }]));
+    expect(await screen.findByText("Remote edit")).toBeTruthy();
+    expect(screen.queryByRole("textbox")).toBeNull();
+    expect(screen.getByRole("button", { name: "Unsaved edit" })).toBeTruthy();
+    expect(api.post).toHaveBeenCalledTimes(2);
+  });
+
+  it("discards drafts when edit access is revoked, even if restored later", async () => {
+    const recheck = recheckAccess();
+    render(panel("one", true));
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Edit value for Notes" }),
+    );
+    fireEvent.change(screen.getByRole("textbox", { name: "Notes" }), {
+      target: { value: "Current work" },
+    });
+    await recheck(listResult(fields, false));
+    expect(
+      screen.queryByRole("button", { name: "Edit value for Notes" }),
+    ).toBeNull();
+    act(() =>
+      client.setQueryData(
+        ["page-properties", "alice", "one"],
+        listResult(fields),
+      ),
+    );
+    await screen.findByRole("button", { name: "Edit value for Notes" });
+    expect(screen.queryByDisplayValue("Current work")).toBeNull();
+    expect(screen.queryByText("Unsaved edit")).toBeNull();
+    expect(api.post).toHaveBeenCalledTimes(2);
   });
 });

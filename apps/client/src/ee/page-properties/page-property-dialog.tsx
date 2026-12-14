@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { replaceEqualDeep } from "@tanstack/react-query";
+import { useEffect, useState } from "react";
 import {
   Button,
   Divider,
@@ -47,6 +48,7 @@ type Props = {
   onClose: () => void;
   onSave: (change: PagePropertyChange, onSuccess: () => void) => void;
   saving: boolean;
+  suspended: boolean;
 };
 
 export function PagePropertyDialog(props: Props) {
@@ -55,6 +57,7 @@ export function PagePropertyDialog(props: Props) {
   if (!property) return <PagePropertyForm {...props} property={undefined} />;
   if (isCustomPageProperty(property))
     return <PagePropertyForm {...props} property={property} />;
+  if (props.suspended) return null;
   return (
     <Modal
       opened
@@ -85,6 +88,7 @@ export function PagePropertyDialog(props: Props) {
                   action: "delete",
                   propertyId: property.id,
                   expectedSchemaVersion: property.schemaVersion,
+                  expectedValue: null,
                 },
                 onClose,
               )
@@ -105,6 +109,7 @@ function PagePropertyForm({
   onClose,
   onSave,
   saving,
+  suspended,
 }: Omit<Props, "property"> & { property?: CustomPageProperty }) {
   const { t } = useTranslation();
   const { timeZone } = useViewerDateContext();
@@ -115,7 +120,9 @@ function PagePropertyForm({
   }));
   const { type } = config;
   const [options, setOptions] = useState<TypeOptions>(config.typeOptions);
-  const [optionsDirty, setOptionsDirty] = useState(false);
+  const [optionsChanged, setOptionsChanged] = useState(false);
+  const optionsDirty =
+    optionsChanged || (property && config.typeOptions !== property.typeOptions);
   const [unit, setUnit] = useState((options as { unit?: string }).unit ?? "");
   const [confirmation, setConfirmation] = useState<
     "delete" | "removeTime" | "convert" | null
@@ -123,6 +130,38 @@ function PagePropertyForm({
   const [dropdownTarget, setDropdownTarget] = useState<HTMLDivElement | null>(
     null,
   );
+  const originalUnit =
+    (property?.typeOptions as { unit?: string } | undefined)?.unit ?? "";
+  const [resuming, setResuming] = useState(false);
+  const stale =
+    resuming &&
+    !suspended &&
+    property &&
+    !properties.some(
+      (field) =>
+        field.id === property.id &&
+        field.schemaVersion === property.schemaVersion &&
+        replaceEqualDeep(property.value, field.value) === property.value,
+    );
+  const dirty =
+    name !== (property?.name ?? "") ||
+    type !== (property?.type ?? "text") ||
+    optionsDirty ||
+    unit !== originalUnit;
+  useEffect(() => {
+    if (!suspended) {
+      if (stale) onClose();
+      setResuming(false);
+      return;
+    }
+    if (!dirty) onClose();
+    else {
+      setResuming(true);
+      setConfirmation(null);
+      if (optionsChanged) setConfig({ type, typeOptions: options });
+    }
+  }, [dirty, suspended, stale, onClose, type, optionsChanged, options]);
+  if (suspended || stale) return null;
   const system = isSystemPagePropertyType(type)
     ? SYSTEM_PAGE_PROPERTIES[type]
     : null;
@@ -162,7 +201,7 @@ function PagePropertyForm({
     }
     setConfig({ type: next, typeOptions: nextOptions });
     setOptions(nextOptions);
-    setOptionsDirty(false);
+    setOptionsChanged(false);
     setUnit((nextOptions as { unit?: string }).unit ?? "");
   };
 
@@ -172,8 +211,6 @@ function PagePropertyForm({
       if (!property) onSave({ action: "create", type }, onClose);
       return;
     }
-    const originalUnit =
-      (property?.typeOptions as { unit?: string } | undefined)?.unit ?? "";
     const typeOptions: Record<string, unknown> = { ...options };
     if (type === "number") {
       if (unit.trim()) typeOptions.unit = unit.trim();
@@ -184,6 +221,7 @@ function PagePropertyForm({
         action: "update",
         propertyId: property.id,
         expectedSchemaVersion: property.schemaVersion,
+        expectedValue: property.value,
       };
       if (trimmedName !== property.name) changes.name = trimmedName;
       if (type !== property.type) changes.type = type;
@@ -265,6 +303,11 @@ function PagePropertyForm({
                   name: property.name,
                 })}
               </Text>
+              <Text size="sm" c="dimmed">
+                {t(
+                  "Anyone who can view the page may still see this property and its value in past verification reviews.",
+                )}
+              </Text>
               <Group justify="flex-end" gap="xs">
                 <Button
                   variant="default"
@@ -283,6 +326,7 @@ function PagePropertyForm({
                         action: "delete",
                         propertyId: property.id,
                         expectedSchemaVersion: property.schemaVersion,
+                        expectedValue: property.value,
                       },
                       onClose,
                     )
@@ -389,7 +433,7 @@ function PagePropertyForm({
                   typeOptions: config.typeOptions,
                 }}
                 onUpdate={setOptions}
-                onDirtyChange={setOptionsDirty}
+                onDirtyChange={setOptionsChanged}
                 onClose={onClose}
                 hideButtons
                 dropdownPortalTarget={dropdownTarget}

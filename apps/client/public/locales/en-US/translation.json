@@ -2625,10 +2625,6 @@
   "No members": "No members",
   "This group has no space access.": "This group has no space access.",
   "This group has no members.": "This group has no members.",
-  "Change default value?": "Change default value?",
-  "Rows without a value will get the new default. Rows that already have one won't change.": "Rows without a value will get the new default. Rows that already have one won't change.",
-  "Change default": "Change default",
-  "Basic": "Basic",
   "Color for {{name}}": "Color for {{name}}",
   "Could not load properties. Try again": "Could not load properties. Try again",
   "Cyan": "Cyan",
@@ -2672,6 +2668,13 @@
   "No creator recorded": "No creator recorded",
   "Remove property {{name}}": "Remove property {{name}}",
   "Remove property": "Remove property",
+  "Anyone who can view the page may still see this property and its value in past verification reviews.": "Anyone who can view the page may still see this property and its value in past verification reviews.",
+  "People you give access to can see past property values in verification reviews, including deleted properties.": "People you give access to can see past property values in verification reviews, including deleted properties.",
+  "Could not load the current version. Try again": "Could not load the current version. Try again",
   "Removing {{name}} only changes what this page shows in Properties.": "Removing {{name}} only changes what this page shows in Properties.",
-  "Label name": "Label name"
+  "Label name": "Label name",
+  "Change default value?": "Change default value?",
+  "Rows without a value will get the new default. Rows that already have one won't change.": "Rows without a value will get the new default. Rows that already have one won't change.",
+  "Change default": "Change default",
+  "Basic": "Basic"
 }

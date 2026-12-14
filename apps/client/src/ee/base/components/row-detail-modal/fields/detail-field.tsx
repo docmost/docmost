@@ -19,6 +19,9 @@ export type FieldProps = {
   rowId: string;
   readOnly: boolean;
   onChange: (value: unknown) => void;
+  initialDraft?: string;
+  onDraftChange?: (text: string) => void;
+  maxLength?: number;
   onEditingChange?: (editing: boolean) => void;
 };
 

@@ -71,6 +71,11 @@ export type PagePropertyValueEdit = {
   | { selectionChanges: Record<string, Record<string, boolean>> }
 );
 
+export type PagePropertyList = {
+  properties: PageProperty[];
+  permissions: { canEdit: boolean };
+};
+
 export type PagePropertyChange =
   | ({ action: "create" } & PagePropertyDefinition)
   | { action: "create"; type: SystemPagePropertyType }
@@ -78,8 +83,19 @@ export type PagePropertyChange =
       action: "update";
       propertyId: string;
       expectedSchemaVersion: number;
+      expectedValue: unknown;
       timeZone?: string;
     } & Partial<PagePropertyDefinition>)
-  | { action: "delete"; propertyId: string; expectedSchemaVersion: number }
-  | { action: "reorder"; propertyId: string; position: string }
+  | {
+      action: "delete";
+      propertyId: string;
+      expectedSchemaVersion: number;
+      expectedValue: unknown;
+    }
+  | {
+      action: "reorder";
+      propertyId: string;
+      position: string;
+      expectedSchemaVersion: number;
+    }
   | ({ action: "values/update" } & PagePropertyValueEdit);

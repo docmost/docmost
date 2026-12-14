@@ -21,7 +21,7 @@ import {
   getPagePropertyDescriptor,
   pagePropertyName,
 } from "./page-property-descriptor";
-import { PagePropertyInput } from "./page-property-input";
+import { PagePropertyInput, type PropertyDrafts } from "./page-property-input";
 import { PagePropertyValue } from "./page-property-value";
 import {
   isCustomPageProperty,
@@ -33,11 +33,12 @@ import classes from "./page-properties.module.css";
 
 type Props = {
   property: PageProperty;
+  drafts: PropertyDrafts;
   editable: boolean;
   first: boolean;
   last: boolean;
   onEdit: () => void;
-  onChange: (edit: PagePropertyValueEdit) => Promise<boolean>;
+  onChange: (edit: PagePropertyValueEdit) => Promise<PageProperty | undefined>;
   onSaveChoices: SavePagePropertyChoices;
   onReorder: (sourceId: string, targetId: string, edge: Edge) => void;
   onMove: (offset: -1 | 1) => void;
@@ -45,6 +46,7 @@ type Props = {
 
 export function PagePropertyRow({
   property,
+  drafts,
   editable,
   first,
   last,
@@ -166,6 +168,8 @@ export function PagePropertyRow({
       <dd className={classes.value} title={custom ? undefined : t("Read-only")}>
         {editable && custom ? (
           <PagePropertyInput
+            key={property.type}
+            drafts={drafts}
             property={property}
             onChange={onChange}
             onSaveChoices={onSaveChoices}

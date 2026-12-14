@@ -106,7 +106,11 @@ export type SpaceDeletedEvent = {
 
 export type WebSocketEvent =
   | { operation: "accessChanged" }
-  | { operation: "pagePropertiesChanged"; pageId: string }
+  | {
+      operation: "pagePropertiesChanged";
+      pageId: string;
+      propertyIds?: string[];
+    }
   | InvalidateEvent
   | CommentCreatedEvent
   | CommentUpdatedEvent

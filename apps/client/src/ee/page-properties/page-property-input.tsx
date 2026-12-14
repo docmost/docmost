@@ -10,15 +10,28 @@ import { useDateCellDisplay } from "@/ee/base/hooks/use-date-cell-display";
 import { dateTypeOptionsOf } from "@/ee/base/utils/date-format";
 import type {
   CustomPageProperty,
+  PageProperty,
   PagePropertyValueEdit,
   SavePagePropertyChoices,
 } from "./page-property.types";
 import { PagePropertyValue } from "./page-property-value";
 import classes from "./page-properties.module.css";
 
+type EditSession = {
+  value: unknown;
+  version: number;
+  queue: Promise<void>;
+  pending: number;
+};
+
+export type PropertyDrafts = Map<
+  string,
+  { text: string; session: EditSession }
+>;
+
 type Props = {
   property: CustomPageProperty;
-  onChange: (edit: PagePropertyValueEdit) => Promise<boolean>;
+  onChange: (edit: PagePropertyValueEdit) => Promise<PageProperty | undefined>;
   onSaveChoices: SavePagePropertyChoices;
 };
 
@@ -96,18 +109,25 @@ export function PagePropertyInput({
   property,
   onChange,
   onSaveChoices,
-}: Props) {
+  drafts,
+}: Props & { drafts: PropertyDrafts }) {
   const { t } = useTranslation();
-  const [editing, setEditing] = useState(false);
   const inputRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
-  const { type, value } = property;
-  const [draftBase, setDraftBase] = useState({
-    value,
-    version: property.schemaVersion,
-  });
-  const lastSave = useRef(0);
-  const [unsavedText, setUnsavedText] = useState<string | null>(null);
+  const { type, value, id, schemaVersion } = property;
+  const [initial] = useState(() => drafts.get(id));
+  const [restored, setRestored] = useState(() =>
+    initial?.session.version === schemaVersion &&
+    initial.session.value === value
+      ? initial
+      : undefined,
+  );
+  const [editing, setEditing] = useState(!!restored);
+  const [draftValue, setDraftValue] = useState(value);
+  const sessionRef = useRef<EditSession>(restored?.session);
+  const [unsavedText, setUnsavedText] = useState<string | null>(
+    restored ? null : (initial?.text ?? null),
+  );
   const replace = (next: unknown, previous: unknown, version: number) =>
     onChange({
       expectedSchemaVersions: { [property.id]: version },
@@ -115,14 +135,21 @@ export function PagePropertyInput({
       expectedValues: { [property.id]: previous },
     });
   const saveDraft = (next: unknown) => {
-    const previous = draftBase.value;
-    setDraftBase({ ...draftBase, value: next });
-    const sequence = ++lastSave.current;
-    void replace(next, previous, draftBase.version).then((saved) => {
-      if (sequence !== lastSave.current) return;
-      if (saved) setUnsavedText(null);
-      else if (typeof next === "string" || typeof next === "number")
-        setUnsavedText(String(next));
+    const session = sessionRef.current;
+    const draft = drafts.get(id);
+    // The displayed draft may run ahead of the last acknowledged save. Build
+    // each precondition only once the preceding request has settled.
+    setDraftValue(next);
+    session.pending++;
+    session.queue = session.queue.then(async () => {
+      const saved = await replace(next, session.value, session.version);
+      session.pending--;
+      if (saved) session.value = saved.value;
+      if (draft && draft !== drafts.get(id)) return;
+      if (saved) drafts.delete(id);
+      if (session !== sessionRef.current) return;
+      setDraftValue(session.value);
+      setUnsavedText(saved ? null : (draft?.text ?? null));
     });
   };
   const label = t("Edit value for {{name}}", { name: property.name });
@@ -131,16 +158,49 @@ export function PagePropertyInput({
       inputRef.current?.querySelector<HTMLElement>("input, textarea")?.focus();
   }, [editing]);
 
+  const recovery = unsavedText !== null && (
+    <Popover position="bottom-start" shadow="md" width={280} withinPortal>
+      <Popover.Target>
+        <Button variant="subtle" color="orange" size="compact-xs">
+          {t("Unsaved edit")}
+        </Button>
+      </Popover.Target>
+      <Popover.Dropdown>
+        <Stack gap="xs">
+          <Textarea
+            label={t("Your unsaved value")}
+            readOnly
+            value={unsavedText}
+            onFocus={(event) => event.currentTarget.select()}
+            rows={3}
+          />
+          <Button
+            variant="subtle"
+            size="xs"
+            onClick={() => {
+              drafts.delete(id);
+              setUnsavedText(null);
+            }}
+          >
+            {t("Dismiss")}
+          </Button>
+        </Stack>
+      </Popover.Dropdown>
+    </Popover>
+  );
   if (type === "checkbox") {
     return (
-      <Checkbox
-        size="xs"
-        aria-label={label}
-        checked={value === true}
-        onChange={(event) =>
-          replace(event.currentTarget.checked, value, property.schemaVersion)
-        }
-      />
+      <>
+        <Checkbox
+          size="xs"
+          aria-label={label}
+          checked={value === true}
+          onChange={(event) =>
+            replace(event.currentTarget.checked, value, property.schemaVersion)
+          }
+        />
+        {recovery}
+      </>
     );
   }
   const trigger = (
@@ -150,7 +210,14 @@ export function PagePropertyInput({
       className={classes.valueButton}
       aria-label={label}
       onClick={() => {
-        setDraftBase({ value, version: property.schemaVersion });
+        setRestored(undefined);
+        sessionRef.current = {
+          value,
+          version: schemaVersion,
+          queue: Promise.resolve(),
+          pending: 0,
+        };
+        setDraftValue(value);
         setEditing((current) => !current);
       }}
     >
@@ -164,68 +231,45 @@ export function PagePropertyInput({
     type === "date"
   ) {
     return (
-      <Popover
-        opened={editing}
-        onChange={setEditing}
-        position="bottom-start"
-        shadow="md"
-        width={type === "date" ? "auto" : 260}
-        trapFocus
-        returnFocus
-        withinPortal
-        preventPositionChangeWhenVisible={false}
-      >
-        <Popover.Target>{trigger}</Popover.Target>
-        <Popover.Dropdown p={type === "date" ? 0 : 4}>
-          {editing &&
-            (type === "date" ? (
-              <PageDatePicker
-                property={{ ...property, value: draftBase.value }}
-                onChange={saveDraft}
-              />
-            ) : (
-              <PageChoicePicker
-                property={property}
-                onChange={onChange}
-                onSaveChoices={onSaveChoices}
-                onClose={() => setEditing(false)}
-              />
-            ))}
-        </Popover.Dropdown>
-      </Popover>
+      <>
+        <Popover
+          opened={editing}
+          onChange={setEditing}
+          position="bottom-start"
+          shadow="md"
+          width={type === "date" ? "auto" : 260}
+          trapFocus
+          returnFocus
+          withinPortal
+          preventPositionChangeWhenVisible={false}
+        >
+          <Popover.Target>{trigger}</Popover.Target>
+          <Popover.Dropdown p={type === "date" ? 0 : 4}>
+            {editing &&
+              (type === "date" ? (
+                <PageDatePicker
+                  property={{ ...property, value: draftValue }}
+                  onChange={saveDraft}
+                />
+              ) : (
+                <PageChoicePicker
+                  property={property}
+                  onChange={onChange}
+                  onSaveChoices={onSaveChoices}
+                  onClose={() => setEditing(false)}
+                />
+              ))}
+          </Popover.Dropdown>
+        </Popover>
+        {recovery}
+      </>
     );
   }
   if (!editing)
     return (
       <>
         {trigger}
-        {unsavedText !== null && (
-          <Popover position="bottom-start" shadow="md" width={280} withinPortal>
-            <Popover.Target>
-              <Button variant="subtle" color="orange" size="compact-xs">
-                {t("Unsaved edit")}
-              </Button>
-            </Popover.Target>
-            <Popover.Dropdown>
-              <Stack gap="xs">
-                <Textarea
-                  label={t("Your unsaved value")}
-                  readOnly
-                  value={unsavedText}
-                  onFocus={(event) => event.currentTarget.select()}
-                  rows={3}
-                />
-                <Button
-                  variant="subtle"
-                  size="xs"
-                  onClick={() => setUnsavedText(null)}
-                >
-                  {t("Dismiss")}
-                </Button>
-              </Stack>
-            </Popover.Dropdown>
-          </Popover>
-        )}
+        {recovery}
       </>
     );
   const Field =
@@ -250,12 +294,27 @@ export function PagePropertyInput({
     >
       <Field
         property={property}
-        value={draftBase.value}
+        value={draftValue}
+        maxLength={type === "url" ? 2048 : type === "email" ? 320 : 1000}
+        initialDraft={restored?.text}
+        onDraftChange={(text) => {
+          drafts.set(id, { text, session: sessionRef.current });
+        }}
         readOnly={false}
         rowId={property.pageId}
         onChange={(next) => saveDraft(next === "" ? null : next)}
         onEditingChange={(focused) => {
-          if (!focused) setEditing(false);
+          if (!focused) {
+            const draft = drafts.get(id);
+            // An optimistic value can still fail after blur.
+            if (
+              draft &&
+              !draft.session.pending &&
+              draft.text === String(draft.session.value ?? "")
+            )
+              drafts.delete(id);
+            setEditing(false);
+          }
         }}
       />
     </div>
