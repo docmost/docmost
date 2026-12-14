@@ -1,6 +1,7 @@
 import { Logger, OnModuleDestroy } from '@nestjs/common';
 import { OnWorkerEvent, Processor, WorkerHost } from '@nestjs/bullmq';
 import { Job } from 'bullmq';
+import { RedisService } from '@nestjs-labs/nestjs-ioredis';
 import { QueueJob, QueueName } from '../../integrations/queue/constants';
 import { IPageHistoryJob } from '../../integrations/queue/constants/queue.interface';
 import { PageHistoryRecorderService } from '../services/page-history-recorder.service';
@@ -11,14 +12,23 @@ export class HistoryProcessor extends WorkerHost implements OnModuleDestroy {
 
   constructor(
     private readonly pageHistoryRecorder: PageHistoryRecorderService,
+    private readonly redisService: RedisService,
   ) {
     super();
   }
 
   async process(job: Job<IPageHistoryJob, void>): Promise<void> {
-    if (job.name !== QueueJob.PAGE_HISTORY) return;
-
-    await this.pageHistoryRecorder.recordPageHistory(job.data.pageId);
+    const { pageId } = job.data;
+    if (job.name === QueueJob.PAGE_HISTORY) {
+      await this.pageHistoryRecorder.recordPageHistory(pageId);
+    } else if (job.name === QueueJob.LEGACY_PAGE_HISTORY) {
+      // Acknowledge only the old writer's contributors, after the snapshot commits.
+      const redis = this.redisService.getOrThrow();
+      const key = 'history:contributors:' + pageId;
+      const legacyContributorIds = await redis.smembers(key);
+      await this.pageHistoryRecorder.recordPageHistory(pageId, { legacyContributorIds });
+      if (legacyContributorIds.length) await redis.srem(key, ...legacyContributorIds);
+    }
   }
 
   @OnWorkerEvent('active')

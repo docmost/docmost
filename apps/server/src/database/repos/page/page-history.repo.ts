@@ -12,6 +12,7 @@ import { executeWithCursorPagination } from '@docmost/db/pagination/cursor-pagin
 import { jsonArrayFrom, jsonObjectFrom } from 'kysely/helpers/postgres';
 import { ExpressionBuilder, sql } from 'kysely';
 import { DB } from '@docmost/db/types/db';
+import type { PageAttribution } from '../../../collaboration/page-edit-source';
 
 @Injectable()
 export class PageHistoryRepo {
@@ -26,6 +27,7 @@ export class PageHistoryRepo {
     'coverPhoto',
     'lastUpdatedById',
     'contributorIds',
+    'attributions',
     'spaceId',
     'workspaceId',
     'createdAt',
@@ -53,19 +55,23 @@ export class PageHistoryRepo {
   async insertPageHistory(
     insertablePageHistory: InsertablePageHistory,
     trx?: KyselyTransaction,
-  ): Promise<PageHistory> {
+  ): Promise<Pick<PageHistory, 'id'>> {
     const db = dbOrTx(this.db, trx);
     return db
       .insertInto('pageHistory')
       .values(insertablePageHistory)
-      .returningAll()
+      .returning('id')
       .executeTakeFirst();
   }
 
   async saveHistory(
     page: Page,
-    opts?: { contributorIds?: string[]; trx?: KyselyTransaction },
-  ): Promise<PageHistory> {
+    opts?: {
+      contributorIds?: string[];
+      attributions?: PageAttribution[];
+      trx?: KyselyTransaction;
+    },
+  ): Promise<Pick<PageHistory, 'id'>> {
     return this.insertPageHistory(
       {
         pageId: page.id,
@@ -76,11 +82,25 @@ export class PageHistoryRepo {
         coverPhoto: page.coverPhoto,
         lastUpdatedById: page.lastUpdatedById ?? page.creatorId,
         contributorIds: opts?.contributorIds,
+        attributions: opts?.attributions,
         spaceId: page.spaceId,
         workspaceId: page.workspaceId,
       },
       opts?.trx,
     );
+  }
+
+  async updateAttributions(
+    historyId: string,
+    contributorIds: string[],
+    attributions: PageAttribution[],
+    trx: KyselyTransaction,
+  ) {
+    await trx
+      .updateTable('pageHistory')
+      .set({ contributorIds, attributions })
+      .where('id', '=', historyId)
+      .execute();
   }
 
   async findPageHistoryByPageId(pageId: string, pagination: PaginationOptions) {

@@ -56,6 +56,7 @@ export class PageRepo {
     pageId: string,
     opts?: {
       includeContent?: boolean;
+      includePendingAttributions?: boolean;
       includeContentForEditCheck?: boolean;
       includeTextContent?: boolean;
       includeYdoc?: boolean;
@@ -75,6 +76,9 @@ export class PageRepo {
       .selectFrom('pages')
       .select(this.baseFields)
       .$if(opts?.includeContent, (qb) => qb.select('content'))
+      .$if(opts?.includePendingAttributions, (qb) =>
+        qb.select('pendingHistoryAttributions'),
+      )
       .$if(opts?.includeContentForEditCheck, (qb) =>
         qb.select(sql<boolean>`ydoc is not null`.as('hasStoredYdoc'))
           .$if(!opts.includeContent, (qb) =>
@@ -153,6 +157,36 @@ export class PageRepo {
     trx?: KyselyTransaction,
   ) {
     return this.updatePages(updatablePage, [pageId], trx);
+  }
+
+  async findOverdueHistory(opts: {
+    fastCutoff: Date;
+    cutoff: Date;
+    fastThreshold: number;
+    afterId?: string;
+    limit: number;
+  }) {
+    return this.db
+      .selectFrom('pages')
+      .select('id')
+      .where('pendingHistoryAttributions', 'is not', null)
+      .where('updatedAt', '<=', opts.fastCutoff)
+      .where((eb) => eb.or([
+        eb('updatedAt', '<=', opts.cutoff),
+        sql<boolean>`updated_at - created_at < ${opts.fastThreshold} * interval '1 millisecond'`,
+      ]))
+      .$if(!!opts.afterId, (qb) => qb.where('id', '>', opts.afterId))
+      .orderBy('id')
+      .limit(opts.limit)
+      .execute();
+  }
+
+  async clearPendingAttributions(pageId: string, trx: KyselyTransaction) {
+    await trx
+      .updateTable('pages')
+      .set({ pendingHistoryAttributions: null })
+      .where('id', '=', pageId)
+      .execute();
   }
 
   async saveYdocState(pageId: string, ydoc: Buffer, trx?: KyselyTransaction) {

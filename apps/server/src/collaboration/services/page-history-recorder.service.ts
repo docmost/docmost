@@ -13,7 +13,15 @@ import {
 } from '../../common/helpers/prosemirror/utils';
 import { PageHistoryRepo } from '@docmost/db/repos/page/page-history.repo';
 import { PageRepo } from '@docmost/db/repos/page/page.repo';
-import { CollabHistoryService } from './collab-history.service';
+import { InjectKysely } from 'nestjs-kysely';
+import type { PageHistory } from '@docmost/db/types/entity.types';
+import { KyselyDB, KyselyTransaction } from '@docmost/db/types/kysely.types';
+import { executeTx } from '@docmost/db/utils';
+import {
+  contributorIds,
+  mergeAttributions,
+  PageAttribution,
+} from '../page-edit-source';
 import { WatcherService } from '../../core/watcher/watcher.service';
 import { isEmptyParagraphDoc } from '../collaboration.util';
 import { isSameDocumentContent } from '../content-comparison.util';
@@ -26,7 +34,7 @@ export class PageHistoryRecorderService {
   constructor(
     private readonly pageHistoryRepo: PageHistoryRepo,
     private readonly pageRepo: PageRepo,
-    private readonly collabHistory: CollabHistoryService,
+    @InjectKysely() private readonly db: KyselyDB,
     private readonly watcherService: WatcherService,
     @InjectQueue(QueueName.NOTIFICATION_QUEUE) private notificationQueue: Queue,
     @InjectQueue(QueueName.GENERAL_QUEUE) private generalQueue: Queue,
@@ -35,63 +43,71 @@ export class PageHistoryRecorderService {
   // Returns the id of the version holding the page's current title and content.
   async recordPageHistory(
     pageId: string,
-    opts?: { allowEmpty?: boolean },
+    opts?: { allowEmpty?: boolean; legacyContributorIds?: string[] },
   ): Promise<string | null> {
-    const page = await this.pageRepo.findById(pageId, {
-      includeContent: true,
-    });
+    const result = await executeTx(this.db, async (trx) => {
+      // Page writers take this same lock. Drain exactly the edits in this snapshot.
+      const page = await this.pageRepo.findById(pageId, {
+        includeContent: true,
+        includePendingAttributions: true,
+        withLock: true,
+        trx,
+      });
+      if (!page) return { historyId: null };
 
-    if (!page) {
-      this.logger.warn(`Page ${pageId} not found, skipping history`);
-      await this.collabHistory.clearContributors(pageId);
-      return null;
-    }
+      const lastHistory = await this.pageHistoryRepo.findPageLastHistory(pageId, {
+        includeContent: true,
+        trx,
+      });
+      const attributions =
+        (page.pendingHistoryAttributions as PageAttribution[]) ?? [];
+      const actorIds = contributorIds(attributions, opts?.legacyContributorIds);
+      if (page.pendingHistoryAttributions) {
+        await this.pageRepo.clearPendingAttributions(pageId, trx);
+      }
 
-    const lastHistory = await this.pageHistoryRepo.findPageLastHistory(pageId, {
-      includeContent: true,
-    });
+      if (
+        !lastHistory &&
+        !opts?.allowEmpty &&
+        (!page.content || isEmptyParagraphDoc(page.content as any)) &&
+        !(actorIds.length && page.title?.trim())
+      ) {
+        return { historyId: null };
+      }
 
-    if (
-      !lastHistory &&
-      !opts?.allowEmpty &&
-      isEmptyParagraphDoc(page.content as any)
-    ) {
-      this.logger.debug(
-        `Skipping first history for page ${pageId}: empty content`,
-      );
-      await this.collabHistory.clearContributors(pageId);
-      return null;
-    }
+      if (
+        lastHistory &&
+        isSameTitle(lastHistory.title, page.title) &&
+        isSameDocumentContent(lastHistory.content, page.content)
+      ) {
+        // Complete split credits only if this version already covers the edit.
+        if (
+          (lastHistory.attributions === null || opts?.legacyContributorIds?.length) &&
+          lastHistory.createdAt >= page.updatedAt
+        ) {
+          await this.completeLegacyAttribution(lastHistory, actorIds, attributions, trx);
+        }
+        return { historyId: lastHistory.id };
+      }
 
-    // block ids, defaults and comments change the JSON without changing what readers see
-    if (
-      lastHistory &&
-      isSameDocumentContent(lastHistory.content, page.content) &&
-      isSameTitle(lastHistory.title, page.title)
-    ) {
-      return lastHistory.id;
-    }
-
-    const contributorIds = await this.collabHistory.popContributors(pageId);
-
-    let historyId: string;
-    try {
       await this.watcherService.addPageWatchers(
-        contributorIds,
+        actorIds,
         pageId,
         page.spaceId,
         page.workspaceId,
+        trx,
       );
-
       const saved = await this.pageHistoryRepo.saveHistory(page, {
-        contributorIds,
+        contributorIds: actorIds,
+        attributions,
+        trx,
       });
-      historyId = saved.id;
-      this.logger.debug(`History created for page: ${pageId}`);
-    } catch (err) {
-      await this.collabHistory.addContributors(pageId, contributorIds);
-      throw err;
-    }
+      return { historyId: saved.id, page, actorIds, notify: !!lastHistory };
+    });
+
+    if (!result.page) return result.historyId;
+    const { page, historyId, actorIds } = result;
+    this.logger.debug(`History created for page: ${pageId}`);
 
     const mentions = page.content ? extractMentions(page.content) : [];
     const pageMentions = extractPageMentions(mentions);
@@ -112,13 +128,13 @@ export class PageHistoryRecorderService {
         );
       });
 
-    if (contributorIds.length > 0 && lastHistory?.content) {
+    if (actorIds.length > 0 && result.notify) {
       await this.notificationQueue
         .add(QueueJob.PAGE_UPDATED, {
           pageId,
           spaceId: page.spaceId,
           workspaceId: page.workspaceId,
-          actorIds: contributorIds,
+          actorIds,
         } as IPageUpdateNotificationJob)
         .catch((err) => {
           this.logger.error(
@@ -128,5 +144,30 @@ export class PageHistoryRecorderService {
     }
 
     return historyId;
+  }
+
+  private async completeLegacyAttribution(
+    history: PageHistory,
+    actorIds: string[],
+    attributions: PageAttribution[],
+    trx: KyselyTransaction,
+  ) {
+    const previous = new Set(history.contributorIds ?? []);
+    const missing = actorIds.filter((id) => !previous.has(id));
+    if (!missing.length && !attributions.length) return;
+
+    await this.watcherService.addPageWatchers(
+      missing,
+      history.pageId,
+      history.spaceId,
+      history.workspaceId,
+      trx,
+    );
+    await this.pageHistoryRepo.updateAttributions(
+      history.id,
+      [...previous, ...missing],
+      mergeAttributions(history.attributions, attributions),
+      trx,
+    );
   }
 }

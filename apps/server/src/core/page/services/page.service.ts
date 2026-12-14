@@ -56,6 +56,11 @@ import { QueueJob, QueueName } from '../../../integrations/queue/constants';
 import { EventName } from '../../../common/events/event.contants';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { CollaborationGateway } from '../../../collaboration/collaboration.gateway';
+import { CollabHistoryService } from '../../../collaboration/services/collab-history.service';
+import {
+  mergeAttributions,
+  PageEditSource,
+} from '../../../collaboration/page-edit-source';
 import { LIVE_READ_TIMEOUT_MS } from '../../../collaboration/constants';
 import {
   INTERNAL_LINK_REGEX,
@@ -111,6 +116,7 @@ export class PageService {
     private readonly shareService: ShareService,
     private readonly unsplashService: UnsplashService,
     private readonly pageVerificationInvalidationService: PageVerificationInvalidationService,
+    private readonly collabHistory: CollabHistoryService,
   ) {}
 
   async findById(
@@ -130,9 +136,14 @@ export class PageService {
     userId: string,
     workspaceId: string,
     createPageDto: CreatePageDto,
-    trx?: KyselyTransaction,
-    isBase: boolean = false,
+    options: {
+      trx?: KyselyTransaction;
+      isBase?: boolean;
+      editSource?: PageEditSource;
+    } = {},
   ): Promise<Page> {
+    const { trx, isBase = false } = options;
+    const editSource = isBase ? undefined : options.editSource;
     let parentPageId = undefined;
 
     // check if parent page exists
@@ -180,11 +191,16 @@ export class PageService {
       creatorId: userId,
       workspaceId: workspaceId,
       lastUpdatedById: userId,
+      ...(editSource && {
+        pendingHistoryAttributions: [{ ...editSource, userId }],
+      }),
       isBase,
       content,
       textContent,
       ydoc,
     }, trx);
+
+    if (editSource) await this.collabHistory.enqueuePageHistory(page);
 
     if (trx) {
       // Add the watcher inside the caller's transaction so the async worker
@@ -261,6 +277,7 @@ export class PageService {
     page: Page,
     updatePageDto: UpdatePageDto,
     user: User,
+    editSource?: PageEditSource,
   ): Promise<Page> {
     const { title, icon, content, operation, format } = updatePageDto;
     const hasContentUpdate = Boolean(content && operation && format);
@@ -274,12 +291,14 @@ export class PageService {
     const edit = await executeTx(this.db, async (trx) => {
       const current = await this.pageRepo.findById(page.id, {
         withLock: true,
+        includePendingAttributions: title !== undefined,
         trx,
       });
       if (!current) throw new NotFoundException('Page not found');
 
       const titleChanged =
         title !== undefined && !isSameTitle(current.title, title);
+      const recordTitle = titleChanged && !current.isBase;
       const otherFieldsChanged = Object.entries(otherFields).some(
         ([key, value]) =>
           value !== undefined && !isDeepStrictEqual(current[key], value),
@@ -304,12 +323,18 @@ export class PageService {
           ...otherFields,
           lastUpdatedById: user.id,
           contributorIds: Array.from(contributors),
+          ...(recordTitle && {
+            pendingHistoryAttributions: mergeAttributions(
+              current.pendingHistoryAttributions,
+              [{ ...(editSource ?? { source: 'editor' }), userId: user.id }],
+            ),
+          }),
         },
         page.id,
         trx,
       );
 
-      if (!titleChanged) return { invalidation: null };
+      if (!titleChanged) return { invalidation: null, recordTitle };
 
       const invalidation =
         await this.pageVerificationInvalidationService.invalidateForEdit(
@@ -328,9 +353,10 @@ export class PageService {
           },
           trx,
         );
-      return { invalidation };
+      return { invalidation, recordTitle };
     });
 
+    if (edit?.recordTitle) await this.collabHistory.enqueuePageHistory(page);
     if (edit?.invalidation) {
       await this.pageVerificationInvalidationService.notifyInvalidated(
         edit.invalidation,
@@ -506,6 +532,7 @@ export class PageService {
     edits: BlockEdit[],
     user: User,
     expectedRevision?: string,
+    editSource?: PageEditSource,
   ): Promise<BlockEditResult> {
     const unavailable: BlockEditResult = {
       ok: false,
@@ -516,7 +543,7 @@ export class PageService {
       const result = await this.collaborationGateway.handleYjsEvent(
         'applyBlockEdits',
         `page.${pageId}`,
-        { edits, user, expectedRevision },
+        { edits, user, expectedRevision, editSource },
       );
       return result ?? unavailable;
     } catch (err) {
@@ -849,6 +876,7 @@ export class PageService {
     rootPage: Page,
     targetSpaceId: string | undefined,
     authUser: User,
+    editSource?: PageEditSource,
   ) {
     const spaceId = targetSpaceId || rootPage.spaceId;
     const isDuplicateInSameSpace =
@@ -1032,6 +1060,9 @@ export class PageService {
           workspaceId: page.workspaceId,
           creatorId: authUser.id,
           lastUpdatedById: authUser.id,
+          ...(editSource && {
+            pendingHistoryAttributions: [{ ...editSource, userId: authUser.id }],
+          }),
           parentPageId:
             page.id === rootPage.id
               ? isDuplicateInSameSpace
@@ -1060,6 +1091,12 @@ export class PageService {
         trx,
       );
     });
+
+    if (editSource) {
+      await this.collabHistory.enqueueNewPages(
+        insertablePages.map(({ id }) => id),
+      );
+    }
 
     if (copiedRestrictions > 0) {
       await this.wsService.invalidateSpaceRestrictionCache(spaceId);

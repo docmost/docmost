@@ -107,6 +107,7 @@ function makeService(pageContent: any = content, extraRows: any[] = []) {
   };
   const storageService = { copy: jest.fn(async () => undefined) };
   const eventEmitter = { emit: jest.fn() };
+  const history = { enqueueNewPages: jest.fn() };
 
   const service = new PageService(
     pageRepo as any,
@@ -127,13 +128,26 @@ function makeService(pageContent: any = content, extraRows: any[] = []) {
     {} as any,
     {} as any,
     {} as any,
+    history as any,
   );
   jest
     .spyOn(service as any, 'filterAccessibleTreePages')
     .mockResolvedValue([page]);
 
-  return { service, page, inserted, storageService };
+  return { service, page, inserted, storageService, history };
 }
+
+it('records the source of a copied page without inheriting prior edits', async () => {
+  const { service, page, inserted, history } = makeService();
+  page.pendingHistoryAttributions = [{ userId: 'prior', source: 'editor' }];
+  await service.duplicatePage(page, undefined, user, { source: 'mcp' });
+
+  const [copy] = inserted[0];
+  expect(copy.pendingHistoryAttributions).toEqual([
+    { source: 'mcp', userId: USER_ID },
+  ]);
+  expect(history.enqueueNewPages).toHaveBeenCalledWith([copy.id]);
+});
 
 describe('PageService.duplicatePage attachments', () => {
   it('points file and image nodes at the copied attachments', async () => {

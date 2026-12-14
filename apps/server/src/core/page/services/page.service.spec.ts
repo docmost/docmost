@@ -4,12 +4,18 @@ import { KYSELY_MODULE_CONNECTION_TOKEN } from 'nestjs-kysely';
 import { PageRepo } from '@docmost/db/repos/page/page.repo';
 import { Page, User } from '@docmost/db/types/entity.types';
 import { QueueName } from '../../../integrations/queue/constants';
+import { CollabHistoryService } from '../../../collaboration/services/collab-history.service';
 import { PageVerificationInvalidationService } from '../verification/page-verification-invalidation.service';
 import { PageService } from './page.service';
 
 describe('PageService', () => {
   let service: PageService;
-  const pageRepo = { findById: jest.fn(), updatePage: jest.fn() };
+  const pageRepo = {
+    findById: jest.fn(),
+    updatePage: jest.fn(),
+    insertPage: jest.fn(),
+  };
+  const history = { enqueuePageHistory: jest.fn() };
   const watchers = { add: jest.fn().mockResolvedValue(undefined) };
   const verification = { invalidateForEdit: jest.fn().mockResolvedValue(null) };
   const trx = {};
@@ -31,6 +37,7 @@ describe('PageService', () => {
       providers: [
         PageService,
         { provide: PageRepo, useValue: pageRepo },
+        { provide: CollabHistoryService, useValue: history },
         { provide: KYSELY_MODULE_CONNECTION_TOKEN(), useValue: db },
         { provide: getQueueToken(QueueName.GENERAL_QUEUE), useValue: watchers },
         {
@@ -49,6 +56,55 @@ describe('PageService', () => {
     expect(service).toBeDefined();
   });
 
+  it('schedules the first version of a tool-created page', async () => {
+    pageRepo.insertPage.mockResolvedValue(stored);
+    jest.spyOn(service, 'nextPagePosition').mockResolvedValue('a0');
+    await service.create(
+      writer.id,
+      'workspace',
+      { title: stored.title, spaceId: 'space' },
+      { editSource: { source: 'docmost_ai' } },
+    );
+    expect(pageRepo.insertPage.mock.calls[0][0]).toMatchObject({
+      creatorId: writer.id,
+      pendingHistoryAttributions: [{ userId: writer.id, source: 'docmost_ai' }],
+    });
+    expect(history.enqueuePageHistory).toHaveBeenCalledWith(stored);
+  });
+
+  it('merges a tool rename with recent body edits from the same person', async () => {
+    const manual = { userId: writer.id, source: 'editor' };
+    pageRepo.findById.mockResolvedValueOnce({
+      ...stored,
+      pendingHistoryAttributions: [manual],
+    });
+    await service.update(
+      stored,
+      { pageId: stored.id, title: 'Plan' },
+      writer,
+      { source: 'mcp', client: 'claude' },
+    );
+    expect(pageRepo.updatePage.mock.calls[0][0]).toMatchObject({
+      pendingHistoryAttributions: [
+        manual,
+        { userId: writer.id, source: 'mcp', client: 'claude' },
+      ],
+      contributorIds: ['previous-writer', writer.id],
+    });
+    expect(history.enqueuePageHistory).toHaveBeenCalledTimes(1);
+  });
+
+  it('renames a Base without collecting or scheduling page history', async () => {
+    pageRepo.findById.mockResolvedValue({ ...stored, isBase: true });
+    await service.update(stored, { pageId: stored.id, title: 'New base' }, writer);
+
+    const change = pageRepo.updatePage.mock.calls[0][0];
+    expect(change).toMatchObject({ title: 'New base', lastUpdatedById: writer.id });
+    expect(change).not.toHaveProperty('pendingHistoryAttributions');
+    expect(history.enqueuePageHistory).not.toHaveBeenCalled();
+    expect(watchers.add).toHaveBeenCalledTimes(1);
+  });
+
   it('leaves edit metadata alone when another request already saved the title', async () => {
     const stale = { ...stored, title: 'Earlier title' };
     const result = await service.update(
@@ -59,11 +115,13 @@ describe('PageService', () => {
 
     expect(pageRepo.findById).toHaveBeenCalledWith(stored.id, {
       withLock: true,
+      includePendingAttributions: true,
       trx,
     });
     expect(pageRepo.updatePage).not.toHaveBeenCalled();
     expect(verification.invalidateForEdit).not.toHaveBeenCalled();
     expect(watchers.add).not.toHaveBeenCalled();
+    expect(history.enqueuePageHistory).not.toHaveBeenCalled();
     expect(result).toMatchObject(stored);
   });
 
@@ -83,6 +141,7 @@ describe('PageService', () => {
       ]);
       expect(verification.invalidateForEdit).not.toHaveBeenCalled();
       expect(watchers.add).not.toHaveBeenCalled();
+      expect(history.enqueuePageHistory).not.toHaveBeenCalled();
     },
   );
 
@@ -97,6 +156,7 @@ describe('PageService', () => {
     expect(pageRepo.updatePage).toHaveBeenCalledWith(
       expect.objectContaining({
         title: stale.title,
+        pendingHistoryAttributions: [{ userId: writer.id, source: 'editor' }],
         lastUpdatedById: writer.id,
         contributorIds: ['previous-writer', writer.id],
       }),

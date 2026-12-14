@@ -347,6 +347,7 @@ export interface PageTransclusions {
 }
 
 export interface PageHistory {
+  attributions: Json | null;
   content: Json | null;
   contributorIds: Generated<string[] | null>;
   coverPhoto: string | null;
@@ -381,6 +382,7 @@ export interface Pages {
   isLocked: Generated<boolean>;
   lastUpdatedById: string | null;
   parentPageId: string | null;
+  pendingHistoryAttributions: Json | null;
   position: string | null;
   slugId: string;
   spaceId: string;
