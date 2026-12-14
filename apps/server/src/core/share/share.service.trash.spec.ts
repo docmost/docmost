@@ -31,6 +31,8 @@ describe('ShareService trashed spaces', () => {
       db as any,
       {} as any,
       {} as any,
+      {} as any,
+      {} as any,
     );
 
     await expect(service.isSharingAllowed('ws-1', 'space-1')).resolves.toBe(

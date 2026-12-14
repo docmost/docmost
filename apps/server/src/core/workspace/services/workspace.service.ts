@@ -370,6 +370,7 @@ export class WorkspaceService {
       typeof updateWorkspaceDto.mcpEnabled !== 'undefined' ||
       typeof updateWorkspaceDto.restrictApiToAdmins !== 'undefined' ||
       typeof updateWorkspaceDto.allowMemberTemplates !== 'undefined' ||
+      typeof updateWorkspaceDto.htmlBlocks !== 'undefined' ||
       typeof updateWorkspaceDto.isScimEnabled !== 'undefined' ||
       typeof updateWorkspaceDto.allowPersonalSpaces !== 'undefined' ||
       typeof updateWorkspaceDto.aiChatReadOnly !== 'undefined' ||
@@ -474,6 +475,24 @@ export class WorkspaceService {
         ) {
           throw new ForbiddenException('This feature requires a valid license');
         }
+      }
+
+      if (
+        updateWorkspaceDto.htmlBlocks === true &&
+        this.environmentService.isDisableHtmlBlocks()
+      ) {
+        throw new ForbiddenException('HTML blocks are disabled on this server');
+      }
+
+      if (
+        updateWorkspaceDto.htmlBlocks === true &&
+        !this.licenseCheckService.hasFeature(
+          ws.licenseKey,
+          Feature.HTML_BLOCKS,
+          ws.plan,
+        )
+      ) {
+        throw new ForbiddenException('This feature requires a valid license');
       }
 
       if (
@@ -646,6 +665,20 @@ export class WorkspaceService {
         );
       }
 
+      if (typeof updateWorkspaceDto.htmlBlocks !== 'undefined') {
+        const prev = settingsBefore?.htmlBlocks?.enabled ?? false;
+        if (prev !== updateWorkspaceDto.htmlBlocks) {
+          before.htmlBlocks = prev;
+          after.htmlBlocks = updateWorkspaceDto.htmlBlocks;
+        }
+        await this.workspaceRepo.updateHtmlBlockSettings(
+          workspaceId,
+          'enabled',
+          updateWorkspaceDto.htmlBlocks,
+          trx,
+        );
+      }
+
       if (typeof updateWorkspaceDto.aiChat !== 'undefined') {
         const prev = settingsBefore?.ai?.chat ?? false;
         if (prev !== updateWorkspaceDto.aiChat) {
@@ -752,6 +785,7 @@ export class WorkspaceService {
       delete updateWorkspaceDto.publicSpacesDirectory;
       delete updateWorkspaceDto.mcpEnabled;
       delete updateWorkspaceDto.allowMemberTemplates;
+      delete updateWorkspaceDto.htmlBlocks;
       delete updateWorkspaceDto.aiChat;
       delete updateWorkspaceDto.allowPersonalSpaces;
       delete updateWorkspaceDto.defaultPageEditMode;

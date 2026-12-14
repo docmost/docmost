@@ -53,6 +53,9 @@ export class StaticModule implements OnModuleInit {
           : undefined,
         BETA_PUBLIC_SPACES: this.environmentService.isBetaPublicSpaces(),
         BETA_BASE_FORMS: this.environmentService.isBetaBaseForms(),
+        BETA_HTML_BLOCKS: this.environmentService.isBetaHtmlBlocks(),
+        DISABLE_HTML_BLOCKS: this.environmentService.isDisableHtmlBlocks(),
+        HTML_BLOCKS_SANDBOX: this.environmentService.getHtmlBlocksSandbox(),
         POSTHOG_HOST: this.environmentService.getPostHogHost(),
         POSTHOG_KEY: this.environmentService.getPostHogKey(),
         AI_VECTOR_DRIVER:

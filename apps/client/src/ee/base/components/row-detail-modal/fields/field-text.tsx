@@ -13,10 +13,13 @@ export function FieldText({
   readOnly,
   onChange,
   onEditingChange,
+  initialDraft,
+  onDraftChange,
+  maxLength = 1000,
 }: FieldProps) {
   const text = toText(value);
-  const [draft, setDraft] = useState(text);
-  const [focused, setFocused] = useState(false);
+  const [draft, setDraft] = useState(initialDraft ?? text);
+  const [focused, setFocused] = useState(initialDraft !== undefined);
 
   // Track remote/navigation updates while not typing.
   useEffect(() => {
@@ -60,13 +63,14 @@ export function FieldText({
         type="text"
         className={classes.fieldInput}
         value={draft}
-        maxLength={1000}
+        maxLength={maxLength}
         onFocus={() => {
           setFocused(true);
           onEditingChange?.(true);
         }}
         onChange={(e) => {
           setDraft(e.currentTarget.value);
+          onDraftChange?.(e.currentTarget.value);
           autosave();
         }}
         onBlur={commit}

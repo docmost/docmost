@@ -35,6 +35,7 @@ export const TRANSCLUSION_SOURCE_ALLOWED_NODE_TYPES = [
   'itemsByLabel',
   'columns',
   'youtube',
+  'htmlBlock',
 ] as const;
 
 export type TransclusionSourceAllowedNodeType =

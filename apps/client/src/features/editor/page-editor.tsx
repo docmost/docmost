@@ -29,6 +29,7 @@ import {
   useEditorState,
 } from "@tiptap/react";
 import { createDocument } from "@tiptap/core";
+import { HtmlBlockEditorProvider } from "@/ee/html-block/components/html-block-editor-provider";
 import { EditorState } from "@tiptap/pm/state";
 import { Node as ProseMirrorNode } from "@tiptap/pm/model";
 import {
@@ -130,6 +131,13 @@ export default function PageEditor({
   const hasCollabToken = !!collabQuery?.token;
   const [syncedDocument, setSyncedDocument] = useState<YDoc | null>(null);
   const [roomDeniedWrite, setRoomDeniedWrite] = useState(false);
+  const [roomVersion, setRoomVersion] = useState(0);
+  // A new token callback makes Hocuspocus replace the provider in order,
+  // keeping the same document and waiting for the server to grant access.
+  const roomToken = useCallback(
+    () => collabQuery?.token,
+    [collabQuery?.token, roomVersion],
+  );
   const handledWriteRefusal = useRef(false);
   const reconnecting = useRef(false);
   const setUnlockedPage = useSetAtom(unlockedVerifiedPageIdAtom);
@@ -186,6 +194,10 @@ export default function PageEditor({
   const handleStateless = ({ payload }: onStatelessParameters) => {
     try {
       const message = JSON.parse(payload);
+      if (message?.type === "page.reauthenticate") {
+        if (roomDeniedWrite) setRoomVersion((version) => version + 1);
+        return;
+      }
       if (message?.type === "page.permissions") {
         restrictPage(message.access);
         return;
@@ -231,7 +243,7 @@ export default function PageEditor({
           <HocuspocusRoom
             name={`page.${pageId}`}
             document={localDoc.ydoc}
-            token={collabQuery.token}
+            token={roomToken}
             flushDelay={500}
             onOpen={() => {
               if (!reconnecting.current) return;
@@ -588,7 +600,9 @@ function CollabPageEditor({
   return (
     <div className="editor-container" style={{ position: "relative" }}>
       <div ref={menuContainerRef}>
-        <EditorContent editor={editor} />
+        <HtmlBlockEditorProvider editor={editor}>
+          <EditorContent editor={editor} />
+        </HtmlBlockEditorProvider>
 
         {editor && (
           <SearchAndReplaceDialog

@@ -5,6 +5,7 @@ import {
   Injectable,
   Logger,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import { CreatePageDto, ContentFormat } from '../dto/create-page.dto';
 import { ContentOperation, UpdatePageDto } from '../dto/update-page.dto';
@@ -16,6 +17,7 @@ import {
   Share,
   UpdatablePage,
   User,
+  Workspace,
 } from '@docmost/db/types/entity.types';
 import { PaginationOptions } from '@docmost/db/pagination/pagination-options';
 import {
@@ -30,6 +32,7 @@ import { generateSlugId } from '../../../common/helpers';
 import { getPageTitle } from '../../../common/helpers';
 import { executeTx } from '@docmost/db/utils';
 import { AttachmentRepo } from '@docmost/db/repos/attachment/attachment.repo';
+import { HtmlBlockRepo } from '@docmost/db/repos/html-block/html-block.repo';
 import { v7 as uuid7 } from 'uuid';
 import {
   createYdocFromJson,
@@ -38,6 +41,10 @@ import {
   replaceAttachmentIds,
   removeMarkTypeFromDoc,
 } from '../../../common/helpers/prosemirror/utils';
+import {
+  getHtmlBlockIds,
+  replaceHtmlBlockIds,
+} from '../../../common/helpers/prosemirror/html-block.utils';
 import {
   htmlToJson,
   jsonToNode,
@@ -87,6 +94,9 @@ import { UnsplashService } from '../../../integrations/unsplash/unsplash.service
 import { AttachmentType } from '../../attachment/attachment.constants';
 import { PageVerificationInvalidationService } from '../verification/page-verification-invalidation.service';
 import { isSameTitle } from '../verification/page-verification-invalidation.utils';
+import { Feature } from '../../../common/features';
+import { LicenseCheckService } from '../../../integrations/environment/license-check.service';
+import { PagePropertyReader } from '../page-property-reader';
 
 @Injectable()
 export class PageService {
@@ -111,7 +121,33 @@ export class PageService {
     private readonly shareService: ShareService,
     private readonly unsplashService: UnsplashService,
     private readonly pageVerificationInvalidationService: PageVerificationInvalidationService,
+    private readonly htmlBlockRepo: HtmlBlockRepo,
+    private readonly licenseCheckService: LicenseCheckService,
+    @Optional() private readonly propertyReader?: PagePropertyReader,
   ) {}
+
+  async getPageProperties(page: Page, user: User, workspace: Workspace) {
+    if (
+      page.workspaceId !== workspace.id ||
+      user.workspaceId !== workspace.id
+    ) {
+      throw new NotFoundException('Page not found');
+    }
+    if (
+      !this.propertyReader ||
+      page.isBase ||
+      page.deletedAt ||
+      !this.licenseCheckService.hasFeature(
+        workspace.licenseKey,
+        Feature.PAGE_PROPERTIES,
+        workspace.plan,
+      )
+    ) {
+      return undefined;
+    }
+
+    return this.propertyReader.list({ pageId: page.id }, user);
+  }
 
   async findById(
     pageId: string,
@@ -626,6 +662,7 @@ export class PageService {
         currentRootPage.id,
         userId,
         currentRootPage.spaceId,
+        trx,
       );
       const accessibleIds = new Set(accessiblePages.map((p) => p.id));
       const pagesToOrphan = allPages.filter(
@@ -635,6 +672,12 @@ export class PageService {
           accessibleIds.has(p.parentPageId),
       );
 
+      if (pagesToOrphan.length) {
+        await this.pagePermissionRepo.preserveRestrictionsOnDetach(
+          pagesToOrphan.map((page) => page.id),
+          trx,
+        );
+      }
       // Orphan inaccessible child pages (make them root pages in original space)
       for (const page of pagesToOrphan) {
         const orphanPosition = await this.nextPagePosition(
@@ -801,21 +844,23 @@ export class PageService {
       return { childPageIds, deletedShares };
     });
 
-    await this.collabAccessService.recheckAccess({ pageIds: [rootPage.id] });
+    await this.collabAccessService.recheckAccess(
+      { pageIds: [rootPage.id] },
+      [rootPage.spaceId, spaceId],
+    );
     await this.wsService.invalidateSpaceRestrictionCache(spaceId);
     await this.wsService.removeBaseSubscribersWithoutAccess([rootPage.id]);
 
     return result;
   }
 
-  async duplicatePage(
+  private async copyPageTree(
     rootPage: Page,
-    targetSpaceId: string | undefined,
+    spaceId: string,
     authUser: User,
+    trx: KyselyTransaction,
   ) {
-    const spaceId = targetSpaceId || rootPage.spaceId;
-    const isDuplicateInSameSpace =
-      !targetSpaceId || targetSpaceId === rootPage.spaceId;
+    const isDuplicateInSameSpace = spaceId === rootPage.spaceId;
 
     let nextPosition: string;
 
@@ -824,11 +869,17 @@ export class PageService {
       nextPosition = generateJitteredKeyBetween(rootPage.position, null);
     } else {
       // For copy to different space, position at the end
-      nextPosition = await this.nextPagePosition(spaceId);
+      nextPosition = await this.nextPagePosition(spaceId, null, trx);
     }
 
     const allPages = await this.pageRepo.getPageAndDescendants(rootPage.id, {
       includeContent: true,
+      trx,
+      copySource: {
+        userId: authUser.id,
+        workspaceId: authUser.workspaceId,
+        spaceId: rootPage.spaceId,
+      },
     });
 
     // Filter to only accessible pages while maintaining tree integrity
@@ -837,7 +888,11 @@ export class PageService {
       rootPage.id,
       authUser.id,
       rootPage.spaceId,
+      trx,
     );
+    if (pages.length === 0) {
+      throw new NotFoundException('Page to copy not found');
+    }
 
     const pageMap = new Map<string, CopyPageMapEntry>();
     pages.forEach((page) => {
@@ -853,18 +908,6 @@ export class PageService {
       slugIdMap.set(entry.oldSlugId, entry);
     }
 
-    const restrictedAncestor = isDuplicateInSameSpace
-      ? undefined
-      : await this.pagePermissionRepo.findRestrictedAncestor(rootPage.id);
-    const restrictionCopies = pages.map((page) => ({
-      // a copy in another space leaves the original's parents behind, so its root takes their nearest restriction
-      sourcePageId:
-        page.id === rootPage.id && restrictedAncestor
-          ? restrictedAncestor.pageId
-          : page.id,
-      pageId: pageMap.get(page.id).newPageId,
-    }));
-
     const copiedAttachmentIds = new Map<string, string>();
 
     const pageAttachmentIds = new Map<string, string[]>();
@@ -878,7 +921,7 @@ export class PageService {
     }
     const referencedAttachments =
       referencedAttachmentIds.size > 0
-        ? await this.db
+        ? await trx
             .selectFrom('attachments')
             .selectAll()
             .where('id', 'in', Array.from(referencedAttachmentIds))
@@ -889,6 +932,23 @@ export class PageService {
       referencedAttachments
         .filter((attachment) => pageMap.has(attachment.pageId))
         .map((attachment) => attachment.id),
+    );
+
+    const referencedHtmlBlockIds = new Set(
+      pages.flatMap((page) =>
+        getHtmlBlockIds(getProsemirrorContent(page.content)),
+      ),
+    );
+    // only blocks owned by a copied page are copied; the rest keep their ids
+    const ownedHtmlBlocks = (
+      await this.htmlBlockRepo.findByIds(
+        Array.from(referencedHtmlBlockIds),
+        rootPage.workspaceId,
+        trx,
+      )
+    ).filter((block) => pageMap.has(block.pageId));
+    const copiedHtmlBlockIds = new Map(
+      ownedHtmlBlocks.map((block) => [block.id, uuid7()]),
     );
 
     const insertablePages: InsertablePage[] = await Promise.all(
@@ -967,9 +1027,9 @@ export class PageService {
           }
         });
 
-        const prosemirrorJson = replaceAttachmentIds(
-          prosemirrorDoc.toJSON(),
-          copiedAttachmentIds,
+        const prosemirrorJson = replaceHtmlBlockIds(
+          replaceAttachmentIds(prosemirrorDoc.toJSON(), copiedAttachmentIds),
+          copiedHtmlBlockIds,
         );
 
         // Add "Copy of " prefix to the root page title only for duplicates in same space
@@ -998,7 +1058,7 @@ export class PageService {
           parentPageId:
             page.id === rootPage.id
               ? isDuplicateInSameSpace
-                ? rootPage.parentPageId
+                ? page.parentPageId
                 : null
               : page.parentPageId
                 ? pageMap.get(page.parentPageId)?.newPageId
@@ -1007,22 +1067,77 @@ export class PageService {
       }),
     );
 
-    const copiedRestrictions = await executeTx(this.db, async (trx) => {
-      await trx.insertInto('pages').values(insertablePages).execute();
-      await this.labelRepo.copyLabelsToPages(
-        new Map([...pageMap].map(([oldId, entry]) => [oldId, entry.newPageId])),
+    await trx.insertInto('pages').values(insertablePages).execute();
+    const copiedPageIds = new Map(
+      [...pageMap].map(([oldId, entry]) => [oldId, entry.newPageId]),
+    );
+    await this.htmlBlockRepo.insertMany(
+      ownedHtmlBlocks.map((block) => ({
+        id: copiedHtmlBlockIds.get(block.id),
+        workspaceId: block.workspaceId,
+        pageId: copiedPageIds.get(block.pageId),
+        content: block.content,
+        creatorId: authUser.id,
+      })),
+      trx,
+    );
+    await this.labelRepo.copyLabelsToPages(copiedPageIds, trx);
+    const workspace = await trx
+      .selectFrom('workspaces')
+      .select(['licenseKey', 'plan'])
+      .where('id', '=', authUser.workspaceId)
+      .executeTakeFirstOrThrow();
+    if (
+      this.licenseCheckService.hasFeature(
+        workspace.licenseKey,
+        Feature.PAGE_PROPERTIES,
+        workspace.plan,
+      )
+    ) {
+      await this.pageRepo.copyPageProperties(
+        copiedPageIds,
+        rootPage.spaceId,
+        authUser,
         trx,
       );
-      return this.pagePermissionRepo.copyRestrictions(
-        restrictionCopies,
-        {
-          spaceId,
-          workspaceId: rootPage.workspaceId,
-          writerId: authUser.id,
-        },
-        trx,
-      );
-    });
+    }
+    const copiedRestrictions = await this.pagePermissionRepo.copyRestrictions(
+      copiedPageIds,
+      {
+        spaceId,
+        workspaceId: rootPage.workspaceId,
+        writerId: authUser.id,
+        detachedRootId: isDuplicateInSameSpace ? undefined : rootPage.id,
+      },
+      trx,
+    );
+
+    return {
+      copiedRestrictions,
+      insertablePages,
+      pageMap,
+      copiedAttachmentIds,
+      referencedAttachments,
+    };
+  }
+
+  async duplicatePage(
+    rootPage: Page,
+    targetSpaceId: string | undefined,
+    authUser: User,
+  ) {
+    const spaceId = targetSpaceId || rootPage.spaceId;
+    // The source tree, its property values and the copied access lists share a snapshot.
+    const {
+      copiedRestrictions,
+      insertablePages,
+      pageMap,
+      copiedAttachmentIds,
+      referencedAttachments,
+    } = await this.db
+      .transaction()
+      .setIsolationLevel('repeatable read')
+      .execute((trx) => this.copyPageTree(rootPage, spaceId, authUser, trx));
 
     if (copiedRestrictions > 0) {
       await this.wsService.invalidateSpaceRestrictionCache(spaceId);
@@ -1124,7 +1239,7 @@ export class PageService {
       includeSpace: true,
     });
 
-    const hasChildren = pages.length > 1;
+    const hasChildren = insertedPageIds.length > 1;
     const childPageIds = insertedPageIds.filter((id) => id !== newPageId);
 
     return {
@@ -1209,6 +1324,7 @@ export class PageService {
 
     if (move.mayLoseAccess) {
       await this.collabAccessService.recheckAccess({ pageIds: [movedPage.id] });
+      this.wsService.notifyAccessChanged([], [movedPage.spaceId]);
       await this.wsService.removeBaseSubscribersWithoutAccess([movedPage.id]);
     }
 
@@ -1367,14 +1483,17 @@ export class PageService {
     return result;
   }
 
-  async forceDelete(pageId: string, workspaceId: string): Promise<void> {
+  async forceDelete(
+    page: Pick<Page, 'id' | 'spaceId'>,
+    workspaceId: string,
+  ): Promise<void> {
     // Get all descendant IDs (including the page itself) using recursive CTE
     const descendants = await this.db
       .withRecursive('page_descendants', (db) =>
         db
           .selectFrom('pages')
           .select(['id'])
-          .where('id', '=', pageId)
+          .where('id', '=', page.id)
           .unionAll((exp) =>
             exp
               .selectFrom('pages as p')
@@ -1408,6 +1527,7 @@ export class PageService {
 
     if (pageIds.length > 0) {
       await this.db.deleteFrom('pages').where('id', 'in', pageIds).execute();
+      this.wsService.notifyAccessChanged([], [page.spaceId]);
       this.eventEmitter.emit(EventName.PAGE_DELETED, {
         pageIds: pageIds,
         workspaceId,
@@ -1416,11 +1536,12 @@ export class PageService {
   }
 
   async removePage(
-    pageId: string,
+    page: Pick<Page, 'id' | 'spaceId'>,
     userId: string,
     workspaceId: string,
   ): Promise<void> {
-    await this.pageRepo.removePage(pageId, userId, workspaceId);
+    await this.pageRepo.removePage(page.id, userId, workspaceId);
+    this.wsService.notifyAccessChanged([], [page.spaceId]);
   }
 
   async parseProsemirrorContent(
@@ -1469,6 +1590,7 @@ export class PageService {
     rootPageId: string,
     userId: string,
     spaceId?: string,
+    trx?: KyselyTransaction,
   ): Promise<T[]> {
     if (pages.length === 0) return [];
 
@@ -1478,6 +1600,7 @@ export class PageService {
         pageIds,
         userId,
         spaceId,
+        trx,
       },
     );
     const accessibleSet = new Set(accessibleIds);

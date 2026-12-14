@@ -4,6 +4,46 @@ const colgroup =
   '<colgroup><col style="min-width: 25px;" /><col style="min-width: 25px;" /></colgroup>';
 
 describe('htmlToMarkdown', () => {
+  it('preserves linked paragraphs and nested checkboxes in tasks', () => {
+    const markdown = htmlToMarkdown(
+      '<ul data-type="taskList"><li data-type="taskItem" data-checked="true">' +
+        '<label><input type="checkbox" checked><span></span></label>' +
+        '<div><p><strong>Review</strong></p><p><a href="file.html">File</a></p>' +
+        '<ul data-type="taskList"><li data-type="taskItem" data-checked="false">' +
+        '<div><p>Publish</p></div></li></ul></div></li></ul>',
+    );
+    expect(markdown).toContain('- [x] **Review**\n\n  [File](file.html)');
+    expect(markdown).toContain('\n  - [ ] Publish');
+  });
+
+  it.each([
+    ['ul', '- ', '  '],
+    ['ol', '1. ', '   '],
+  ])(
+    'keeps a file link in its own list paragraph in %s',
+    (tag, prefix, indent) => {
+      const markdown = htmlToMarkdown(
+        `<${tag}><li><p>Before</p><p><a href="file.html">File</a></p><p>After</p></li></${tag}>`,
+      );
+      expect(markdown).toBe(
+        `${prefix}Before\n\n${indent}[File](file.html)\n\n${indent}After`,
+      );
+    },
+  );
+
+  it('omits editor HTML blocks when copying tasks as Markdown', () => {
+    const task =
+      '<ul data-type="taskList"><li data-type="taskItem" data-checked="true">' +
+      '<div><p>Review</p><div data-type="htmlBlock" data-html-block-id="hidden"></div></div></li></ul>';
+    expect(htmlToMarkdown(task)).toBe('- [x] Review');
+    const table = htmlToMarkdown(
+      `<table><tr><th>Tasks</th></tr><tr><td>${task}<p>After</p></td></tr></table>`,
+    );
+    expect(table).toContain('Review');
+    expect(table).toContain('After');
+    expect(table).not.toMatch(/htmlBlock|hidden/);
+  });
+
   it('uses the table header row as the markdown header', () => {
     const markdown = htmlToMarkdown(
       `<table>${colgroup}<tbody>` +
@@ -16,6 +56,66 @@ describe('htmlToMarkdown', () => {
       '| Name | Role |',
       '| --- | --- |',
       '| Ada | Engineer |',
+    ]);
+  });
+
+  it('keeps a literal <br> in code', () => {
+    const markdown = htmlToMarkdown(
+      '<pre><code class="language-html">&lt;p&gt;a&lt;br&gt;b&lt;/p&gt;</code></pre>' +
+        '<p>Use <code>&lt;br&gt;</code> for a break</p>',
+    );
+
+    expect(markdown.trim().split('\n')).toEqual([
+      '```html',
+      '<p>a<br>b</p>',
+      '```',
+      '',
+      'Use `<br>` for a break',
+    ]);
+  });
+
+  it('keeps private-use characters that are not part of a guarded <br>', () => {
+    const guardChars = String.fromCharCode(0xe000, 0xe001);
+    const markdown = htmlToMarkdown(
+      `<p>keep ${guardChars} here</p>` +
+        `<p>Use <code>${guardChars}</code></p>` +
+        '<pre><code>a&lt;br&gt;b</code></pre>',
+    );
+
+    expect(markdown.trim().split('\n')).toEqual([
+      `keep ${guardChars} here`,
+      '',
+      `Use \`${guardChars}\``,
+      '',
+      '```',
+      'a<br>b',
+      '```',
+    ]);
+  });
+
+  it('keeps a <br> in code inside a table that stays HTML', () => {
+    const markdown = htmlToMarkdown(
+      `<table>${colgroup}<tbody>` +
+        '<tr><th><p>Code</p></th></tr>' +
+        '<tr><td><pre><code>a&lt;br&gt;b</code></pre></td></tr>' +
+        '</tbody></table>',
+    );
+
+    expect(markdown).toContain('<pre><code>a&lt;br&gt;b</code></pre>');
+  });
+
+  it('still joins the lines of a table cell with spaces', () => {
+    const markdown = htmlToMarkdown(
+      `<table>${colgroup}<tbody>` +
+        '<tr><th><p>Name</p></th></tr>' +
+        '<tr><td><p>one</p><p>two</p></td></tr>' +
+        '</tbody></table>',
+    );
+
+    expect(markdown.trim().split('\n')).toEqual([
+      '| Name |',
+      '| --- |',
+      '| one  two |',
     ]);
   });
 

@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { RedisService } from '@nestjs-labs/nestjs-ioredis';
 import { COLLAB_ACCESS_RECHECK_CHANNEL } from '../constants';
+import { WsService } from '../../ws/ws.service';
 
 export type CollabAccessRecheck = {
   userIds?: string[];
@@ -12,9 +13,15 @@ export type CollabAccessRecheck = {
 export class CollabAccessService {
   private readonly logger = new Logger(CollabAccessService.name);
 
-  constructor(private readonly redisService: RedisService) {}
+  constructor(
+    private readonly redisService: RedisService,
+    private readonly wsService: WsService,
+  ) {}
 
-  async recheckAccess(recheck: CollabAccessRecheck): Promise<void> {
+  async recheckAccess(
+    recheck: CollabAccessRecheck,
+    notifySpaceIds = recheck.spaceIds ?? [],
+  ): Promise<void> {
     if (
       !recheck.userIds?.length &&
       !recheck.pageIds?.length &&
@@ -31,6 +38,7 @@ export class CollabAccessService {
     } catch (err) {
       this.logError(err);
     }
+    this.wsService.notifyAccessChanged(recheck.userIds ?? [], notifySpaceIds);
   }
 
   private logError(err: unknown): void {

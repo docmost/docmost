@@ -10,7 +10,7 @@ export enum VerificationStatus {
   NONE = 'none',
 }
 
-const EXPIRING_WINDOW_MS = 4 * 24 * 60 * 60 * 1000;
+export const EXPIRING_WINDOW_MS = 4 * 24 * 60 * 60 * 1000;
 
 // keep in step with verifiedPageFilter (database/repos/page/verified-page-filter.ts) and resolveVerifiedUntil
 export function resolveVerificationStatus(

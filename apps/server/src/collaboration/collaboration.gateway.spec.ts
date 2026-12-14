@@ -136,6 +136,18 @@ describe('CollaborationGateway page events', () => {
     );
   });
 
+  it('flushes an open page before a verification decision without Redis', async () => {
+    const { gateway } = makeGateway();
+    (gateway as any).redisSync = null;
+    const hp = (gateway as any).hocuspocus;
+    const flush = jest.spyOn(hp.debouncer, 'executeNow').mockResolvedValue(undefined);
+    await gateway.handleYjsEvent('flushDocument', name, {}, true);
+    expect(flush).not.toHaveBeenCalled();
+    hp.documents.set(name, { isLoading: false });
+    await gateway.handleYjsEvent('flushDocument', name, {}, true);
+    expect(flush).toHaveBeenCalledWith('onStoreDocument-page.one');
+  });
+
   it('reads loaded rooms and applies guarded writes to closed rooms with Redis disabled', async () => {
     const { gateway } = makeGateway();
     (gateway as any).redisSync = null;

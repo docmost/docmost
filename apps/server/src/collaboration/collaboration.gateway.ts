@@ -177,7 +177,11 @@ export class CollaborationGateway {
         onlyIfOpen,
       );
     }
-    if (eventName !== 'getPageContent' && eventName !== 'applyBlockEdits')
+    if (
+      eventName !== 'getPageContent' &&
+      eventName !== 'applyBlockEdits' &&
+      eventName !== 'flushDocument'
+    )
       return;
     if (onlyIfOpen && !this.hocuspocus.documents.has(documentName)) return;
     const handler = this.eventHandlers[eventName] as (

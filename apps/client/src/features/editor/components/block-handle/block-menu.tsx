@@ -106,7 +106,6 @@ function getAnchor(editor: Editor, block: Block) {
 
 export function BlockMenu({ editor, block, compact, templateMode, close }: MenuProps) {
   const { t } = useTranslation();
-  const [query, setQuery] = useState("");
   const [submenu, setSubmenu] = useState<"Turn into" | "Colors" | null>(null);
   const workspace = useAtomValue(workspaceAtom);
   const setShowAiMenu = useSetAtom(showAiMenuAtom);
@@ -121,7 +120,6 @@ export function BlockMenu({ editor, block, compact, templateMode, close }: MenuP
   );
   const canConvert = (active || currentType === "heading") && currentType !== "transclusionSource" &&
     (node.isTextblock || node.firstChild?.isTextblock);
-  const matches = (label: string) => t(label).toLowerCase().includes(query.trim().toLowerCase());
 
   const typeItems = types.map(({ name, type, level, icon: Icon }) => {
     if (!editor.schema.nodes[type]) return null;
@@ -207,28 +205,15 @@ export function BlockMenu({ editor, block, compact, templateMode, close }: MenuP
       { name: "Delete", icon: IconTrash, color: "red", run: () => deleteBlock(editor, block) },
     ],
   ];
-  const groups = actions.map((group) => group.filter((action) => action && matches(action.name)))
-    .filter((group) => group.length);
+  const groups = actions.map((group) => group.filter(Boolean)).filter((group) => group.length);
   const submenus = [
     { name: "Turn into" as const, icon: IconRepeat, enabled: canConvert, content: typeItems },
     { name: "Colors" as const, icon: IconPaint, enabled: canColorBlock(editor, block), content: colors },
-  ].filter(({ name, enabled }) => enabled && matches(name));
+  ].filter(({ enabled }) => enabled);
 
   return (
     <>
-      <Menu.Search
-        size="sm"
-        aria-label={t("Search actions")}
-        placeholder={t("Search actions")}
-        data-autofocus={!compact || undefined}
-        mb={4}
-        value={query}
-        onChange={(event) => {
-          setSubmenu(null);
-          setQuery(event.currentTarget.value);
-        }}
-      />
-      {active && !query && <Menu.Label>{t(active.name)}</Menu.Label>}
+      {active && <Menu.Label>{t(active.name)}</Menu.Label>}
       {submenus.map(({ name, icon: Icon, content }) => compact ? (
         <Menu.Item
           key={name}
@@ -281,7 +266,6 @@ export function BlockMenu({ editor, block, compact, templateMode, close }: MenuP
           ))}
         </div>
       ))}
-      {!groups.length && !submenus.length && <Menu.Label>{t("No results found")}</Menu.Label>}
     </>
   );
 }

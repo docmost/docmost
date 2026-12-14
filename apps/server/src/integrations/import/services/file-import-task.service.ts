@@ -22,6 +22,10 @@ import { markdownToHtml } from '@docmost/editor-ext';
 import { getProsemirrorContent } from '../../../common/helpers/prosemirror/utils';
 import { formatImportHtml } from '../utils/import-formatter';
 import {
+  indexHtmlBlockFiles,
+  readHtmlBlockFiles,
+} from '../utils/html-block-files';
+import {
   buildAttachmentCandidates,
   collectMarkdownAndHtmlFiles,
   encodeFilePath,
@@ -42,6 +46,8 @@ import {
   AUDIT_SERVICE,
   IAuditService,
 } from '../../../integrations/audit/audit.service';
+import { HtmlBlockRepo } from '@docmost/db/repos/html-block/html-block.repo';
+import { convertImportedHtmlBlocks } from '../../../common/helpers/prosemirror/html-block.utils';
 
 @Injectable()
 export class FileImportTaskService {
@@ -57,6 +63,7 @@ export class FileImportTaskService {
     private moduleRef: ModuleRef,
     private eventEmitter: EventEmitter2,
     @Inject(AUDIT_SERVICE) private readonly auditService: IAuditService,
+    private readonly htmlBlockRepo: HtmlBlockRepo,
   ) {}
 
   async processZIpImport(fileTaskId: string): Promise<void> {
@@ -164,6 +171,11 @@ export class FileImportTaskService {
     const allFiles = await collectMarkdownAndHtmlFiles(extractDir);
     const attachmentCandidates = await buildAttachmentCandidates(extractDir);
     const docmostMetadata = await readDocmostMetadata(extractDir);
+    const { blockPaths, blockFilesByPage } = indexHtmlBlockFiles(
+      extractDir,
+      allFiles,
+      docmostMetadata,
+    );
 
     const space = await this.db
       .selectFrom('spaces')
@@ -174,6 +186,7 @@ export class FileImportTaskService {
     const pagesMap = new Map<string, ImportPageNode>();
 
     for (const absPath of allFiles) {
+      if (blockPaths.has(absPath)) continue;
       const relPath = path
         .relative(extractDir, absPath)
         .split(path.sep)
@@ -462,6 +475,10 @@ export class FileImportTaskService {
 
     // Sort levels to process in order
     const sortedLevels = Array.from(pagesByLevel.keys()).sort((a, b) => a - b);
+    const allowHtmlBlocks = await this.importService.canImportHtmlBlocks(
+      fileTask.creatorId,
+      fileTask.workspaceId,
+    );
 
     try {
       await executeTx(this.db, async (trx) => {
@@ -515,8 +532,14 @@ export class FileImportTaskService {
               await this.importService.processHTML(html),
             );
 
-            const { title, prosemirrorJson } =
+            const { title, prosemirrorJson: extractedJson } =
               this.importService.extractTitleAndRemoveHeading(pmState);
+            const { json: prosemirrorJson, blocks: htmlBlocks } =
+              convertImportedHtmlBlocks(extractedJson, {
+                allowed: allowHtmlBlocks,
+                generateId: v7,
+                files: await readHtmlBlockFiles(blockFilesByPage.get(absPath)),
+              });
 
             const insertablePage: InsertablePage = {
               id: page.id,
@@ -535,6 +558,16 @@ export class FileImportTaskService {
             };
 
             await trx.insertInto('pages').values(insertablePage).execute();
+            await this.htmlBlockRepo.insertMany(
+              htmlBlocks.map((block) => ({
+                id: block.id,
+                workspaceId: fileTask.workspaceId,
+                pageId: page.id,
+                content: block.content,
+                creatorId: fileTask.creatorId,
+              })),
+              trx,
+            );
 
             // Track valid page IDs, titles, and collect backlinks
             validPageIds.add(insertablePage.id);

@@ -56,14 +56,29 @@ export type IPageVerificationInfo = {
 
 export type VerificationChangesBaselineKind = "verified" | "rejected";
 
+export type VerificationProperty = Pick<
+  import("@/ee/page-properties/page-property.types").PageProperty,
+  "id" | "name" | "type" | "typeOptions" | "value" | "position"
+>;
+
+export type VerificationPropertyChange = {
+  before: VerificationProperty | null;
+  after: VerificationProperty | null;
+  settingsChanged: boolean;
+  moved?: { from: number; to: number };
+};
+
 export type IVerificationChangesBaseline = {
   historyId: string;
   title: string | null;
   content: JSONContent;
   hasChanges: boolean;
+  documentChanged?: boolean;
+  propertyChanges?: VerificationPropertyChange[];
 };
 
 export type IVerificationChanges = {
+  reviewRevision?: string;
   type: VerificationType;
   verified:
     | (IVerificationChangesBaseline & {
@@ -105,15 +120,22 @@ export type IPageVerificationPermissions = {
   canMarkObsolete: boolean;
 };
 
+export type VerificationDecision = { pageId: string; reviewRevision: string };
+
 export type ISetupVerification = {
   pageId: string;
-  type?: VerificationType;
-  mode?: ExpirationMode;
-  periodAmount?: number;
-  periodUnit?: PeriodUnit;
-  fixedExpiresAt?: string;
   verifierIds: string[];
-};
+} & (
+  | { type: "qms" }
+  | {
+      type: "expiring";
+      reviewRevision: string;
+      mode: ExpirationMode;
+      periodAmount?: number;
+      periodUnit?: PeriodUnit;
+      fixedExpiresAt?: string;
+    }
+);
 
 export type IUpdateVerification = {
   pageId: string;

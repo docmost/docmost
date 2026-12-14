@@ -55,3 +55,4 @@ export * from "./lib/base-embed";
 
 export * from "./lib/cloud-storage";
 export { normalizeFolderView, type FolderView } from "./lib/folder-view";
+export * from "./lib/html-block";

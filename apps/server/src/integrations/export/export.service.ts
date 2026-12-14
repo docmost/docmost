@@ -7,7 +7,7 @@ import {
 import { jsonToNode, templateExtensions } from '../../collaboration/collaboration.util';
 import { generateHTML } from '../../common/helpers/prosemirror/html';
 import { ExportFormat } from './dto/export-dto';
-import { Page } from '@docmost/db/types/entity.types';
+import { HtmlBlock, Page } from '@docmost/db/types/entity.types';
 import { InjectKysely } from 'nestjs-kysely';
 import { KyselyDB } from '@docmost/db/types/kysely.types';
 import * as JSZip from 'jszip';
@@ -16,6 +16,7 @@ import {
   buildTree,
   computeLocalPath,
   getExportExtension,
+  getHtmlBlockFolder,
   getPageTitle,
   getSafePageTitle,
   PageExportTree,
@@ -23,6 +24,7 @@ import {
   updateAttachmentUrlsToLocalPaths,
 } from './utils';
 import {
+  ExportHtmlBlock,
   ExportMetadata,
   ExportPageMetadata,
 } from '../../common/helpers/types/export-metadata.types';
@@ -30,6 +32,7 @@ import { PageRepo } from '@docmost/db/repos/page/page.repo';
 import { PagePermissionRepo } from '@docmost/db/repos/page/page-permission.repo';
 import { SpaceMemberRepo } from '@docmost/db/repos/space/space-member.repo';
 import { UserRepo } from '@docmost/db/repos/user/user.repo';
+import { HtmlBlockRepo } from '@docmost/db/repos/html-block/html-block.repo';
 import { Node } from '@tiptap/pm/model';
 import { EditorState } from '@tiptap/pm/state';
 import slugify from '@sindresorhus/slugify';
@@ -42,10 +45,15 @@ import {
   getProsemirrorContent,
   updateUserMentionLabels,
 } from '../../common/helpers/prosemirror/utils';
+import {
+  getHtmlBlockIds,
+  mapHtmlBlocks,
+} from '../../common/helpers/prosemirror/html-block.utils';
 import { htmlToMarkdown, ItemsByLabel } from '@docmost/editor-ext';
 import { validate as isValidUUID } from 'uuid';
 
 type AllowedAttachment = { id: string; fileName: string; filePath: string };
+type HtmlBlocks = Map<string, Pick<HtmlBlock, 'pageId' | 'content'>>;
 
 const exportExtensions = templateExtensions.map((extension) =>
   extension.name === ItemsByLabel.name
@@ -70,6 +78,7 @@ export class ExportService {
     private readonly domainService: DomainService,
     private readonly spaceMemberRepo: SpaceMemberRepo,
     private readonly userRepo: UserRepo,
+    private readonly htmlBlockRepo: HtmlBlockRepo,
   ) {}
 
   async exportPage(format: string, page: Page) {
@@ -79,11 +88,10 @@ export class ExportService {
       content: [{ type: 'text', text: getPageTitle(page.title) }],
     };
 
-    const prosemirrorJson = getProsemirrorContent(page.content);
-
-    if (page.title) {
-      prosemirrorJson.content.unshift(titleNode);
-    }
+    const doc = getProsemirrorContent(page.content);
+    const prosemirrorJson = page.title
+      ? { ...doc, content: [titleNode, ...(doc.content ?? [])] }
+      : doc;
 
     const pageHtml = generateHTML(prosemirrorJson, exportExtensions);
 
@@ -159,7 +167,9 @@ export class ExportService {
     pages[parentPageIndex].parentPageId = null;
 
     const baseUrl = await this.getWorkspaceBaseUrl(pages[0].workspaceId);
-    const isSinglePage = pages.length === 1 && !includeAttachments;
+    const htmlBlocks = await this.getHtmlBlockContents(pages);
+    const isSinglePage =
+      pages.length === 1 && !includeAttachments && htmlBlocks.size === 0;
 
     if (isSinglePage) {
       let content = await this.turnPageMentionsToLinks(
@@ -172,7 +182,7 @@ export class ExportService {
       content = await this.applyCurrentUserNames(content, pages[0].workspaceId);
       const pageContent = await this.exportPage(format, {
         ...pages[0],
-        content,
+        content: mapHtmlBlocks(content, () => null),
       });
       return { type: 'file' as const, content: pageContent, page: pages[0] };
     }
@@ -186,6 +196,7 @@ export class ExportService {
       zip,
       includeAttachments,
       baseUrl,
+      htmlBlocks,
       userId,
       ignorePermissions,
     );
@@ -258,6 +269,7 @@ export class ExportService {
       zip,
       includeAttachments,
       baseUrl,
+      await this.getHtmlBlockContents(pages as Page[]),
       userId,
       ignorePermissions,
     );
@@ -282,6 +294,7 @@ export class ExportService {
     zip: JSZip,
     includeAttachments: boolean,
     baseUrl: string,
+    htmlBlocks: HtmlBlocks,
     userId?: string,
     ignorePermissions = false,
   ): Promise<void> {
@@ -305,6 +318,8 @@ export class ExportService {
     while (stack.length > 0) {
       const { folder, parentPageId } = stack.pop();
       const children = tree[parentPageId] || [];
+      const blockFolder = htmlBlocks.size ? getHtmlBlockFolder(children) : null;
+      let blockNumber = 0;
 
       for (const page of children) {
         const childPages = tree[page.id] || [];
@@ -320,6 +335,33 @@ export class ExportService {
           prosemirrorJson,
           page.workspaceId,
           mentionNames,
+        );
+        const blockFiles: ExportHtmlBlock[] = [];
+        prosemirrorJson = mapHtmlBlocks(
+          prosemirrorJson,
+          ({ htmlBlockId, width, height }) => {
+            const block = htmlBlocks.get(htmlBlockId);
+            if (!block || block.pageId !== page.id) return null;
+
+            const name = `html-block-${++blockNumber}.html`;
+            const href = `${encodeURIComponent(blockFolder)}/${name}`;
+            folder.file(`${blockFolder}/${name}`, block.content);
+            blockFiles.push({
+              href,
+              width: width ?? undefined,
+              height: height ?? undefined,
+            });
+            return {
+              type: 'paragraph',
+              content: [
+                {
+                  type: 'text',
+                  text: name,
+                  marks: [{ type: 'link', attrs: { href, target: '_self' } }],
+                },
+              ],
+            };
+          },
         );
 
         const currentPagePath = slugIdToPath[page.slugId];
@@ -361,6 +403,7 @@ export class ExportService {
           parentPath,
           createdAt: page.createdAt?.toISOString() ?? new Date().toISOString(),
           updatedAt: page.updatedAt?.toISOString() ?? new Date().toISOString(),
+          htmlBlocks: blockFiles.length ? blockFiles : undefined,
         };
 
         if (childPages.length > 0) {
@@ -454,6 +497,25 @@ export class ExportService {
     }
 
     return new Map(visible.map((a) => [a.id, a]));
+  }
+
+  private async getHtmlBlockContents(pages: Page[]): Promise<HtmlBlocks> {
+    const ids = [
+      ...new Set(pages.flatMap((page) => getHtmlBlockIds(page.content))),
+    ];
+    if (ids.length === 0) return new Map();
+
+    // only blocks owned by an exported page are included
+    const pageIds = new Set(pages.map((page) => page.id));
+    const blocks = await this.htmlBlockRepo.findByIds(
+      ids,
+      pages[0].workspaceId,
+    );
+    return new Map(
+      blocks
+        .filter((block) => pageIds.has(block.pageId))
+        .map((block) => [block.id, block]),
+    );
   }
 
   private applyCurrentUserNames(

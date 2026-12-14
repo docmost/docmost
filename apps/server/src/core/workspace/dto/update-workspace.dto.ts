@@ -76,6 +76,10 @@ export class UpdateWorkspaceDto extends PartialType(CreateWorkspaceDto) {
 
   @IsOptional()
   @IsBoolean()
+  htmlBlocks: boolean;
+
+  @IsOptional()
+  @IsBoolean()
   allowPersonalSpaces: boolean;
 
   @IsOptional()
