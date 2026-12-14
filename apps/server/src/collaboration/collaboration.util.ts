@@ -67,6 +67,7 @@ import {
   MicrosoftFolder,
   CloudFile,
   CloudFolder,
+  HtmlBlock,
 } from '@docmost/editor-ext';
 import {
   extensions as coreExtensions,
@@ -162,6 +163,7 @@ export const tiptapExtensions = [
   TransclusionSource,
   TransclusionReference,
   BaseEmbed,
+  HtmlBlock,
   Footnotes,
   Footnote,
   FootnoteReference,

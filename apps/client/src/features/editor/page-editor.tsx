@@ -29,6 +29,7 @@ import {
   useEditorState,
 } from "@tiptap/react";
 import { createDocument } from "@tiptap/core";
+import { HtmlBlockEditorProvider } from "@/ee/html-block/components/html-block-editor-provider";
 import { EditorState } from "@tiptap/pm/state";
 import { Node as ProseMirrorNode } from "@tiptap/pm/model";
 import {
@@ -588,7 +589,9 @@ function CollabPageEditor({
   return (
     <div className="editor-container" style={{ position: "relative" }}>
       <div ref={menuContainerRef}>
-        <EditorContent editor={editor} />
+        <HtmlBlockEditorProvider editor={editor}>
+          <EditorContent editor={editor} />
+        </HtmlBlockEditorProvider>
 
         {editor && (
           <SearchAndReplaceDialog

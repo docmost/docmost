@@ -32,6 +32,7 @@ import {
   FigmaIcon,
   FramerIcon,
   GoogleDriveIcon,
+  Html5Icon,
   LoomIcon,
   MiroIcon,
   TypeformIcon,
@@ -45,6 +46,7 @@ import { Feature } from "@/ee/features";
 import { useUpgradeLabel } from "@/ee/hooks/use-upgrade-label";
 import { UpgradeBadge } from "@/ee/components/upgrade-badge";
 import { isBetaBaseForms } from "@/lib/config.ts";
+import { useHtmlBlockAccess } from "@/ee/html-block/hooks/use-html-block-access";
 import { canInsertAtSelection } from "../fixed-toolbar.utils";
 
 interface Props {
@@ -92,6 +94,7 @@ function MoreInsertsMenuItems({
   const hasTimelineFeature = useHasFeature(Feature.BASE_TIMELINE);
   const hasTimeline = hasBases && hasTimelineFeature;
   const upgradeLabel = useUpgradeLabel();
+  const { canEdit: canEditHtmlBlocks } = useHtmlBlockAccess();
 
   const canInsert = (typeName: string) =>
     canInsertAtSelection(editor.state, typeName);
@@ -307,6 +310,15 @@ function MoreInsertsMenuItems({
       >
         Iframe
       </Menu.Item>
+      {canEditHtmlBlocks && (
+        <Menu.Item
+          leftSection={<Html5Icon size={16} />}
+          disabled={!canInsert("htmlBlock")}
+          onClick={() => editor.chain().focus().insertHtmlBlock().run()}
+        >
+          {t("HTML")}
+        </Menu.Item>
+      )}
       <Menu.Item
         leftSection={<YoutubeIcon size={16} />}
         disabled={!canInsertEmbed}

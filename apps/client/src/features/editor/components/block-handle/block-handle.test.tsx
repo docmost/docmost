@@ -2,7 +2,7 @@ import { MantineProvider } from "@mantine/core";
 import { Editor } from "@tiptap/core";
 import { StarterKit } from "@tiptap/starter-kit";
 import { TextStyle } from "@tiptap/extension-text-style";
-import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { Color, Highlight, Tab, TabLabel, TabPanel, Tabs } from "@docmost/editor-ext";
 import { BlockDrop } from "../../extensions/drag-handle";
@@ -133,6 +133,40 @@ it.each(["grip", "insert"] as const)(
     expect(editor.state.doc).toBe(doc);
   },
 );
+
+it.each(["grip", "insert"] as const)(
+  "dismisses the %s when focus moves into an iframe without a parent mouse event",
+  async (name) => {
+    const controls = await mount();
+    const doc = editor.state.doc;
+    const frame = document.body.appendChild(document.createElement("iframe"));
+    fireEvent.click(controls[name]);
+    const search = screen.getByPlaceholderText(name === "grip" ? "Search actions" : "Search blocks");
+    await waitFor(() => expect(document.activeElement).toBe(search));
+    expect(editor.view.dom.querySelector(".block-menu-target")).toBeTruthy();
+
+    await act(async () => {
+      fireEvent.blur(window);
+      frame.focus();
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+    });
+
+    expect(controls[name].getAttribute("aria-expanded")).toBe("false");
+    expect(editor.view.dom.querySelector(".block-menu-target")).toBeNull();
+    expect(document.activeElement).toBe(frame);
+    expect(editor.state.doc).toBe(doc);
+  },
+);
+
+it("keeps the actions menu open on window blur without iframe focus", async () => {
+  const { grip } = await mount();
+  fireEvent.click(grip);
+  await act(async () => {
+    fireEvent.blur(window);
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+  });
+  expect(grip.getAttribute("aria-expanded")).toBe("true");
+});
 
 it("keeps the active choice enabled and checked in the phone submenu", async () => {
   phone = true;

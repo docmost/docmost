@@ -20,6 +20,10 @@ import {
 import TabsView from "./tabs-view";
 import { startBlockDrag } from "../block-handle/block-drag";
 
+vi.mock("@/main.tsx", async () => ({
+  queryClient: new (await import("@tanstack/react-query")).QueryClient(),
+}));
+
 vi.mock("react-i18next", () => ({
   useTranslation: () => ({
     t: (key: string, options?: Record<string, unknown>) =>
