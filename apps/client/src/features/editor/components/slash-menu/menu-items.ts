@@ -65,6 +65,7 @@ import {
   FigmaIcon,
   FramerIcon,
   GoogleDriveIcon,
+  Html5Icon,
   LoomIcon,
   Microsoft365Icon,
   MiroIcon,
@@ -77,6 +78,7 @@ import { notifications } from "@mantine/notifications";
 import { isIntegrationInstalled } from "@/features/integration/utils/installed-integrations";
 import { requestFilePicker } from "@/features/integration/hooks/use-file-picker";
 import { canInsertStorage } from "@/features/cloud-storage/storage-availability";
+import { canEditHtmlBlocksNow } from "@/ee/html-block/utils/html-block-access";
 import { Feature } from "@/ee/features";
 
 export const TEMPLATE_EXCLUDED_SLASH_ITEMS = new Set([
@@ -743,6 +745,22 @@ const CommandGroups: SlashMenuGroupedItemsType = {
           .setEmbed({ provider: "iframe" })
           .run();
       },
+    },
+    {
+      title: "HTML",
+      description: "Add custom HTML, CSS and JavaScript",
+      searchTerms: [
+        "html",
+        "css",
+        "javascript",
+        "script",
+        "widget",
+        "code embed",
+      ],
+      icon: Html5Icon,
+      disable: () => !canEditHtmlBlocksNow(),
+      command: ({ editor, range }: CommandProps) =>
+        editor.chain().focus().deleteRange(range).insertHtmlBlock().run(),
     },
     {
       title: "Airtable",

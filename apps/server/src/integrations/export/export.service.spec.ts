@@ -26,6 +26,8 @@ const SOURCE_PAGE_ID = '019a4f3e-0000-7000-8000-000000000004';
 const MENTIONED_PAGE_ID = '019a4f3e-0000-7000-8000-000000000005';
 const AUDIO_FILE_ID = '019a4f3e-0000-7000-8000-000000000006';
 const PDF_FILE_ID = '019a4f3e-0000-7000-8000-000000000007';
+const OWNED_BLOCK_ID = '019a4f3e-0000-7000-8000-000000000008';
+const FOREIGN_BLOCK_ID = '019a4f3e-0000-7000-8000-000000000009';
 const BASE_URL = 'https://docs.example.com';
 
 function pageMention(entityId: string, label: string) {
@@ -46,7 +48,11 @@ function docWith(...mentions: object[]) {
 }
 
 // answers every pages select with the mentioned page, everything else with no rows
-function buildService(opts: { accessiblePageIds: string[]; content?: object }) {
+function buildService(opts: {
+  accessiblePageIds: string[];
+  content?: object;
+  htmlBlocks?: object[];
+}) {
   const queries: CompiledQuery[] = [];
   const driver = new DummyDriver();
   driver.acquireConnection = async () =>
@@ -120,6 +126,7 @@ function buildService(opts: { accessiblePageIds: string[]; content?: object }) {
     domainService as any,
     spaceMemberRepo,
     { findActiveNamesByIds } as any,
+    { findByIds: async () => opts.htmlBlocks ?? [] } as any,
   );
   return { service, queries, pagePermissionRepo, findActiveNamesByIds };
 }
@@ -149,6 +156,7 @@ it('resolves repeated and missing user mentions once per ZIP', async () => {
       zip,
       false,
       BASE_URL,
+      new Map(),
     );
     const html = await zip.file('Second.html').async('string');
     expect(html).toContain('New name');
@@ -185,10 +193,13 @@ it.each([ExportFormat.HTML, ExportFormat.Markdown])(
   },
 );
 
-async function exportSinglePage(service: ExportService) {
+async function exportSinglePage(
+  service: ExportService,
+  format = ExportFormat.HTML,
+) {
   const result = await service.exportPages(
     SOURCE_PAGE_ID,
-    ExportFormat.HTML,
+    format,
     false,
     false,
     USER_ID,
@@ -279,6 +290,137 @@ describe('ExportService unknown nodes', () => {
     const html = await exportSinglePage(service);
 
     expect(html).toMatch(/>Before<\/p><p[^>]*>After<\/p>/);
+  });
+});
+
+describe('ExportService html blocks', () => {
+  const htmlBlock = (htmlBlockId: string) => ({
+    type: 'htmlBlock',
+    attrs: { htmlBlockId, height: null },
+  });
+  const buildBlockService = () =>
+    buildService({
+      accessiblePageIds: [],
+      content: {
+        type: 'doc',
+        content: [htmlBlock(OWNED_BLOCK_ID), htmlBlock(FOREIGN_BLOCK_ID)],
+      },
+      htmlBlocks: [
+        {
+          id: OWNED_BLOCK_ID,
+          workspaceId: WORKSPACE_ID,
+          pageId: SOURCE_PAGE_ID,
+          templateId: null,
+          content: '<b>owned source</b>',
+        },
+        {
+          id: FOREIGN_BLOCK_ID,
+          workspaceId: WORKSPACE_ID,
+          pageId: MENTIONED_PAGE_ID,
+          templateId: null,
+          content: '<i>foreign source</i>',
+        },
+      ],
+    }).service;
+
+  async function exportZip(
+    format: ExportFormat,
+    includeAttachments: boolean,
+    service = buildBlockService(),
+  ) {
+    const result = await service.exportPages(
+      SOURCE_PAGE_ID,
+      format,
+      includeAttachments,
+      false,
+      USER_ID,
+    );
+    if (result.type !== 'zip') throw new Error('expected a zip');
+    const chunks: Buffer[] = [];
+    await new Promise((resolve, reject) =>
+      result.stream
+        .on('data', (chunk: Buffer) => chunks.push(chunk))
+        .on('end', resolve)
+        .on('error', reject),
+    );
+    return JSZip.loadAsync(Buffer.concat(chunks));
+  }
+
+  it.each([
+    [ExportFormat.HTML, false],
+    [ExportFormat.Markdown, false],
+    [ExportFormat.HTML, true],
+    [ExportFormat.Markdown, true],
+  ] as const)(
+    'links only owned files in %s with attachments=%s',
+    async (format, attachments) => {
+      const zip = await exportZip(format, attachments);
+      const page = format === ExportFormat.HTML ? 'Source.html' : 'Source.md';
+      const body = await zip.file(page).async('string');
+      const metadata = JSON.parse(
+        await zip.file('docmost-metadata.json').async('string'),
+      );
+      const href = 'HTML%20blocks/html-block-1.html';
+      expect(metadata.pages[page].htmlBlocks).toEqual([{ href }]);
+      expect(body).toContain(
+        format === ExportFormat.HTML
+          ? `href="${href}"`
+          : `[html-block-1.html](${href})`,
+      );
+      expect(body).not.toMatch(
+        /owned source|foreign source|language-html-block/,
+      );
+      expect(body).not.toContain(OWNED_BLOCK_ID);
+      expect(body).not.toContain(FOREIGN_BLOCK_ID);
+      expect(await zip.file(decodeURIComponent(href)).async('string')).toBe(
+        '<b>owned source</b>',
+      );
+      expect(
+        Object.keys(zip.files)
+          .filter((name) => !zip.files[name].dir)
+          .sort(),
+      ).toEqual(
+        [page, 'docmost-metadata.json', decodeURIComponent(href)].sort(),
+      );
+    },
+  );
+
+  it('omits unresolved blocks in both single-file and ZIP exports', async () => {
+    const { service } = buildService({
+      accessiblePageIds: [],
+      content: { type: 'doc', content: [htmlBlock(OWNED_BLOCK_ID)] },
+    });
+    const body = await exportSinglePage(service);
+    expect(body).not.toContain(OWNED_BLOCK_ID);
+    expect(body).not.toContain('html-block-1.html');
+    const zip = await exportZip(ExportFormat.Markdown, true, service);
+    expect(await zip.file('Source.md').async('string')).toBe('# Source');
+    expect(Object.keys(zip.files)).toEqual([
+      'Source.md',
+      'docmost-metadata.json',
+    ]);
+  });
+});
+
+describe('ExportService code blocks', () => {
+  it('keeps a literal <br> in code block text in a Markdown export', async () => {
+    const { service } = buildService({
+      accessiblePageIds: [],
+      content: {
+        type: 'doc',
+        content: [
+          {
+            type: 'codeBlock',
+            attrs: { language: 'html' },
+            content: [{ type: 'text', text: '<p>a<br>b</p>' }],
+          },
+        ],
+      },
+    });
+
+    const markdown = await exportSinglePage(service, ExportFormat.Markdown);
+
+    expect(markdown).toContain('```html\n<p>a<br>b</p>\n```');
   });
 });
 

@@ -82,6 +82,7 @@ describe('PageService movePage', () => {
       {} as any,
       {} as any,
       {} as any,
+      {} as any,
       undefined,
     );
 
@@ -239,6 +240,7 @@ describe('PageService movePageToSpace', () => {
       } as any,
       { recheckAccess: jest.fn(async () => undefined) } as any,
       shareService as any,
+      {} as any,
       {} as any,
       {} as any,
       undefined,

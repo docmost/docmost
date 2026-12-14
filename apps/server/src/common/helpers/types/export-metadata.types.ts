@@ -1,3 +1,9 @@
+export type ExportHtmlBlock = {
+  href: string;
+  width?: number;
+  height?: number;
+};
+
 export type ExportPageMetadata = {
   pageId: string;
   slugId: string;
@@ -6,6 +12,7 @@ export type ExportPageMetadata = {
   parentPath: string | null;
   createdAt: string;
   updatedAt: string;
+  htmlBlocks?: ExportHtmlBlock[];
 };
 
 export type ExportMetadata = {

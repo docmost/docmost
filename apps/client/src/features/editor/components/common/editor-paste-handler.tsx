@@ -34,6 +34,8 @@ import {
   getAttachmentInfo,
   uploadFile,
 } from "@/features/page/services/page-service.ts";
+import { watchHtmlBlockInsertion } from "@/ee/html-block/utils/copy-pasted-html-blocks";
+import { canEditHtmlBlocksNow } from "@/ee/html-block/utils/html-block-access";
 
 const ATTACHMENT_NODE_TYPES = [
   "image",
@@ -51,6 +53,8 @@ const ATTACHMENT_URL_RE = /\/files\/[0-9a-f-]+\//;
 const INTEGRATION_NODE_HTML_RE = /data-type="integration(Card|Mention)"/;
 // any Docmost node HTML (cards, mentions, file nodes) pastes back as nodes
 const NODE_HTML_MARKER = 'data-type="';
+
+const HTML_BLOCK_NODE_HTML_RE = /data-type=["']htmlBlock["']/i;
 
 function insertIntegrationLink(editor: Editor, url: string, provider: string) {
   const { $from } = editor.state.selection;
@@ -290,6 +294,14 @@ export const handlePaste = (
     queueMicrotask(() => editor.off("transaction", onPaste));
   }
 
+  if (
+    htmlData &&
+    HTML_BLOCK_NODE_HTML_RE.test(htmlData) &&
+    canEditHtmlBlocksNow()
+  ) {
+    watchHtmlBlockInsertion(editor, uploadTarget);
+  }
+
   return false;
 };
 
@@ -424,6 +436,9 @@ export const handleFileDrop = (
       uploadAttachmentAction(file, editor, coordinates?.pos ?? 0 - 1, uploadTarget);
     }
     return true;
+  }
+  if (!moved && canEditHtmlBlocksNow()) {
+    watchHtmlBlockInsertion(editor, uploadTarget);
   }
   return false;
 };

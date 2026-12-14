@@ -8,6 +8,7 @@ import type { Editor } from "@tiptap/core";
 import { useTranslation } from "react-i18next";
 import classes from "../bubble-menu/bubble-menu.module.css";
 import { blockMenuKey } from "../../extensions/drag-handle";
+import { useCloseOnIframeFocus } from "../../hooks/use-close-on-iframe-focus";
 import { type Block, isCurrentBlock } from "./block-actions";
 import { blockRect, nestedOptions, startBlockDrag } from "./block-drag";
 import { BlockMenu, InsertBlockMenu } from "./block-menu";
@@ -53,6 +54,8 @@ export const BlockHandle = memo(function BlockHandle({ editor, templateMode = fa
       editor.state.tr.setMeta(blockMenuKey, -1).setMeta("hideDragHandle", true),
     );
   }
+
+  useCloseOnIframeFocus(!!menu, close);
 
   function toggle(kind: MenuKind, opened: boolean) {
     if (!opened) return close();

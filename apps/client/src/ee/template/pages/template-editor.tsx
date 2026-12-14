@@ -32,6 +32,7 @@ import { useDisclosure, useWindowEvent } from "@mantine/hooks";
 import { notifications } from "@mantine/notifications";
 import { Link, useParams } from "react-router-dom";
 import { useEditor, EditorContent, Editor } from "@tiptap/react";
+import { HtmlBlockEditorProvider } from "@/ee/html-block/components/html-block-editor-provider";
 import { EditorSpaceContext } from "@/features/editor/components/recently-updated/editor-space-context";
 import { getTemplateExtensions } from "@/features/editor/extensions/extensions";
 import { PagesByLabelContext } from "@/features/editor/components/pages-by-label/pages-by-label-context";
@@ -513,10 +514,12 @@ export default function TemplateEditor() {
         </div>
         <PagesByLabelContext.Provider value={{ spaceId }}>
           <EditorSpaceContext.Provider value={spaceId ?? undefined}>
-            <EditorContent
-              editor={editor}
-              data-editing-placeholder={placeholderOpened || undefined}
-            />
+            <HtmlBlockEditorProvider editor={editor}>
+              <EditorContent
+                editor={editor}
+                data-editing-placeholder={placeholderOpened || undefined}
+              />
+            </HtmlBlockEditorProvider>
           </EditorSpaceContext.Provider>
         </PagesByLabelContext.Provider>
         {editor && (

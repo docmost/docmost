@@ -2,7 +2,7 @@ import { MantineProvider } from "@mantine/core";
 import { Editor } from "@tiptap/core";
 import { StarterKit } from "@tiptap/starter-kit";
 import { TextStyle } from "@tiptap/extension-text-style";
-import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { Color, Highlight, Tab, TabLabel, TabPanel, Tabs } from "@docmost/editor-ext";
 import { BlockDrop } from "../../extensions/drag-handle";
@@ -90,6 +90,18 @@ it("locks an action to the highlighted block and closes on a remote replacement"
   expect(editor.state.doc.textContent).toBe("NewOneTwo");
 });
 
+it("supports keyboard navigation and Escape without an actions search field", async () => {
+  const { grip } = await mount();
+  fireEvent.click(grip);
+  const menu = screen.getByRole("menu");
+  expect(screen.queryByRole("searchbox")).toBeNull();
+  await waitFor(() => expect(menu.contains(document.activeElement)).toBe(true));
+  fireEvent.keyDown(document.activeElement!, { key: "ArrowDown" });
+  expect(document.activeElement).toBe(within(menu).getAllByRole("menuitem")[0]);
+  fireEvent.keyDown(document.activeElement!, { key: "Escape" });
+  expect(screen.queryByRole("menu")).toBeNull();
+});
+
 it("cancels insertion without creating an empty paragraph", async () => {
   const { insert } = await mount();
   const doc = editor.state.doc;
@@ -111,14 +123,18 @@ it("switches directly between both controls without losing the block", async () 
   }
 });
 
+function menuContent(name: "grip" | "insert") {
+  return name === "grip" ? screen.getByRole("menu") : screen.getByRole("textbox", { name: "Search blocks" });
+}
+
 it.each(["grip", "insert"] as const)(
   "dismisses the %s when a synced reference stops mouse events",
   async (name) => {
     const controls = await mount();
     const doc = editor.state.doc;
     fireEvent.click(controls[name]);
-    const search = screen.getByPlaceholderText(name === "grip" ? "Search actions" : "Search blocks");
-    fireEvent.mouseDown(search);
+    const content = menuContent(name);
+    fireEvent.mouseDown(content);
     expect(editor.view.dom.querySelector(".block-menu-target")).toBeTruthy();
 
     // TransclusionContent isolates the read-only editor so its text stays selectable.
@@ -128,17 +144,51 @@ it.each(["grip", "insert"] as const)(
     document.body.append(reference);
     reference.addEventListener("mousedown", (event) => event.stopPropagation());
     expect(fireEvent.mouseDown(paragraph)).toBe(true);
-    expect(search.isConnected).toBe(false);
+    expect(content.isConnected).toBe(false);
     expect(editor.view.dom.querySelector(".block-menu-target")).toBeNull();
     expect(editor.state.doc).toBe(doc);
   },
 );
 
+it.each(["grip", "insert"] as const)(
+  "dismisses the %s when focus moves into an iframe without a parent mouse event",
+  async (name) => {
+    const controls = await mount();
+    const doc = editor.state.doc;
+    const frame = document.body.appendChild(document.createElement("iframe"));
+    fireEvent.click(controls[name]);
+    const content = menuContent(name);
+    await waitFor(() => expect(content.contains(document.activeElement)).toBe(true));
+    expect(editor.view.dom.querySelector(".block-menu-target")).toBeTruthy();
+
+    await act(async () => {
+      fireEvent.blur(window);
+      frame.focus();
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+    });
+
+    expect(controls[name].getAttribute("aria-expanded")).toBe("false");
+    expect(editor.view.dom.querySelector(".block-menu-target")).toBeNull();
+    expect(document.activeElement).toBe(frame);
+    expect(editor.state.doc).toBe(doc);
+  },
+);
+
+it("keeps the actions menu open on window blur without iframe focus", async () => {
+  const { grip } = await mount();
+  fireEvent.click(grip);
+  await act(async () => {
+    fireEvent.blur(window);
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+  });
+  expect(grip.getAttribute("aria-expanded")).toBe("true");
+});
+
 it("keeps the active choice enabled and checked in the phone submenu", async () => {
   phone = true;
   const { grip } = await mount();
   fireEvent.click(grip);
-  expect(document.activeElement).not.toBe(screen.getByRole("searchbox"));
+  expect(screen.queryByRole("searchbox")).toBeNull();
   fireEvent.click(screen.getByRole("menuitem", { name: "Turn into" }));
   const current = screen.getByRole("menuitem", { name: "Text" });
   expect(current.getAttribute("aria-current")).toBe("true");

@@ -53,7 +53,19 @@ async function importArchive(
   };
   const service = new FileImportTaskService(
     null,
-    new ImportService(null, null, null, null, null),
+    new ImportService(
+      null,
+      null,
+      null,
+      null,
+      null,
+      { findById: async () => null } as any,
+      { findById: async () => null } as any,
+      null,
+      null,
+      null,
+      null,
+    ),
     { nextPagePosition: async () => 'a0' } as any,
     { insertBacklink: async (rows) => backlinks.push(...rows) } as any,
     db as any,
@@ -61,6 +73,7 @@ async function importArchive(
     null,
     { emit: () => true } as any,
     { logBatchWithContext: () => undefined } as any,
+    { insertMany: jest.fn() } as any,
   );
 
   try {
