@@ -28,7 +28,11 @@ export async function createPage(data: Partial<IPage>): Promise<IPage> {
 export async function getPageById(
   pageInput: Partial<IPageInput>,
 ): Promise<IPage> {
-  const req = await api.post<IPage>("/pages/info", pageInput);
+  // The properties panel fetches its own live, permission-aware copy.
+  const req = await api.post<IPage>("/pages/info", {
+    ...pageInput,
+    includeProperties: false,
+  });
   return req.data;
 }
 

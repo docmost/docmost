@@ -73,7 +73,11 @@ export class PageController {
   @HttpCode(HttpStatus.OK)
   @Post('/info')
   @OAuthScope('read')
-  async getPage(@Body() dto: PageInfoDto, @AuthUser() user: User) {
+  async getPage(
+    @Body() dto: PageInfoDto,
+    @AuthUser() user: User,
+    @AuthWorkspace() workspace: Workspace,
+  ) {
     const page = await this.pageRepo.findById(dto.pageId, {
       includeSpace: true,
       includeContent: true,
@@ -83,14 +87,26 @@ export class PageController {
       includeDeletedBy: true,
     });
 
-    if (!page) {
+    if (
+      !page ||
+      page.workspaceId !== workspace.id ||
+      user.workspaceId !== workspace.id
+    ) {
       throw new NotFoundException('Page not found');
     }
 
+    const fieldRead =
+      dto.includeProperties === false
+        ? undefined
+        : await this.pageService.getPageProperties(page, user, workspace);
+    // The field read already checked current page permissions in its transaction.
     const { canEdit, hasRestriction } =
-      await this.pageAccessService.validateCanViewWithPermissions(page, user);
-
+      fieldRead?.permissions ??
+      (await this.pageAccessService.validateCanViewWithPermissions(page, user, {
+        skipCache: true,
+      }));
     const permissions = { canEdit, hasRestriction };
+    const properties = fieldRead?.properties;
 
     if (dto.format && dto.format !== 'json' && page.content) {
       const contentOutput =
@@ -100,11 +116,12 @@ export class PageController {
       return {
         ...page,
         content: contentOutput,
+        properties,
         permissions,
       };
     }
 
-    return { ...page, permissions };
+    return { ...page, properties, permissions };
   }
 
   @ApiKeyScope('read')

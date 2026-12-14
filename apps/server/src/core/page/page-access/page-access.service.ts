@@ -54,17 +54,26 @@ export class PageAccessService {
    * Combines access check + edit permission in a single query pass.
    */
   async validateCanViewWithPermissions(
-    page: Page,
+    page: Pick<Page, 'id' | 'spaceId'>,
     user: User,
-  ): Promise<{ canEdit: boolean; hasRestriction: boolean }> {
-    const ability = await this.spaceAbility.createForUser(user, page.spaceId);
+    opts?: PermissionQueryOptions,
+  ): Promise<{
+    canEdit: boolean;
+    hasRestriction: boolean;
+    isSpaceAdmin: boolean;
+  }> {
+    const ability = await this.spaceAbility.createForUser(
+      user,
+      page.spaceId,
+      opts,
+    );
 
     if (ability.cannot(SpaceCaslAction.Read, SpaceCaslSubject.Page)) {
       throw new ForbiddenException();
     }
 
     const { hasAnyRestriction, canAccess, canEdit } =
-      await this.pagePermissionRepo.canUserEditPage(user.id, page.id);
+      await this.pagePermissionRepo.canUserEditPage(user.id, page.id, opts);
 
     if (hasAnyRestriction && !canAccess) {
       throw new ForbiddenException();
@@ -75,6 +84,10 @@ export class PageAccessService {
         ? canEdit
         : ability.can(SpaceCaslAction.Edit, SpaceCaslSubject.Page),
       hasRestriction: hasAnyRestriction,
+      isSpaceAdmin: ability.can(
+        SpaceCaslAction.Manage,
+        SpaceCaslSubject.Settings,
+      ),
     };
   }
 

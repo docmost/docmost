@@ -5,6 +5,7 @@ import {
   Injectable,
   Logger,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import { CreatePageDto, ContentFormat } from '../dto/create-page.dto';
 import { ContentOperation, UpdatePageDto } from '../dto/update-page.dto';
@@ -16,6 +17,7 @@ import {
   Share,
   UpdatablePage,
   User,
+  Workspace,
 } from '@docmost/db/types/entity.types';
 import { PaginationOptions } from '@docmost/db/pagination/pagination-options';
 import {
@@ -89,6 +91,7 @@ import { PageVerificationInvalidationService } from '../verification/page-verifi
 import { isSameTitle } from '../verification/page-verification-invalidation.utils';
 import { Feature } from '../../../common/features';
 import { LicenseCheckService } from '../../../integrations/environment/license-check.service';
+import { PagePropertyReader } from '../page-property-reader';
 
 @Injectable()
 export class PageService {
@@ -114,7 +117,31 @@ export class PageService {
     private readonly unsplashService: UnsplashService,
     private readonly pageVerificationInvalidationService: PageVerificationInvalidationService,
     private readonly licenseCheckService: LicenseCheckService,
+    @Optional() private readonly propertyReader?: PagePropertyReader,
   ) {}
+
+  async getPageProperties(page: Page, user: User, workspace: Workspace) {
+    if (
+      page.workspaceId !== workspace.id ||
+      user.workspaceId !== workspace.id
+    ) {
+      throw new NotFoundException('Page not found');
+    }
+    if (
+      !this.propertyReader ||
+      page.isBase ||
+      page.deletedAt ||
+      !this.licenseCheckService.hasFeature(
+        workspace.licenseKey,
+        Feature.PAGE_PROPERTIES,
+        workspace.plan,
+      )
+    ) {
+      return undefined;
+    }
+
+    return this.propertyReader.list({ pageId: page.id }, user);
+  }
 
   async findById(
     pageId: string,
