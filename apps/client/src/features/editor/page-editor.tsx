@@ -602,7 +602,10 @@ function CollabPageEditor({
         {editor && canType && editorIsEditable && (
           <div>
             <BlockHandle editor={editor} />
-            <EditorAiMenu editor={editor} />
+            <EditorAiMenu
+              editor={editor}
+              applyEdit={(apply) => getCollabSocket().applyAiEdit(provider, apply)}
+            />
             <EditorLinkMenu editor={editor} />
             <EditorBubbleMenu editor={editor} />
             <TableMenu editor={editor} />

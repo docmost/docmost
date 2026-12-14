@@ -28,6 +28,19 @@ type Room = {
 
 export class PageCollabSocket extends HocuspocusProviderWebsocket {
   private rooms = new Map<string, Room>();
+  private aiEditor?: HocuspocusProvider;
+
+  // Keep typing on either side of an accepted suggestion in separate Yjs batches.
+  applyAiEdit(provider: HocuspocusProvider, apply: () => void) {
+    provider.flushPendingUpdates();
+    this.aiEditor = provider;
+    try {
+      apply();
+      provider.flushPendingUpdates();
+    } finally {
+      this.aiEditor = undefined;
+    }
+  }
 
   bindRoom(
     provider: HocuspocusProvider,
@@ -92,6 +105,14 @@ export class PageCollabSocket extends HocuspocusProviderWebsocket {
       room.withheld = false;
       room.resyncing = false;
       room.cache?.sent(subtype, true);
+      if (subtype === messageYjsUpdate && this.aiEditor === room.provider) {
+        room.provider.sendStateless("page.ai-edit.start");
+        try {
+          return super.send(message);
+        } finally {
+          room.provider.sendStateless("page.ai-edit.end");
+        }
+      }
       return super.send(message);
     }
     room.withheld = true;

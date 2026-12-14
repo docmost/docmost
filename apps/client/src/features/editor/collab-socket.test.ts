@@ -105,3 +105,53 @@ it("withholds offline edits from the handshake until the page can accept them", 
     server.destroy();
   }
 });
+
+it("marks only the published batch of an accepted AI edit", () => {
+  const sent: string[] = [];
+  const send = vi
+    .spyOn(HocuspocusProviderWebsocket.prototype, "send")
+    .mockImplementation((bytes) => {
+      const decoder = createDecoder(bytes);
+      readVarString(decoder);
+      const type = readVarUint(decoder);
+      if (type === MessageType.Sync) sent.push("update");
+      if (type === MessageType.Stateless) sent.push(readVarString(decoder));
+    });
+  const socket = new PageCollabSocket({ autoConnect: false, url: "ws://localhost" });
+  const provider = new HocuspocusProvider({
+    name: "page.scratch",
+    websocketProvider: socket,
+    flushDelay: 500,
+  });
+  let allowed = true;
+  const unbind = socket.bindRoom(provider, () => allowed);
+  try {
+    provider.attach();
+    Object.defineProperty(socket, "webSocket", {
+      configurable: true,
+      value: { readyState: WebSocket.OPEN },
+    });
+    const text = provider.document.getText("body");
+    text.insert(0, "before");
+    socket.applyAiEdit(provider, () => text.insert(6, " suggestion"));
+    text.insert(text.length, " after");
+    provider.flushPendingUpdates();
+    expect(sent).toEqual([
+      "update", "page.ai-edit.start", "update", "page.ai-edit.end", "update",
+    ]);
+
+    sent.length = 0;
+    socket.applyAiEdit(provider, () => {});
+    allowed = false;
+    socket.applyAiEdit(provider, () => text.insert(0, "withheld"));
+    expect(sent).toEqual([]);
+  } finally {
+    unbind();
+    Object.defineProperty(socket, "webSocket", {
+      configurable: true, writable: true, value: null,
+    });
+    provider.destroy();
+    socket.destroy();
+    send.mockRestore();
+  }
+});
