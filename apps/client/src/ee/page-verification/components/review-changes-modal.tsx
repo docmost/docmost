@@ -73,6 +73,7 @@ export function ReviewChangesModal({
 
   return (
     <Modal.Root
+      className="print-hide"
       opened={opened}
       onClose={close}
       size={1000}

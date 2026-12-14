@@ -35,6 +35,31 @@ describe("verification property comparison", () => {
       choiceOrder: ["blue"],
     },
   } satisfies VerificationProperty;
+  it("shows exact stored values when formatting rounds both to 123", () => {
+    const before = {
+      ...field,
+      type: "number",
+      value: 123.11,
+      typeOptions: { format: "plain", precision: 0 },
+    } satisfies VerificationProperty;
+    render(
+      <MantineProvider env="test">
+        <VerificationPropertyChanges
+          changes={[
+            {
+              before,
+              after: { ...before, value: 123.44 },
+              settingsChanged: false,
+            },
+          ]}
+        />
+      </MantineProvider>,
+    );
+    const [left, right] = screen.getAllByRole("cell");
+    expect(left.textContent).toContain("123.11");
+    expect(right.textContent).toContain("123.44");
+  });
+
   it("renders each version with its own name and option definitions", () => {
     const after = {
       ...field,

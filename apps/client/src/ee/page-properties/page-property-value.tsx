@@ -26,6 +26,7 @@ import classes from "./page-properties.module.css";
 type ValueProps = {
   property: Pick<PageProperty, "name" | "type" | "typeOptions" | "value">;
   compact?: boolean;
+  showExactNumber?: boolean;
   links?: boolean;
 };
 
@@ -74,6 +75,7 @@ function DateValue({ property, compact }: ValueProps) {
 export function PagePropertyValue({
   property,
   compact = false,
+  showExactNumber = false,
   links = false,
 }: ValueProps) {
   const { t } = useTranslation();
@@ -123,10 +125,15 @@ export function PagePropertyValue({
     return <DateValue property={property} compact={compact} />;
   if (type === "number") {
     const options = typeOptions as NumberTypeOptions & { unit?: string };
+    const formatted = formatNumber(
+      typeof value === "number" ? value : null,
+      options,
+    );
     return (
       <>
-        {formatNumber(typeof value === "number" ? value : null, options)}
+        {formatted}
         {options?.unit && ` ${options.unit}`}
+        {showExactNumber && formatted !== String(value) && ` (${value})`}
       </>
     );
   }

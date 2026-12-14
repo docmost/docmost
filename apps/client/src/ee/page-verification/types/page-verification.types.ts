@@ -78,6 +78,7 @@ export type IVerificationChangesBaseline = {
 };
 
 export type IVerificationChanges = {
+  reviewRevision?: string;
   type: VerificationType;
   verified:
     | (IVerificationChangesBaseline & {
@@ -119,15 +120,22 @@ export type IPageVerificationPermissions = {
   canMarkObsolete: boolean;
 };
 
+export type VerificationDecision = { pageId: string; reviewRevision: string };
+
 export type ISetupVerification = {
   pageId: string;
-  type?: VerificationType;
-  mode?: ExpirationMode;
-  periodAmount?: number;
-  periodUnit?: PeriodUnit;
-  fixedExpiresAt?: string;
   verifierIds: string[];
-};
+} & (
+  | { type: "qms" }
+  | {
+      type: "expiring";
+      reviewRevision: string;
+      mode: ExpirationMode;
+      periodAmount?: number;
+      periodUnit?: PeriodUnit;
+      fixedExpiresAt?: string;
+    }
+);
 
 export type IUpdateVerification = {
   pageId: string;

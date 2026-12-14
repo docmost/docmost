@@ -45,7 +45,13 @@ function PropertySettings({ property }: { property: VerificationProperty }) {
           })
           .join(", ") || t("No value");
     } else if (key === "defaultValue") {
-      display = <PagePropertyValue compact property={{ ...property, value }} />;
+      display = (
+        <PagePropertyValue
+          compact
+          showExactNumber
+          property={{ ...property, value }}
+        />
+      );
     } else {
       display =
         typeof value === "boolean" ? t(value ? "Yes" : "No") : String(value);
@@ -83,7 +89,7 @@ function ReviewProperty({
         {t(getDescriptor(property.type).labelKey)}
       </Text>
       <Box>
-        <PagePropertyValue compact property={property} />
+        <PagePropertyValue compact showExactNumber property={property} />
       </Box>
       {position !== undefined && (
         <Text size="xs" c="dimmed">

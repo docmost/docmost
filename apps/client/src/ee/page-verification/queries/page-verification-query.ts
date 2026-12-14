@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import {
   type QueryClient,
   keepPreviousData,
@@ -11,11 +12,13 @@ import {
   ISetupVerification,
   IUpdateVerification,
   IVerificationChanges,
+  VerificationDecision,
   IVerificationListItem,
   IVerificationListParams,
 } from "@/ee/page-verification/types/page-verification.types";
 import {
   getVerificationChanges,
+  getReviewRevision,
   getVerificationInfo,
   getVerificationList,
   markObsolete,
@@ -65,18 +68,68 @@ export function usePageVerificationChangesQuery(
   enabled: boolean,
 ): UseQueryResult<IVerificationChanges, Error> {
   const user = useAtomValue(userAtom);
-  const privateReview = useHasFeature(Feature.PAGE_PROPERTIES) && !!user;
-  return useQuery({
-    queryKey: ["page-verification-changes", pageId, user?.id, privateReview],
-    queryFn: () => getVerificationChanges(pageId!, privateReview),
+  const includeProperties = useHasFeature(Feature.PAGE_PROPERTIES) && !!user;
+  const client = useQueryClient();
+  const query = useQuery({
+    queryKey: [
+      "page-verification-changes",
+      pageId,
+      user?.id,
+      includeProperties,
+    ],
+    queryFn: () => getVerificationChanges(pageId!, includeProperties),
     enabled: enabled && !!pageId,
     staleTime: 0,
     gcTime: 0,
   });
+  // A comparison and its confirmation must refer to the same server snapshot.
+  const revision = includeProperties ? query.data?.reviewRevision : undefined;
+  useEffect(() => {
+    if (!enabled || query.isError || !revision) return;
+    const queryKey = ["page-verification-revision", pageId, user?.id];
+    void client.cancelQueries({ queryKey });
+    client.setQueryData(queryKey, revision);
+  }, [client, pageId, user?.id, revision, enabled, query.isError]);
+  return query;
+}
+
+export function useReviewConfirmation(pageId: string, enabled: boolean) {
+  const user = useAtomValue(userAtom);
+  const [confirmation, setConfirmation] = useState<string>();
+  useEffect(() => setConfirmation(undefined), [user?.id, pageId, enabled]);
+  const query = useQuery({
+    queryKey: ["page-verification-revision", pageId, user?.id],
+    queryFn: ({ signal }) => getReviewRevision(pageId, signal),
+    enabled,
+    gcTime: 0,
+    staleTime: Infinity,
+    refetchOnWindowFocus: false,
+  });
+  const reviewRevision =
+    enabled && !query.isError && !query.isFetching ? query.data : undefined;
+  const reviewKey =
+    reviewRevision && [user?.id, pageId, reviewRevision].join("/");
+  return {
+    reviewRevision,
+    reviewKey,
+    confirmed: !!reviewKey && confirmation === reviewKey,
+    setConfirmed: (value: boolean) =>
+      setConfirmation(value ? reviewKey : undefined),
+    reset: () => {
+      setConfirmation(undefined);
+      void query.refetch();
+    },
+    failed: query.isError,
+  };
 }
 
 function refreshVerification(client: QueryClient, pageId: string) {
-  void client.invalidateQueries({ queryKey: ["page-verification-info", pageId] });
+  void client.invalidateQueries({
+    queryKey: ["page-verification-revision", pageId],
+  });
+  void client.invalidateQueries({
+    queryKey: ["page-verification-info", pageId],
+  });
   void refreshSystemPageProperties(client, "verificationStatus", pageId);
 }
 
@@ -144,9 +197,9 @@ export function useVerifyPageMutation() {
   const queryClient = useQueryClient();
   const { t } = useTranslation();
 
-  return useMutation<void, Error, string>({
-    mutationFn: (pageId) => verifyPage(pageId),
-    onSuccess: (_, pageId) => {
+  return useMutation<void, Error, VerificationDecision>({
+    mutationFn: verifyPage,
+    onSuccess: (_, { pageId }) => {
       refreshVerification(queryClient, pageId);
       notifications.show({ message: t("Page verified") });
     },
@@ -184,7 +237,7 @@ export function useRejectApprovalMutation() {
   const queryClient = useQueryClient();
   const { t } = useTranslation();
 
-  return useMutation<void, Error, { pageId: string; comment?: string }>({
+  return useMutation<void, Error, VerificationDecision & { comment?: string }>({
     mutationFn: (data) => rejectApproval(data),
     onSuccess: (_, variables) => {
       refreshVerification(queryClient, variables.pageId);
