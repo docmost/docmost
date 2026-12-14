@@ -1,13 +1,20 @@
 import { Global, Module } from '@nestjs/common';
 import { BullModule } from '@nestjs/bullmq';
+import { DiscoveryModule } from '@nestjs/core';
 import { EnvironmentService } from '../environment/environment.service';
-import { createRetryStrategy, parseRedisUrl } from '../../common/helpers';
+import {
+  createRetryStrategy,
+  parseRedisUrl,
+  REDIS_KEEPALIVE_MS,
+} from '../../common/helpers';
 import { QueueName } from './constants';
 import { GeneralQueueProcessor } from './processors/general-queue.processor';
+import { QueueErrorLoggerService } from './queue-error-logger.service';
 
 @Global()
 @Module({
   imports: [
+    DiscoveryModule,
     BullModule.forRootAsync({
       useFactory: (environmentService: EnvironmentService) => {
         const redisConfig = parseRedisUrl(environmentService.getRedisUrl());
@@ -21,6 +28,7 @@ import { GeneralQueueProcessor } from './processors/general-queue.processor';
             family: redisConfig.family,
             tls: redisConfig.tls,
             retryStrategy: createRetryStrategy(),
+            keepAlive: REDIS_KEEPALIVE_MS,
           },
           defaultJobOptions: {
             attempts: 3,
@@ -128,6 +136,6 @@ import { GeneralQueueProcessor } from './processors/general-queue.processor';
     }),
   ],
   exports: [BullModule],
-  providers: [GeneralQueueProcessor],
+  providers: [GeneralQueueProcessor, QueueErrorLoggerService],
 })
 export class QueueModule {}

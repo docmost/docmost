@@ -87,6 +87,9 @@ export function createRetryStrategy() {
   };
 }
 
+// ioredis otherwise keeps the OS default (2h on Linux), so an idle subscriber sits on a dead socket that long
+export const REDIS_KEEPALIVE_MS = 30_000;
+
 export function extractDateFromUuid7(uuid7: string) {
   //https://park.is/blog_posts/20240803_extracting_timestamp_from_uuid_v7/
   const parts = uuid7.split('-');
