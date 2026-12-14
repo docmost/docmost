@@ -106,6 +106,23 @@ describe('AuthenticationExtension access recheck', () => {
     expect(downgraded.close).not.toHaveBeenCalled();
   });
 
+  it('asks a promoted reader to reauthenticate without upgrading the old connection', async () => {
+    const promoted = makeConnection('user_writer');
+    promoted.readOnly = true;
+    const { extension } = await makeExtension(
+      { user_writer: WRITER },
+      { 'page.page_1': [promoted] },
+    );
+
+    await extension.recheckAccess({ userIds: ['user_writer'] });
+
+    expect(promoted.readOnly).toBe(true);
+    expect(promoted.sendStateless).toHaveBeenCalledWith(
+      JSON.stringify({ type: 'page.reauthenticate' }),
+    );
+    expect(promoted.close).not.toHaveBeenCalled();
+  });
+
   it('rechecks connections on pages of a changed space only', async () => {
     const inSpace = makeConnection('user_1');
     const elsewhere = makeConnection('user_1');

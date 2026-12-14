@@ -34,6 +34,7 @@ import {
   ReviewChangesRequest,
   VerificationChangesBaselineKind,
 } from "@/ee/page-verification/types/page-verification.types";
+import { VerificationPropertyChanges } from "./verification-property-changes";
 import classes from "./review-changes-modal.module.css";
 
 type ReviewChangesModalProps = {
@@ -72,6 +73,7 @@ export function ReviewChangesModal({
 
   return (
     <Modal.Root
+      className="print-hide"
       opened={opened}
       onClose={close}
       size={1000}
@@ -255,12 +257,15 @@ function ReviewChangesContent({
               {t("Compared with the current page.")}
             </Text>
           </div>
-          {!baseline.hasChanges && <Text size="sm">{copy.matches}</Text>}
-          {baseline.hasChanges && diffCounts?.total === 0 && (
-            <Text size="sm">
-              {t("Some changes, such as formatting, can't be highlighted.")}
-            </Text>
+          {!baseline.hasChanges && (
+            <Text size="sm">{copy.matches}</Text>
           )}
+          {(baseline.documentChanged ?? baseline.hasChanges) &&
+            diffCounts?.total === 0 && (
+              <Text size="sm">
+                {t("Some changes, such as formatting, can't be highlighted.")}
+              </Text>
+            )}
           {showsDiagramNote && (
             <Text size="sm">
               {t("Diagrams edited before diagram history was available may show the same drawing in both versions.")}
@@ -276,6 +281,7 @@ function ReviewChangesContent({
             scrollbarSize={5}
           >
             <div {...documentProps}>
+              <VerificationPropertyChanges changes={baseline.propertyChanges} />
               <HistoryEditor
                 title={normalizeHistoryTitle(changes.current.title)}
                 content={changes.current.content}
@@ -285,19 +291,21 @@ function ReviewChangesContent({
             </div>
           </ScrollArea>
 
-          <HistoryDiffBar
-            compact={isMobile}
-            currentChangeIndex={currentChangeIndex}
-            onPrev={handlePrevChange}
-            onNext={handleNextChange}
-            className={isMobile ? classes.floatingBar : undefined}
-            style={{
-              position: "absolute",
-              bottom: 16,
-              left: "50%",
-              transform: "translateX(-50%)",
-            }}
-          />
+          {baseline.documentChanged !== false && (
+            <HistoryDiffBar
+              compact={isMobile}
+              currentChangeIndex={currentChangeIndex}
+              onPrev={handlePrevChange}
+              onNext={handleNextChange}
+              className={isMobile ? classes.floatingBar : undefined}
+              style={{
+                position: "absolute",
+                bottom: 16,
+                left: "50%",
+                transform: "translateX(-50%)",
+              }}
+            />
+          )}
         </div>
       </>
     );

@@ -18,7 +18,10 @@ import { useTranslation } from "react-i18next";
 import { useAtom } from "jotai";
 import classes from "./page-verification-modal.module.css";
 import { currentUserAtom } from "@/features/user/atoms/current-user-atom";
-import { useSetupVerificationMutation } from "@/ee/page-verification/queries/page-verification-query";
+import {
+  useReviewConfirmation,
+  useSetupVerificationMutation,
+} from "@/ee/page-verification/queries/page-verification-query";
 import {
   ExpirationMode,
   PeriodUnit,
@@ -143,7 +146,8 @@ export function SetupVerificationForm({
   const [periodAmount, setPeriodAmount] = useState<number>(1);
   const [periodUnit, setPeriodUnit] = useState<PeriodUnit>("month");
   const [fixedDate, setFixedDate] = useState<string>("");
-  const [confirmed, setConfirmed] = useState(false);
+  const { confirmed, setConfirmed, reviewRevision, reset, failed } =
+    useReviewConfirmation(pageId, type === "expiring");
   const [selectedVerifiers, setSelectedVerifiers] = useState<UserOptionItem[]>(
     [],
   );
@@ -182,25 +186,31 @@ export function SetupVerificationForm({
   };
 
   const handleSetup = () => {
-    if (selectedVerifiers.length === 0) return;
+    if (!selectedVerifiers.length || (!isQms && !confirmed)) return;
     setupMutation.mutate(
       {
         pageId,
-        type,
-        ...(!isQms && {
-          mode,
-          ...(mode === "period" && {
-            periodAmount,
-            periodUnit,
-          }),
-          ...(mode === "fixed" &&
-            fixedDate && {
-              fixedExpiresAt: new Date(fixedDate).toISOString(),
+        ...(isQms
+          ? { type: "qms" as const }
+          : {
+              type: "expiring" as const,
+              reviewRevision,
+              mode,
+              ...(mode === "period" && {
+                periodAmount,
+                periodUnit,
+              }),
+              ...(mode === "fixed" &&
+                fixedDate && {
+                  fixedExpiresAt: new Date(fixedDate).toISOString(),
+                }),
             }),
-        }),
         verifierIds: selectedVerifiers.map((v) => v.value),
       },
       {
+        onError: () => {
+          if (!isQms) reset();
+        },
         onSuccess: () => {
           if (!isQms) {
             onClose();
@@ -311,8 +321,14 @@ export function SetupVerificationForm({
               <Text size="sm" fw={600} mb={4}>
                 {t("Confirm")}
               </Text>
+              {failed && (
+                <Button variant="subtle" onClick={reset}>
+                  {t("Could not load the current version. Try again")}
+                </Button>
+              )}
               <Checkbox
                 label={t("I've reviewed this page for accuracy")}
+                disabled={!reviewRevision}
                 checked={confirmed}
                 onChange={(event) => setConfirmed(event.currentTarget.checked)}
               />

@@ -1,17 +1,33 @@
 import { MantineProvider } from "@mantine/core";
 import { cleanup, render, screen } from "@testing-library/react";
+import type { ComponentProps } from "react";
 import { BrowserRouter, Route, Routes } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type ReadonlyPageEditor from "@/features/editor/readonly-page-editor";
 import PdfRenderPage from "./pdf-render-page";
 
 const { searchWhenEditorRenders } = vi.hoisted(() => ({
   searchWhenEditorRenders: [] as string[],
 }));
 
+vi.mock("@/main", async () => ({
+  queryClient: new (await import("@tanstack/react-query")).QueryClient(),
+}));
+
 vi.mock("@/features/editor/readonly-page-editor", () => ({
-  default: ({ title }: { title: string }) => {
+  default: ({
+    title,
+    byline,
+    htmlBlocks,
+  }: ComponentProps<typeof ReadonlyPageEditor>) => {
     searchWhenEditorRenders.push(window.location.search);
-    return <div data-testid="readonly-editor">{title}</div>;
+    return (
+      <>
+        <h1>{title}</h1>
+        {byline}
+        <div>{htmlBlocks?.["block-1"]}</div>
+      </>
+    );
   },
 }));
 
@@ -19,7 +35,16 @@ const renderData = {
   pageId: "page-1",
   title: "Opening hours",
   content: { type: "doc", content: [] },
-  htmlBlocks: {},
+  htmlBlocks: { "block-1": "<p>Mon to Fri</p>" },
+  properties: [
+    {
+      id: "office",
+      type: "text",
+      name: "Office",
+      typeOptions: {},
+      value: "London",
+    },
+  ],
 };
 
 const fetchMock = vi.fn();
@@ -63,8 +88,10 @@ describe("PdfRenderPage", () => {
       </MantineProvider>,
     );
 
-    const editor = await screen.findByTestId("readonly-editor");
-    expect(editor.textContent).toBe("Opening hours");
+    await screen.findByRole("heading", { name: "Opening hours" });
+    expect(screen.getByText("Office")).toBeTruthy();
+    expect(screen.getByText("London")).toBeTruthy();
+    expect(screen.getByText(renderData.htmlBlocks["block-1"])).toBeTruthy();
     expect(fetchMock).toHaveBeenCalledTimes(1);
     const [url, init] = fetchMock.mock.calls[0];
     expect(url).toBe("/api/pdf-export/render");

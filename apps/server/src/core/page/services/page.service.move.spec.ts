@@ -56,6 +56,7 @@ describe('PageService movePage', () => {
       }),
     };
     const wsService = {
+      notifyAccessChanged: jest.fn(),
       removeBaseSubscribersWithoutAccess: jest.fn(async () => undefined),
     };
     const collabAccessService = {
@@ -82,6 +83,7 @@ describe('PageService movePage', () => {
       {} as any,
       {} as any,
       {} as any,
+      undefined,
     );
 
     return { service, pageRepo, wsService, collabAccessService };
@@ -127,6 +129,7 @@ describe('PageService movePage', () => {
     expect(collabAccessService.recheckAccess).toHaveBeenCalledWith({
       pageIds: [MOVED_ID],
     });
+    expect(wsService.notifyAccessChanged).toHaveBeenCalledWith([], [SPACE_ID]);
     expect(wsService.removeBaseSubscribersWithoutAccess).toHaveBeenCalledWith([
       MOVED_ID,
     ]);
@@ -240,6 +243,7 @@ describe('PageService movePageToSpace', () => {
       {} as any,
       {} as any,
       {} as any,
+      undefined,
     );
 
     const sharesQueries = () =>

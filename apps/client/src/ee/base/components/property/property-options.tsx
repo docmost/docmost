@@ -41,8 +41,10 @@ import { OptionCheck } from "@/components/ui/option-check";
 import { useTranslation } from "react-i18next";
 import { SettingsSwitchRow } from "@/components/ui/settings-switch-row";
 
+type ConfigurableProperty = Pick<IBaseProperty, "name" | "type" | "typeOptions" | "pageId">;
+
 type PropertyOptionsProps = {
-  property: IBaseProperty;
+  property: ConfigurableProperty;
   onUpdate: (typeOptions: Record<string, unknown>) => void;
   onClose: () => void;
   onDirtyChange?: (dirty: boolean) => void;
@@ -162,7 +164,7 @@ export function PropertyOptions({
 }
 
 type OptionEditorProps = {
-  property: IBaseProperty;
+  property: ConfigurableProperty;
   onUpdate: (typeOptions: Record<string, unknown>) => void;
   onClose: () => void;
   onDirtyChange?: (dirty: boolean) => void;

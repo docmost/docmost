@@ -56,6 +56,7 @@ export function PageVerificationModal({
 
   return (
     <Modal
+      className="print-hide"
       opened={opened}
       onClose={onClose}
       closeOnEscape={!isReviewOpen}

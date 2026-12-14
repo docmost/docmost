@@ -23,8 +23,8 @@ export function LabelsSection({ pageId, canEdit, spaceId }: LabelsSectionProps) 
   const [open, setOpen] = useState(false);
 
   const { data } = usePageLabelsQuery(pageId);
-  const addMutation = useAddLabelsMutation(pageId);
-  const removeMutation = useRemoveLabelMutation(pageId);
+  const addMutation = useAddLabelsMutation();
+  const removeMutation = useRemoveLabelMutation();
 
   const labels = data?.items ?? [];
 

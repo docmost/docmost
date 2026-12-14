@@ -591,13 +591,18 @@ function SortableChoiceRow({
         <IconGripVertical size={14} style={{ opacity: 0.4 }} />
       </div>
       <ColorDot
+        label={t("Color for {{name}}", { name: choice.name || t("New option") })}
         color={choice.color}
         onChange={(c) => onColorChange(choice.id, c)}
         dropdownPortalTarget={dropdownPortalTarget}
       />
       <TextInput
         ref={inputRef}
-        aria-label={t("Name")}
+        aria-label={
+          choice.name
+            ? t("Option name for {{name}}", { name: choice.name })
+            : t("New option name")
+        }
         size="xs"
         value={choice.name}
         onChange={(e) => onRename(choice.id, e.currentTarget.value)}
@@ -607,7 +612,7 @@ function SortableChoiceRow({
       />
       <CloseButton
         size="sm"
-        aria-label={t("Remove {{name}}", { name: choice.name })}
+        aria-label={t("Remove {{name}}", { name: choice.name || t("New option") })}
         onClick={() => onRemove(choice.id)}
       />
       {closestEdge && <BaseDropEdgeIndicator edge={closestEdge} />}
@@ -616,14 +621,17 @@ function SortableChoiceRow({
 }
 
 function ColorDot({
+  label,
   color,
   onChange,
   dropdownPortalTarget,
 }: {
+  label: string;
   color: string;
   onChange: (color: string) => void;
   dropdownPortalTarget?: HTMLElement | null;
 }) {
+  const { t } = useTranslation();
   const [opened, setOpened] = useState(false);
   const colors = choiceColor(color);
 
@@ -638,6 +646,7 @@ function ColorDot({
     >
       <Popover.Target>
         <UnstyledButton
+          aria-label={label}
           onClick={() => setOpened((o) => !o)}
           style={{
             width: 20,
@@ -656,6 +665,8 @@ function ColorDot({
             return (
               <UnstyledButton
                 key={c}
+                aria-label={t(c.charAt(0).toUpperCase() + c.slice(1))}
+                aria-pressed={c === color}
                 onClick={() => {
                   onChange(c);
                   setOpened(false);

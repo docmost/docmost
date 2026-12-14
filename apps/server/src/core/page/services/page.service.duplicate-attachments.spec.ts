@@ -90,7 +90,13 @@ function makeService(pageContent: any = content, extraRows: any[] = []) {
   } as any;
 
   const inserted: any[] = [];
+  const workspaceQuery = {
+    select: () => workspaceQuery,
+    where: () => workspaceQuery,
+    executeTakeFirstOrThrow: async () => ({ licenseKey: 'test', plan: null }),
+  };
   const trx = {
+    selectFrom: (table: string) => table === 'workspaces' ? workspaceQuery : selectQuery,
     insertInto: () => ({
       values: (values: any) => ({
         execute: async () => {
@@ -108,20 +114,22 @@ function makeService(pageContent: any = content, extraRows: any[] = []) {
       ...extraRows,
     ],
   };
+  const setIsolationLevel = jest.fn(() => ({
+    execute: (callback: (t: unknown) => Promise<unknown>) => callback(trx),
+  }));
   const db = {
-    transaction: () => ({
-      execute: (callback: (t: unknown) => Promise<unknown>) => callback(trx),
-    }),
-    selectFrom: () => selectQuery,
+    transaction: () => ({ setIsolationLevel }),
     insertInto: () => ({
       values: () => ({ execute: async () => undefined }),
     }),
   };
   const pageRepo = {
     getPageAndDescendants: jest.fn(async () => [page]),
+    copyPageProperties: jest.fn(async () => undefined),
     findById: jest.fn(async () => page),
   };
   const pagePermissionRepo = {
+    filterAccessiblePageIds: jest.fn(async ({ pageIds }: { pageIds: string[] }) => pageIds),
     copyRestrictions: jest.fn(async () => 0),
   };
   const labelRepo = { copyLabelsToPages: jest.fn(async () => undefined) };
@@ -132,10 +140,8 @@ function makeService(pageContent: any = content, extraRows: any[] = []) {
   const storageService = { copy: jest.fn(async () => undefined) };
   const eventEmitter = { emit: jest.fn() };
   const htmlBlockRepo = {
-    findByIds: jest.fn(
-      async (ids: string[], workspaceId: string): Promise<any[]> => [],
-    ),
-    insertMany: jest.fn(async (rows: any[], trx?: unknown) => undefined),
+    findByIds: jest.fn().mockResolvedValue([]),
+    insertMany: jest.fn().mockResolvedValue(undefined),
   };
 
   const service = new PageService(
@@ -158,15 +164,43 @@ function makeService(pageContent: any = content, extraRows: any[] = []) {
     {} as any,
     {} as any,
     htmlBlockRepo as any,
+    { hasFeature: () => true } as any,
   );
-  jest
-    .spyOn(service as any, 'filterAccessibleTreePages')
-    .mockResolvedValue([page]);
-
-  return { service, page, inserted, storageService, htmlBlockRepo, trx };
+  return {
+    service,
+    page,
+    inserted,
+    storageService,
+    pageRepo,
+    pagePermissionRepo,
+    htmlBlockRepo,
+    trx,
+    setIsolationLevel,
+  };
 }
 
-describe('PageService.duplicatePage attachments', () => {
+describe('PageService.duplicatePage', () => {
+  it('copies the metadata of the permitted pages in the transaction creating the copies', async () => {
+    const { service, page, inserted, pageRepo, pagePermissionRepo, trx, setIsolationLevel } = makeService();
+    const privateChild = { ...page, id: OUTSIDE_PAGE_ID, parentPageId: page.id };
+    const grandchild = {
+      ...page, id: '019a1f00-0000-7000-8000-000000000007', parentPageId: privateChild.id,
+    };
+    pageRepo.getPageAndDescendants.mockResolvedValueOnce([page, privateChild, grandchild]);
+    pagePermissionRepo.filterAccessiblePageIds.mockResolvedValueOnce([page.id, grandchild.id]);
+
+    await service.duplicatePage(page, undefined, user);
+
+    expect(setIsolationLevel).toHaveBeenCalledWith('repeatable read');
+    expect(pagePermissionRepo.filterAccessiblePageIds).toHaveBeenCalledWith(
+      expect.objectContaining({ userId: user.id, trx }),
+    );
+    expect(inserted[0]).toHaveLength(1);
+    expect(pageRepo.copyPageProperties).toHaveBeenCalledWith(
+      new Map([[page.id, inserted[0][0].id]]), SPACE_ID, user, trx,
+    );
+  });
+
   it('points file and image nodes at the copied attachments', async () => {
     const { service, page, inserted } = makeService();
 
@@ -186,7 +220,7 @@ describe('PageService.duplicatePage attachments', () => {
   });
 
   it('records the duplicating user as creator of the copied files', async () => {
-    const { service, page } = makeService();
+    const { service, page, trx } = makeService();
     const otherUser = '019a1f00-0000-7000-8000-000000000006';
     const rows = [
       makeAttachmentRow(FILE_ID, 'report.pdf'),
@@ -197,7 +231,8 @@ describe('PageService.duplicatePage attachments', () => {
       where: () => selectQuery,
       execute: async () => rows,
     };
-    (service as any).db.selectFrom = () => selectQuery;
+    const selectFrom = trx.selectFrom;
+    trx.selectFrom = (table) => table === 'attachments' ? selectQuery : selectFrom(table);
     const attachmentInserts: any[] = [];
     (service as any).db.insertInto = () => ({
       values: (values: any) => ({
@@ -300,6 +335,16 @@ describe('PageService.duplicatePage html blocks', () => {
       MISSING_HTML_BLOCK_ID,
     ]);
 
+    expect(htmlBlockRepo.findByIds).toHaveBeenCalledWith(
+      [
+        HTML_BLOCK_ID,
+        OUTSIDE_HTML_BLOCK_ID,
+        TEMPLATE_HTML_BLOCK_ID,
+        MISSING_HTML_BLOCK_ID,
+      ],
+      WORKSPACE_ID,
+      trx,
+    );
     expect(htmlBlockRepo.insertMany).toHaveBeenCalledTimes(1);
     const [rows, usedTrx] = htmlBlockRepo.insertMany.mock.calls[0];
     expect(usedTrx).toBe(trx);
@@ -315,7 +360,7 @@ describe('PageService.duplicatePage html blocks', () => {
   });
 
   it('copies a block the root shares with its child once, owned by the root copy', async () => {
-    const { service, page, inserted, htmlBlockRepo } = makeService({
+    const { service, page, inserted, htmlBlockRepo, pageRepo } = makeService({
       type: 'doc',
       content: [htmlBlockNode(HTML_BLOCK_ID)],
     });
@@ -327,7 +372,7 @@ describe('PageService.duplicatePage html blocks', () => {
       parentPageId: PAGE_ID,
       content: { type: 'doc', content: [htmlBlockNode(HTML_BLOCK_ID)] },
     };
-    (service as any).filterAccessibleTreePages.mockResolvedValue([page, child]);
+    pageRepo.getPageAndDescendants.mockResolvedValueOnce([page, child]);
     htmlBlockRepo.findByIds.mockResolvedValue([
       makeHtmlBlockRow(HTML_BLOCK_ID, { pageId: PAGE_ID, templateId: null }),
     ]);

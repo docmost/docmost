@@ -20,6 +20,7 @@ import {
   useMarkObsoleteMutation,
   usePageVerificationInfoQuery,
   useRejectApprovalMutation,
+  useReviewConfirmation,
   useRemoveVerificationMutation,
   useSubmitForApprovalMutation,
   useUpdateVerificationMutation,
@@ -103,7 +104,8 @@ function ExpiringManageContent({ pageId, info, onClose }: ManageContentProps) {
   const verifyMutation = useVerifyPageMutation();
   const removeMutation = useRemoveVerificationMutation();
   const updateMutation = useUpdateVerificationMutation();
-  const [confirmed, setConfirmed] = useState(false);
+  const { confirmed, setConfirmed, reviewRevision, reset, failed } =
+    useReviewConfirmation(pageId, !!info.permissions?.canVerify);
 
   const initialMode: ExpirationMode = (info.mode as ExpirationMode) ?? "period";
   const initialPeriodAmount = info.periodAmount ?? 1;
@@ -149,12 +151,17 @@ function ExpiringManageContent({ pageId, info, onClose }: ManageContentProps) {
   const existingVerifierIds = info.verifiers?.map((v) => v.id) ?? [];
 
   const handleVerify = () => {
-    verifyMutation.mutate(pageId, {
-      onSuccess: () => {
-        setConfirmed(false);
-        onClose();
+    if (!confirmed || !reviewRevision) return;
+    verifyMutation.mutate(
+      { pageId, reviewRevision },
+      {
+        onError: reset,
+        onSuccess: () => {
+          setConfirmed(false);
+          onClose();
+        },
       },
-    });
+    );
   };
 
   const handleRemove = () => {
@@ -258,6 +265,11 @@ function ExpiringManageContent({ pageId, info, onClose }: ManageContentProps) {
         )}
 
         <ReviewChangesButton pageId={pageId} info={info} />
+        {failed && (
+          <Button variant="subtle" onClick={reset}>
+            {t("Could not load the current version. Try again")}
+          </Button>
+        )}
 
         <Divider />
 
@@ -330,6 +342,7 @@ function ExpiringManageContent({ pageId, info, onClose }: ManageContentProps) {
             </Text>
             <Checkbox
               label={t("I've reviewed this page for accuracy")}
+              disabled={!reviewRevision}
               checked={confirmed}
               onChange={(event) => setConfirmed(event.currentTarget.checked)}
             />
@@ -340,7 +353,6 @@ function ExpiringManageContent({ pageId, info, onClose }: ManageContentProps) {
             )}
           </div>
         )}
-
       </Stack>
       <ModalFooter
         leftSection={
@@ -381,8 +393,13 @@ function QmsManageContent({ pageId, info, onClose }: ManageContentProps) {
   const obsoleteMutation = useMarkObsoleteMutation();
   const removeMutation = useRemoveVerificationMutation();
   const updateMutation = useUpdateVerificationMutation();
-  const [confirmed, setConfirmed] = useState(false);
-  const [showRejectForm, setShowRejectForm] = useState(false);
+  const { confirmed, setConfirmed, reviewRevision, reviewKey, reset, failed } =
+    useReviewConfirmation(
+      pageId,
+      info.status === "in_approval" && !!info.permissions?.canVerify,
+    );
+  const [rejectRevision, setRejectRevision] = useState<string>();
+  const showRejectForm = !!reviewKey && rejectRevision === reviewKey;
   const [rejectComment, setRejectComment] = useState("");
   const verifiedAtAgo = useTimeAgo(info.verifiedAt ?? new Date().toISOString());
   const requestedAtAgo = useTimeAgo(
@@ -402,20 +419,30 @@ function QmsManageContent({ pageId, info, onClose }: ManageContentProps) {
   };
 
   const handleVerify = () => {
-    verifyMutation.mutate(pageId, {
-      onSuccess: () => {
-        setConfirmed(false);
-        onClose();
+    if (!confirmed || !reviewRevision) return;
+    verifyMutation.mutate(
+      { pageId, reviewRevision },
+      {
+        onError: reset,
+        onSuccess: () => {
+          setConfirmed(false);
+          onClose();
+        },
       },
-    });
+    );
   };
 
   const handleReject = () => {
+    if (!showRejectForm || !reviewRevision) return;
     rejectMutation.mutate(
-      { pageId, comment: rejectComment || undefined },
+      { pageId, reviewRevision, comment: rejectComment || undefined },
       {
+        onError: () => {
+          setRejectRevision(undefined);
+          reset();
+        },
         onSuccess: () => {
-          setShowRejectForm(false);
+          setRejectRevision(undefined);
           setRejectComment("");
           onClose();
         },
@@ -546,6 +573,11 @@ function QmsManageContent({ pageId, info, onClose }: ManageContentProps) {
         )}
 
         <ReviewChangesButton pageId={pageId} info={info} />
+        {failed && (
+          <Button variant="subtle" onClick={reset}>
+            {t("Could not load the current version. Try again")}
+          </Button>
+        )}
 
         <Divider />
 
@@ -595,7 +627,7 @@ function QmsManageContent({ pageId, info, onClose }: ManageContentProps) {
                     color="gray"
                     size="compact-sm"
                     onClick={() => {
-                      setShowRejectForm(false);
+                      setRejectRevision(undefined);
                       setRejectComment("");
                     }}
                   >
@@ -614,6 +646,7 @@ function QmsManageContent({ pageId, info, onClose }: ManageContentProps) {
               <div>
                 <Checkbox
                   label={t("I've reviewed this page for accuracy")}
+                  disabled={!reviewRevision}
                   checked={confirmed}
                   onChange={(event) => setConfirmed(event.currentTarget.checked)}
                 />
@@ -654,7 +687,11 @@ function QmsManageContent({ pageId, info, onClose }: ManageContentProps) {
                 <Button
                   variant="light"
                   color="red"
-                  onClick={() => setShowRejectForm(true)}
+                  disabled={!reviewRevision}
+                  onClick={() => {
+                    if (reviewKey !== rejectRevision) setRejectComment("");
+                    setRejectRevision(reviewKey);
+                  }}
                 >
                   {t("Reject")}
                 </Button>
