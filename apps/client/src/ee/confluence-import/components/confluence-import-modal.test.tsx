@@ -74,7 +74,7 @@ function enterCredentials(edition: ConfluenceEdition) {
   });
   fireEvent.change(
     screen.getByLabelText(
-      edition === "cloud" ? /^API token/ : /^Personal Access Token/,
+      edition === "cloud" ? /^API token/ : /^Access token/,
       {
         selector: "input[type=password]",
       },
@@ -115,6 +115,13 @@ function blueprintsOption() {
   });
 }
 
+function selectAuthentication(method: string) {
+  fireEvent.click(
+    screen.getByRole("combobox", { name: "Authentication method" }),
+  );
+  fireEvent.click(screen.getByRole("option", { name: method }));
+}
+
 it.each([
   {
     switchTo: undefined,
@@ -122,7 +129,7 @@ it.each([
     credentials: { authType: "basic", username: "admin", password: " pass " },
   },
   {
-    switchTo: "Personal Access Token",
+    switchTo: "Personal access token",
     edition: "server",
     credentials: { authType: "pat", token: "new-token" },
   },
@@ -135,7 +142,7 @@ it.each([
   "sends only $credentials.authType credentials on every request after switching methods",
   async ({ switchTo, edition, credentials }) => {
     renderImport();
-    fireEvent.click(screen.getByRole("radio", { name: "Username + password" }));
+    selectAuthentication("Username and password");
     fireEvent.change(screen.getByRole("textbox", { name: /^Username/ }), {
       target: { value: " admin " },
     });
@@ -144,9 +151,13 @@ it.each([
       { target: { value: " pass " } },
     );
     if (switchTo) {
-      fireEvent.click(screen.getByRole("radio", { name: switchTo }));
+      if (switchTo === "Cloud") {
+        fireEvent.click(screen.getByRole("radio", { name: "Cloud" }));
+      } else {
+        selectAuthentication(switchTo);
+      }
       fireEvent.change(
-        screen.getByLabelText(/^(Personal Access Token|API token)/, {
+        screen.getByLabelText(/^(Access token|API token)/, {
           selector: "input[type=password]",
         }),
         { target: { value: " new-token " } },

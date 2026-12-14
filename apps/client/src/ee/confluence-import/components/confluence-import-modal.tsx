@@ -1,32 +1,32 @@
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Alert,
+  Anchor,
   Button,
   Checkbox,
+  Divider,
   Group,
   Modal,
   PasswordInput,
   SegmentedControl,
+  Select,
   Stack,
-  Stepper,
   Text,
   TextInput,
 } from "@mantine/core";
-import {
-  IconAlertCircle,
-  IconCheck,
-  IconCloudCheck,
-  IconPlug,
-} from "@tabler/icons-react";
+import { IconAlertCircle } from "@tabler/icons-react";
 import { useTranslation } from "react-i18next";
 import { useForm } from "@mantine/form";
 import { notifications } from "@mantine/notifications";
 import { useQueryClient } from "@tanstack/react-query";
+import { ModalFooter } from "@/components/ui/modal-footer";
+import { ModalTitle } from "@/components/ui/modal-title";
+import { SettingsDependents } from "@/components/ui/settings-row";
 import {
   startConfluenceImport,
   testConfluenceConnection,
 } from "@/ee/confluence-import/services/confluence-import-service";
-import {
+import type {
   ConfluenceAuthType,
   ConfluenceCredentials,
   ConfluenceEdition,
@@ -216,13 +216,7 @@ export default function ConfluenceImportModal({ opened, onClose }: Props) {
         queryKey: confluenceImportsQueryKey,
       });
 
-      notifications.show({
-        title: t("Confluence import started"),
-        message: t("Track progress below. This runs in the background."),
-        color: "blue",
-        icon: <IconCheck size={18} />,
-        autoClose: 4000,
-      });
+      notifications.show({ message: t("Confluence import started") });
 
       onClose();
     } catch (err: any) {
@@ -233,158 +227,129 @@ export default function ConfluenceImportModal({ opened, onClose }: Props) {
     }
   };
 
-  const handleCancelFlow = async () => {
-    onClose();
+  const isCloud = form.values.edition === "cloud";
+  const visibilityToggleButtonProps = {
+    "aria-label":
+      form.values.authType === "basic"
+        ? t("Toggle password visibility")
+        : t("Toggle token visibility"),
+    "aria-hidden": false,
+    tabIndex: 0,
   };
-
-  const editionSegment = (
-    <SegmentedControl
-      value={form.values.edition}
-      onChange={(val) => handleEditionChange(val as ConfluenceEdition)}
-      data={[
-        { value: "server", label: t("Data Center / Server") },
-        { value: "cloud", label: t("Cloud") },
-      ]}
-      fullWidth
-    />
-  );
-
-  const authTypeSegment = form.values.edition === "server" && (
-    <SegmentedControl
-      value={form.values.authType}
-      onChange={(val) =>
-        form.setFieldValue("authType", val as ConfluenceAuthType)
-      }
-      data={[
-        { value: "pat", label: t("Personal Access Token") },
-        { value: "basic", label: t("Username + password") },
-      ]}
-      fullWidth
-    />
-  );
 
   return (
     <Modal
       opened={opened}
       onClose={onClose}
-      title={t("Import from Confluence")}
-      size={720}
+      title={
+        <ModalTitle
+          caption={
+            active === 0
+              ? t("Step 1 of 2 · Connect to your site")
+              : t("Step 2 of 2 · Choose what to import")
+          }
+        >
+          {t("Import from Confluence")}
+        </ModalTitle>
+      }
+      size={540}
       centered
+      closeButtonProps={{ "aria-label": t("Close") }}
       closeOnClickOutside={!loading}
       closeOnEscape={!loading}
     >
-      <Stepper active={active} size="sm" mb="md" allowNextStepsSelect={false}>
-        <Stepper.Step
-          label={t("Connect")}
-          description={t("Credentials")}
-          icon={<IconPlug size={18} />}
-        />
-        <Stepper.Step
-          label={t("Select spaces")}
-          description={t("Choose what to import")}
-          icon={<IconCloudCheck size={18} />}
-        />
-      </Stepper>
-
       {active === 0 && (
-        <Stack>
-          <Text size="sm" c="dimmed">
-            {t(
-              "Enter your Confluence URL and credentials. We'll validate the connection before continuing.",
-            )}
-          </Text>
-          {editionSegment}
-          {authTypeSegment}
+        <Stack gap="md">
+          <SegmentedControl<ConfluenceEdition>
+            aria-label={t("Confluence edition")}
+            value={form.values.edition}
+            onChange={handleEditionChange}
+            data={[
+              { value: "server", label: t("Data Center / Server") },
+              { value: "cloud", label: t("Cloud") },
+            ]}
+            fullWidth
+          />
           <TextInput
             label={t("Site URL")}
             placeholder={
-              form.values.edition === "cloud"
+              isCloud
                 ? "https://your-site.atlassian.net/wiki"
                 : "https://confluence.example.com"
             }
             required
+            data-autofocus
             {...form.getInputProps("siteUrl")}
           />
 
-          {form.values.edition === "cloud" && (
+          {!isCloud && (
+            <Select
+              label={t("Authentication method")}
+              data={[
+                { value: "pat", label: t("Personal access token") },
+                { value: "basic", label: t("Username and password") },
+              ]}
+              allowDeselect={false}
+              {...form.getInputProps("authType")}
+            />
+          )}
+
+          {isCloud && (
+            <TextInput
+              label={t("Email")}
+              placeholder="you@company.com"
+              required
+              {...form.getInputProps("email")}
+            />
+          )}
+
+          {form.values.authType === "basic" ? (
             <>
               <TextInput
-                label={t("Email")}
-                placeholder="you@company.com"
+                label={t("Username")}
                 required
-                {...form.getInputProps("email")}
+                {...form.getInputProps("username")}
               />
               <PasswordInput
-                label={t("API token")}
-                description={t(
-                  "Create at id.atlassian.com/manage-profile/security/api-tokens",
-                )}
+                label={t("Password")}
                 required
-                {...form.getInputProps("token")}
+                visibilityToggleButtonProps={visibilityToggleButtonProps}
+                {...form.getInputProps("password")}
               />
             </>
+          ) : (
+            <PasswordInput
+              label={isCloud ? t("API token") : t("Access token")}
+              description={
+                isCloud && (
+                  <Anchor
+                    href="https://id.atlassian.com/manage-profile/security/api-tokens"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    inherit
+                  >
+                    {t("Create an API token")}
+                  </Anchor>
+                )
+              }
+              required
+              visibilityToggleButtonProps={visibilityToggleButtonProps}
+              {...form.getInputProps("token")}
+            />
           )}
 
-          {form.values.edition === "server" &&
-            form.values.authType === "pat" && (
-              <>
-                <TextInput
-                  label={t("Email")}
-                  placeholder="you@company.com"
-                  {...form.getInputProps("email")}
-                />
-                <PasswordInput
-                  label={t("Personal Access Token")}
-                  required
-                  {...form.getInputProps("token")}
-                />
-              </>
-            )}
-
-          {form.values.edition === "server" &&
-            form.values.authType === "basic" && (
-              <>
-                <TextInput
-                  label={t("Username")}
-                  required
-                  {...form.getInputProps("username")}
-                />
-                <PasswordInput
-                  label={t("Password")}
-                  required
-                  {...form.getInputProps("password")}
-                />
-                <TextInput
-                  label={t("Email (optional)")}
-                  placeholder="you@company.com"
-                  {...form.getInputProps("email")}
-                />
-              </>
-            )}
-
-          {error && (
-            <Alert color="red" icon={<IconAlertCircle size={18} />}>
-              {error}
-            </Alert>
+          {!isCloud && (
+            <TextInput
+              label={t("Email (optional)")}
+              placeholder="you@company.com"
+              {...form.getInputProps("email")}
+            />
           )}
-
-          <Group justify="flex-end">
-            <Button
-              variant="default"
-              onClick={handleCancelFlow}
-              disabled={loading}
-            >
-              {t("Cancel")}
-            </Button>
-            <Button onClick={handleNextFromCredentials} loading={loading}>
-              {t("Test & continue")}
-            </Button>
-          </Group>
         </Stack>
       )}
 
       {active === 1 && (
-        <Stack>
+        <Stack gap="md">
           <Text size="sm" c="dimmed">
             {t(
               "The selected spaces are imported with their pages, attachments, comments, labels, users, groups, permissions, and custom templates.",
@@ -406,12 +371,16 @@ export default function ConfluenceImportModal({ opened, onClose }: Props) {
           />
 
           {!importAll && opened && (
-            <ConfluenceSpacePicker
-              credentials={credentials}
-              selectedKeys={selectedKeys}
-              onToggle={toggleSpace}
-            />
+            <SettingsDependents>
+              <ConfluenceSpacePicker
+                credentials={credentials}
+                selectedKeys={selectedKeys}
+                onToggle={toggleSpace}
+              />
+            </SettingsDependents>
           )}
+
+          <Divider />
 
           <Checkbox
             label={t("Import blog posts as pages")}
@@ -444,38 +413,48 @@ export default function ConfluenceImportModal({ opened, onClose }: Props) {
               )}
             </Stack>
           )}
-
-          {error && (
-            <Alert color="red" icon={<IconAlertCircle size={18} />}>
-              {error}
-            </Alert>
-          )}
-
-          <Group justify="space-between">
-            {!importAll && (
-              <Text size="sm" c="dimmed">
-                {t("{{count}} selected", { count: selectedKeys.length })}
-              </Text>
-            )}
-            <Group ml="auto">
-              <Button
-                variant="default"
-                onClick={() => setActive(0)}
-                disabled={loading}
-              >
-                {t("Back")}
-              </Button>
-              <Button
-                onClick={handleStartImport}
-                loading={loading}
-                disabled={!importAll && selectedKeys.length === 0}
-              >
-                {t("Start import")}
-              </Button>
-            </Group>
-          </Group>
         </Stack>
       )}
+
+      {error && (
+        <Alert mt="md" color="red" icon={<IconAlertCircle size={18} />}>
+          {error}
+        </Alert>
+      )}
+
+      <ModalFooter
+        leftSection={
+          active === 1 &&
+          !importAll && (
+            <Text size="sm" c="dimmed" aria-live="polite">
+              {t("{{count}} selected", { count: selectedKeys.length })}
+            </Text>
+          )
+        }
+      >
+        <Group gap="md" justify="flex-end">
+          <Button
+            variant="default"
+            onClick={active === 0 ? onClose : () => setActive(0)}
+            disabled={loading}
+          >
+            {active === 0 ? t("Cancel") : t("Back")}
+          </Button>
+          {active === 0 ? (
+            <Button onClick={handleNextFromCredentials} loading={loading}>
+              {t("Test & continue")}
+            </Button>
+          ) : (
+            <Button
+              onClick={handleStartImport}
+              loading={loading}
+              disabled={!importAll && selectedKeys.length === 0}
+            >
+              {t("Start import")}
+            </Button>
+          )}
+        </Group>
+      </ModalFooter>
     </Modal>
   );
 }

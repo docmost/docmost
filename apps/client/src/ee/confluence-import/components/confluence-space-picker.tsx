@@ -4,12 +4,15 @@ import {
   Checkbox,
   Group,
   ScrollArea,
+  Skeleton,
   Stack,
   Text,
 } from "@mantine/core";
+import { IconAlertCircle, IconFolders } from "@tabler/icons-react";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { EmptyState } from "@/components/ui/empty-state";
 import { getConfluenceSpaceBatch } from "../services/confluence-import-service";
 import type {
   ConfluenceCredentials,
@@ -66,29 +69,35 @@ export default function ConfluenceSpacePicker({
   return (
     <Stack gap="xs">
       {isPending && (
-        <Text role="status" size="sm">
-          {t("Loading…")}
-        </Text>
+        <Stack gap="xs" role="status" aria-label={t("Loading…")}>
+          {["45%", "60%", "35%", "50%"].map((width) => (
+            <Group key={width} gap="xs" wrap="nowrap" h={20}>
+              <Skeleton height={16} width={16} radius="xs" />
+              <Skeleton height={12} width={width} />
+            </Group>
+          ))}
+        </Stack>
       )}
       {page &&
         (page.spaces.length ? (
           <ScrollArea.Autosize
             key={pageIndex}
-            mah={320}
+            mah={240}
+            scrollbars="y"
             type="auto"
             offsetScrollbars
           >
-            <Stack gap="xs">
+            <Stack gap="xs" p={4}>
               {page.spaces.map((space) => (
                 <Checkbox
                   key={space.id}
                   label={
-                    <Group gap={6} wrap="nowrap">
-                      <Text fw={500}>{space.name}</Text>
-                      <Text size="xs" c="dimmed">
+                    <>
+                      {space.name}{" "}
+                      <Text span size="xs" c="dimmed">
                         ({space.key})
                       </Text>
-                    </Group>
+                    </>
                   }
                   checked={selectedKeys.includes(space.key)}
                   onChange={(e) => onToggle(space.key, e.currentTarget.checked)}
@@ -97,21 +106,23 @@ export default function ConfluenceSpacePicker({
             </Stack>
           </ScrollArea.Autosize>
         ) : (
-          <Text size="sm" c="dimmed">
-            {t("No spaces found")}
-          </Text>
+          <EmptyState compact icon={IconFolders} title={t("No spaces found")} />
         ))}
       {pageError && (
-        <Alert color="red">
-          {pageError.message || t("Failed to load spaces")}
-          <Button
-            size="compact-sm"
-            variant="subtle"
-            onClick={() => (page ? nextPage() : refetch())}
-            loading={isFetching}
-          >
-            {t("Try again")}
-          </Button>
+        <Alert color="red" icon={<IconAlertCircle size={18} />}>
+          <Group gap="xs" justify="space-between">
+            <Text size="sm">
+              {pageError.message || t("Failed to load spaces")}
+            </Text>
+            <Button
+              size="compact-sm"
+              variant="default"
+              onClick={() => (page ? nextPage() : refetch())}
+              loading={isFetching}
+            >
+              {t("Try again")}
+            </Button>
+          </Group>
         </Alert>
       )}
       {(pageIndex > 0 || cachedNext || hasNextPage) && (
