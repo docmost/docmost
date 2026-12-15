@@ -53,6 +53,10 @@
     background: transparent;
     color: inherit;
 
+    @media (max-width: $mantine-breakpoint-sm) {
+        font-size: 2rem;
+    }
+
     &::placeholder {
         color: light-dark(var(--mantine-color-gray-4), var(--mantine-color-dark-3));
     }

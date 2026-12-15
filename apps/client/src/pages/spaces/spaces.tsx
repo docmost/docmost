@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Container, Title, Text, Group, Box } from "@mantine/core";
+import { Container, Title, Group, Box } from "@mantine/core";
 import { useTranslation } from "react-i18next";
 import {
   SPACES_PAGE_SIZE,
@@ -55,9 +55,9 @@ export default function Spaces() {
         <FavoriteSpacesGrid />
 
         <Box>
-          <Text size="sm" c="dimmed" mb="md">
+          <Title order={2} size="h6" fw={500} mb="md">
             {t("All spaces")}
-          </Text>
+          </Title>
 
           <AllSpacesList
             spaces={data?.items || []}

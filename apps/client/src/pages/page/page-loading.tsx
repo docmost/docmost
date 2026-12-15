@@ -192,7 +192,7 @@ export function PageLoadingContent({
             </h1>
           ) : (
             <div className={classes.loadingTitlePlaceholder}>
-              <Skeleton width="45%" height="2.5rem" animate={false} />
+              <Skeleton width="45%" height="1em" animate={false} />
             </div>
           )}
         </div>

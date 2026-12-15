@@ -10,7 +10,9 @@
   content: attr(data-placeholder);
   float: left;
   pointer-events: none;
-  height: 0;
+  /* WebKit's overflow-x: clip also clips vertically, so a 0-height box hides the text */
+  height: 1lh;
+  margin-bottom: -1lh;
   max-width: 100%;
   white-space: nowrap;
   overflow-x: clip;

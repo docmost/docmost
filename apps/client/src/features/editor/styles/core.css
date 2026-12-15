@@ -86,17 +86,29 @@
 
   h1 {
     font-size: 1.875rem;
-    margin-top: 1.875rem;
+    margin-top: 1em;
+
+    @media (max-width: $mantine-breakpoint-sm) {
+      font-size: 1.625rem;
+    }
   }
 
   h2 {
     font-size: 1.5rem;
-    margin-top: 1.5rem;
+    margin-top: 1em;
+
+    @media (max-width: $mantine-breakpoint-sm) {
+      font-size: 1.375rem;
+    }
   }
 
   h3 {
     font-size: 1.25rem;
-    margin-top: 1.25rem;
+    margin-top: 1em;
+
+    @media (max-width: $mantine-breakpoint-sm) {
+      font-size: 1.125rem;
+    }
   }
 
   h4,
@@ -327,6 +339,10 @@
   font-weight: 700;
   margin-top: 0;
   margin-bottom: 0.75em;
+
+  @media (max-width: $mantine-breakpoint-sm) {
+    font-size: 2rem;
+  }
 }
 
 /* The full-page base view positions its title with its own outer

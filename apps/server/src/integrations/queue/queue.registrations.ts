@@ -1,6 +1,10 @@
 import { BullModule } from '@nestjs/bullmq';
 import { EnvironmentService } from '../environment/environment.service';
-import { createRetryStrategy, parseRedisUrl } from '../../common/helpers';
+import {
+  createRetryStrategy,
+  parseRedisUrl,
+  REDIS_KEEPALIVE_MS,
+} from '../../common/helpers';
 import { QueueName } from './constants';
 
 export const bullConfigFactory = (environmentService: EnvironmentService) => {
@@ -15,6 +19,7 @@ export const bullConfigFactory = (environmentService: EnvironmentService) => {
       family: redisConfig.family,
       tls: redisConfig.tls,
       retryStrategy: createRetryStrategy(),
+      keepAlive: REDIS_KEEPALIVE_MS,
     },
     defaultJobOptions: {
       attempts: 3,

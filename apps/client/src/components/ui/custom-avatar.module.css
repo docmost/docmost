@@ -1,0 +1,5 @@
+.initials {
+  @mixin light {
+    color: var(--avatar-initials-color);
+  }
+}
