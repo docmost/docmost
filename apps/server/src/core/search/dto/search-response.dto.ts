@@ -1,6 +1,13 @@
 import { VerificationStatus } from '../../page/verification/page-verification-status.utils';
 import { Space } from '@docmost/db/types/entity.types';
 
+export class BreadcrumbItemDto {
+  id: string;
+  slugId: string;
+  title: string;
+  icon: string;
+}
+
 export class SearchResponseDto {
   id: string;
   title: string;
@@ -15,4 +22,5 @@ export class SearchResponseDto {
   updatedAt: Date;
   space: Partial<Space>;
   verificationStatus?: VerificationStatus;
+  breadcrumbs?: BreadcrumbItemDto[];
 }
