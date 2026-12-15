@@ -2,6 +2,7 @@ import { generateNodeId } from "@docmost/editor-ext";
 import type { Editor } from "@tiptap/core";
 import { Fragment, type Node, type ResolvedPos } from "@tiptap/pm/model";
 import { NodeSelection, Selection, TextSelection, type Transaction } from "@tiptap/pm/state";
+import { StepMap } from "@tiptap/pm/transform";
 import { v7 as uuid7 } from "uuid";
 
 export type Block = { node: Node; pos: number };
@@ -22,8 +23,10 @@ export function isListItem(node: Node) {
   return node.type.name === "listItem" || node.type.name === "taskItem";
 }
 
-function apply(editor: Editor, tr: Transaction, pos: number) {
-  const selection = Selection.near(tr.doc.resolve(Math.min(pos, tr.doc.content.size)));
+function apply(editor: Editor, tr: Transaction, target: number | Selection) {
+  const selection = typeof target === "number"
+    ? Selection.near(tr.doc.resolve(Math.min(target, tr.doc.content.size)))
+    : target;
   editor.view.dispatch(tr.setSelection(selection).scrollIntoView());
   editor.view.focus();
   return true;
@@ -70,7 +73,40 @@ export function moveBlockTo(editor: Editor, block: Block, boundary: number) {
   const to = tr.mapping.map(boundary);
   const $to = tr.doc.resolve(to);
   if (!$to.parent.canReplaceWith($to.index(), $to.index(), node.type)) return false;
-  return apply(editor, tr.insert(to, node), to);
+  tr.insert(to, node);
+  return apply(editor, tr, shiftSelection(editor.state.selection, block, tr, to) ?? to);
+}
+
+// A selection inside the moved block keeps its place in it, so repeated keyboard moves don't lose it.
+function shiftSelection(selection: Selection, { pos, node }: Block, tr: Transaction, to: number) {
+  if (selection.from < pos || selection.to > pos + node.nodeSize) return undefined;
+  // Mapping, unlike rebuilding from JSON, works for every selection type (gap cursors have no anchor).
+  return selection.map(tr.doc, StepMap.offset(to - pos));
+}
+
+const cells = ["column", "tableCell", "tableHeader", "tabPanel"];
+
+// The block a keyboard move acts on: the innermost one around the selection that can move,
+// a list item rather than its text, and never out of its list, table cell, column or tab.
+export function blockToMove(editor: Editor, direction: -1 | 1): Block | null {
+  const { selection, doc } = editor.state;
+  const { $from } = selection;
+  const blocks: Block[] = [];
+  if (selection instanceof NodeSelection && selection.node.isBlock) {
+    blocks.push({ node: selection.node, pos: selection.from });
+  }
+  for (let depth = $from.depth; depth > 0; depth--) {
+    blocks.push({ node: $from.node(depth), pos: $from.before(depth) });
+  }
+  for (const block of blocks) {
+    if (selection.to > block.pos + block.node.nodeSize) return null;
+    const $pos = doc.resolve(block.pos);
+    if (block.node.isTextblock && isListItem($pos.parent)) continue;
+    if (cells.includes(block.node.type.name)) return null;
+    if (canMove($pos, direction)) return block;
+    if (isListItem(block.node)) return null;
+  }
+  return null;
 }
 
 function duplicate(node: Node): Node {
