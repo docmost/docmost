@@ -52,8 +52,9 @@ describe('PagePermissionRepo canUserAccessPageExpression', () => {
   it('refuses when any of them has a restriction without a permission for the user', () => {
     expect(text.startsWith('not exists (')).toBe(true);
     expect(text).toContain(
-      'select 1 from ancestors a join page_access pa on pa.page_id = a.id where not exists ( select 1 from page_permissions pp where pp.page_access_id = pa.id and (pp.user_id = $',
+      'select 1 from ancestors a where (select not exists ( select 1 from page_permissions pp where pp.page_access_id = pa.id and (pp.user_id = $',
     );
+    expect(text).toContain('from page_access pa where pa.page_id = a.id) )');
   });
 
   it('binds the user directly and through their groups', () => {

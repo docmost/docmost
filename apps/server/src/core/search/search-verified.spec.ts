@@ -8,6 +8,7 @@ import {
   PostgresQueryCompiler,
   sql,
 } from 'kysely';
+import { PagePermissionRepo } from '@docmost/db/repos/page/page-permission.repo';
 import { SearchService } from './search.service';
 import { SearchController } from './search.controller';
 
@@ -42,9 +43,7 @@ function buildService(rows: any[] = []) {
     getUserSpaceIds: jest.fn().mockResolvedValue([]),
   };
   const pageRepo = { withSpace: () => sql`null`.as('space') };
-  const pagePermissionRepo = {
-    filterAccessiblePageIds: jest.fn().mockResolvedValue([]),
-  };
+  const pagePermissionRepo = new PagePermissionRepo(db as any, null, null);
   const shareRepo = { findById: jest.fn() };
   const service = new SearchService(
     db as any,
