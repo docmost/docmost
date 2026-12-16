@@ -188,7 +188,7 @@ export function ViewTabs({
       </div>
       {canAddView && base && (
         <div className={classes.addView}>
-          <ViewCreateMenu base={base} pageId={pageId} />
+          <ViewCreateMenu base={base} pageId={pageId} onViewChange={onViewChange} />
         </div>
       )}
     </Group>

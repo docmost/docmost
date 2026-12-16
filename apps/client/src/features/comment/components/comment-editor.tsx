@@ -8,7 +8,11 @@ import {
   Color,
   CommentImage,
   TaskItem,
+  MathInline,
+  Highlight,
+  IntegrationMention,
 } from "@docmost/editor-ext";
+import MathInlineView from "@/features/editor/components/math/math-inline";
 import classes from "./comment.module.css";
 import { useFocusWithin } from "@mantine/hooks";
 import clsx from "clsx";
@@ -17,6 +21,7 @@ import { useTranslation } from "react-i18next";
 import EmojiCommand from "@/features/editor/extensions/emoji-command";
 import mentionRenderItems from "@/features/editor/components/mention/mention-suggestion";
 import MentionView from "@/features/editor/components/mention/mention-view";
+import IntegrationMentionView from "@/features/editor/components/integration-link/integration-mention-view";
 import { platformModifierKey } from "@/lib";
 import { TaskList } from "@tiptap/extension-list";
 
@@ -73,6 +78,9 @@ const CommentEditor = forwardRef(
         TextStyle,
         Color,
         CommentImage,
+        Highlight.configure({ multicolor: true }),
+        MathInline.configure({ view: MathInlineView }),
+        IntegrationMention.configure({ view: IntegrationMentionView }),
         EmojiCommand,
         Mention.configure({
           suggestion: {

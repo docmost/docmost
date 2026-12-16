@@ -1,6 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef } from "react";
 import { Text, Stack } from "@mantine/core";
 import { useAtom } from "jotai";
+import { getNotionViewFallback } from "@docmost/editor-ext";
 import { IconTable } from "@tabler/icons-react";
 import { useTranslation } from "react-i18next";
 import { notifications } from "@mantine/notifications";
@@ -8,6 +9,7 @@ import { reorder } from "@atlaskit/pragmatic-drag-and-drop/reorder";
 import { generateJitteredKeyBetween } from "fractional-indexing-jittered";
 import { useBaseQuery } from "@/ee/base/queries/base-query";
 import { useBaseSocket } from "@/ee/base/hooks/use-base-socket";
+import { useBaseViewSelection } from "@/ee/base/hooks/use-base-view-selection";
 import {
   FilterGroup,
   ViewSortConfig,
@@ -24,7 +26,6 @@ import {
 } from "@/ee/base/queries/base-row-query";
 import { useUpdateViewMutation } from "@/ee/base/queries/base-view-query";
 import {
-  activeViewIdAtomFamily,
   baseImportOpenedAtomFamily,
   editingCellAtomFamily,
   focusedCellAtomFamily,
@@ -61,6 +62,8 @@ import formClasses from "@/ee/base/styles/form.module.css";
 
 type BaseViewProps = {
   pageId: string;
+  initialViewId?: string | null;
+  sourceViewAttrs?: Record<string, unknown>;
   embedded?: boolean;
   /** False makes the view read-only. Standalone passes page.permissions.canEdit;
    *  embedded ANDs that with the host editor's editability. */
@@ -102,7 +105,7 @@ export function BasePageView({
 export function BaseView(props: BaseViewProps) {
   return (
     <>
-      <BaseViewContent {...props} />
+      <BaseViewContent key={`${props.pageId}/${props.initialViewId ?? ""}`} {...props} />
       <BaseCsvImport pageId={props.pageId} />
     </>
   );
@@ -126,6 +129,8 @@ function BaseCsvImport({ pageId }: { pageId: string }) {
 
 function BaseViewContent({
   pageId,
+  initialViewId,
+  sourceViewAttrs,
   embedded,
   editable = true,
   titleSlot,
@@ -139,10 +144,6 @@ function BaseViewContent({
 
   const navigate = useNavigate();
   const { data: page } = usePageQuery({ pageId });
-  const handleExpand = useCallback(() => {
-    if (!page) return;
-    navigate(buildPageUrl(page.space?.slug, page.slugId, page.title));
-  }, [navigate, page]);
 
   // Share URL for a specific view; always points at the standalone page where ?view= is honored.
   const getViewShareUrl = useCallback(
@@ -152,10 +153,6 @@ function BaseViewContent({
         : null,
     [page],
   );
-
-  const [activeViewId, setActiveViewId] = useAtom(
-    activeViewIdAtomFamily(pageId),
-  ) as unknown as [string | null, (val: string | null) => void];
 
   const [, setEditingCell] = useAtom(
     editingCellAtomFamily(pageId),
@@ -168,16 +165,19 @@ function BaseViewContent({
   const views = useMemo(
     () =>
       (base?.views ?? [])
-        .filter((view) => view.type !== "form" || isBetaBaseForms())
+        .filter((view) => (view.type !== "form" || isBetaBaseForms()) && (!sourceViewAttrs || view.id === initialViewId))
         .sort((a, b) =>
           a.position < b.position ? -1 : a.position > b.position ? 1 : 0,
         ),
-    [base?.views],
+    [base?.views, sourceViewAttrs, initialViewId],
   );
-  const activeView = useMemo(() => {
-    if (!views.length) return undefined;
-    return views.find((v) => v.id === activeViewId) ?? views[0];
-  }, [views, activeViewId]);
+  const { view: activeView, select: handleViewChange } =
+    useBaseViewSelection(pageId, views, initialViewId);
+  const handleExpand = useCallback(() => {
+    if (!page) return;
+    const path = buildPageUrl(page.space?.slug, page.slugId, page.title);
+    navigate(initialViewId && activeView ? `${path}?view=${activeView.id}` : path);
+  }, [navigate, page, initialViewId, activeView]);
 
   const { data: currentUser } = useCurrentUser();
   useHydrateCurrentUser(pageId);
@@ -190,7 +190,8 @@ function BaseViewContent({
     reset: resetDraft,
     buildPromotedConfig,
   } = useViewDraft({
-    userId: currentUser?.user.id,
+    // A personal draft can clear a filter. A linked Notion view follows its saved configuration.
+    userId: sourceViewAttrs ? undefined : currentUser?.user.id,
     pageId,
     viewId: activeView?.id,
     baselineFilter: activeView?.config?.filter,
@@ -222,6 +223,7 @@ function BaseViewContent({
   // Gate on base to avoid a "bland" list request before the active view's
   // config resolves, which would double network traffic for sorted/filtered views.
   const isKanban = activeView?.type === "kanban";
+  const fallback = sourceViewAttrs && getNotionViewFallback(sourceViewAttrs, views);
   const isForm = activeView?.type === "form";
   const isCalendar = activeView?.type === "calendar";
   const isTimeline = activeView?.type === "timeline";
@@ -233,7 +235,7 @@ function BaseViewContent({
     fetchNextPage,
     hasNextPage,
     isFetchingNextPage,
-  } = useBaseRowsQuery(base && loadsRows ? pageId : undefined, activeFilter, activeSorts);
+  } = useBaseRowsQuery(base && !fallback && loadsRows ? pageId : undefined, activeFilter, activeSorts);
 
   const hasTimelineFeature = useHasFeature(Feature.BASE_TIMELINE);
   const timelineLocked = isTimeline && !hasTimelineFeature;
@@ -243,24 +245,6 @@ function BaseViewContent({
   const createRowMutation = useCreateRowMutation();
   const reorderRowMutation = useReorderRowMutation();
   const updateViewMutation = useUpdateViewMutation();
-
-  useEffect(() => {
-    if (activeView && activeViewId !== activeView.id) {
-      setActiveViewId(activeView.id);
-    }
-  }, [activeView, activeViewId, setActiveViewId]);
-
-  // Deep link: apply ?view=<id> once after views load; skip if the id is
-  // unrecognised so we fall back to the default without fighting a later tab switch.
-  const appliedViewParamRef = useRef(false);
-  useEffect(() => {
-    if (appliedViewParamRef.current || views.length === 0) return;
-    const viewParam = new URLSearchParams(window.location.search).get("view");
-    if (viewParam && views.some((v) => v.id === viewParam)) {
-      setActiveViewId(viewParam);
-    }
-    appliedViewParamRef.current = true;
-  }, [views, setActiveViewId]);
 
   const { clear: clearSelection } = useRowSelection(pageId);
   useEffect(() => {
@@ -342,13 +326,6 @@ function BaseViewContent({
       );
     },
     [editable, pageId, createRowMutation, table, setEditingCell, setFocusedCell],
-  );
-
-  const handleViewChange = useCallback(
-    (viewId: string) => {
-      setActiveViewId(viewId);
-    },
-    [setActiveViewId],
   );
 
   const handleColumnReorder = useCallback(
@@ -453,6 +430,7 @@ function BaseViewContent({
     [editable, pageId, reorderRow],
   );
 
+  if (fallback && !baseLoading) return <a href={fallback.href}>{fallback.title}</a>;
   if (baseLoading || (loadsRows && rowsLoading && !isTimeline)) {
     if (embedded) return <BaseTableSkeleton />;
     return (
@@ -485,8 +463,9 @@ function BaseViewContent({
     />
   );
 
-  const toolbar = (
-    <BaseToolbar
+  const toolbar = sourceViewAttrs
+    ? <Text fw={500}>{activeView?.name}</Text>
+    : <BaseToolbar
       base={base}
       activeView={effectiveView}
       views={views}
@@ -498,8 +477,7 @@ function BaseViewContent({
       onDraftFiltersChange={handleDraftFiltersChange}
       onExpand={embedded ? handleExpand : undefined}
       getViewShareUrl={getViewShareUrl}
-    />
-  );
+    />;
 
   const band = (
     <div className={kanbanClasses.bandWrap}>

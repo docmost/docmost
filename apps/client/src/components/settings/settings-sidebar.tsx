@@ -17,6 +17,7 @@ import {
   IconHistory,
   IconShieldCheck,
   IconSpeakerphone,
+  IconFileImport,
 } from "@tabler/icons-react";
 import { Link, useLocation } from "react-router-dom";
 import classes from "./settings.module.css";
@@ -114,6 +115,12 @@ const groupedData: DataGroup[] = [
         role: "admin",
       },
       { label: "Public sharing", icon: IconWorld, path: "/settings/sharing" },
+      {
+        label: "Migrations",
+        icon: IconFileImport,
+        path: "/settings/migrations",
+        role: "admin",
+      },
       // No feature gate: without a license the page lists read-only, with archive and delete
       {
         label: "Announcements",

@@ -14,7 +14,7 @@ import React, { useEffect } from "react";
 import { useSetAtom } from "jotai";
 import { asideStateAtom } from "@/components/layouts/global/hooks/atoms/sidebar-atom";
 import { EmptyState } from "@/components/ui/empty-state.tsx";
-import { IconAlertTriangle } from "@tabler/icons-react";
+import { IconAlertTriangle, IconFileImport } from "@tabler/icons-react";
 import { Button } from "@mantine/core";
 import { ErrorBoundary } from "react-error-boundary";
 import { BasePageView } from "@/ee/base/components/base-view";
@@ -114,6 +114,16 @@ function PageContent({ pageSlug }: { pageSlug: string | undefined }) {
       <PageLoadError
         error={pageError ?? spaceQuery.error}
         onRetry={pageError || !page ? refetchPage : spaceQuery.refetch}
+      />
+    );
+  }
+
+  if (page.isImporting) {
+    return (
+      <EmptyState
+        icon={IconFileImport}
+        title={t("This page is being imported")}
+        description={t("It will open automatically when the content is ready.")}
       />
     );
   }

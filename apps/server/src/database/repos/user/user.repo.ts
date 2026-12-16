@@ -180,7 +180,7 @@ export class UserRepo {
       password: await hashPassword(insertableUser.password),
       locale: opts?.locale ?? 'en-US',
       role: insertableUser?.role,
-      lastLoginAt: new Date(),
+      lastLoginAt: insertableUser.lastLoginAt === undefined ? new Date() : insertableUser.lastLoginAt,
     };
 
     const db = dbOrTx(this.db, trx);

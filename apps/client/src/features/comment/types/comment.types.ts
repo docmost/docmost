@@ -6,7 +6,7 @@ export interface IComment {
   content: string;
   selection?: string;
   type?: string;
-  creatorId: string;
+  creatorId: string | null;
   pageId: string;
   parentCommentId?: string;
   resolvedById?: string;
@@ -15,7 +15,7 @@ export interface IComment {
   createdAt: Date;
   editedAt?: Date;
   deletedAt?: Date;
-  creator: IUser;
+  creator: Pick<IUser, "name" | "avatarUrl"> | null;
   resolvedBy?: IUser;
   yjsSelection?: {
     anchor: any;

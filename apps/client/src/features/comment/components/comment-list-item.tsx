@@ -46,6 +46,8 @@ function CommentListItem({
   const resolveCommentMutation = useResolveCommentMutation();
   const [currentUser] = useAtom(currentUserAtom);
   const createdAtAgo = useTimeAgo(comment.createdAt);
+  const authorName = comment.creator?.name || t("Unknown");
+  const isAuthor = Boolean(comment.creatorId) && currentUser?.user?.id === comment.creatorId;
 
   useEffect(() => {
     setContent(comment.content);
@@ -127,14 +129,14 @@ function CommentListItem({
       <Group>
         <CustomAvatar
           size="sm"
-          avatarUrl={comment.creator.avatarUrl}
-          name={comment.creator.name}
+          avatarUrl={comment.creator?.avatarUrl}
+          name={authorName}
         />
 
         <div style={{ flex: 1 }}>
           <Group justify="space-between" wrap="nowrap">
             <Text size="sm" fw={500} lineClamp={1}>
-              {comment.creator.name}
+              {authorName}
             </Text>
 
             <div style={{ visibility: hovered ? "visible" : "hidden" }}>
@@ -152,9 +154,9 @@ function CommentListItem({
                 onEditComment={handleEditToggle}
                 onDeleteComment={handleDeleteComment}
                 onResolveComment={handleResolveComment}
-                canEdit={currentUser?.user?.id === comment.creatorId}
+                canEdit={isAuthor}
                 canManage={
-                  currentUser?.user?.id === comment.creatorId ||
+                  isAuthor ||
                   userSpaceRole === "admin"
                 }
                 isResolved={comment.resolvedAt != null}

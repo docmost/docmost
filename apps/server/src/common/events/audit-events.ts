@@ -1,4 +1,5 @@
 export const AuditEvent = {
+  NOTION_IMPORT_UPDATED: 'notion_import.updated',
   // Workspace
   WORKSPACE_CREATED: 'workspace.created',
   WORKSPACE_UPDATED: 'workspace.updated',
@@ -155,6 +156,7 @@ export const EXCLUDED_AUDIT_EVENTS: Set<string> = new Set([
 ]);
 
 export const AuditResource = {
+  NOTION_IMPORT: 'notion_import',
   WORKSPACE: 'workspace',
   USER: 'user',
   PAGE: 'page',

@@ -814,6 +814,9 @@ importers:
       '@node-saml/passport-saml':
         specifier: 5.1.0
         version: 5.1.0(supports-color@10.2.2)
+      '@notionhq/client':
+        specifier: 5.31.1
+        version: 5.31.1
       '@react-email/render':
         specifier: 2.2.0
         version: 2.2.0(react-dom@19.2.7(react@19.2.7))(react@19.2.7)
@@ -3178,6 +3181,10 @@ packages:
   '@node-saml/passport-saml@5.1.0':
     resolution: {integrity: sha512-pBm+iFjv9eihcgeJuSUs4c0AuX1QEFdHwP8w1iaWCfDzXdeWZxUBU5HT2bY2S4dvNutcy+A9hYsH7ZLBGtgwDg==}
     engines: {node: '>= 18'}
+
+  '@notionhq/client@5.31.1':
+    resolution: {integrity: sha512-LuVlgHTkHPZf0LOILKVaDboYOyIXNHP9x2DSMhrJzUJjB7GzWjves1OA+8iqJxn1QPW6OqXdp0sS/z0Vh+JACA==}
+    engines: {node: '>=22'}
 
   '@nx/devkit@24.1.1':
     resolution: {integrity: sha512-tjCi/nz6ehYAq826lzwUYCLwJh7pCJXWtUr/RpVMsnmtauqDLoO7tTyXA13UXnyjwA4I6B8TjGs0g4hhAGHHhQ==}
@@ -12382,6 +12389,8 @@ snapshots:
       passport-strategy: 1.0.0
     transitivePeerDependencies:
       - supports-color
+
+  '@notionhq/client@5.31.1': {}
 
   '@nx/devkit@24.1.1(nx@24.1.1(typescript@5.9.3))':
     dependencies:

@@ -85,7 +85,7 @@ export const embedProviders: IEmbedProvider[] = [
   {
     id: "airtable",
     name: "Airtable",
-    regex: /^https:\/\/(www.)?airtable.com\/([a-zA-Z0-9]{2,})\/.*/,
+    regex: /^https:\/\/(?:www\.)?airtable\.com\/[a-zA-Z0-9]{2,}\/.*/,
     getEmbedUrl: (match, url: string) => {
       const path = url.split("airtable.com/");
       if (url.includes("/embed/")) {
@@ -98,7 +98,7 @@ export const embedProviders: IEmbedProvider[] = [
     id: "figma",
     name: "Figma",
     regex:
-      /^https:\/\/[\w\.-]+\.?figma.com\/(file|proto|board|design|slides|deck)\/([0-9a-zA-Z]{22,128})/,
+      /^https:\/\/(?:[\w-]+\.)*figma\.com\/(file|proto|board|design|slides|deck)\/([0-9a-zA-Z]{22,128})/,
     getEmbedUrl: (match, url: string) => {
       return `https://www.figma.com/embed?url=${url}&embed_host=docmost`;
     },
@@ -135,7 +135,7 @@ export const embedProviders: IEmbedProvider[] = [
     id: "vimeo",
     name: "Vimeo",
     regex:
-      /^(https:)?\/\/(?:www\.|player\.)?vimeo.com\/(?:channels\/(?:\w+\/)?|groups\/([^/]*)\/videos\/|album\/(\d+)\/video\/|video\/|)(\d+)(?:\/([\da-zA-Z]+))?/,
+      /^(https:)?\/\/(?:www\.|player\.)?vimeo\.com\/(?:channels\/(?:\w+\/)?|groups\/([^/]*)\/videos\/|album\/(\d+)\/video\/|video\/|)(\d+)(?:\/([\da-zA-Z]+))?/,
     getEmbedUrl: (match, url: string) => {
       // preserve ?h= hash for unlisted videos
       const hash =

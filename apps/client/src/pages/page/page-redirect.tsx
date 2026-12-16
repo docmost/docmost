@@ -1,4 +1,4 @@
-import { useNavigate, useParams } from "react-router-dom";
+import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { useEffect } from "react";
 import { usePageQuery } from "@/features/page/queries/page-query";
 import { buildPageUrl } from "@/features/page/page.utils.ts";
@@ -8,6 +8,7 @@ import { PageLoading } from "./page-loading";
 
 export default function PageRedirect() {
   const { pageSlug } = useParams();
+  const { search, hash } = useLocation();
   const {
     data: page,
     isError,
@@ -17,9 +18,9 @@ export default function PageRedirect() {
   useEffect(() => {
     if (page) {
       const pageUrl = buildPageUrl(page.space.slug, page.slugId, page.title);
-      navigate(pageUrl);
+      navigate({ pathname: pageUrl, search, hash }, { replace: true });
     }
-  }, [page]);
+  }, [page, search, hash, navigate]);
 
   if (isError) {
     return <Error404 />;

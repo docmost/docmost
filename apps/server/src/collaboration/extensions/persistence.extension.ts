@@ -8,7 +8,7 @@ import {
   onStoreDocumentPayload,
 } from '@hocuspocus/server';
 import * as Y from 'yjs';
-import { Injectable, Logger } from '@nestjs/common';
+import { ConflictException, Injectable, Logger } from '@nestjs/common';
 import type { JSONContent } from '@tiptap/core';
 import { loadStoredPageYDoc, readPageYDoc } from '../yjs-page-content';
 import {
@@ -74,11 +74,17 @@ export class PersistenceExtension implements Extension {
     const page = await this.pageRepo.findById(pageId, {
       includeContent: true,
       includeYdoc: true,
+      includeImportStatus: true,
     });
 
     if (!page) {
       this.logger.warn('page not found');
       return;
+    }
+
+    // A room opened on a placeholder can later autosave over the imported body.
+    if (page.isImporting) {
+      throw new ConflictException('This page is being imported.');
     }
 
     if (page.ydoc) {

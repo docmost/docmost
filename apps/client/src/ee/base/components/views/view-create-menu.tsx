@@ -1,11 +1,9 @@
 import { useState, useCallback, useEffect, useRef } from "react";
-import { useAtom } from "jotai";
 import { Menu, ActionIcon, Tooltip, Loader } from "@mantine/core";
 import { IconPlus, IconArrowLeft } from "@tabler/icons-react";
 import { useTranslation } from "react-i18next";
 import { BaseViewType, IBase, ViewConfig } from "@/ee/base/types/base.types";
 import { useCreateViewMutation } from "@/ee/base/queries/base-view-query";
-import { activeViewIdAtomFamily } from "@/ee/base/atoms/base-atoms";
 import { getDescriptor } from "@/ee/base/property-types/property-type.registry";
 import { getCalendarDateProperties } from "@/ee/base/services/calendar-adapter";
 import { useCreateCalendarDateProperty } from "@/ee/base/components/calendar/use-create-calendar-date-property";
@@ -27,9 +25,10 @@ type Panel = "types" | "groupBy" | "calendarBy" | "timelineBy";
 type ViewCreateMenuProps = {
   base: IBase;
   pageId: string;
+  onViewChange: (viewId: string) => void;
 };
 
-export function ViewCreateMenu({ base, pageId }: ViewCreateMenuProps) {
+export function ViewCreateMenu({ base, pageId, onViewChange }: ViewCreateMenuProps) {
   const { t } = useTranslation();
   const [opened, setOpened] = useState(false);
   const [panel, setPanel] = useState<Panel>("types");
@@ -43,9 +42,6 @@ export function ViewCreateMenu({ base, pageId }: ViewCreateMenuProps) {
     base.properties,
   );
   const { data: page } = usePageQuery({ pageId });
-  const [, setActiveViewId] = useAtom(
-    activeViewIdAtomFamily(pageId),
-  ) as unknown as [string | null, (val: string | null) => void];
 
   const groupable = base.properties.filter(
     (p) => p.type === "select" || p.type === "status",
@@ -65,11 +61,11 @@ export function ViewCreateMenu({ base, pageId }: ViewCreateMenuProps) {
     (input: { name: string; type: BaseViewType; config?: ViewConfig }) => {
       createViewMutation.mutate(
         { pageId, ...input },
-        { onSuccess: (created) => setActiveViewId(created.id) },
+        { onSuccess: (created) => onViewChange(created.id) },
       );
       close();
     },
-    [pageId, createViewMutation, setActiveViewId, close],
+    [pageId, createViewMutation, onViewChange, close],
   );
 
   const handleCreateTable = useCallback(() => {

@@ -1,14 +1,24 @@
-import { act, render } from "@testing-library/react";
+import { MantineProvider } from "@mantine/core";
+import { act, cleanup, render, screen } from "@testing-library/react";
 import { type Editor, type JSONContent } from "@tiptap/core";
-import { expect, it, vi } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
 import CommentEditor from "./comment-editor";
 
 vi.mock("@/main.tsx", async () => ({
   queryClient: new (await import("@tanstack/react-query")).QueryClient(),
 }));
-vi.mock("react-i18next", () => ({
-  useTranslation: () => ({ t: (text: string) => text }),
+vi.mock("react-i18next", async (original) => ({
+  ...await original<typeof import("react-i18next")>(),
+  useTranslation: () => ({ t: (key: string) => key }),
 }));
+vi.mock("@/features/editor/components/integration-link/use-unfurl", () => ({
+  useUnfurl: () => ({ state: "anonymous" }),
+}));
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
 
 const image = {
   type: "image",
@@ -136,4 +146,25 @@ it("pastes table cells in order and saves their contents as ordinary comment blo
   expect(getByRole("img", { name: "Thread diagram" }).getAttribute("src")).toBe(
     image.attrs.src,
   );
+});
+
+it("shows the imported inline integration mention when reading or editing a comment", async () => {
+  vi.stubGlobal("matchMedia", () => ({
+    matches: false, addEventListener() {}, removeEventListener() {},
+  }));
+  const url = "https://github.com/example/project/pull/23";
+  const defaultContent = { type: "doc", content: [{ type: "paragraph", content: [
+    { type: "text", text: "Review " },
+    { type: "integrationMention", attrs: { provider: "github", url } },
+  ] }] };
+  for (const editable of [false, true]) {
+    const view = render(
+      <MantineProvider env="test" forceColorScheme="light">
+        <CommentEditor defaultContent={defaultContent} editable={editable} />
+      </MantineProvider>,
+    );
+    expect((await screen.findByRole("link")).getAttribute("href")).toBe(url);
+    expect(screen.getByText("Review")).toBeTruthy();
+    view.unmount();
+  }
 });

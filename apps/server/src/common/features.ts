@@ -5,6 +5,7 @@ export const Feature = {
   API_KEYS: 'api:keys',
   PAGE_PERMISSIONS: 'page:permissions',
   AI: 'ai',
+  NOTION_IMPORT: 'import:notion',
   CONFLUENCE_IMPORT: 'import:confluence',
   DOCX_IMPORT: 'import:docx',
   PDF_IMPORT: 'import:pdf',

@@ -56,7 +56,7 @@ function openMenu(base: IBase) {
   render(
     <QueryClientProvider client={queryClient}>
       <MantineProvider env="test">
-        <ViewCreateMenu base={base} pageId="base-1" />
+        <ViewCreateMenu base={base} pageId="base-1" onViewChange={vi.fn()} />
       </MantineProvider>
     </QueryClientProvider>,
   );

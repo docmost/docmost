@@ -1,3 +1,4 @@
+import { getNotionViewFallback } from './notion-view-fallback';
 import { Node, mergeAttributes } from '@tiptap/core';
 import { EditorState, NodeSelection, Plugin } from '@tiptap/pm/state';
 
@@ -10,6 +11,7 @@ declare module '@tiptap/core' {
     baseEmbed: {
       insertBaseEmbed: (attrs: {
         pageId: string | null;
+        viewId?: string | null;
         pendingKey?: string | null;
       }) => ReturnType;
     };
@@ -49,6 +51,30 @@ export const BaseEmbed = Node.create<BaseEmbedOptions>({
         renderHTML: (attrs) =>
           attrs.pageId ? { 'data-page-id': attrs.pageId } : {},
       },
+      viewId: {
+        default: null,
+        parseHTML: (el) => el.getAttribute('data-view-id'),
+        renderHTML: (attrs) =>
+          attrs.viewId ? { 'data-view-id': attrs.viewId } : {},
+      },
+      sourceViewUrl: {
+        default: null,
+        parseHTML: el => getNotionViewFallback({sourceViewUrl: el.getAttribute('data-source-view-url')})?.href ?? null,
+        renderHTML: attrs => {
+          const source = getNotionViewFallback(attrs);
+          return source ? { 'data-source-view-url': source.href } : {};
+        },
+      },
+      sourceViewTitle: {
+        default: null,
+        parseHTML: el => el.getAttribute('data-source-view-title'),
+        renderHTML: attrs => attrs.sourceViewTitle ? { 'data-source-view-title': attrs.sourceViewTitle } : {},
+      },
+      requireViewFilter: {
+        default: false,
+        parseHTML: el => el.getAttribute('data-require-view-filter') === 'true',
+        renderHTML: attrs => attrs.requireViewFilter ? { 'data-require-view-filter': 'true' } : {},
+      },
       // Transient marker set when the slash command inserts the embed
       // before the server has assigned a pageId. The view renders a
       // skeleton in this state. Cleared once the API responds and the
@@ -66,13 +92,20 @@ export const BaseEmbed = Node.create<BaseEmbedOptions>({
     return [{ tag: 'div[data-type="base-embed"]' }];
   },
 
-  renderHTML({ HTMLAttributes }) {
+  renderHTML({ node, HTMLAttributes }) {
+    const source = getNotionViewFallback(node.attrs);
     return [
       'div',
       mergeAttributes(this.options.HTMLAttributes, HTMLAttributes, {
         'data-type': 'base-embed',
       }),
+      ...(source ? [['a', { href: source.href }, source.title] as const] : []),
     ];
+  },
+
+  renderText({ node }) {
+    const source = getNotionViewFallback(node.attrs);
+    return source ? source.title + ' (' + source.href + ')' : '';
   },
 
   addCommands() {

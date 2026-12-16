@@ -50,6 +50,7 @@ export function usePageQuery(
     queryKey: ["pages", pageInput.pageId],
     queryFn: () => getPageById(pageInput),
     enabled: !!pageInput.pageId,
+    refetchInterval: (query) => (query.state.data?.isImporting ? 4000 : false),
     staleTime: 5 * 60 * 1000,
     ...options,
   });

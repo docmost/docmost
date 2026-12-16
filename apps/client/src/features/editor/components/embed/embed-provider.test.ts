@@ -141,6 +141,11 @@ describe("YouTube embed links", () => {
 
 describe("embed label", () => {
   it.each([
+    ["https://figma.com/design/abcdefghijklmnopqrstuv", "figma", "Figma"],
+    ["https://designfigma.com/design/abcdefghijklmnopqrstuv", "iframe", "designfigma.com"],
+    ["https://vimeoxcom/12345", "iframe", "vimeoxcom"],
+    ["https://airtablexcom/app123/dashboard", "iframe", "airtablexcom"],
+    ["https://youtuxbe/aBcDeFgHiJk", "iframe", "youtuxbe"],
     [`https://docs.google.com/document/d/${ID}/edit`, "gdrive", "Google Docs"],
     [`https://docs.google.com/spreadsheets/d/${ID}/edit`, "gdrive", "Google Sheets"],
     [`https://docs.google.com/presentation/d/e/${PUB}/pub`, "gdrive", "Google Slides"],

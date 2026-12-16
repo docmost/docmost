@@ -24,7 +24,7 @@ export default function BasePage() {
     );
   }
 
-  if (isLoading) return <BaseTableSkeleton />;
+  if (isLoading || page?.isImporting) return <BaseTableSkeleton />;
   if (isError || !page?.isBase) {
     return <EmptyState icon={IconTable} title={t("Failed to load base")} />;
   }

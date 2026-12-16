@@ -16,6 +16,7 @@ import {
 } from './a256cbc-hs512';
 
 export enum EncryptionPurpose {
+  NOTION_IMPORT_CREDENTIALS = 'notion-import-credentials',
   SIEM_CREDENTIALS = 'siem-credentials',
   INTEGRATION_TOKENS = 'integration-tokens',
   OAUTH_COMPLETION = 'oauth-completion',

@@ -5,7 +5,7 @@ import { useTranslation } from "react-i18next";
 import { BaseView } from "@/ee/base/components/base-view";
 import { BaseTableSkeleton } from "@/ee/base/components/base-table-skeleton";
 import { useBaseQuery } from "@/ee/base/queries/base-query";
-import { pinOffsetWatcher } from "@docmost/editor-ext";
+import { getNotionViewFallback, pinOffsetWatcher } from "@docmost/editor-ext";
 import { useHasFeature } from "@/ee/hooks/use-feature";
 import { Feature } from "@/ee/features";
 import { IconDots, IconLink, IconTable, IconX } from "@tabler/icons-react";
@@ -30,6 +30,9 @@ export function BaseEmbedView({ node, editor, deleteNode }: NodeViewProps) {
     pendingKey ? "" : pageId ?? "",
   );
   const { data: page } = usePageQuery({ pageId: pageId ?? undefined });
+  const viewId = base?.views.find((view) => view.id === node.attrs.viewId)?.id;
+  const sourceView = getNotionViewFallback(node.attrs);
+  const fallback = getNotionViewFallback(node.attrs, isError ? undefined : base?.views);
   const clipboard = useClipboard({ timeout: 500 });
 
   const isEditable = useEditorState({
@@ -39,7 +42,8 @@ export function BaseEmbedView({ node, editor, deleteNode }: NodeViewProps) {
 
   const handleCopyLink = () => {
     clipboard.copy(
-      getAppUrl() + buildPageUrl(page.space?.slug, page.slugId, page.title),
+      fallback?.href ?? (getAppUrl() + buildPageUrl(page.space?.slug, page.slugId, page.title)
+        + (viewId ? `?view=${encodeURIComponent(viewId)}` : "")),
     );
     notifications.show({ message: t("Link copied") });
   };
@@ -76,7 +80,7 @@ export function BaseEmbedView({ node, editor, deleteNode }: NodeViewProps) {
   // Error/invalid states render a compact message, not a tall reserved box.
   // The 200px min-height (which avoids a layout jump when the real table
   // mounts) is reserved only for the skeleton/loading/table states.
-  const isCompact = !pendingKey && (!pageId || isError);
+  const isCompact = !pendingKey && (!pageId || isError || !!fallback);
 
   // Also on the skeleton, so a placeholder stuck pending can still be removed.
   const showControls = isEditable;
@@ -90,6 +94,8 @@ export function BaseEmbedView({ node, editor, deleteNode }: NodeViewProps) {
     // to the real table doesn't visibly collapse a large fake table
     // down to a small empty one.
     content = <BaseTableSkeleton rows={1} columns={3} />;
+  } else if (fallback && (!isLoading || !pageId)) {
+    content = <a href={fallback.href}>{fallback.title}</a>;
   } else if (!pageId) {
     content = (
       <Box p="md">
@@ -112,6 +118,8 @@ export function BaseEmbedView({ node, editor, deleteNode }: NodeViewProps) {
     content = (
       <BaseView
         pageId={pageId}
+        initialViewId={node.attrs.viewId}
+        sourceViewAttrs={sourceView ? node.attrs : undefined}
         embedded
         editable={hasBases && isEditable && (base?.permissions?.canEdit ?? false)}
       />
@@ -142,7 +150,7 @@ export function BaseEmbedView({ node, editor, deleteNode }: NodeViewProps) {
             <Menu.Dropdown>
               <Menu.Item
                 leftSection={<IconLink size={14} />}
-                disabled={!page}
+                disabled={!page && !fallback}
                 onClick={handleCopyLink}
               >
                 {t("Copy link")}

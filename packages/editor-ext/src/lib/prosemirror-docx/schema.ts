@@ -1,3 +1,4 @@
+import { getNotionViewFallback } from '../base-embed/notion-view-fallback';
 import { sanitizeCloudFileItems, sanitizeCloudStorageUrl, sanitizeCloudItemId } from '../cloud-storage/cloud-storage';
 import {
   BuilderElement,
@@ -346,7 +347,14 @@ export const defaultAsyncNodes: NodeSerializerAsync = {
   // No usable static export representation: skip without failing.
   subpages() {},
   transclusionReference() {},
-  base() {},
+  base(state, node) {
+    const source = getNotionViewFallback(node.attrs);
+    if (!source) return;
+    state.current.push(new ExternalHyperlink({
+      link: source.href, children: [new TextRun({ text: source.title, style: 'Hyperlink' })],
+    }));
+    state.closeBlock(node);
+  },
 };
 
 export const defaultMarks: MarkSerializer = {

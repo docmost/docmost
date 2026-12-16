@@ -81,6 +81,7 @@ export class PageController {
     const page = await this.pageRepo.findById(dto.pageId, {
       includeSpace: true,
       includeContent: true,
+      includeImportStatus: true,
       includeCreator: true,
       includeLastUpdatedBy: true,
       includeContributors: true,
@@ -105,7 +106,7 @@ export class PageController {
       (await this.pageAccessService.validateCanViewWithPermissions(page, user, {
         skipCache: true,
       }));
-    const permissions = { canEdit, hasRestriction };
+    const permissions = { canEdit: canEdit && !page.isImporting, hasRestriction };
     const properties = fieldRead?.properties;
 
     if (dto.format && dto.format !== 'json' && page.content) {

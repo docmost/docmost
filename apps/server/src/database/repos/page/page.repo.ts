@@ -11,8 +11,9 @@ import {
 import { PaginationOptions } from '@docmost/db/pagination/pagination-options';
 import { executeWithCursorPagination } from '@docmost/db/pagination/cursor-pagination';
 import { validate as isValidUUID } from 'uuid';
-import { ExpressionBuilder, sql } from 'kysely';
+import { AliasedExpression, ExpressionBuilder, sql } from 'kysely';
 import { DB } from '@docmost/db/types/db';
+import type { DbInterface } from '@docmost/db/types/db.interface';
 import { jsonArrayFrom, jsonObjectFrom } from 'kysely/helpers/postgres';
 import { SpaceMemberRepo } from '@docmost/db/repos/space/space-member.repo';
 import { EventEmitter2 } from '@nestjs/event-emitter';
@@ -21,6 +22,18 @@ import type { RecentlyUpdatedDto } from '../../../core/page/dto/recently-updated
 import { recentlyUpdatedFilter } from './recently-updated-filter';
 import { PagePermissionRepo } from './page-permission.repo';
 import { UserRecentPageActivity } from '../../../core/user/user.types';
+
+// Also used by the standalone collaboration server, which does not load EeModule.
+let pageImportStatus: (
+  eb: ExpressionBuilder<DbInterface, 'pages'>,
+) => AliasedExpression<boolean, 'isImporting'>;
+try {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  pageImportStatus = require('../../../ee/page-import-status').pageImportStatus;
+} catch (error) {
+  if ((error as NodeJS.ErrnoException).code !== 'MODULE_NOT_FOUND') throw error;
+  pageImportStatus = () => sql<boolean>`false`.as('isImporting');
+}
 
 @Injectable()
 export class PageRepo {
@@ -58,6 +71,7 @@ export class PageRepo {
     opts?: {
       includeContent?: boolean;
       includeContentForEditCheck?: boolean;
+      includeImportStatus?: boolean;
       includeTextContent?: boolean;
       includeYdoc?: boolean;
       includeSpace?: boolean;
@@ -69,7 +83,7 @@ export class PageRepo {
       withLock?: boolean;
       trx?: KyselyTransaction;
     },
-  ): Promise<Page & { hasStoredYdoc?: boolean }> {
+  ): Promise<Page & { hasStoredYdoc?: boolean; isImporting?: boolean }> {
     const db = dbOrTx(this.db, opts?.trx);
 
     let query = db
@@ -86,6 +100,10 @@ export class PageRepo {
           ),
       )
       .$if(opts?.includeYdoc, (qb) => qb.select('ydoc'))
+      // Read the checkpoint and the body in the same database snapshot.
+      .$if(opts?.includeImportStatus, (qb) =>
+        qb.select(pageImportStatus),
+      )
       .$if(opts?.includeTextContent, (qb) => qb.select('textContent'))
       .$if(opts?.includeHasChildren, (qb) =>
         qb.select((eb) => this.withHasChildren(eb)),
