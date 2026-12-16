@@ -168,7 +168,7 @@ export function PagePropertyRow({
       <dd className={classes.value} title={custom ? undefined : t("Read-only")}>
         {editable && custom ? (
           <PagePropertyInput
-            key={property.type}
+            key={type === "person" ? `person-${property.schemaVersion}` : type}
             drafts={drafts}
             property={property}
             onChange={onChange}

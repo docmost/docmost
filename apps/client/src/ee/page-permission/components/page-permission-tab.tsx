@@ -1,5 +1,3 @@
-import { useHasFeature } from "@/ee/hooks/use-feature";
-import { Feature } from "@/ee/features";
 import { useState } from "react";
 import {
   Box,
@@ -53,7 +51,6 @@ export function PagePermissionTab({
 
   const hasInheritedRestriction = restrictionInfo.hasInheritedRestriction;
   const hasDirectRestriction = restrictionInfo.hasDirectRestriction;
-  const hasProperties = useHasFeature(Feature.PAGE_PROPERTIES);
   const canManage = restrictionInfo.userAccess.canManage;
 
   const handleDirectAccessChange = async (value: "open" | "restricted") => {
@@ -140,11 +137,6 @@ export function PagePermissionTab({
           disabled={!canManage}
           hasInheritedRestriction={hasInheritedRestriction}
         />
-        {canManage && hasProperties && (
-          <Text size="xs" c="dimmed" mt={4}>
-            {t("People you give access to can see past property values in verification reviews, including deleted properties.")}
-          </Text>
-        )}
         {!hasDirectRestriction && !hasInheritedRestriction && (
           <Text size="xs" c="dimmed" mt={4}>
             {t("Restrict access to control who can view and edit this page")}

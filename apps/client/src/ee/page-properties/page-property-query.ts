@@ -30,6 +30,17 @@ function byPosition(a: PageProperty, b: PageProperty) {
 function applyChange(properties: PageProperty[], change: PagePropertyChange) {
   if (change.action === "values/update") {
     return properties.map((property) => {
+      const selected = change.pickedPerson;
+      if (
+        selected &&
+        property.type === "person" &&
+        property.id in change.expectedSchemaVersions
+      ) {
+        property = {
+          ...property,
+          people: [...(property.people ?? []), selected],
+        };
+      }
       if ("values" in change)
         return property.id in change.values
           ? { ...property, value: change.values[property.id] }
@@ -76,7 +87,9 @@ export function usePageProperties(pageId: string, userId: string) {
     const ids = current.properties
       .filter(
         (field) =>
-          field.type === "verificationStatus" || field.type === "pageCreator",
+          field.type === "verificationStatus" ||
+          field.type === "pageCreator" ||
+          (field.type === "person" && !!field.value),
       )
       .map((field) => field.id);
     if (!ids.length) return;
@@ -99,6 +112,8 @@ export function usePageProperties(pageId: string, userId: string) {
     scope: { id: mutationKey.join("/") },
     onMutate: () => client.getQueryState(queryKey)?.dataUpdateCount,
     mutationFn: async ({ action, ...body }: PagePropertyChange) => {
+      // Names and avatars are only for optimistic display.
+      if ("pickedPerson" in body) delete body.pickedPerson;
       const response = await api.post<
         PageProperty | PageProperty[] | PropertyMove | void
       >(`/pages/properties/${action}`, { pageId, ...body });
@@ -128,7 +143,10 @@ export function usePageProperties(pageId: string, userId: string) {
           for (const updated of Array.isArray(result) ? result : [result]) {
             const prior = merged.get(updated.id);
             if (prior && prior.schemaVersion <= updated.schemaVersion)
-              merged.set(updated.id, { ...prior, ...updated });
+              merged.set(
+                updated.id,
+                "type" in updated ? updated : { ...prior, ...updated },
+              );
             else if (!prior && change.action === "create" && "type" in updated)
               merged.set(updated.id, updated);
           }

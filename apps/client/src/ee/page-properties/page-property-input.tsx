@@ -2,6 +2,8 @@ import { useLayoutEffect, useRef, useState } from "react";
 import { Button, Checkbox, Popover, Stack, Textarea } from "@mantine/core";
 import { useTranslation } from "react-i18next";
 import { ChoicePicker } from "@/ee/base/components/cells/choice-picker";
+import { PersonPicker } from "@/ee/base/components/cells/person-picker";
+import type { PersonTypeOptions } from "@/ee/base/types/base.types";
 import { DateValuePicker } from "@/ee/base/components/date-picker/date-value-picker";
 import { FieldText } from "@/ee/base/components/row-detail-modal/fields/field-text";
 import { FieldLongText } from "@/ee/base/components/row-detail-modal/fields/field-long-text";
@@ -15,6 +17,7 @@ import type {
   SavePagePropertyChoices,
 } from "./page-property.types";
 import { PagePropertyValue } from "./page-property-value";
+import { pagePropertyPeople } from "./page-property-value.utils";
 import classes from "./page-properties.module.css";
 
 type EditSession = {
@@ -51,6 +54,42 @@ function PageDatePicker({
       onChange={onChange}
       dateFormat={dateFormat}
       timeFormat={timeFormat}
+    />
+  );
+}
+
+function PagePersonPicker({
+  property,
+  onChange,
+  onClose,
+}: Pick<Props, "property" | "onChange"> & { onClose: () => void }) {
+  const { t } = useTranslation();
+  const { id, schemaVersion, value, typeOptions } = property;
+  const multiple = (typeOptions as PersonTypeOptions).allowMultiple === true;
+  return (
+    <PersonPicker
+      multiple={multiple}
+      selected={pagePropertyPeople(property, t("Unknown"))}
+      onEscape={onClose}
+      onToggle={(person, selected) => {
+        const edit = {
+          expectedSchemaVersions: { [id]: schemaVersion },
+          pickedPerson: selected ? person : undefined,
+        };
+        if (multiple) {
+          onChange({
+            ...edit,
+            selectionChanges: { [id]: { [person.id]: selected } },
+          });
+        } else {
+          onChange({
+            ...edit,
+            values: { [id]: selected ? person.id : null },
+            expectedValues: { [id]: value },
+          });
+          onClose();
+        }
+      }}
     />
   );
 }
@@ -228,6 +267,7 @@ export function PagePropertyInput({
     type === "select" ||
     type === "status" ||
     type === "multiSelect" ||
+    type === "person" ||
     type === "date"
   ) {
     return (
@@ -237,19 +277,25 @@ export function PagePropertyInput({
           onChange={setEditing}
           position="bottom-start"
           shadow="md"
-          width={type === "date" ? "auto" : 260}
+          width={type === "date" ? "auto" : type === "person" ? 300 : 260}
           trapFocus
           returnFocus
           withinPortal
           preventPositionChangeWhenVisible={false}
         >
           <Popover.Target>{trigger}</Popover.Target>
-          <Popover.Dropdown p={type === "date" ? 0 : 4}>
+          <Popover.Dropdown p={type === "date" || type === "person" ? 0 : 4}>
             {editing &&
               (type === "date" ? (
                 <PageDatePicker
                   property={{ ...property, value: draftValue }}
                   onChange={saveDraft}
+                />
+              ) : type === "person" ? (
+                <PagePersonPicker
+                  property={property}
+                  onChange={onChange}
+                  onClose={() => setEditing(false)}
                 />
               ) : (
                 <PageChoicePicker

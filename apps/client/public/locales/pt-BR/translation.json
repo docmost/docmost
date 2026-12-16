@@ -2681,7 +2681,6 @@
   "Remove property {{name}}": "Remover propriedade {{name}}",
   "Remove property": "Remover propriedade",
   "Anyone who can view the page may still see this property and its value in past verification reviews.": "Qualquer pessoa que possa ver a página ainda poderá ver esta propriedade e seu valor em revisões de verificação anteriores.",
-  "People you give access to can see past property values in verification reviews, including deleted properties.": "As pessoas a quem você der acesso poderão ver valores anteriores da propriedade em revisões de verificação, inclusive propriedades excluídas.",
   "Could not load the current version. Try again": "Não foi possível carregar a versão atual. Tente novamente",
   "Removing {{name}} only changes what this page shows in Properties.": "Remover {{name}} apenas altera o que esta página mostra em Propriedades.",
   "Label name": "Nome do rótulo",

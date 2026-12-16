@@ -209,6 +209,199 @@ afterEach(() => {
 });
 
 describe("page properties", () => {
+  const people = [
+    { ...creator, avatarUrl: null },
+    {
+      id: "32b0836c-25b6-45ad-9408-31fc3e8c4edd",
+      name: "Alex Chen",
+      avatarUrl: null,
+    },
+  ];
+
+  it("creates a single Person by default and can opt in to multiple people", async () => {
+    vi.mocked(api.post).mockResolvedValue({ data: listResult([]) });
+    render(panel("one", true));
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Add property" }),
+    );
+    fireEvent.change(screen.getByLabelText("Name"), {
+      target: { value: "Reviewers" },
+    });
+    await choose("Type", "Person");
+    const checkbox = screen.getByRole("checkbox", {
+      name: "Allow multiple people",
+    });
+    expect(checkbox).toHaveProperty("checked", false);
+    fireEvent.click(checkbox);
+    fireEvent.click(screen.getByRole("button", { name: "Create property" }));
+    await waitFor(() =>
+      expect(api.post).toHaveBeenCalledWith(read + "/create", {
+        pageId: "one",
+        name: "Reviewers",
+        type: "person",
+        typeOptions: { allowMultiple: true },
+      }),
+    );
+  });
+
+  it.each([false, true])(
+    "picks, displays and removes people (multiple: %s)",
+    async (multiple) => {
+      const [a, b] = people;
+      const field: PageProperty = {
+        ...fields[0],
+        name: "Reviewer",
+        type: "person",
+        typeOptions: { allowMultiple: multiple },
+        value: multiple ? [a.id] : a.id,
+        people: [a],
+      };
+      const responses = multiple ? [[a.id, b.id], [a.id]] : [b.id, null];
+      vi.mocked(api.post).mockImplementation(async (url) => {
+        if (url === read) return { data: listResult([field]) };
+        if (url === "/search/suggest") return { data: { users: people } };
+        return { data: [{ ...field, value: responses.shift(), people }] };
+      });
+      render(panel("one", true));
+      const trigger = await screen.findByRole("button", {
+        name: "Edit value for Reviewer",
+      });
+      expect(trigger.textContent).toContain(a.name);
+      fireEvent.click(trigger);
+      const options = await screen.findByRole("listbox");
+      expect(within(options).queryByText(a.name)).toBeNull();
+      fireEvent.click(await within(options).findByText(b.name));
+      await waitFor(() => expect(trigger.textContent).toContain(b.name));
+      if (multiple) {
+        expect(trigger.textContent).toContain(a.name);
+        expect(api.post).toHaveBeenCalledWith(read + "/values/update", {
+          pageId: "one",
+          expectedSchemaVersions: { p0: 1 },
+          selectionChanges: { p0: { [b.id]: true } },
+        });
+      } else {
+        expect(trigger.textContent).not.toContain(a.name);
+        expect(screen.queryByRole("listbox")).toBeNull();
+        expect(api.post).toHaveBeenCalledWith(read + "/values/update", {
+          pageId: "one",
+          expectedSchemaVersions: { p0: 1 },
+          values: { p0: b.id },
+          expectedValues: { p0: a.id },
+        });
+        fireEvent.click(trigger);
+      }
+      fireEvent.click(
+        await screen.findByRole("button", { name: "Remove Alex Chen" }),
+      );
+      await waitFor(() =>
+        expect(trigger.textContent).toContain(multiple ? a.name : "No value"),
+      );
+      expect(trigger.textContent).not.toContain(b.name);
+      await waitFor(() =>
+        expect(api.post).toHaveBeenCalledWith(read + "/values/update", {
+          pageId: "one",
+          expectedSchemaVersions: { p0: 1 },
+          ...(multiple
+            ? { selectionChanges: { p0: { [b.id]: false } } }
+            : { values: { p0: null }, expectedValues: { p0: b.id } }),
+        }),
+      );
+    },
+  );
+
+  it("keeps multiple people until the extra selections have been removed", async () => {
+    mockField({
+      ...fields[0],
+      type: "person",
+      name: "Owners",
+      value: people.map((p) => p.id),
+      typeOptions: { allowMultiple: true },
+      people,
+    });
+    render(panel("one", true));
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Edit property Owners" }),
+    );
+    expect(
+      screen.getByRole("checkbox", { name: "Allow multiple people" }),
+    ).toHaveProperty("disabled", true);
+  });
+
+  it("closes an open picker if another editor switches it to single selection", async () => {
+    const field: PageProperty = {
+      ...fields[0],
+      type: "person",
+      name: "Owner",
+      value: [creator.id],
+      typeOptions: { allowMultiple: true },
+      people: [people[0]],
+    };
+    mockField(field);
+    render(panel("one", true));
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Edit value for Owner" }),
+    );
+    await screen.findByRole("listbox");
+    act(() => {
+      client.setQueryData(
+        ["page-properties", "alice", "one"],
+        listResult([
+          {
+            ...field,
+            value: creator.id,
+            schemaVersion: 2,
+            typeOptions: { allowMultiple: false },
+          },
+        ]),
+      );
+    });
+    await waitFor(() => expect(screen.queryByRole("listbox")).toBeNull());
+    expect(screen.getByText(creator.name)).toBeTruthy();
+  });
+
+  it("distinguishes an unnamed member from a deleted person in the panel and picker", async () => {
+    const unnamed = { ...people[0], name: null };
+    const field: PageProperty = {
+      ...fields[0],
+      type: "person",
+      name: "Owner",
+      value: unnamed.id,
+      people: [unnamed],
+      typeOptions: { allowMultiple: false },
+    };
+    mockField(field);
+    render(panel("one", true));
+    const trigger = await screen.findByRole("button", {
+      name: "Edit value for Owner",
+    });
+    expect(trigger.textContent).toContain("Unknown");
+    fireEvent.click(trigger);
+    expect(
+      await screen.findByRole("button", { name: "Remove Unknown" }),
+    ).toBeTruthy();
+    expect(screen.queryByText("Deleted user")).toBeNull();
+  });
+
+  it("prints current names and a fallback for a deleted person without exposing IDs", async () => {
+    const field: PageProperty = {
+      ...fields[0],
+      name: "Reviewers",
+      type: "person",
+      value: people.map((p) => p.id),
+      typeOptions: { allowMultiple: true },
+      people: [people[1]],
+    };
+    vi.mocked(api.post).mockResolvedValue({ data: listResult([field], false) });
+    const { container } = render(panel("one", true));
+    await screen.findByText("Alex Chen");
+    expect(screen.queryByRole("button", { name: /Edit value/ })).toBeNull();
+    fireEvent(window, new Event("beforeprint"));
+    const printed = container.querySelector("dl");
+    expect(printed.textContent).toContain("Deleted user");
+    expect(printed.textContent).toContain(people[1].name);
+    expect(printed.textContent).not.toContain(people[0].id);
+  });
+
   it("prints all saved fields in order even when the panel is collapsed", async () => {
     const saved = [...fields, ...systemFields];
     vi.mocked(api.post).mockResolvedValue({ data: listResult(saved) });
@@ -1009,11 +1202,7 @@ describe("page properties", () => {
     expect(
       await screen.findByText("Remove time from Decision date?"),
     ).toBeTruthy();
-    expect(
-      screen.getByText(
-        "The date keeps its day in your time zone and loses the time.",
-      ),
-    ).toBeTruthy();
+    expect(screen.getByText("The time will be removed.")).toBeTruthy();
     expect(api.post).toHaveBeenCalledTimes(1);
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
     expect(screen.getByRole("switch", { name: "Include time" })).toHaveProperty(
@@ -1328,12 +1517,25 @@ describe("page properties", () => {
     expect(api.post).toHaveBeenCalledTimes(3);
   });
 
-  it("polls the system fields alone and screens the page when polling loses access", async () => {
+  it("refreshes live values and hides the open person picker when polling loses access", async () => {
+    const owner: PageProperty = {
+      ...fields[0],
+      id: "owner",
+      name: "Owner",
+      type: "person",
+      typeOptions: { allowMultiple: false },
+      value: people[1].id,
+      people: [people[1]],
+    };
+    const renamed = { ...owner, people: [{ ...people[1], name: "Alex Lee" }] };
     vi.mocked(api.post)
-      .mockResolvedValueOnce({ data: listResult([...fields, ...systemFields]) })
       .mockResolvedValueOnce({
-        data: listResult([systemFields[0], systemFields[2]]),
+        data: listResult([...fields, ...systemFields, owner]),
       })
+      .mockResolvedValueOnce({
+        data: listResult([systemFields[0], systemFields[2], renamed]),
+      })
+      .mockResolvedValueOnce({ data: { users: people } })
       .mockRejectedValueOnce(new Error("Forbidden"))
       .mockRejectedValueOnce(new Error("Forbidden"));
     vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
@@ -1345,13 +1547,20 @@ describe("page properties", () => {
         read,
         {
           pageId: "one",
-          propertyIds: [systemFields[0].id, systemFields[2].id],
+          propertyIds: [systemFields[0].id, systemFields[2].id, owner.id],
         },
         expect.anything(),
       );
       expect(screen.getByText("Draft")).toBeTruthy();
+      await screen.findByText("Alex Lee");
+      fireEvent.click(
+        screen.getByRole("button", { name: "Edit value for Owner" }),
+      );
+      await screen.findByRole("listbox");
       await act(async () => vi.advanceTimersByTimeAsync(60_000).then(() => {}));
       await waitFor(() => expect(screen.queryByText("Draft")).toBeNull());
+      expect(screen.queryByRole("listbox")).toBeNull();
+      expect(screen.queryByText("Alex Lee")).toBeNull();
     } finally {
       vi.useRealTimers();
     }

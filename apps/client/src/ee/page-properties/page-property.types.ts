@@ -2,6 +2,7 @@ import type {
   IBaseProperty,
   SelectTypeOptions,
   TypeOptions,
+  UserRef,
 } from "@/ee/base/types/base.types";
 
 export const CUSTOM_PAGE_PROPERTY_TYPES = [
@@ -12,6 +13,7 @@ export const CUSTOM_PAGE_PROPERTY_TYPES = [
   "select",
   "multiSelect",
   "date",
+  "person",
   "checkbox",
   "url",
   "email",
@@ -43,6 +45,7 @@ export type PageProperty<T extends PagePropertyType = PagePropertyType> = Omit<
   scope: "page";
   schemaVersion: number;
   value: unknown;
+  people?: UserRef[];
 };
 
 export type CustomPageProperty = PageProperty<CustomPagePropertyType>;
@@ -66,6 +69,7 @@ export type SavePagePropertyChoices = (
 
 export type PagePropertyValueEdit = {
   expectedSchemaVersions: Record<string, number>;
+  pickedPerson?: UserRef;
 } & (
   | { values: Record<string, unknown>; expectedValues: Record<string, unknown> }
   | { selectionChanges: Record<string, Record<string, boolean>> }

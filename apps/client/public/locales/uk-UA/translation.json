@@ -2681,7 +2681,6 @@
   "Remove property {{name}}": "Видалити властивість {{name}}",
   "Remove property": "Видалити властивість",
   "Anyone who can view the page may still see this property and its value in past verification reviews.": "Будь-хто, хто може переглядати сторінку, усе одно може бачити цю властивість і її значення в попередніх перевірках.",
-  "People you give access to can see past property values in verification reviews, including deleted properties.": "Люди, яким ви надасте доступ, можуть бачити попередні значення властивостей у перевірках, зокрема видалені властивості.",
   "Could not load the current version. Try again": "Не вдалося завантажити поточну версію. Спробуйте ще раз",
   "Removing {{name}} only changes what this page shows in Properties.": "Видалення {{name}} змінює лише те, що ця сторінка показує у властивостях.",
   "Label name": "Назва мітки",

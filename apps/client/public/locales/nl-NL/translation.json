@@ -2681,7 +2681,6 @@
   "Remove property {{name}}": "Eigenschap {{name}} verwijderen",
   "Remove property": "Eigenschap verwijderen",
   "Anyone who can view the page may still see this property and its value in past verification reviews.": "Iedereen die de pagina kan bekijken, kan deze eigenschap en de waarde ervan mogelijk nog steeds zien in eerdere verificatiebeoordelingen.",
-  "People you give access to can see past property values in verification reviews, including deleted properties.": "Mensen aan wie je toegang geeft, kunnen eerdere eigenschapswaarden zien in verificatiebeoordelingen, inclusief verwijderde eigenschappen.",
   "Could not load the current version. Try again": "Kon de huidige versie niet laden. Probeer het opnieuw",
   "Removing {{name}} only changes what this page shows in Properties.": "Het verwijderen van {{name}} wijzigt alleen wat deze pagina in Eigenschappen toont.",
   "Label name": "Labelnaam",

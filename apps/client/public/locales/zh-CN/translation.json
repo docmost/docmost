@@ -2681,7 +2681,6 @@
   "Remove property {{name}}": "移除属性 {{name}}",
   "Remove property": "移除属性",
   "Anyone who can view the page may still see this property and its value in past verification reviews.": "任何可以查看此页面的人，仍可能在过去的验证审核中看到此属性及其值。",
-  "People you give access to can see past property values in verification reviews, including deleted properties.": "你授予访问权限的人可以在验证审核中看到过去的属性值，包括已删除的属性。",
   "Could not load the current version. Try again": "无法加载当前版本。请重试",
   "Removing {{name}} only changes what this page shows in Properties.": "移除 {{name}} 只会更改此页面在“属性”中显示的内容。",
   "Label name": "标签名称",

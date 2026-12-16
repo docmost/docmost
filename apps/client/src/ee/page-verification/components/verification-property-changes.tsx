@@ -22,6 +22,7 @@ const settingLabels: Record<string, string> = {
   dateFormat: "Date format",
   timeFormat: "Time format",
   includeTime: "Include time",
+  allowMultiple: "Allow multiple people",
 };
 
 function PropertySettings({ property }: { property: VerificationProperty }) {

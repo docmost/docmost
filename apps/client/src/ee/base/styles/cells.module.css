@@ -171,6 +171,17 @@
   min-height: 34px;
 }
 
+.personPickerTags {
+  max-height: 160px;
+  overflow-y: auto;
+}
+
+.personPicker .personDropdownHint,
+.personPicker .personOptionEmail,
+.personPicker .personTagRemove {
+  color: light-dark(var(--mantine-color-gray-7), var(--mantine-color-dark-1));
+}
+
 .personTag {
   display: inline-flex;
   align-items: center;
