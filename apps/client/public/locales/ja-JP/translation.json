@@ -2681,7 +2681,6 @@
   "Remove property {{name}}": "プロパティ{{name}}を削除",
   "Remove property": "プロパティを削除",
   "Anyone who can view the page may still see this property and its value in past verification reviews.": "ページを表示できる人は、過去の検証レビューでこのプロパティとその値を引き続き見ることができます。",
-  "People you give access to can see past property values in verification reviews, including deleted properties.": "アクセスを許可した人は、削除されたプロパティを含め、検証レビューで過去のプロパティ値を見ることができます。",
   "Could not load the current version. Try again": "現在のバージョンを読み込めませんでした。もう一度お試しください",
   "Removing {{name}} only changes what this page shows in Properties.": "{{name}}を削除しても、このページのプロパティに表示される内容が変わるだけです。",
   "Label name": "ラベル名",

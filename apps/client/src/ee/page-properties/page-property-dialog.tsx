@@ -2,6 +2,7 @@ import { replaceEqualDeep } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import {
   Button,
+  Checkbox,
   Divider,
   Group,
   Modal,
@@ -22,7 +23,10 @@ import {
   defaultTypeOptionsFor,
   typeOptionsForConversion,
 } from "@/ee/base/property-types/property-type.registry";
-import type { TypeOptions } from "@/ee/base/types/base.types";
+import type {
+  PersonTypeOptions,
+  TypeOptions,
+} from "@/ee/base/types/base.types";
 import { dateTypeOptionsOf } from "@/ee/base/utils/date-format";
 import {
   CUSTOM_PAGE_PROPERTY_TYPES,
@@ -69,10 +73,9 @@ export function PagePropertyDialog(props: Props) {
     >
       <Stack>
         <Text size="sm">
-          {t(
-            "Removing {{name}} only changes what this page shows in Properties.",
-            { name: pagePropertyName(property, t) },
-          )}
+          {t("Remove {{name}} from this page?", {
+            name: pagePropertyName(property, t),
+          })}
         </Text>
         <Group justify="flex-end" gap="xs">
           <Button variant="default" size="xs" onClick={onClose}>
@@ -119,6 +122,10 @@ function PagePropertyForm({
     typeOptions: property?.typeOptions ?? defaultTypeOptionsFor("text"),
   }));
   const { type } = config;
+  const hasMultiplePeople =
+    property?.type === "person" &&
+    Array.isArray(property.value) &&
+    property.value.length > 1;
   const [options, setOptions] = useState<TypeOptions>(config.typeOptions);
   const [optionsChanged, setOptionsChanged] = useState(false);
   const optionsDirty =
@@ -263,7 +270,7 @@ function PagePropertyForm({
       property &&
       property.type !== type &&
       !isSystemPagePropertyType(type) &&
-      isLossyConversion(property.type, type)
+      (type === "person" || isLossyConversion(property.type, type))
     ) {
       setConfirmation("convert");
     } else {
@@ -303,11 +310,6 @@ function PagePropertyForm({
                   name: property.name,
                 })}
               </Text>
-              <Text size="sm" c="dimmed">
-                {t(
-                  "Anyone who can view the page may still see this property and its value in past verification reviews.",
-                )}
-              </Text>
               <Group justify="flex-end" gap="xs">
                 <Button
                   variant="default"
@@ -340,9 +342,7 @@ function PagePropertyForm({
           {confirmation === "removeTime" && (
             <RemoveTimeConfirmation
               propertyName={property.name}
-              description={t(
-                "The date keeps its day in your time zone and loses the time.",
-              )}
+              description={t("The time will be removed.")}
               loading={saving}
               onCancel={() => setConfirmation(null)}
               onConfirm={apply}
@@ -423,6 +423,22 @@ function PagePropertyForm({
               <Text size="sm" c="dimmed">
                 {t(SYSTEM_PAGE_PROPERTIES[type].descriptionKey)}
               </Text>
+            ) : type === "person" ? (
+              <Checkbox
+                size="sm"
+                label={t("Allow multiple people")}
+                checked={(options as PersonTypeOptions).allowMultiple === true}
+                disabled={hasMultiplePeople}
+                description={
+                  hasMultiplePeople
+                    ? t("Remove all but one person before turning this off.")
+                    : undefined
+                }
+                onChange={(event) => {
+                  setOptions({ allowMultiple: event.currentTarget.checked });
+                  setOptionsChanged(true);
+                }}
+              />
             ) : (
               <PropertyOptions
                 key={type}

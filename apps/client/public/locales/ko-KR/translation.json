@@ -2681,7 +2681,6 @@
   "Remove property {{name}}": "속성 {{name}} 제거",
   "Remove property": "속성 제거",
   "Anyone who can view the page may still see this property and its value in past verification reviews.": "페이지를 볼 수 있는 사람은 누구나 과거 검증 검토에서 이 속성과 해당 값을 계속 볼 수 있습니다.",
-  "People you give access to can see past property values in verification reviews, including deleted properties.": "액세스 권한을 부여한 사람은 삭제된 속성을 포함해 검증 검토에서 과거 속성 값을 볼 수 있습니다.",
   "Could not load the current version. Try again": "현재 버전을 불러올 수 없습니다. 다시 시도하세요",
   "Removing {{name}} only changes what this page shows in Properties.": "{{name}}을 제거해도 이 페이지의 속성에 표시되는 내용만 변경됩니다.",
   "Label name": "레이블 이름",

@@ -17,27 +17,21 @@ import type {
 } from "@/ee/base/types/base.types";
 import type { PageProperty } from "./page-property.types";
 import { verificationPropertyStatusLabel } from "./page-property-descriptor";
+import {
+  hasPagePropertyValue,
+  pagePropertyPeople,
+} from "./page-property-value.utils";
 import classes from "./page-properties.module.css";
 
 type ValueProps = {
-  property: Pick<PageProperty, "name" | "type" | "typeOptions" | "value">;
+  property: Pick<
+    PageProperty,
+    "name" | "type" | "typeOptions" | "value" | "people"
+  >;
   compact?: boolean;
   showExactNumber?: boolean;
   links?: boolean;
 };
-
-export function hasPagePropertyValue({
-  type,
-  value,
-}: Pick<PageProperty, "type" | "value">) {
-  return (
-    value !== null &&
-    value !== undefined &&
-    value !== "" &&
-    !(type === "verificationStatus" && value === "none") &&
-    (!Array.isArray(value) || value.length > 0)
-  );
-}
 
 function DateValue({ property, compact }: ValueProps) {
   const { text } = useDateCellDisplay(
@@ -48,6 +42,28 @@ function DateValue({ property, compact }: ValueProps) {
     <span className={classes.dateValue}>
       {compact && <IconCalendar size={14} aria-hidden />}
       <span>{text}</span>
+    </span>
+  );
+}
+
+function PersonValue({
+  name,
+  avatarUrl,
+}: {
+  name: string;
+  avatarUrl?: string;
+}) {
+  return (
+    <span className={classes.person}>
+      <CustomAvatar
+        component="span"
+        size={20}
+        avatarUrl={avatarUrl}
+        name={name}
+        radius="xl"
+        aria-hidden
+      />
+      <span>{name}</span>
     </span>
   );
 }
@@ -85,22 +101,28 @@ export function PagePropertyValue({
   if (type === "pageCreator") {
     const creator = value as { id: string; name: string } | null;
     return creator ? (
-      <span className={classes.creator}>
-        <CustomAvatar
-          component="span"
-          size={20}
-          name={creator.name}
-          radius="xl"
-          aria-hidden
-        />
-        <span>{creator.name}</span>
-      </span>
+      <PersonValue name={creator.name} />
     ) : (
       <span className={classes.muted}>{t("No creator recorded")}</span>
     );
   }
   if (!hasPagePropertyValue(property))
     return <span className={classes.muted}>{t("No value")}</span>;
+  if (type === "person") {
+    return (
+      <span className={classes.people}>
+        {pagePropertyPeople(property, t("Unknown")).map(
+          ({ id, name, avatarUrl }) => (
+            <PersonValue
+              key={id}
+              name={name ?? t("Deleted user")}
+              avatarUrl={avatarUrl}
+            />
+          ),
+        )}
+      </span>
+    );
+  }
   if (type === "date")
     return <DateValue property={property} compact={compact} />;
   if (type === "number") {

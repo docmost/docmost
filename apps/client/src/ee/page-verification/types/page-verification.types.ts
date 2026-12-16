@@ -58,7 +58,7 @@ export type VerificationChangesBaselineKind = "verified" | "rejected";
 
 export type VerificationProperty = Pick<
   import("@/ee/page-properties/page-property.types").PageProperty,
-  "id" | "name" | "type" | "typeOptions" | "value" | "position"
+  "id" | "name" | "type" | "typeOptions" | "value" | "position" | "people"
 >;
 
 export type VerificationPropertyChange = {

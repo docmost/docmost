@@ -2681,7 +2681,6 @@
   "Remove property {{name}}": "Rimuovi proprietà {{name}}",
   "Remove property": "Rimuovi proprietà",
   "Anyone who can view the page may still see this property and its value in past verification reviews.": "Chiunque possa visualizzare la pagina potrebbe comunque vedere questa proprietà e il suo valore nelle revisioni di verifica passate.",
-  "People you give access to can see past property values in verification reviews, including deleted properties.": "Le persone a cui concedi l'accesso possono vedere i valori precedenti delle proprietà nelle revisioni di verifica, incluse le proprietà eliminate.",
   "Could not load the current version. Try again": "Impossibile caricare la versione corrente. Riprova",
   "Removing {{name}} only changes what this page shows in Properties.": "La rimozione di {{name}} modifica solo ciò che questa pagina mostra nelle Proprietà.",
   "Label name": "Nome etichetta",

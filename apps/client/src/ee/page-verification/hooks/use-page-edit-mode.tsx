@@ -109,9 +109,7 @@ function getEditConfirmation(
     default:
       return {
         title: t("Edit verified page?"),
-        message: t(
-          "Changes remove the verification until a verifier verifies the page again.",
-        ),
+        message: t("Editing this page removes its verification."),
       };
   }
 }
