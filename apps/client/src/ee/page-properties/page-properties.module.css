@@ -227,7 +227,13 @@ span.label {
 .preview {
   color: var(--property-muted, var(--mantine-color-dimmed));
 }
-.creator {
+.people {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  max-width: 100%;
+}
+.person {
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -304,6 +310,7 @@ span.label {
   white-space: nowrap;
 }
 .previewItem .choices,
+.previewItem .people,
 .previewItem .textValue {
   flex-wrap: nowrap;
   white-space: nowrap;
@@ -316,7 +323,7 @@ span.label {
 }
 .previewItem .choice > span,
 .previewItem .status > span,
-.previewItem .creator > span:last-child,
+.previewItem .person > span:last-child,
 .previewItem .dateValue > span {
   overflow: hidden;
   text-overflow: ellipsis;

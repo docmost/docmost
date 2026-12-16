@@ -2681,7 +2681,6 @@
   "Remove property {{name}}": "Удалить свойство {{name}}",
   "Remove property": "Удалить свойство",
   "Anyone who can view the page may still see this property and its value in past verification reviews.": "Любой, кто может просматривать страницу, всё равно сможет видеть это свойство и его значение в прошлых проверках.",
-  "People you give access to can see past property values in verification reviews, including deleted properties.": "Люди, которым вы предоставите доступ, смогут видеть прошлые значения свойств в проверках, включая удалённые свойства.",
   "Could not load the current version. Try again": "Не удалось загрузить текущую версию. Повторите попытку",
   "Removing {{name}} only changes what this page shows in Properties.": "Удаление {{name}} меняет только то, что эта страница показывает в разделе \"Свойства\".",
   "Label name": "Название метки",
