@@ -107,7 +107,7 @@
   background: var(--dds-accent);
   color: light-dark(
     var(--mantine-color-gray-0),
-    var(--mantine-color-dark-9)
+    var(--mantine-color-white)
   );
   transform: rotate(-4deg);
 }

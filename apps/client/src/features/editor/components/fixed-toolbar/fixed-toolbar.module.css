@@ -82,7 +82,7 @@
 
 .active,
 .active:hover {
-  color: var(--mantine-primary-color-6);
+  color: var(--dds-accent-text);
   background-color: light-dark(
     var(--mantine-color-gray-1),
     var(--mantine-color-dark-5)

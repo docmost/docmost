@@ -21,6 +21,14 @@
     }
   }
 
+  /* Links keep full text contrast on the tinted highlights */
+  @mixin dark {
+    a:has(mark),
+    mark a {
+      color: var(--dds-text);
+    }
+  }
+
   /* Blue */
   mark[data-color="#98d8f2"] {
     background-color: light-dark(
@@ -157,4 +165,10 @@
             rgb(215 196 183),
             rgb(120 53 15)
     ) !important;
+}
+
+.color-selector-trigger[data-highlight-color] {
+  @mixin dark {
+    color: var(--mantine-color-white) !important;
+  }
 }
