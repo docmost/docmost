@@ -2301,6 +2301,7 @@
   "Recent pages": "최근 페이지",
   "Edited {{time}}": "{{time}}에 편집됨",
   "Created {{time}}": "{{time}}에 생성됨",
+  "Starred {{time}}": "Starred {{time}}",
   "No recent pages": "최근 페이지 없음",
   "Pages you create or edit will show up here.": "생성하거나 편집한 페이지가 여기에 표시됩니다.",
   "Pages they create or edit in your spaces will show up here.": "다른 사용자가 내 스페이스에서 생성하거나 편집한 페이지가 여기에 표시됩니다.",
