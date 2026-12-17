@@ -18,7 +18,7 @@ const SEARCH_STATES: (KitColumn & { state: SearchState })[] = [
   { state: "keyHint", label: "Key hint" },
 ];
 
-// Both variants look the same in light; dark keeps each caller's variant.
+// Both variants look the same in light and dark.
 const ROWS = [
   {
     variant: "default",

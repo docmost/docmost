@@ -71,6 +71,10 @@ describe("dark scheme contrast", () => {
     for (const surface of [page, raised]) expect(contrast(d.accent, surface)).toBeGreaterThanOrEqual(3);
   });
 
+  it("readonlyText reads on readonlyBg", () => {
+    expect(contrast(d.readonlyText, d.readonlyBg)).toBeGreaterThanOrEqual(AA);
+  });
+
   it.each([
     ["hoverSecondary", d.hoverSecondary],
     ["surfaceSubtle", d.surfaceSubtle],

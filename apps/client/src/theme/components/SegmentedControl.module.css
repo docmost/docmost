@@ -10,7 +10,7 @@
 }
 
 :where(.root) {
-  background-color: var(--dds-hover-ghost);
+  background-color: var(--dds-canvas);
 }
 
 /* Radius 6 items, including the active label's background drawn before the indicator mounts. */
@@ -19,13 +19,15 @@
   border-radius: var(--dds-radius-pill);
 }
 
-/* White selected item, unless a color prop is set. */
+/* Raised selected item with its ring, unless a color prop is set. */
 :where(.indicator) {
   background-color: var(--sc-color, var(--dds-panel));
+  box-shadow: var(--sc-shadow, none);
 }
 
 :where(.label[data-active])::before {
   background-color: var(--sc-color, var(--dds-panel));
+  box-shadow: var(--sc-shadow, none);
 }
 
 /* Secondary labels, with hovered and active ones in the text color. */
