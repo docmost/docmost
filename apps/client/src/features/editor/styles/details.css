@@ -68,7 +68,7 @@
     position: absolute;
     inset: -0.125em -0.25em;
     border: 1px solid
-      light-dark(var(--mantine-color-gray-3), var(--mantine-color-gray-7));
+      light-dark(var(--mantine-color-gray-3), var(--dds-field-border));
     border-radius: 4px;
     pointer-events: none;
 
