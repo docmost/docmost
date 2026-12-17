@@ -1,22 +1,59 @@
 /* Highlight colors with dark mode support */
 
+/* Dark shades of TEXT_COLORS (color-selector.tsx), for page text, swatches and the toolbar bar */
+/* Blue */
+[data-text-color="#2563EB" i] {
+  --text-color-dark: #78acf9;
+}
+
+/* Green */
+[data-text-color="#008A00" i] {
+  --text-color-dark: #6bc670;
+}
+
+/* Purple */
+[data-text-color="#9333EA" i] {
+  --text-color-dark: #be8cf9;
+}
+
+/* Red */
+[data-text-color="#E00000" i] {
+  --text-color-dark: #f46f64;
+}
+
+/* Yellow */
+[data-text-color="#EAB308" i] {
+  --text-color-dark: #efca55;
+}
+
+/* Orange */
+[data-text-color="#FFA500" i] {
+  --text-color-dark: #f9a041;
+}
+
+/* Pink */
+[data-text-color="#BA4081" i] {
+  --text-color-dark: #ef8cc0;
+}
+
+/* Gray */
+[data-text-color="#A8A29E" i] {
+  --text-color-dark: #afaaa6;
+}
+
+/* Brown */
+[data-text-color="#92400E" i] {
+  --text-color-dark: #c38464;
+}
+
 .ProseMirror {
   @mixin dark {
     /* Imported text colors are picked for a light page and go unreadable on
        the dark surface, so lift their lightness. */
-    span[data-text-color]:not(
-        [data-text-color="#2563EB" i],
-        [data-text-color="#008A00" i],
-        [data-text-color="#9333EA" i],
-        [data-text-color="#E00000" i],
-        [data-text-color="#EAB308" i],
-        [data-text-color="#FFA500" i],
-        [data-text-color="#BA4081" i],
-        [data-text-color="#A8A29E" i],
-        [data-text-color="#92400E" i]
-      ) {
-      color: oklch(
-        from var(--text-color, currentcolor) max(l, 0.72) min(c, 0.16) h
+    span[data-text-color] {
+      color: var(
+        --text-color-dark,
+        oklch(from var(--text-color, currentcolor) max(l, 0.72) min(c, 0.16) h)
       ) !important;
     }
   }
