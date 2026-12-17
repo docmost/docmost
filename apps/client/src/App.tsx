@@ -10,6 +10,7 @@ import { lazyWithPrefetch, prefetchLazyComponents } from "@/lib/lazy-prefetch.ts
 import { useTranslation } from "react-i18next";
 import { useRedirectToCloudSelect } from "@/ee/hooks/use-redirect-to-cloud-select.tsx";
 import { useTrackOrigin } from "@/hooks/use-track-origin";
+import { usePrintColorScheme } from "@/hooks/use-print-color-scheme";
 import AnnouncementBanners from "@/ee/announcement/components/announcement-banners.tsx";
 
 
@@ -111,6 +112,7 @@ export default function App() {
   const { t } = useTranslation();
   useRedirectToCloudSelect();
   useTrackOrigin();
+  usePrintColorScheme();
 
   useEffect(() => {
     // the dev server would transform every route module on each reload
