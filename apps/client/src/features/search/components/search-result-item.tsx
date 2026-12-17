@@ -26,7 +26,7 @@ import { useTranslation } from "react-i18next";
 import { timeAgo } from "@/lib/time.ts";
 import { VERIFIED_STATUSES } from "@/ee/page-verification/page-verification.constants";
 import {
-  getStatusCssColor,
+  getStatusTextClassName,
   getStatusLabel,
 } from "@/ee/page-verification/components/verification-status";
 
@@ -169,7 +169,7 @@ export function SearchResultItem({
                       size={16}
                       role="img"
                       aria-label={verificationLabel}
-                      color={getStatusCssColor(verificationStatus)}
+                      className={getStatusTextClassName(verificationStatus)}
                       style={{ flexShrink: 0 }}
                     />
                   </Tooltip>

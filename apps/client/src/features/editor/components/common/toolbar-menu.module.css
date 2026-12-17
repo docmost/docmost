@@ -11,13 +11,13 @@
 
 .toolbar :global(.mantine-ActionIcon-root) {
   --ai-color: light-dark(var(--mantine-color-dark-7), var(--mantine-color-gray-4)) !important;
-  --ai-hover: light-dark(var(--mantine-color-gray-0), var(--mantine-color-dark-5)) !important;
+  --ai-hover: light-dark(var(--mantine-color-gray-0), var(--dds-hover-ghost)) !important;
 }
 
 .toolbar .active {
     --ai-color: light-dark(var(--mantine-primary-color-7), var(--mantine-primary-color-3)) !important;
-    --ai-hover: light-dark(var(--mantine-primary-color-0), var(--mantine-color-dark-5)) !important;
-    background-color: light-dark(var(--mantine-primary-color-0), var(--mantine-color-dark-5));
+    --ai-hover: light-dark(var(--mantine-primary-color-0), var(--mantine-primary-color-light-hover)) !important;
+    background-color: light-dark(var(--mantine-primary-color-0), var(--mantine-primary-color-light));
 }
 
 .divider {

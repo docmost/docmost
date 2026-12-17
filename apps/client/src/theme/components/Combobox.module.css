@@ -1,4 +1,4 @@
-/* Select-like dropdowns. Zero-specificity rules, so feature styles override them. Colors are light only. */
+/* Select-like dropdowns. Zero-specificity rules, so feature styles override them. */
 
 /* A dropdownPadding prop still overrides this padding. */
 :where(.dropdown) {
@@ -8,9 +8,7 @@
 /* The popover shadow and the theme's xs to lg shadows draw their own 1px ring, so the border goes.
    xl and custom shadows keep it. */
 :where(.ringShadow) {
-  @mixin where-light {
-    --popover-border-color: transparent;
-  }
+  --popover-border-color: transparent;
 }
 
 /* Combobox.Search as a padded search field. The class sits on the input, so wrapper variables go through :has(). */
@@ -20,11 +18,9 @@
   border-width: rem(1px);
   border-radius: var(--dds-radius-control);
 
-  @mixin where-light {
-    --input-placeholder-color: var(--dds-text-secondary);
-    border-color: transparent;
-    background-color: var(--dds-canvas);
-  }
+  --input-placeholder-color: var(--dds-text-secondary);
+  border-color: transparent;
+  background-color: var(--dds-canvas);
 }
 
 /* Search field size at xs and sm. Larger sizes keep Mantine's. */
@@ -47,20 +43,16 @@
 }
 
 :where(:global(.mantine-Input-wrapper):has(> .search)) :where([data-position='left'] :global(.tabler-icon-search)) {
-  @mixin where-light {
-    color: var(--dds-text-tertiary);
-  }
+  color: var(--dds-text-tertiary);
 }
 
 /* Accent border and ring on focus, like other fields. */
 :where(.search:focus) {
-  @mixin where-light {
-    border-color: var(--dds-accent);
-    background-color: var(--dds-panel);
-    box-shadow:
-      0 0 0 var(--dds-focus-ring) var(--dds-accent-ring),
-      var(--dds-shadow-input);
-  }
+  border-color: var(--dds-accent-text);
+  background-color: var(--dds-panel);
+  box-shadow:
+    0 0 0 var(--dds-focus-ring) var(--dds-accent-ring),
+    var(--dds-shadow-input);
 }
 
 /* Options at xs, sm and unsized. */
@@ -74,17 +66,13 @@
 /* Hover and the keyboard-highlighted option (data-combobox-selected) share the ghost background. */
 :where(.option:not([data-combobox-disabled])) {
   @mixin where-hover {
-    @mixin where-light {
-      background-color: var(--dds-hover-ghost);
-    }
+    background-color: var(--dds-hover-ghost);
   }
 }
 
 :where(.option[data-combobox-selected]) {
-  @mixin where-light {
-    background-color: var(--dds-hover-ghost);
-    color: inherit;
-  }
+  background-color: var(--dds-hover-ghost);
+  color: inherit;
 }
 
 /* The current value: Select and MultiSelect mark it active and checked, custom comboboxes active. */
@@ -93,50 +81,36 @@
 }
 
 :where(.option) :where(:global(.tabler-icon)) {
-  @mixin where-light {
-    color: var(--dds-text-secondary);
-  }
+  color: var(--dds-text-secondary);
 }
 
 :where(.option[data-combobox-active]) :where(:global(.tabler-icon)) {
-  @mixin where-light {
-    color: var(--dds-accent);
-  }
+  color: var(--dds-accent-text);
 }
 
-/* Mantine's check at full opacity in both schemes, as OptionCheck draws it; accent in light. */
+/* Mantine's check at full opacity, as OptionCheck draws it. */
 :where(.option[data-checked]) > :where(svg) {
   opacity: 1;
 
-  @mixin where-light {
-    color: var(--dds-accent);
-  }
+  color: var(--dds-accent-text);
 }
 
 /* Disabled options keep readable text instead of fading. */
 :where(.option[data-combobox-disabled]) {
-  @mixin where-light {
-    color: var(--dds-disabled-text);
-    opacity: 1;
-  }
+  color: var(--dds-disabled-text);
+  opacity: 1;
 }
 
 :where(.option[data-combobox-disabled]) :where(:global(.tabler-icon)) {
-  @mixin where-light {
-    color: var(--dds-disabled-text);
-  }
+  color: var(--dds-disabled-text);
 }
 
 :where(.groupLabel) {
-  @mixin where-light {
-    color: var(--dds-text-tertiary);
-  }
+  color: var(--dds-text-tertiary);
 }
 
 :where(.groupLabel)::after {
-  @mixin where-light {
-    background-color: var(--dds-line-section);
-  }
+  background-color: var(--dds-line-section);
 }
 
 :where(.compactGroupLabel) {
@@ -147,9 +121,7 @@
 }
 
 :where(.empty) {
-  @mixin where-light {
-    color: var(--dds-text-tertiary);
-  }
+  color: var(--dds-text-tertiary);
 }
 
 :where(.compactEmpty) {
@@ -165,15 +137,11 @@
 
 /* A chevronColor prop still overrides this color, and errors keep Mantine's. */
 :where(.chevron:not([data-error])) {
-  @mixin where-light {
-    --combobox-chevron-color: var(--dds-text-tertiary);
-  }
+  --combobox-chevron-color: var(--dds-text-tertiary);
 }
 
 :where(:global(.mantine-Input-wrapper)[data-disabled] .chevron) {
-  @mixin where-light {
-    --combobox-chevron-color: var(--dds-disabled-text);
-  }
+  --combobox-chevron-color: var(--dds-disabled-text);
 }
 
 /* MultiSelect and TagsInput value pills at xs and sm. A radius prop still overrides the radius. */
@@ -185,10 +153,8 @@
   --pill-radius: var(--dds-radius-pill);
   font-weight: var(--dds-label-weight);
 
-  @mixin where-light {
-    background-color: var(--dds-hover-ghost);
-    color: var(--dds-text-secondary);
-  }
+  background-color: var(--dds-hover-ghost);
+  color: var(--dds-text-secondary);
 }
 
 :where(.pill) > :where(:global(.mantine-Pill-remove)) {
@@ -196,7 +162,5 @@
 }
 
 :where(.pill[data-disabled]) {
-  @mixin where-light {
-    color: var(--dds-disabled-text);
-  }
+  color: var(--dds-disabled-text);
 }

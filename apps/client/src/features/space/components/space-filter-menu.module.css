@@ -1,0 +1,5 @@
+.allSpacesAvatar {
+  @mixin dark {
+    background: color-mix(in srgb, var(--avatar-bg) 80%, black);
+  }
+}

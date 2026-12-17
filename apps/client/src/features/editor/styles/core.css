@@ -208,7 +208,7 @@
 
   .selection,
   *::selection {
-    background-color: light-dark(Highlight, var(--mantine-color-gray-7));
+    background-color: light-dark(Highlight, color-mix(in srgb, var(--dds-text) 25%, transparent));
   }
 
   .comment-mark {
@@ -296,11 +296,15 @@
     z-index: 10;
     padding: 4px 8px;
     border-radius: var(--mantine-radius-sm);
-    background: light-dark(var(--mantine-color-gray-9), var(--mantine-color-gray-2));
-    color: light-dark(var(--mantine-color-white), var(--mantine-color-black));
+    background: light-dark(var(--mantine-color-gray-9), var(--mantine-color-dark-4));
+    color: light-dark(var(--mantine-color-white), var(--dds-text));
     font: 400 var(--mantine-font-size-xs)/1.4 var(--mantine-font-family);
     white-space: nowrap;
     pointer-events: none;
+
+    @mixin dark {
+      box-shadow: var(--dds-shadow-popover);
+    }
   }
 }
 

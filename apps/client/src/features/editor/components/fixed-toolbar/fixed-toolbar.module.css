@@ -75,14 +75,12 @@
 
 /* Enabled icons in the text color, so only disabled ones look dimmed. */
 .inner :global(.mantine-ActionIcon-root[data-variant="subtle"]):not(:disabled, .active) {
-  @mixin light {
-    color: var(--dds-text);
-  }
+  color: var(--dds-text);
 }
 
 .active,
 .active:hover {
-  color: var(--mantine-primary-color-6);
+  color: var(--dds-accent-text);
   background-color: light-dark(
     var(--mantine-color-gray-1),
     var(--mantine-color-dark-5)

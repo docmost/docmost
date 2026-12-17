@@ -1,5 +1,5 @@
-// Docmost design tokens for the light scheme.
 import { DEFAULT_THEME } from "@mantine/core";
+import type { MantineColorsTuple } from "@mantine/core";
 
 export const docmostColors = {
   canvas: "#f3f4f6",
@@ -10,6 +10,7 @@ export const docmostColors = {
   accent: "#0b60d8",
   accentHover: "#0a55c0",
   accentRing: "rgba(11, 96, 216, 0.15)",
+  accentText: "#0b60d8",
   lineSection: "#eaecf0",
   lineRow: "#f0f1f4",
   lineHeader: "#eef0f3",
@@ -36,8 +37,8 @@ export const docmostColors = {
   overlay: "rgba(17, 19, 24, 0.36)",
 } as const;
 
-// Mantine semantic variables the light scheme takes from Docmost colors.
-// The placeholder is 4.83:1 on the white fields of both variants.
+// Mantine semantic variables both schemes take from Docmost colors.
+// The placeholder is 4.83:1 on the white fields of both variants in light.
 export const docmostMantineRemaps = {
   "--mantine-color-text": "text",
   "--mantine-color-dimmed": "textSecondary",
@@ -47,6 +48,14 @@ export const docmostMantineRemaps = {
   "--mantine-color-error": "error",
   "--mantine-primary-color-filled": "accent",
   "--mantine-primary-color-filled-hover": "accentHover",
+  "--mantine-color-anchor": "accentText",
+} as const satisfies Record<`--mantine-${string}`, keyof typeof docmostColors>;
+
+// Mantine semantic variables only dark takes from Docmost colors: its dark shades drift from the dark accent and error.
+export const docmostMantineDarkRemaps = {
+  "--mantine-color-blue-filled": "accent",
+  "--mantine-color-blue-filled-hover": "accentHover",
+  "--mantine-color-red-text": "error",
 } as const satisfies Record<`--mantine-${string}`, keyof typeof docmostColors>;
 
 export type DocmostStatusColor = "neutral" | "blue" | "violet" | "orange" | "green" | "yellow" | "red";
@@ -75,7 +84,74 @@ export const docmostShadows = {
   switchThumb: "0 1px 2px rgba(17, 19, 24, 0.2)",
 } as const;
 
-// Mantine shadows the light scheme takes from Docmost shadows; xl and the dark scheme keep Mantine's.
+export const docmostDarkColors: Record<keyof typeof docmostColors, string> = {
+  canvas: "#131416",
+  panel: "#1f2125",
+  text: "#e4e6ea",
+  textSecondary: "#9ba0a9",
+  textTertiary: "#8a8f98",
+  accent: "#1a6ae6",
+  accentHover: "#1863d6",
+  accentRing: "rgba(91, 155, 248, 0.3)",
+  accentText: "#5b9bf8",
+  lineSection: "rgba(255, 255, 255, 0.08)",
+  lineRow: "rgba(255, 255, 255, 0.06)",
+  lineHeader: "rgba(255, 255, 255, 0.07)",
+  surfaceSubtle: "#1c1d21",
+  fieldBorder: "rgba(255, 255, 255, 0.14)",
+  buttonBorder: "rgba(255, 255, 255, 0.1)",
+  hoverGhost: "rgba(255, 255, 255, 0.06)",
+  hoverSecondary: "#25272b",
+  disabledBg: "#1d1f22",
+  disabledText: "#6b7079",
+  readonlyBg: "#1b1c1f",
+  readonlyBorder: "rgba(255, 255, 255, 0.08)",
+  readonlyText: "#9ba0a9",
+  error: "#e3807f",
+  destructiveHover: "rgba(227, 128, 127, 0.12)",
+  switchOff: "#3a3d44",
+  decorative: "#5d626b",
+  keyHintRing: "rgba(255, 255, 255, 0.12)",
+  overlay: "rgba(0, 0, 0, 0.6)",
+};
+
+export const docmostDarkStatusColors: Record<DocmostStatusColor, { bg: string; text: string }> = {
+  neutral: { bg: "rgba(255, 255, 255, 0.08)", text: "#a3a8b0" },
+  blue: { bg: "rgba(56, 132, 245, 0.18)", text: "#8ab8fb" },
+  violet: { bg: "rgba(151, 117, 250, 0.18)", text: "#bba6fb" },
+  orange: { bg: "rgba(250, 140, 50, 0.16)", text: "#f3a868" },
+  green: { bg: "rgba(64, 192, 87, 0.16)", text: "#7dd38f" },
+  yellow: { bg: "rgba(250, 190, 40, 0.16)", text: "#ecc75a" },
+  red: { bg: docmostDarkColors.destructiveHover, text: docmostDarkColors.error },
+};
+
+export const docmostDarkShadows: Record<keyof typeof docmostShadows, string> = {
+  card: "0 0 0 1px rgba(255, 255, 255, 0.06), 0 1px 2px rgba(0, 0, 0, 0.3)",
+  panel:
+    "0 0 0 1px rgba(255, 255, 255, 0.06), 0 1px 2px rgba(0, 0, 0, 0.3), 0 12px 32px -16px rgba(0, 0, 0, 0.5)",
+  popover: "0 0 0 1px rgba(255, 255, 255, 0.08), 0 16px 40px -12px rgba(0, 0, 0, 0.6)",
+  modal: "0 0 0 1px rgba(255, 255, 255, 0.08), 0 24px 48px -12px rgba(0, 0, 0, 0.65)",
+  selected: "0 0 0 1px rgba(255, 255, 255, 0.08), 0 1px 2px rgba(0, 0, 0, 0.3)",
+  buttonPrimary: "0 1px 2px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.12)",
+  buttonSecondary: "0 1px 1px rgba(0, 0, 0, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.04)",
+  input: "0 1px 2px rgba(0, 0, 0, 0.3)",
+  switchThumb: "0 1px 2px rgba(0, 0, 0, 0.5)",
+};
+
+export const docmostDarkScale: MantineColorsTuple = [
+  "#e4e6ea",
+  "#bfc3ca",
+  "#9ba0a9",
+  "#8a8f98",
+  "#2c2e33",
+  "#26282d",
+  "#1f2125",
+  "#18191c",
+  "#131416",
+  "#0e0f11",
+];
+
+// Mantine shadows both schemes take from Docmost shadows; xl keeps Mantine's.
 export const docmostMantineShadows = {
   xs: "card",
   sm: "panel",

@@ -48,7 +48,7 @@
 
   & :global(.history-diff-deleted) {
     text-decoration: line-through;
-    color: light-dark(var(--mantine-color-red-7), var(--mantine-color-red-4));
+    color: light-dark(var(--mantine-color-red-7), var(--mantine-color-red-3));
     background: light-dark(var(--mantine-color-red-0), rgba(255, 0, 0, 0.1));
     border-radius: rem(2px);
     padding: 0 rem(2px);

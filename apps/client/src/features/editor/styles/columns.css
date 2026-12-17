@@ -27,7 +27,7 @@ div[data-type="columns"].has-focus
   > div[data-type="column"]
   + div[data-type="column"] {
   border-left: 1px solid
-    light-dark(var(--mantine-color-gray-3), var(--mantine-color-gray-7));
+    light-dark(var(--mantine-color-gray-3), var(--dds-field-border));
 }
 
 /* Confluence layout types */

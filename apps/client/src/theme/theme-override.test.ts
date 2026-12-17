@@ -30,7 +30,7 @@ describe("docmostThemeOverride", () => {
     expect(merged.defaultRadius).toBe("sm");
   });
 
-  it("keeps Mantine's theme shadows, which the shared and dark variables come from", () => {
+  it("keeps Mantine's theme shadows, which the shared variables come from", () => {
     expect(theme.shadows).toEqual(DEFAULT_THEME.shadows);
   });
 

@@ -65,7 +65,7 @@
 }
 
 .sheetGutter {
-  background-color: light-dark(var(--mantine-color-gray-0), var(--mantine-color-dark-6));
+  background-color: light-dark(var(--mantine-color-gray-0), var(--dds-surface-subtle));
 }
 
 .sheetBar {
@@ -137,7 +137,7 @@
   padding: var(--mantine-spacing-xs) var(--mantine-spacing-md);
   border-top: 1px solid var(--mantine-color-default-border);
   border-radius: 0 0 var(--mantine-radius-md) var(--mantine-radius-md);
-  background-color: light-dark(var(--mantine-color-gray-0), var(--mantine-color-dark-6));
+  background-color: light-dark(var(--mantine-color-gray-0), var(--dds-surface-subtle));
 }
 
 .setting {
@@ -356,7 +356,7 @@
     text-align: left;
     white-space: nowrap;
     color: light-dark(var(--mantine-color-gray-7), var(--mantine-color-dark-1));
-    background-color: light-dark(var(--mantine-color-gray-0), var(--mantine-color-dark-6));
+    background-color: light-dark(var(--mantine-color-gray-0), var(--dds-surface-subtle));
     border-bottom: 1px solid light-dark(var(--mantine-color-gray-2), var(--mantine-color-dark-4));
     border-right: 1px solid light-dark(var(--mantine-color-gray-2), var(--mantine-color-dark-4));
   }
@@ -409,7 +409,7 @@
   font-size: var(--mantine-font-size-xs);
   font-variant-numeric: tabular-nums;
   color: light-dark(var(--mantine-color-gray-7), var(--mantine-color-dark-1));
-  background-color: light-dark(var(--mantine-color-gray-0), var(--mantine-color-dark-6));
+  background-color: light-dark(var(--mantine-color-gray-0), var(--dds-surface-subtle));
 }
 
 .previewTable th.columnHead {
@@ -431,7 +431,7 @@
 
   &:hover:not(:disabled),
   &[aria-expanded="true"] {
-    background-color: light-dark(var(--mantine-color-gray-1), var(--mantine-color-dark-5));
+    background-color: light-dark(var(--mantine-color-gray-1), var(--dds-hover-ghost));
   }
 
   &:focus-visible {
@@ -504,7 +504,7 @@
   gap: 4px;
   max-width: 100%;
   overflow: hidden;
-  color: var(--mantine-color-red-7);
+  color: light-dark(var(--mantine-color-red-7), var(--dds-error));
   text-decoration: line-through;
   text-overflow: ellipsis;
 }
@@ -534,7 +534,7 @@
 
   &[data-head] {
     height: rem(34px);
-    background-color: light-dark(var(--mantine-color-gray-0), var(--mantine-color-dark-6));
+    background-color: light-dark(var(--mantine-color-gray-0), var(--dds-surface-subtle));
   }
 }
 

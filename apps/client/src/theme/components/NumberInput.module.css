@@ -1,4 +1,4 @@
-/* Zero-specificity rules, so feature styles override them. Colors are light only. */
+/* Zero-specificity rules, so feature styles override them. */
 
 /* Narrower controls column at sm and xs. */
 :where(.root) {
@@ -15,23 +15,17 @@
 
 /* Error keeps the tertiary chevrons, like the field text. */
 :where(.control) {
-  @mixin where-light {
-    --control-border: rem(1px) solid var(--dds-line-section);
-    color: var(--dds-text-tertiary);
-  }
+  --control-border: rem(1px) solid var(--dds-line-section);
+  color: var(--dds-text-tertiary);
 }
 
 :where(.control:not(:disabled)) {
   @mixin where-hover {
-    @mixin where-light {
-      background-color: var(--dds-hover-ghost);
-    }
+    background-color: var(--dds-hover-ghost);
   }
 }
 
 :where(.control:disabled) {
-  @mixin where-light {
-    color: var(--dds-disabled-text);
-    opacity: 1;
-  }
+  color: var(--dds-disabled-text);
+  opacity: 1;
 }

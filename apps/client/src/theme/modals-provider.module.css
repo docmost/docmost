@@ -10,13 +10,6 @@
   padding: var(--dds-modal-footer-padding-y) var(--mb-padding, var(--dds-space-modal));
   border-top: rem(1px) solid transparent;
 
-  @mixin where-light {
-    background-color: var(--dds-surface-subtle);
-    border-top-color: var(--dds-line-header);
-  }
-
-  @mixin where-dark {
-    background-color: var(--mantine-color-body);
-    border-top-color: var(--mantine-color-default-border);
-  }
+  background-color: var(--dds-surface-subtle);
+  border-top-color: var(--dds-line-header);
 }

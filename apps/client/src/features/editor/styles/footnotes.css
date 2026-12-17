@@ -1,5 +1,5 @@
 .ProseMirror sup a.footnote-ref {
-  color: var(--mantine-primary-color-filled);
+  color: var(--dds-accent-text);
   text-decoration: none;
   cursor: pointer;
   font-weight: 600;
