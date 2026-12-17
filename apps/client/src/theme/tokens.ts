@@ -111,7 +111,7 @@ export const docmostDarkColors: Record<keyof typeof docmostColors, string> = {
 };
 
 export const docmostDarkStatusColors: Record<DocmostStatusColor, { bg: string; text: string }> = {
-  neutral: { bg: "rgba(255, 255, 255, 0.08)", text: "#9ba0a9" },
+  neutral: { bg: "rgba(255, 255, 255, 0.08)", text: "#a3a8b0" },
   blue: { bg: "rgba(56, 132, 245, 0.18)", text: "#8ab8fb" },
   violet: { bg: "rgba(151, 117, 250, 0.18)", text: "#bba6fb" },
   orange: { bg: "rgba(250, 140, 50, 0.16)", text: "#f3a868" },

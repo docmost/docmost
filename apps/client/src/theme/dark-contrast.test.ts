@@ -79,8 +79,8 @@ describe("dark scheme contrast", () => {
     expect(contrast(d.textSecondary, surface)).toBeGreaterThanOrEqual(AA);
   });
 
-  it.each(Object.entries(docmostDarkStatusColors))("status %s text reads on its tint over page and raised", (_name, { bg, text }) => {
-    for (const surface of [page, raised]) expect(contrast(text, over(bg, surface))).toBeGreaterThanOrEqual(AA);
+  it.each(Object.entries(docmostDarkStatusColors))("status %s text reads on its tint over page, raised and a hovered row", (_name, { bg, text }) => {
+    for (const surface of [page, raised, docmostDarkColors.hoverSecondary]) expect(contrast(text, over(bg, surface))).toBeGreaterThanOrEqual(AA);
   });
 
   it("the dark scale gets darker from shade 0 to 9", () => {

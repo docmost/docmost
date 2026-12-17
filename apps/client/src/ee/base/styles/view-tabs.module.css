@@ -45,13 +45,6 @@
   height: var(--dds-icon-size);
 }
 
-/* Unselected views show faded icons. */
-.tab:not([data-active]) .tabIcon {
-  @mixin dark {
-    opacity: 0.5;
-  }
-}
-
 /* Inline rename keeps the tab's size, styled as a focused field. */
 .renameField {
   display: inline-flex;
