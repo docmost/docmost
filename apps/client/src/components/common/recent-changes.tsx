@@ -1,15 +1,11 @@
 import {
   Text,
-  Group,
   UnstyledButton,
   Badge,
   Table,
   Button,
-  Box,
 } from "@mantine/core";
-import { useAtomValue } from "jotai";
 import { Link } from "react-router-dom";
-import { CustomAvatar } from "@/components/ui/custom-avatar.tsx";
 import PageListSkeleton from "@/components/ui/page-list-skeleton.tsx";
 import { buildPageUrl, getPageTitle } from "@/features/page/page.utils.ts";
 import { formattedDate } from "@/lib/time.ts";
@@ -21,8 +17,9 @@ import { EmptyState } from "@/components/ui/empty-state.tsx";
 import { getSpaceUrl } from "@/lib/config.ts";
 import { useTranslation } from "react-i18next";
 import { getInitialsColor } from "@/lib/get-initials-color.ts";
-import { userAtom } from "@/features/user/atoms/current-user-atom";
+import { UserHoverCard } from "@/features/user/components/user-hover-card";
 import rowClasses from "@/components/ui/clickable-table-row.module.css";
+import classes from "./recent-changes.module.css";
 
 interface Props {
   spaceId?: string;
@@ -30,7 +27,6 @@ interface Props {
 
 export default function RecentChanges({ spaceId }: Props) {
   const { t } = useTranslation();
-  const currentUser = useAtomValue(userAtom);
   const { data, isLoading, isError, hasNextPage, fetchNextPage, isFetchingNextPage } = useRecentChangesQuery(spaceId);
   const { prefetch: prefetchPage, cancel: cancelPagePrefetch } =
     usePagePrefetch();
@@ -52,21 +48,39 @@ export default function RecentChanges({ spaceId }: Props) {
             {pages.map((page) => (
               <Table.Tr key={page.id} className={rowClasses.row}>
                 <Table.Td>
-                  <UnstyledButton
-                    className={rowClasses.link}
-                    component={Link}
-                    to={buildPageUrl(page?.space.slug, page.slugId, page.title)}
-                    onMouseEnter={() => prefetchPage(page.id)}
-                    onMouseLeave={cancelPagePrefetch}
-                  >
-                    <Group wrap="nowrap">
+                  <div className={classes.entry}>
+                    <span className={classes.icon}>
                       <PageListIcon icon={page.icon} isBase={page.isBase} />
-
+                    </span>
+                    <UnstyledButton
+                      className={rowClasses.link}
+                      component={Link}
+                      to={buildPageUrl(page?.space.slug, page.slugId, page.title)}
+                      onMouseEnter={() => prefetchPage(page.id)}
+                      onMouseLeave={cancelPagePrefetch}
+                    >
                       <Text fw={500} size="sm" lineClamp={1}>
                         {getPageTitle(page.title, page.isBase, t)}
                       </Text>
-                    </Group>
-                  </UnstyledButton>
+                    </UnstyledButton>
+                    {/* outside the link so clicks in the profile card never open the page */}
+                    <Text
+                      c="dimmed"
+                      size="xs"
+                      lineClamp={1}
+                      className={classes.byline}
+                    >
+                      {page.lastUpdatedBy && (
+                        <>
+                          <UserHoverCard userId={page.lastUpdatedBy.id}>
+                            <span>{page.lastUpdatedBy.name}</span>
+                          </UserHoverCard>
+                          {" · "}
+                        </>
+                      )}
+                      {formattedDate(page.updatedAt)}
+                    </Text>
+                  </div>
                 </Table.Td>
                 {!spaceId && (
                   <Table.Td>
@@ -81,31 +95,6 @@ export default function RecentChanges({ spaceId }: Props) {
                     </Badge>
                   </Table.Td>
                 )}
-                <Table.Td>
-                  <Group gap="xs" wrap="nowrap">
-                    {page.lastUpdatedBy && (
-                      <CustomAvatar
-                        name={page.lastUpdatedBy.name}
-                        avatarUrl={page.lastUpdatedBy.avatarUrl}
-                        size={30}
-                        radius="xl"
-                        aria-hidden="true"
-                      />
-                    )}
-                    <Box miw={0}>
-                      {page.lastUpdatedBy && (
-                        <Text size="sm" lineClamp={1}>
-                          {page.lastUpdatedBy.id === currentUser?.id
-                            ? t("You")
-                            : page.lastUpdatedBy.name}
-                        </Text>
-                      )}
-                      <Text c="dimmed" size="xs" style={{ whiteSpace: "nowrap" }}>
-                        {formattedDate(page.updatedAt)}
-                      </Text>
-                    </Box>
-                  </Group>
-                </Table.Td>
               </Table.Tr>
             ))}
           </Table.Tbody>

@@ -1,0 +1,16 @@
+.entry {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  column-gap: var(--mantine-spacing-md);
+}
+
+.icon {
+  display: flex;
+  font-size: var(--mantine-font-size-md);
+  line-height: 1;
+}
+
+.byline {
+  grid-column: 2;
+}
