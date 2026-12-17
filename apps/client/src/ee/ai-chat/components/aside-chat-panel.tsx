@@ -212,7 +212,7 @@ export default function AsideChatPanel() {
         <div
           style={{
             padding: "var(--mantine-spacing-xs) var(--mantine-spacing-sm)",
-            color: "var(--mantine-color-red-6)",
+            color: "var(--mantine-color-red-text)",
             fontSize: "var(--mantine-font-size-xs)",
           }}
         >
