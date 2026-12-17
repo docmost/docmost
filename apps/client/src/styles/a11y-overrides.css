@@ -14,7 +14,7 @@
 .mantine-Spotlight-action[data-selected] {
   background-color: light-dark(
     var(--mantine-color-gray-1),
-    var(--mantine-color-dark-5)
+    var(--dds-hover-ghost)
   );
   color: var(--mantine-color-text);
   --action-description-color: var(--mantine-color-dimmed);
@@ -28,7 +28,7 @@
 .mantine-Spotlight-action:focus-visible {
   background-color: light-dark(
     var(--mantine-color-gray-1),
-    var(--mantine-color-dark-5)
+    var(--dds-hover-ghost)
   );
 }
 

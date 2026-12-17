@@ -90,7 +90,7 @@
   border-radius: 7px;
   background: light-dark(
     var(--mantine-color-gray-1),
-    var(--mantine-color-dark-6)
+    var(--mantine-color-dark-5)
   );
   color: light-dark(
     var(--mantine-color-dark-7),
@@ -139,7 +139,7 @@
   height: 1px;
   background: light-dark(
     var(--mantine-color-gray-2),
-    var(--mantine-color-dark-5)
+    var(--dds-line-section)
   );
   margin: 10px 0 8px;
 }
@@ -239,7 +239,7 @@
   );
   background: light-dark(
     var(--mantine-color-gray-1),
-    var(--mantine-color-dark-6)
+    var(--dds-hover-ghost)
   );
 }
 

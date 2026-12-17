@@ -372,7 +372,7 @@
 }
 
 .menuItem:hover {
-  background-color: light-dark(var(--mantine-color-gray-0), var(--mantine-color-dark-5));
+  background-color: light-dark(var(--mantine-color-gray-0), var(--dds-hover-ghost));
 }
 
 .menuItemDanger {
@@ -392,7 +392,7 @@
 }
 
 .addOptionRow:hover {
-  background-color: light-dark(var(--mantine-color-gray-0), var(--mantine-color-dark-5));
+  background-color: light-dark(var(--mantine-color-gray-0), var(--dds-hover-ghost));
 }
 
 .addOptionLabel {

@@ -31,7 +31,7 @@
 .option:hover:not([aria-disabled="true"]):not([aria-checked="true"]) {
   background: light-dark(
     var(--mantine-color-gray-0),
-    var(--mantine-color-dark-5)
+    var(--dds-hover-ghost)
   );
 }
 
@@ -116,7 +116,7 @@
 .menuItem:hover:not(:disabled) {
   background: light-dark(
     var(--mantine-color-gray-0),
-    var(--mantine-color-dark-5)
+    var(--dds-hover-ghost)
   );
 }
 
