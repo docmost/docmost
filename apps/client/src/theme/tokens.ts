@@ -51,6 +51,13 @@ export const docmostMantineRemaps = {
   "--mantine-color-anchor": "accentText",
 } as const satisfies Record<`--mantine-${string}`, keyof typeof docmostColors>;
 
+// Mantine semantic variables only dark takes from Docmost colors: its dark shades drift from the dark accent and error.
+export const docmostMantineDarkRemaps = {
+  "--mantine-color-blue-filled": "accent",
+  "--mantine-color-blue-filled-hover": "accentHover",
+  "--mantine-color-red-text": "error",
+} as const satisfies Record<`--mantine-${string}`, keyof typeof docmostColors>;
+
 export type DocmostStatusColor = "neutral" | "blue" | "violet" | "orange" | "green" | "yellow" | "red";
 
 export const docmostStatusColors: Record<DocmostStatusColor, { bg: string; text: string }> = {

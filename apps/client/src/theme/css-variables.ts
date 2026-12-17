@@ -17,6 +17,7 @@ import {
   docmostFontFeatures,
   docmostFontStack,
   docmostIcon,
+  docmostMantineDarkRemaps,
   docmostMantineRemaps,
   docmostMantineShadows,
   docmostMenu,
@@ -119,8 +120,11 @@ export function docmostCssVariables(theme: MantineTheme): ConvertCSSVariablesInp
 }
 
 // Values for the Mantine semantic variables Docmost remaps.
-export function mantineRemapVariables(colors: Record<keyof typeof docmostColors, string>): CSSVariables {
-  return Object.fromEntries(Object.entries(docmostMantineRemaps).map(([name, token]) => [name, colors[token]]));
+export function mantineRemapVariables(
+  colors: Record<keyof typeof docmostColors, string>,
+  remaps: Record<string, keyof typeof docmostColors> = docmostMantineRemaps,
+): CSSVariables {
+  return Object.fromEntries(Object.entries(remaps).map(([name, token]) => [name, colors[token]]));
 }
 
 // Values for Mantine's xs to lg shadows. theme.shadows stays Mantine's.
@@ -150,6 +154,7 @@ export function withDocmostCssVariables(base: CSSVariablesResolver): CSSVariable
         ...docmost.dark,
         ...resolved.dark,
         ...mantineRemapVariables(docmostDarkColors),
+        ...mantineRemapVariables(docmostDarkColors, docmostMantineDarkRemaps),
         ...mantineShadowVariables(docmostDarkShadows),
         ...mantineDarkScaleVariables(),
       },

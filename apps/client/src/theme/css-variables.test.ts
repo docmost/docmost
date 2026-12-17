@@ -45,6 +45,15 @@ describe("withDocmostCssVariables", () => {
     expect(resolved.dark["--mantine-color-anchor"]).toBe("#5b9bf8");
   });
 
+  it("puts dark filled blue and red text on the dark accent and error colors, leaving light to Mantine", () => {
+    expect(resolved.dark["--mantine-color-blue-filled"]).toBe("#1a6ae6");
+    expect(resolved.dark["--mantine-color-blue-filled-hover"]).toBe("#1863d6");
+    expect(resolved.dark["--mantine-color-red-text"]).toBe("#e3807f");
+    expect(resolved.light["--mantine-color-blue-filled"]).toBeUndefined();
+    expect(resolved.light["--mantine-color-blue-filled-hover"]).toBeUndefined();
+    expect(resolved.light["--mantine-color-red-text"]).toBeUndefined();
+  });
+
   it("adds Docmost colors and shadows to the light scheme", () => {
     expect(resolved.light["--dds-accent"]).toBe("#0b60d8");
     expect(resolved.light["--dds-text-secondary"]).toBe("#5b616e");
