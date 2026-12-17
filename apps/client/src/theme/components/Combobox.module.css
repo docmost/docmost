@@ -88,7 +88,7 @@
   color: var(--dds-accent-text);
 }
 
-/* Mantine's check at full opacity, as OptionCheck draws it, in the accent text color. */
+/* Mantine's check at full opacity, as OptionCheck draws it. */
 :where(.option[data-checked]) > :where(svg) {
   opacity: 1;
 

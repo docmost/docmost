@@ -1,4 +1,3 @@
-/* Status text and icon colors; the light shades are the contrast-fixed ones. */
 .blue {
   color: light-dark(var(--mantine-color-blue-7), var(--dds-accent-text));
 }

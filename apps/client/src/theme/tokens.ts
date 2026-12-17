@@ -1,4 +1,3 @@
-// Docmost design tokens, with the dark scheme's values after the light ones.
 import { DEFAULT_THEME } from "@mantine/core";
 import type { MantineColorsTuple } from "@mantine/core";
 
@@ -11,7 +10,6 @@ export const docmostColors = {
   accent: "#0b60d8",
   accentHover: "#0a55c0",
   accentRing: "rgba(11, 96, 216, 0.15)",
-  // Accent text, icons and borders; the fill stays on accent.
   accentText: "#0b60d8",
   lineSection: "#eaecf0",
   lineRow: "#f0f1f4",
@@ -133,7 +131,6 @@ export const docmostDarkShadows: Record<keyof typeof docmostShadows, string> = {
   switchThumb: "0 1px 2px rgba(0, 0, 0, 0.5)",
 };
 
-// Graphite shades for the dark scheme's Mantine variables, lightest first.
 export const docmostDarkScale: MantineColorsTuple = [
   "#e4e6ea",
   "#bfc3ca",

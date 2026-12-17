@@ -22,7 +22,6 @@
   background-color: var(--dds-surface-subtle);
 }
 
-/* The header row's top line. */
 :where(.thead .th) {
   padding-block: var(--dds-table-header-padding-y);
 

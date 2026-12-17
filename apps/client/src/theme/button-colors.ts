@@ -38,7 +38,7 @@ export function docmostButtonRole({ theme, variant, color }: DocmostButtonInput)
 }
 
 // Icon buttons use the tertiary color, accent ghosts included, and text buttons the text color.
-// Fallbacks are the theme's resolved colors, for an undefined variable.
+// Fallbacks are the theme's resolved colors.
 export function docmostButtonColors(input: DocmostButtonInput, kind: "button" | "icon"): DocmostButtonColors {
   const role = docmostButtonRole(input);
   if (!role) return {};

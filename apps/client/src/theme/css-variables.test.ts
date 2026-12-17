@@ -97,7 +97,7 @@ describe("withDocmostCssVariables", () => {
     expect(resolved.dark["--mantine-shadow-xl"]).toBeUndefined();
   });
 
-  it("keeps Mantine's shared shadows and dark shades, so light reads of them don't change", () => {
+  it("keeps Mantine's shared shadows and dark shades, with graphite shades in dark", () => {
     const original = v8CssVariablesResolver(theme);
     const docmost = withDocmostCssVariables(v8CssVariablesResolver)(theme);
     for (const size of ["xs", "sm", "md", "lg", "xl"]) {

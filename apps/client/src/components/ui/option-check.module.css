@@ -1,4 +1,4 @@
-/* The select check's 0.8em size at full strength, in the accent text color. */
+/* The select check's 0.8em size at full strength. */
 .check {
   flex-shrink: 0;
   width: 0.8em;

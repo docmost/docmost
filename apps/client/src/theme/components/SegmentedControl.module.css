@@ -19,7 +19,7 @@
   border-radius: var(--dds-radius-pill);
 }
 
-/* Raised selected item with its ring, unless a color prop is set. */
+/* Raised selected item, unless a color prop is set. */
 :where(.indicator) {
   background-color: var(--sc-color, var(--dds-panel));
   box-shadow: var(--sc-shadow, none);

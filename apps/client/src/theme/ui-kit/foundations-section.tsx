@@ -106,10 +106,6 @@ const THEME_SHADOWS = [...Object.entries(docmostMantineShadows), ["xl", "Mantine
 export function FoundationsSection() {
   return (
     <KitSection id="foundations" title="Foundations">
-      <Text size="sm" c="dimmed">
-        Colors, status colors and shadows have a light and a dark value; switch to dark mode to see the dark ones.
-      </Text>
-
       <KitGroup title="Colors" description={`Contrast is measured against panel (${docmostColors.panel}).`}>
         <div className={classes.swatchGrid}>
           {Object.entries(docmostColors).map(([name, value]) => (
@@ -222,7 +218,7 @@ export function FoundationsSection() {
 
       <KitGroup
         title="Theme shadows"
-        description="Mantine's shadow scale: the four Docmost shadows at xs to lg in both schemes, Mantine's own at xl."
+        description="Mantine's shadow scale: the four Docmost shadows at xs to lg, Mantine's own at xl."
       >
         <div className={classes.shadowStage}>
           <StateGrid

@@ -21,7 +21,6 @@
     }
   }
 
-  /* Links keep full text contrast on the tinted highlights */
   @mixin dark {
     a:has(mark),
     mark a {

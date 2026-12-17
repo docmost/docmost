@@ -40,7 +40,6 @@ type CSSVariables = Record<`--${string}`, string>;
 
 const kebab = (key: string) => key.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`);
 
-// A Docmost color variable, with a fallback for when it's undefined.
 export const docmostColorVar = (token: keyof typeof docmostColors, fallback: string) =>
   `var(--dds-${kebab(token)}, ${fallback})`;
 
@@ -54,7 +53,7 @@ function prefixed(
   );
 }
 
-// Docmost tokens as CSS variables; colors and shadows have a value per scheme.
+// Docmost tokens as CSS variables.
 export function docmostCssVariables(theme: MantineTheme): ConvertCSSVariablesInput {
   const schemeVariables = (
     colors: Record<keyof typeof docmostColors, string>,
@@ -131,7 +130,6 @@ export function mantineShadowVariables(shadows: Record<keyof typeof docmostShado
   );
 }
 
-// Graphite values for Mantine's dark shades, in the dark scheme only: light reads of them keep Mantine's.
 export function mantineDarkScaleVariables(): CSSVariables {
   return Object.fromEntries(docmostDarkScale.map((value, shade) => [`--mantine-color-dark-${shade}`, value]));
 }

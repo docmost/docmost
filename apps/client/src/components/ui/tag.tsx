@@ -25,7 +25,6 @@ export interface TagProps
   children: string;
 }
 
-// Docmost colors, with Mantine's gray or yellow light Badge as the fallback.
 const TAG_COLORS: Record<TagVariant, { background: string; color: string }> = {
   neutral: {
     background: docmostColorVar("hoverGhost", "var(--mantine-color-gray-light)"),
