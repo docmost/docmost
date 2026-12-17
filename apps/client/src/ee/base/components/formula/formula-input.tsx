@@ -27,14 +27,14 @@ export const FormulaInput = forwardRef<HTMLTextAreaElement, Props>(
               "ui-monospace, SFMono-Regular, Menlo, 'JetBrains Mono', monospace",
             fontSize: 13,
             lineHeight: 1.65,
-            backgroundColor: "var(--mantine-color-gray-0)",
+            backgroundColor: "light-dark(var(--mantine-color-gray-0), var(--mantine-color-dark-7))",
             borderColor: hasError
-              ? "var(--mantine-color-red-6)"
-              : "var(--mantine-primary-color-6)",
+              ? "light-dark(var(--mantine-color-red-6), var(--dds-error))"
+              : "var(--dds-accent-text)",
             borderWidth: 1.5,
             boxShadow: hasError
-              ? "0 0 0 3px var(--mantine-color-red-1)"
-              : "0 0 0 3px var(--mantine-primary-color-1)",
+              ? "0 0 0 3px light-dark(var(--mantine-color-red-1), var(--dds-destructive-hover))"
+              : "0 0 0 3px light-dark(var(--mantine-primary-color-1), var(--dds-accent-ring))",
           },
         }}
       />

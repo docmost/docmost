@@ -144,7 +144,7 @@ export function FormulaEditor({
           />
           <Group justify="space-between" gap={8} mih={16}>
             {parseState.state === "error" ? (
-              <Group gap={6} c="red.7">
+              <Group gap={6} style={{ color: "light-dark(var(--mantine-color-red-7), var(--dds-error))" }}>
                 <IconAlertTriangle size={12} />
                 <Text size="xs">{parseState.message}</Text>
               </Group>
@@ -178,7 +178,7 @@ export function FormulaEditor({
         <Divider />
 
         <Stack gap={6} px={14} pt={10} pb={10}>
-          <Text size="xs" fw={600} c="gray.7">
+          <Text size="xs" fw={600} style={{ color: "light-dark(var(--mantine-color-gray-7), var(--dds-text-secondary))" }}>
             Functions
           </Text>
           <FunctionPalette

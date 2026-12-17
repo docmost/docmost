@@ -78,7 +78,7 @@
 .titleInput:focus-visible {
   box-shadow: 0 0 0 2px light-dark(
     color-mix(in srgb, var(--mantine-primary-color-6) 35%, transparent),
-    color-mix(in srgb, var(--mantine-primary-color-6) 45%, transparent)
+    var(--dds-accent-ring)
   );
 }
 
@@ -212,11 +212,8 @@
   line-height: 22px;
   background-color: light-dark(var(--mantine-color-white), var(--mantine-color-dark-7));
   transition: border-color 100ms ease, box-shadow 100ms ease;
-
-  /* The theme's field shadow, as on inputs; dark keeps today's look. */
-  @mixin light {
-    box-shadow: var(--dds-shadow-input);
-  }
+  /* The theme's field shadow, as on inputs. */
+  box-shadow: var(--dds-shadow-input);
 }
 
 .fieldShellTop {
@@ -240,14 +237,10 @@
 .fieldShellActive,
 .fieldShellActive:hover {
   border-color: var(--dds-accent-text);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--mantine-primary-color-6) 22%, transparent);
-
   /* Accent border and ring, as on the theme's inputs. */
-  @mixin light {
-    box-shadow:
-      0 0 0 var(--dds-focus-ring) var(--dds-accent-ring),
-      var(--dds-shadow-input);
-  }
+  box-shadow:
+    0 0 0 var(--dds-focus-ring) var(--dds-accent-ring),
+    var(--dds-shadow-input);
 }
 
 .fieldShellLocked {
@@ -376,7 +369,7 @@
 }
 
 .fieldTrailing:hover {
-  color: light-dark(var(--mantine-primary-color-6), var(--mantine-primary-color-4));
+  color: var(--dds-accent-text);
   background-color: light-dark(var(--mantine-color-gray-1), var(--mantine-color-dark-5));
 }
 

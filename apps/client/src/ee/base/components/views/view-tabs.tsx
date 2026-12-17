@@ -373,7 +373,7 @@ function ViewTab({
                   setMenuOpened(false);
                   onDelete();
                 }}
-                style={{ color: "var(--mantine-color-red-6)" }}
+                style={{ color: "light-dark(var(--mantine-color-red-6), var(--dds-error))" }}
               >
                 <Group gap={8} wrap="nowrap">
                   <IconTrash size={14} />

@@ -553,7 +553,14 @@ export function MenuItem({
     <UnstyledButton
       className={cellClasses.menuItem}
       onClick={onClick}
-      style={{ color: color ? `var(--mantine-color-${color}-6)` : undefined }}
+      style={{
+        color:
+          color === "red"
+            ? "light-dark(var(--mantine-color-red-6), var(--dds-error))"
+            : color
+              ? `var(--mantine-color-${color}-6)`
+              : undefined,
+      }}
     >
       <Group gap={8} wrap="nowrap" style={{ flex: 1 }}>
         {icon}

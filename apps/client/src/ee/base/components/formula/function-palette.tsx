@@ -37,7 +37,7 @@ export function FunctionPalette({
       radius="md"
       chevronSize={14}
       styles={{
-        item: { borderColor: "var(--mantine-color-gray-2)" },
+        item: { borderColor: "light-dark(var(--mantine-color-gray-2), var(--dds-line-section))" },
         control: { padding: "7px 12px", minHeight: 0 },
         label: {
           padding: 0,
@@ -46,7 +46,7 @@ export function FunctionPalette({
           textTransform: "capitalize",
         },
         content: { padding: "6px 10px 10px" },
-        panel: { background: "var(--mantine-color-gray-0)" },
+        panel: { background: "light-dark(var(--mantine-color-gray-0), var(--dds-surface-subtle))" },
       }}
     >
       {CATEGORIES.map((cat) => {

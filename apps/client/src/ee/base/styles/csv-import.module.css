@@ -504,7 +504,7 @@
   gap: 4px;
   max-width: 100%;
   overflow: hidden;
-  color: var(--mantine-color-red-7);
+  color: light-dark(var(--mantine-color-red-7), var(--dds-error));
   text-decoration: line-through;
   text-overflow: ellipsis;
 }

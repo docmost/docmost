@@ -651,7 +651,7 @@
   padding: 4px 10px;
   border: none;
   background: transparent;
-  color: var(--mantine-color-red-4);
+  color: light-dark(var(--mantine-color-red-4), var(--dds-error));
   font-size: var(--mantine-font-size-sm);
   font-weight: 500;
   border-radius: 999px;
