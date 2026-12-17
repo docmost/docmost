@@ -65,5 +65,10 @@ it.each([undefined, space.id])(
       ["Budget", "Amara Chen · 2026-11-18"],
       ["Archive", "2026-11-18"],
     ]);
+    expect(
+      ["Alex Morgan", "Amara Chen"].map((name) =>
+        screen.getByRole("link", { name }).getAttribute("href"),
+      ),
+    ).toEqual(["/people/self", "/people/amara"]);
   },
 );

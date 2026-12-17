@@ -11,6 +11,10 @@
   line-height: 1;
 }
 
-.byline {
+.meta {
   grid-column: 2;
+  display: flex;
+  min-width: 0;
+  /* keeps the spaces around separators once text runs become flex items */
+  white-space: pre;
 }

@@ -1,6 +1,6 @@
 import {
   Text,
-  UnstyledButton,
+  Anchor,
   Badge,
   Table,
   Button,
@@ -11,15 +11,14 @@ import { buildPageUrl, getPageTitle } from "@/features/page/page.utils.ts";
 import { formattedDate } from "@/lib/time.ts";
 import { useRecentChangesQuery } from "@/features/page/queries/page-query.ts";
 import { usePagePrefetch } from "@/features/page/hooks/use-page-prefetch";
-import { PageListIcon } from "@/components/common/page-list-icon";
+import { PageListEntry } from "@/components/common/page-list-entry";
 import { IconFiles } from "@tabler/icons-react";
 import { EmptyState } from "@/components/ui/empty-state.tsx";
-import { getSpaceUrl } from "@/lib/config.ts";
+import { getSpaceUrl, getUserProfileUrl } from "@/lib/config.ts";
 import { useTranslation } from "react-i18next";
 import { getInitialsColor } from "@/lib/get-initials-color.ts";
 import { UserHoverCard } from "@/features/user/components/user-hover-card";
 import rowClasses from "@/components/ui/clickable-table-row.module.css";
-import classes from "./recent-changes.module.css";
 
 interface Props {
   spaceId?: string;
@@ -48,39 +47,38 @@ export default function RecentChanges({ spaceId }: Props) {
             {pages.map((page) => (
               <Table.Tr key={page.id} className={rowClasses.row}>
                 <Table.Td>
-                  <div className={classes.entry}>
-                    <span className={classes.icon}>
-                      <PageListIcon icon={page.icon} isBase={page.isBase} />
-                    </span>
-                    <UnstyledButton
-                      className={rowClasses.link}
-                      component={Link}
-                      to={buildPageUrl(page?.space.slug, page.slugId, page.title)}
-                      onMouseEnter={() => prefetchPage(page.id)}
-                      onMouseLeave={cancelPagePrefetch}
-                    >
-                      <Text fw={500} size="sm" lineClamp={1}>
-                        {getPageTitle(page.title, page.isBase, t)}
-                      </Text>
-                    </UnstyledButton>
-                    {/* outside the link so clicks in the profile card never open the page */}
-                    <Text
-                      c="dimmed"
-                      size="xs"
-                      lineClamp={1}
-                      className={classes.byline}
-                    >
-                      {page.lastUpdatedBy && (
-                        <>
-                          <UserHoverCard userId={page.lastUpdatedBy.id}>
-                            <span>{page.lastUpdatedBy.name}</span>
-                          </UserHoverCard>
-                          {" · "}
-                        </>
-                      )}
-                      {formattedDate(page.updatedAt)}
-                    </Text>
-                  </div>
+                  <PageListEntry
+                    to={buildPageUrl(page?.space.slug, page.slugId, page.title)}
+                    title={getPageTitle(page.title, page.isBase, t)}
+                    icon={page.icon}
+                    isBase={page.isBase}
+                    onMouseEnter={() => prefetchPage(page.id)}
+                    onMouseLeave={cancelPagePrefetch}
+                    meta={
+                      <>
+                        {page.lastUpdatedBy && (
+                          <>
+                            <UserHoverCard userId={page.lastUpdatedBy.id}>
+                              <Anchor
+                                component={Link}
+                                to={getUserProfileUrl(page.lastUpdatedBy.id)}
+                                inherit
+                                c="dimmed"
+                                underline="hover"
+                                truncate
+                                miw={0}
+                                className={rowClasses.link}
+                              >
+                                {page.lastUpdatedBy.name}
+                              </Anchor>
+                            </UserHoverCard>
+                            {" · "}
+                          </>
+                        )}
+                        {formattedDate(page.updatedAt)}
+                      </>
+                    }
+                  />
                 </Table.Td>
                 {!spaceId && (
                   <Table.Td>
