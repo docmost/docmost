@@ -34,7 +34,7 @@ export interface IWorkspace {
   trashRetentionDays?: number;
   restrictApiToAdmins?: boolean;
   disableAnalytics?: boolean;
-  restrictAnalyticsToAdmins?: boolean;
+  pageAnalyticsAccess?: PageAnalyticsAccessLevel;
   allowMemberTemplates?: boolean;
   allowPersonalSpaces?: boolean;
   defaultPageEditMode?: string;
@@ -59,9 +59,11 @@ export interface IWorkspaceApiSettings {
   restrictToAdmins?: boolean;
 }
 
+export type PageAnalyticsAccessLevel = "everyone" | "editors" | "admins";
+
 export interface IWorkspaceAnalyticsSettings {
   disabled?: boolean;
-  restrictToAdmins?: boolean;
+  pageAccess?: PageAnalyticsAccessLevel;
 }
 
 export interface IWorkspaceAiSettings {

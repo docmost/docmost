@@ -168,7 +168,8 @@ function PageActionMenu({ readOnly }: PageActionMenuProps) {
   );
   // also set by bases and synced blocks embedded from other spaces
   const printBlockReason = usePrintBlockReason();
-  const analyticsDisabled = useAnalyticsDisabled();
+  const canViewAnalytics =
+    !useAnalyticsDisabled() && page?.permissions?.canViewAnalytics === true;
   const { openDeleteModal } = useDeletePageModal();
   const { handleDelete } = useTreeMutation(page?.spaceId ?? "");
   const [exportOpened, { open: openExportModal, close: closeExportModal }] =
@@ -340,13 +341,10 @@ function PageActionMenu({ readOnly }: PageActionMenuProps) {
             </Menu.Item>
           )}
 
-          {!readOnly && (
+          {(!readOnly || canViewAnalytics) && (
             <PageAnalyticsMenuItem
               pageId={page?.id}
-              canView={
-                !analyticsDisabled &&
-                (page?.permissions?.canViewAnalytics ?? false)
-              }
+              canView={canViewAnalytics}
             />
           )}
 

@@ -33,6 +33,7 @@ import { jsonArrayFrom } from 'kysely/helpers/postgres';
 import { addDays } from 'date-fns';
 import {
   DEFAULT_LOCALE,
+  DEFAULT_PAGE_ANALYTICS_ACCESS,
   DISALLOWED_HOSTNAMES,
   WorkspaceStatus,
   WorkspaceUserListStatus,
@@ -382,7 +383,7 @@ export class WorkspaceService {
       typeof updateWorkspaceDto.mcpEnabled !== 'undefined' ||
       typeof updateWorkspaceDto.restrictApiToAdmins !== 'undefined' ||
       typeof updateWorkspaceDto.disableAnalytics !== 'undefined' ||
-      typeof updateWorkspaceDto.restrictAnalyticsToAdmins !== 'undefined' ||
+      typeof updateWorkspaceDto.pageAnalyticsAccess !== 'undefined' ||
       typeof updateWorkspaceDto.allowMemberTemplates !== 'undefined' ||
       typeof updateWorkspaceDto.isScimEnabled !== 'undefined' ||
       typeof updateWorkspaceDto.allowPersonalSpaces !== 'undefined' ||
@@ -480,7 +481,7 @@ export class WorkspaceService {
 
       if (
         typeof updateWorkspaceDto.disableAnalytics !== 'undefined' ||
-        typeof updateWorkspaceDto.restrictAnalyticsToAdmins !== 'undefined'
+        typeof updateWorkspaceDto.pageAnalyticsAccess !== 'undefined'
       ) {
         if (
           !this.licenseCheckService.hasFeature(
@@ -561,17 +562,17 @@ export class WorkspaceService {
         );
       }
 
-      if (typeof updateWorkspaceDto.restrictAnalyticsToAdmins !== 'undefined') {
-        const prev = settingsBefore?.analytics?.restrictToAdmins ?? false;
-        if (prev !== updateWorkspaceDto.restrictAnalyticsToAdmins) {
-          before.restrictAnalyticsToAdmins = prev;
-          after.restrictAnalyticsToAdmins =
-            updateWorkspaceDto.restrictAnalyticsToAdmins;
+      if (typeof updateWorkspaceDto.pageAnalyticsAccess !== 'undefined') {
+        const prev =
+          settingsBefore.analytics?.pageAccess ?? DEFAULT_PAGE_ANALYTICS_ACCESS;
+        if (prev !== updateWorkspaceDto.pageAnalyticsAccess) {
+          before.pageAnalyticsAccess = prev;
+          after.pageAnalyticsAccess = updateWorkspaceDto.pageAnalyticsAccess;
         }
         await this.workspaceRepo.updateAnalyticsSettings(
           workspaceId,
-          'restrictToAdmins',
-          updateWorkspaceDto.restrictAnalyticsToAdmins,
+          'pageAccess',
+          updateWorkspaceDto.pageAnalyticsAccess,
           trx,
         );
       }
@@ -803,7 +804,7 @@ export class WorkspaceService {
 
       delete updateWorkspaceDto.restrictApiToAdmins;
       delete updateWorkspaceDto.disableAnalytics;
-      delete updateWorkspaceDto.restrictAnalyticsToAdmins;
+      delete updateWorkspaceDto.pageAnalyticsAccess;
       delete updateWorkspaceDto.aiSearch;
       delete updateWorkspaceDto.generativeAi;
       delete updateWorkspaceDto.disablePublicSharing;
@@ -829,7 +830,7 @@ export class WorkspaceService {
 
     if (
       after.disableAnalytics !== undefined ||
-      after.restrictAnalyticsToAdmins !== undefined
+      after.pageAnalyticsAccess !== undefined
     ) {
       this.eventEmitter.emit(EventName.WORKSPACE_UPDATED, { workspaceId });
     }

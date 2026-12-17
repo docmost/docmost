@@ -145,7 +145,7 @@ export default function PageEditor({
   }, [t]);
   const { editMode, isCheckingLock, isLocked } = usePageEditMode(pageId);
   const verifiedReadOnly = isLocked && editMode === PageEditMode.Read;
-  // Leave abandoned drafts available to a visible tab until this one can sync.
+  // leave drafts for another tab until this one can sync
   const canReplayDrafts =
     ready && editable && !roomDeniedWrite && !isCheckingLock && editMode === PageEditMode.Edit;
   const localDoc = usePageYdoc(pageId, user?.id, onStorageError, canReplayDrafts, verifiedReadOnly);

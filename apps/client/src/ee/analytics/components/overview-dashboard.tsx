@@ -79,7 +79,7 @@ export function OverviewDashboard({
     >
       <BarList
         emptyIcon={IconFileDescription}
-        emptyText={t("No page views in this period")}
+        emptyText={t("No views")}
         valueLabel={(value) => t("{{count}} views", { count: value })}
         items={data.topPages.map((row) => ({
           key: row.page.id,
@@ -102,7 +102,7 @@ export function OverviewDashboard({
       >
         <BarList
           emptyIcon={IconSpaces}
-          emptyText={t("No space views in this period")}
+          emptyText={t("No views")}
           valueLabel={(value) => t("{{count}} views", { count: value })}
           items={data.topSpaces.map((row) => ({
             key: row.space.id,
@@ -123,13 +123,13 @@ export function OverviewDashboard({
       </AnalyticsCard>
     ),
     <AnalyticsCard
-      key="readers"
-      title={t("Top readers")}
+      key="viewers"
+      title={t("Top viewers")}
       action={<BarListValueHeader>{t("Views")}</BarListValueHeader>}
     >
       <BarList
         emptyIcon={IconEye}
-        emptyText={t("No member views in this period")}
+        emptyText={t("No viewers")}
         valueLabel={(value) => t("{{count}} views", { count: value })}
         items={data.topViewers.map((row) => ({
           key: row.user.id,
@@ -153,7 +153,7 @@ export function OverviewDashboard({
     >
       <BarList
         emptyIcon={IconPencil}
-        emptyText={t("No edits in this period")}
+        emptyText={t("No edits")}
         valueLabel={(value) => t("{{count}} edits", { count: value })}
         items={data.topContributors.map((row) => ({
           key: row.user.id,

@@ -206,8 +206,8 @@ export class WorkspaceRepo {
 
   async updateAnalyticsSettings(
     workspaceId: string,
-    prefKey: string,
-    prefValue: boolean,
+    prefKey: 'disabled' | 'pageAccess',
+    prefValue: boolean | string,
     trx?: KyselyTransaction,
   ) {
     const db = dbOrTx(this.db, trx);

@@ -126,7 +126,7 @@ export function TrendChart({
     <div ref={ref} className={classes.chartFrame} style={{ height }}>
       {isEmpty ? (
         <div className={classes.chartEmpty}>
-          <EmptyState compact icon={IconChartLine} title={t("No activity in this period")} />
+          <EmptyState compact icon={IconChartLine} title={t("No activity")} />
         </div>
       ) : width > 0 && (
         <svg

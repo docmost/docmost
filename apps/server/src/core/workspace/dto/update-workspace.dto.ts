@@ -8,8 +8,13 @@ import {
   IsOptional,
   IsString,
   Min,
+  ValidateIf,
 } from 'class-validator';
-import { SUPPORTED_LOCALES } from '../workspace.constants';
+import {
+  PAGE_ANALYTICS_ACCESS_LEVELS,
+  PageAnalyticsAccessLevel,
+  SUPPORTED_LOCALES,
+} from '../workspace.constants';
 
 export class UpdateWorkspaceDto extends PartialType(CreateWorkspaceDto) {
   @IsOptional()
@@ -33,9 +38,9 @@ export class UpdateWorkspaceDto extends PartialType(CreateWorkspaceDto) {
   @IsBoolean()
   disableAnalytics: boolean;
 
-  @IsOptional()
-  @IsBoolean()
-  restrictAnalyticsToAdmins: boolean;
+  @ValidateIf((_, value) => value !== undefined)
+  @IsIn(PAGE_ANALYTICS_ACCESS_LEVELS)
+  pageAnalyticsAccess?: PageAnalyticsAccessLevel;
 
   @IsOptional()
   @IsBoolean()

@@ -12,6 +12,8 @@ import { LicenseCheckService } from '../../../integrations/environment/license-c
 import { Feature } from '../../../common/features';
 import { canViewPageAnalytics, PageAnalyticsAccess } from './page-access.utils';
 
+type PageWithSpace = Page & { space?: { analyticsDisabled?: boolean } };
+
 @Injectable()
 export class PageAccessService {
   constructor(
@@ -86,7 +88,8 @@ export class PageAccessService {
     return {
       canEdit: effectiveCanEdit,
       hasRestriction: hasAnyRestriction,
-      canViewAnalytics: this.computeCanViewAnalytics(
+      canViewAnalytics: await this.computeCanViewAnalytics(
+        page,
         ability,
         effectiveCanEdit,
         user,
@@ -129,7 +132,8 @@ export class PageAccessService {
 
     return {
       hasRestriction: hasAnyRestriction,
-      canViewAnalytics: this.computeCanViewAnalytics(
+      canViewAnalytics: await this.computeCanViewAnalytics(
+        page,
         ability,
         true,
         user,
@@ -143,7 +147,7 @@ export class PageAccessService {
     user: User,
     workspace: Workspace,
   ): Promise<void> {
-    const { canViewAnalytics } = await this.validateCanEdit(
+    const { canViewAnalytics } = await this.validateCanViewWithPermissions(
       page,
       user,
       workspace,
@@ -208,13 +212,14 @@ export class PageAccessService {
     }
   }
 
-  private computeCanViewAnalytics(
+  private async computeCanViewAnalytics(
+    page: PageWithSpace,
     ability: Awaited<ReturnType<SpaceAbilityFactory['createForUser']>>,
     canEdit: boolean,
     user: User,
     workspace?: Workspace,
-  ): boolean {
-    if (!workspace) {
+  ): Promise<boolean> {
+    if (!workspace || page.space?.analyticsDisabled) {
       return false;
     }
 
@@ -222,7 +227,7 @@ export class PageAccessService {
       analytics?: PageAnalyticsAccess['settings'];
     };
 
-    return canViewPageAnalytics({
+    const allowed = canViewPageAnalytics({
       canEdit,
       licensed: this.licenseCheckService.hasFeature(
         workspace.licenseKey,
@@ -236,5 +241,15 @@ export class PageAccessService {
       ),
       workspaceRole: user.role,
     });
+    if (!allowed || page.space?.analyticsDisabled === false) return allowed;
+
+    // new pages lack space settings
+    const settings = await this.spaceRepo.findSettingsWithWorkspace(
+      page.spaceId,
+      workspace.id,
+    );
+    return (
+      !!settings && settings.spaceSettings?.['analytics']?.['disabled'] !== true
+    );
   }
 }

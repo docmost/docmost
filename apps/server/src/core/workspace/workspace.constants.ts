@@ -13,6 +13,16 @@ export const WORKSPACE_USER_LIST_STATUSES = [
 export type WorkspaceUserListStatus =
   (typeof WORKSPACE_USER_LIST_STATUSES)[number];
 
+export const PAGE_ANALYTICS_ACCESS_LEVELS = [
+  'everyone',
+  'editors',
+  'admins',
+] as const;
+export type PageAnalyticsAccessLevel =
+  (typeof PAGE_ANALYTICS_ACCESS_LEVELS)[number];
+export const DEFAULT_PAGE_ANALYTICS_ACCESS: PageAnalyticsAccessLevel =
+  'editors';
+
 export const INVITATION_EXPIRY_DAYS = 7;
 
 export const DEFAULT_LOCALE = 'en-US';

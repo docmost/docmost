@@ -32,6 +32,7 @@ export function SearchSpotlight({ spaceId }: SearchSpotlightProps) {
   const [filters, setFilters] = useState<{
     spaceId?: string | null;
     spaceArchived?: boolean;
+    spaceAnalyticsDisabled?: boolean;
     contentType?: string;
     creatorId?: string | null;
     labelIds?: string[];
@@ -127,7 +128,7 @@ export function SearchSpotlight({ spaceId }: SearchSpotlightProps) {
   // while the debounce is pending the empty list is not a settled "no results"
   const isQuerySettled = query === debouncedSearchQuery;
 
-  const searchTracking = useSearchTracking();
+  const searchTracking = useSearchTracking(filters.spaceAnalyticsDisabled);
   const { settle: settleSearch } = searchTracking;
   useEffect(() => {
     if (isAiMode || !isQuerySettled || isFetching || !searchResults) return;

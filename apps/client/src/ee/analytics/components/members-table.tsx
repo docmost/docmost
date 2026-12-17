@@ -242,11 +242,11 @@ export function MembersTable({ period, scope, spaceId }: MembersTableProps) {
         <Text size="xs" c="dimmed">
           {data &&
             (scope === "workspace"
-              ? t("{{active}} of {{total}} members active in this period", {
+              ? t("{{active}} of {{total}} active", {
                   active: data.activeCount,
                   total: data.memberCount,
                 })
-              : t("{{count}} members active in this space", {
+              : t("{{count}} active members", {
                   count: data.activeCount,
                 }))}
         </Text>

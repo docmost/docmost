@@ -18,6 +18,7 @@ export interface ISpaceCommentsSettings {
 }
 
 export interface ISpaceSettings {
+  analytics?: { disabled?: boolean };
   sharing?: ISpaceSharingSettings;
   export?: ISpaceExportSettings;
   comments?: ISpaceCommentsSettings;
@@ -61,6 +62,7 @@ export interface ISpace {
   // for updates
   disablePublicSharing?: boolean;
   disableExport?: boolean;
+  disableAnalytics?: boolean;
   allowViewerComments?: boolean;
 }
 

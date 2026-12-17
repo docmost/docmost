@@ -92,6 +92,18 @@ export class SpaceRepo {
       .executeTakeFirst();
   }
 
+  async getAnalyticsDisabledSpaceIds(workspaceId: string): Promise<string[]> {
+    // archived and trashed spaces can still have view history
+    const rows = await this.db
+      .selectFrom('spaces')
+      .select('id')
+      .where('workspaceId', '=', workspaceId)
+      .where(sql<boolean>`settings @> '{"analytics":{"disabled":true}}'::jsonb`)
+      .orderBy('id')
+      .execute();
+    return rows.map(({ id }) => id);
+  }
+
   async findPersonalSpace(
     userId: string,
     workspaceId: string,
@@ -204,6 +216,24 @@ export class SpaceRepo {
       .where('id', '=', spaceId)
       .where('workspaceId', '=', workspaceId)
       .returningAll()
+      .executeTakeFirst();
+  }
+
+  async updateAnalyticsSettings(
+    spaceId: string,
+    workspaceId: string,
+    disabled: boolean,
+    trx: KyselyTransaction,
+  ) {
+    return trx
+      .updateTable('spaces')
+      .set({
+        settings: sql`COALESCE(settings, '{}'::jsonb)
+          || jsonb_build_object('analytics', COALESCE(settings->'analytics', '{}'::jsonb)
+          || jsonb_build_object('disabled', ${disabled}::boolean))`,
+      })
+      .where('id', '=', spaceId)
+      .where('workspaceId', '=', workspaceId)
       .executeTakeFirst();
   }
 

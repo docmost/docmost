@@ -52,7 +52,9 @@ export default function SpaceAnalytics() {
     SpaceCaslAction.Manage,
     SpaceCaslSubject.Settings,
   );
-  const analyticsDisabled = useAnalyticsDisabled();
+  const workspaceDisabled = useAnalyticsDisabled();
+  const analyticsDisabled =
+    workspaceDisabled || space?.settings?.analytics?.disabled === true;
   const spaceId =
     space && canManage && hasAnalytics && !analyticsDisabled
       ? space.id
@@ -87,15 +89,17 @@ export default function SpaceAnalytics() {
 
       {entitlements !== null && !hasAnalytics ? (
         <Box mt="lg">
-          <UpgradeAlert
-            message={t("Analytics is available in the Docmost paid editions.")}
-          />
+          <UpgradeAlert message={t("Analytics is available in paid editions.")} />
         </Box>
       ) : analyticsDisabled ? (
         <Box mt="lg">
           <EmptyState
             icon={IconChartLine}
-            title={t("Analytics is disabled in this workspace")}
+            title={
+              workspaceDisabled
+                ? t("Analytics is disabled in this workspace")
+                : t("Analytics is disabled in this space")
+            }
           />
         </Box>
       ) : (

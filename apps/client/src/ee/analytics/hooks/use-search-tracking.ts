@@ -10,29 +10,33 @@ type PendingSearch = {
   spaceId?: string;
 };
 
-// records only the final query of a search: when a result is opened or the search closes
-export function useSearchTracking() {
+// track the final query on selection or close
+export function useSearchTracking(spaceDisabled = false) {
   const hasSearchAnalytics = useHasFeature(Feature.WORKSPACE_ANALYTICS);
   const analyticsDisabled = useAnalyticsDisabled();
-  const enabled = hasSearchAnalytics && !analyticsDisabled;
+  const enabled = hasSearchAnalytics && !analyticsDisabled && !spaceDisabled;
   const pending = useRef<PendingSearch | null>(null);
 
   const settle = useCallback(
     (query: string, resultCount: number, spaceId?: string) => {
-      if (!enabled) return;
       const trimmed = query.trim();
       pending.current =
-        trimmed.length >= 2 ? { query: trimmed, resultCount, spaceId } : null;
+        enabled && trimmed.length >= 2
+          ? { query: trimmed, resultCount, spaceId }
+          : null;
     },
     [enabled],
   );
 
-  const flush = useCallback((clickedPageId?: string) => {
-    const search = pending.current;
-    pending.current = null;
-    if (!search) return;
-    trackSearch({ ...search, clickedPageId }).catch(() => undefined);
-  }, []);
+  const flush = useCallback(
+    (clickedPageId?: string) => {
+      const search = pending.current;
+      pending.current = null;
+      if (!enabled || !search) return;
+      trackSearch({ ...search, clickedPageId }).catch(() => undefined);
+    },
+    [enabled],
+  );
 
   const select = useCallback((pageId?: string) => flush(pageId), [flush]);
   const close = useCallback(() => flush(), [flush]);

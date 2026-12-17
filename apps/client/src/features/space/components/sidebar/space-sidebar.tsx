@@ -74,6 +74,7 @@ export function SpaceSidebar() {
 
   const { spaceSlug } = useParams();
   const { data: space } = useGetSpaceBySlugQuery(spaceSlug);
+  const workspaceAnalyticsDisabled = useAnalyticsDisabled();
 
   const spaceRules = space?.membership?.permissions;
   const spaceAbility = useSpaceAbility(spaceRules);
@@ -198,6 +199,10 @@ export function SpaceSidebar() {
             <Group gap="xs">
               <SpaceMenu
                 spaceId={space.id}
+                analyticsDisabled={
+                  workspaceAnalyticsDisabled ||
+                  space.settings?.analytics?.disabled === true
+                }
                 canManagePages={spaceAbility.can(
                   SpaceCaslAction.Manage,
                   SpaceCaslSubject.Page,
@@ -251,12 +256,14 @@ export function SpaceSidebar() {
 
 interface SpaceMenuProps {
   spaceId: string;
+  analyticsDisabled: boolean;
   canManagePages: boolean;
   canManageSettings: boolean;
   onSpaceSettings: () => void;
 }
 function SpaceMenu({
   spaceId,
+  analyticsDisabled,
   canManagePages,
   canManageSettings,
   onSpaceSettings,
@@ -273,7 +280,6 @@ function SpaceMenu({
   ] = useDisclosure(false);
   const hasTemplates = useHasFeature(Feature.TEMPLATES);
   const hasAnalytics = useHasFeature(Feature.ANALYTICS);
-  const analyticsDisabled = useAnalyticsDisabled();
   const upgradeLabel = useUpgradeLabel();
   const { exportDisabled, exportDisabledLabel } = useExportDisabled(spaceSlug);
 
@@ -394,7 +400,7 @@ function SpaceMenu({
                 {t("Space settings")}
               </Menu.Item>
 
-              {canManageSettings && !(hasAnalytics && analyticsDisabled) && (
+              {canManageSettings && !analyticsDisabled && (
                 <Tooltip
                   label={upgradeLabel}
                   disabled={hasAnalytics}

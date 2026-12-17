@@ -295,7 +295,9 @@ export class PageController {
     @AuthUser() user: User,
     @AuthWorkspace() workspace: Workspace,
   ) {
-    const page = await this.pageRepo.findById(updatePageDto.pageId);
+    const page = await this.pageRepo.findById(updatePageDto.pageId, {
+      includeSpace: true,
+    });
 
     if (!page || page.deletedAt) {
       throw new NotFoundException('Page not found');

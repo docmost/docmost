@@ -229,7 +229,7 @@ export function SearchesPanel({ data, isRefetching }: SearchesPanelProps) {
                   {!data ? (
                     <TableSkeleton columns={5} />
                   ) : visible.length === 0 ? (
-                    <NoTableResults colSpan={5} text={t("No searches in this period")} />
+                    <NoTableResults colSpan={5} text={t("No searches")} />
                   ) : (
                     visible.map((row) => (
                       <Table.Tr key={row.query}>
@@ -263,13 +263,14 @@ export function SearchesPanel({ data, isRefetching }: SearchesPanelProps) {
             title={t("Searches with no results")}
             action={<BarListValueHeader>{t("Searches")}</BarListValueHeader>}
           >
-            <Text size="xs" c="dimmed" mb="sm">
-              {t("Topics people look for that have no matching pages.")}
-            </Text>
             {data ? (
               <BarList
                 emptyIcon={IconSearch}
-                emptyText={t("Every search found something")}
+                emptyText={
+                  data.totals.searches
+                    ? t("All searches returned results")
+                    : t("No searches")
+                }
                 valueLabel={(value) => t("{{count}} searches", { count: value })}
                 items={data.zeroResultQueries.slice(0, 10).map((row) => ({
                   key: row.query,

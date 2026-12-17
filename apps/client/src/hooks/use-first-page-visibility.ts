@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 
-// Keep a joined room when the tab goes back into the background.
+// stay connected when the tab is hidden again
 export function useFirstPageVisibility(pageId: string | undefined) {
   const page = useMemo(
     () => ({

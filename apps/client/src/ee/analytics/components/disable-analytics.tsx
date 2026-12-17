@@ -8,17 +8,16 @@ import { updateWorkspace } from "@/features/workspace/services/workspace-service
 import { notifications } from "@mantine/notifications";
 import { useHasFeature } from "@/ee/hooks/use-feature";
 import { Feature } from "@/ee/features";
+import { useDisableAnalyticsDescription } from "@/ee/analytics/hooks/use-analytics-disabled";
 import { useUpgradeLabel } from "@/ee/hooks/use-upgrade-label.ts";
 import { SettingsRow } from "@/components/ui/settings-row";
 
 export default function DisableAnalytics() {
   const { t } = useTranslation();
+  const description = useDisableAnalyticsDescription();
 
   return (
-    <SettingsRow
-      label={t("Disable analytics")}
-      description={t("Stop recording page views and hide analytics.")}
-    >
+    <SettingsRow label={t("Disable analytics")} description={description}>
       <DisableAnalyticsToggle />
     </SettingsRow>
   );
@@ -57,12 +56,8 @@ function DisableAnalyticsToggle() {
       children: (
         <Text size="sm">
           {value
-            ? t(
-                "Are you sure you want to disable analytics? Page views and searches will no longer be recorded.",
-              )
-            : t(
-                "Are you sure you want to enable analytics? Page views and searches will be recorded.",
-              )}
+            ? t("Reports will be hidden until you turn analytics back on.")
+            : t("Past reports will be visible again.")}
         </Text>
       ),
       centered: true,
@@ -78,7 +73,7 @@ function DisableAnalyticsToggle() {
         checked={checked}
         onChange={handleChange}
         disabled={!hasAnalytics}
-        aria-label={t("Toggle analytics")}
+        aria-label={t("Disable analytics")}
       />
     </Tooltip>
   );

@@ -220,10 +220,7 @@ export function PagesTable({
             {!data ? (
               <TableSkeleton columns={columnCount} />
             ) : visible.length === 0 ? (
-              <NoTableResults
-                colSpan={columnCount}
-                text={t("No page activity in this period")}
-              />
+              <NoTableResults colSpan={columnCount} text={t("No page activity")} />
             ) : (
               visible.map((row) => (
                 <Table.Tr key={row.page.id}>

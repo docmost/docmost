@@ -28,7 +28,7 @@ export function useTableSort<T, K extends string>(
       }
       return direction * (Number(left) - Number(right));
     });
-    // accessors are recreated each render; the sort key fully describes them
+    // the sort key determines the accessor
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rows, sort]);
 

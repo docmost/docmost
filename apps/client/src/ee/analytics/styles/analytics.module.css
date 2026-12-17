@@ -50,7 +50,7 @@
   padding: var(--mantine-spacing-md) var(--analytics-card-px);
 }
 
-/* Tables span the card; edge cells take the card's padding so their text lines up with the content above. */
+/* align edge cells with the card content */
 .cardTable {
   --dds-space-cell-edge: var(--analytics-card-px);
   margin-inline: calc(var(--analytics-card-px) * -1);
@@ -416,7 +416,7 @@ a.barRow:hover .barLabelText {
   font-variant-numeric: tabular-nums;
 }
 
-/* Names what the bar values count, like a table column header; end padding matches .barRow. */
+/* match the end padding on .barRow */
 .barValueHeader {
   padding-inline-end: 8px;
   font-size: var(--dds-body-size, var(--mantine-font-size-sm));

@@ -273,11 +273,7 @@ function PageViewers({
         <EmptyState
           compact
           icon={IconEye}
-          title={
-            total
-              ? t("No users found")
-              : t("No members viewed this page in this period")
-          }
+          title={total ? t("No users found") : t("No viewers")}
         />
       ) : (
         <ScrollArea.Autosize
