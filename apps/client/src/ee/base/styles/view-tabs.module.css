@@ -30,9 +30,7 @@
 .tab[data-active] {
   background-color: var(--dds-panel);
   box-shadow: var(--dds-shadow-selected);
-
   color: var(--mantine-color-text);
-
 }
 
 .tab:not([data-active]):hover {

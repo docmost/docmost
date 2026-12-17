@@ -44,3 +44,31 @@
   color: light-dark(var(--mantine-primary-color-7), var(--dds-accent-text));
   cursor: pointer;
 }
+
+.sectionLabel {
+  color: light-dark(var(--mantine-color-gray-7), var(--dds-text-secondary));
+}
+
+.parseError {
+  color: light-dark(var(--mantine-color-red-7), var(--dds-error));
+}
+
+.formulaInput {
+  background-color: light-dark(var(--mantine-color-gray-0), var(--mantine-color-dark-7));
+  border-color: var(--dds-accent-text);
+  border-width: 1.5px;
+  box-shadow: 0 0 0 3px light-dark(var(--mantine-primary-color-1), var(--dds-accent-ring));
+}
+
+.formulaInputError {
+  border-color: light-dark(var(--mantine-color-red-6), var(--dds-error));
+  box-shadow: 0 0 0 3px light-dark(var(--mantine-color-red-1), var(--dds-destructive-hover));
+}
+
+.fnGroupItem {
+  border-color: light-dark(var(--mantine-color-gray-2), var(--dds-line-section));
+}
+
+.fnGroupPanel {
+  background: light-dark(var(--mantine-color-gray-0), var(--dds-surface-subtle));
+}

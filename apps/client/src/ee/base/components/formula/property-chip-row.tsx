@@ -24,7 +24,7 @@ export function PropertyChipRow({
   return (
     <div>
       <Group justify="space-between" mb={8}>
-        <Text size="xs" fw={600} style={{ color: "light-dark(var(--mantine-color-gray-7), var(--dds-text-secondary))" }}>
+        <Text size="xs" fw={600} className={classes.sectionLabel}>
           Properties
         </Text>
         <SearchInput

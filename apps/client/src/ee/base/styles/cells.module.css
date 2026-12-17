@@ -375,6 +375,10 @@
   background-color: light-dark(var(--mantine-color-gray-0), var(--mantine-color-dark-5));
 }
 
+.menuItemDanger {
+  color: light-dark(var(--mantine-color-red-6), var(--dds-error));
+}
+
 .addOptionRow {
   display: flex;
   align-items: center;
