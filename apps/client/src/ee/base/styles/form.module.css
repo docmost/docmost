@@ -254,6 +254,13 @@
   box-shadow: 0 0 0 1px var(--mantine-color-error);
 }
 
+/* Mantine's dark unchecked radio outline is dark-4, which vanishes on the option. */
+.radioIndicator.radioIndicator:where(:not([data-checked], [data-disabled])) {
+  @mixin dark {
+    border-color: var(--dds-field-border);
+  }
+}
+
 .optionLabel {
   flex: 1;
   min-width: 0;

@@ -210,7 +210,12 @@ function AccessOption({
         disabled={disabled || loading}
       >
         <Group wrap="nowrap" align="flex-start" gap="sm">
-          <Radio.Indicator size="xs" mt={2} disabled={disabled || loading} />
+          <Radio.Indicator
+            size="xs"
+            mt={2}
+            className={classes.radioIndicator}
+            disabled={disabled || loading}
+          />
           <Stack gap={2} style={{ flex: 1 }}>
             <Group gap={6} wrap="nowrap">
               {icon}
