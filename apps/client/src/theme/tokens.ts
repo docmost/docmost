@@ -40,7 +40,7 @@ export const docmostColors = {
 } as const;
 
 // Mantine semantic variables both schemes take from Docmost colors.
-// The placeholder is 4.83:1 on the white fields of both variants.
+// The placeholder is 4.83:1 on the white fields of both variants in light.
 export const docmostMantineRemaps = {
   "--mantine-color-text": "text",
   "--mantine-color-dimmed": "textSecondary",

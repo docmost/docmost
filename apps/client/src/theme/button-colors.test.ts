@@ -79,7 +79,7 @@ describe("docmostButtonColors", () => {
   it("keeps the accent on primary-color ghost buttons; icon buttons take the tertiary icon", () => {
     expect(docmostButtonColors({ theme, variant: "subtle" }, "button")).toEqual({
       hover: "var(--dds-hover-ghost, var(--mantine-color-blue-light-hover))",
-      color: "var(--dds-accent, var(--mantine-color-blue-light-color))",
+      color: "var(--dds-accent-text, var(--mantine-color-blue-light-color))",
     });
     expect(docmostButtonColors({ theme, variant: "subtle" }, "icon")).toEqual({
       hover: "var(--dds-hover-ghost, var(--mantine-color-blue-light-hover))",

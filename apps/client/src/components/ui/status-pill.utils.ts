@@ -1,6 +1,6 @@
 import type { DocmostStatusColor } from "@/theme/tokens";
 
-// The Mantine color of the light Badge each status color replaces; dark mode keeps that Badge's colors.
+// The Mantine color of the light Badge each status color replaces; its colors are the fallback.
 const MANTINE_COLOR_BY_STATUS_COLOR: Record<DocmostStatusColor, string> = {
   neutral: "gray",
   blue: "blue",
@@ -30,7 +30,7 @@ export function toStatusPillColor(mantineColor: string): DocmostStatusColor | nu
   return STATUS_COLOR_BY_MANTINE_COLOR[mantineColor] ?? null;
 }
 
-// The Docmost status color in light, the replaced Badge's light variant colors in dark.
+// The Docmost status color, with the replaced Badge's light variant colors as the fallback.
 export function statusPillColors(color: DocmostStatusColor) {
   const mantine = MANTINE_COLOR_BY_STATUS_COLOR[color];
   return {
