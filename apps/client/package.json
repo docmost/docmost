@@ -74,7 +74,7 @@
     "react-helmet-async": "3.0.0",
     "react-i18next": "16.5.8",
     "react-router-dom": "7.18.7",
-    "semver": "7.7.4",
+    "semver": "7.8.6",
     "socket.io-client": "4.8.3",
     "y-protocols": "1.0.6",
     "yet-another-react-lightbox": "^3.32.2",
@@ -93,7 +93,7 @@
     "@types/papaparse": "5.5.2",
     "@types/react": "19.2.17",
     "@types/react-dom": "19.2.3",
-    "@vitejs/plugin-react": "6.0.1",
+    "@vitejs/plugin-react": "6.3.1",
     "eslint": "9.28.0",
     "eslint-plugin-react": "7.37.5",
     "eslint-plugin-react-hooks": "7.0.1",
@@ -108,7 +108,7 @@
     "prettier": "3.8.1",
     "typescript": "5.9.3",
     "typescript-eslint": "8.75.0",
-    "vite": "8.3.4",
+    "vite": "8.4.3",
     "vitest": "4.1.12"
   }
 }

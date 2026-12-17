@@ -33,6 +33,7 @@ overrides:
   smol-toml@<1.9.0: 1.9.0
   css-what@<8.1.0: 8.1.0
   minimatch@>=11.0.6 <11.0.11: 11.0.11
+  semver@>=7.0.0 <7.8.6: 7.8.6
 shamefullyHoist: true
 minimumReleaseAge: 4320
 allowBuilds:
