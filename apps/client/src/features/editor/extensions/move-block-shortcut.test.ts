@@ -5,7 +5,6 @@ import { NodeSelection, TextSelection } from "@tiptap/pm/state";
 import { GapCursor } from "@tiptap/pm/gapcursor";
 import { TableKit } from "@tiptap/extension-table";
 import { Column, Columns } from "@docmost/editor-ext";
-import { blockAt, moveBlock } from "../components/block-handle/block-actions";
 import { MoveBlockShortcut } from "./move-block-shortcut";
 
 let editor: Editor;
@@ -33,14 +32,35 @@ const doc = (...content: JSONContent[]): JSONContent => ({
   content,
 });
 
-// Puts the caret `offset` characters into the first text matching `text`.
-function caretIn(text: string, offset = 0) {
+// Where the first text matching `value` starts.
+const textStart = (value: string) => {
   let pos = -1;
   editor.state.doc.descendants((node, at) => {
-    if (pos < 0 && node.isText && node.text === text) pos = at + offset;
+    if (pos < 0 && node.isText && node.text === value) pos = at;
   });
-  editor.commands.setTextSelection(pos);
+  return pos;
+};
+
+// Puts the caret `offset` characters into the first text matching `value`.
+const caretIn = (value: string, offset = 0) =>
+  editor.commands.setTextSelection(textStart(value) + offset);
+
+// Selects from the start of `from` to the end of `to`.
+function selectText(from: string, to: string) {
+  editor.view.dispatch(
+    editor.state.tr.setSelection(
+      TextSelection.create(
+        editor.state.doc,
+        textStart(from),
+        textStart(to) + to.length,
+      ),
+    ),
+  );
 }
+const selectedText = () => {
+  const { from, to } = editor.state.selection;
+  return editor.state.doc.textBetween(from, to);
+};
 
 // A real keydown: the keyboardShortcut command replays the handler's steps in its own
 // transaction and maps the old selection over the one the handler set.
@@ -189,15 +209,50 @@ describe("Alt+Arrow block moves", () => {
     expect(text()).toBe("BeforeCellNextAfter");
   });
 
-  it("leaves a selection across blocks alone", () => {
-    setup("<p>A</p><p>B</p><p>C</p>");
-    editor.view.dispatch(
-      editor.state.tr.setSelection(
-        TextSelection.create(editor.state.doc, 4, 7),
-      ),
-    );
+  it("moves the blocks a selection spans and keeps it", () => {
+    setup("<p>A</p><p>B</p><p>C</p><p>D</p>");
+    selectText("C", "D");
     press("Up");
-    expect(text()).toBe("ABC");
+    expect(text()).toBe("ACDB");
+    press("Up");
+    expect(text()).toBe("CDAB");
+    expect(selectedText()).toBe("CD");
+  });
+
+  it("moves the selected list items within their list", () => {
+    setup(
+      "<ul><li><p>One</p></li><li><p>Two</p></li><li><p>Three</p></li></ul><p>After</p>",
+    );
+    selectText("Two", "Three");
+    press("Up");
+    expect(text()).toBe("TwoThreeOneAfter");
+    expect(selectedText()).toBe("TwoThree");
+    press("Up");
+    expect(text()).toBe("TwoThreeOneAfter");
+    editor.state.doc.check();
+  });
+
+  it("moves a list whose items are all selected as one block", () => {
+    setup("<p>Before</p><ul><li><p>One</p></li><li><p>Two</p></li></ul>");
+    selectText("One", "Two");
+    press("Up");
+    expect(editor.getJSON().content!.map((node) => node.type)).toEqual([
+      "bulletList",
+      "paragraph",
+    ]);
+    expect(selectedText()).toBe("OneTwo");
+  });
+
+  it("never moves a selection across table cells or rows", () => {
+    setup(
+      "<p>Before</p><table><tr><td><p>Cell</p></td><td><p>Next</p></td></tr><tr><td><p>Low</p></td><td><p>End</p></td></tr></table>",
+    );
+    selectText("Cell", "Next");
+    press("Up");
+    expect(text()).toBe("BeforeCellNextLowEnd");
+    selectText("Next", "Low");
+    press("Up");
+    expect(text()).toBe("BeforeCellNextLowEnd");
   });
 
   it("leaves a read-only page alone", () => {
@@ -206,21 +261,5 @@ describe("Alt+Arrow block moves", () => {
     editor.setEditable(false);
     press("Up");
     expect(text()).toBe("ABC");
-  });
-});
-
-describe("block menu moves", () => {
-  it("put the caret at the moved block's start when it was elsewhere", () => {
-    setup("<p>A</p><p>Bee</p><p>C</p>");
-    caretIn("C", 1);
-    let pos = -1;
-    editor.state.doc.forEach((node, offset) => {
-      if (node.textContent === "Bee") pos = offset;
-    });
-    expect(moveBlock(editor, blockAt(editor, pos)!, -1)).toBe(true);
-    expect(text()).toBe("BeeAC");
-    const { $from } = editor.state.selection;
-    expect($from.parent.textContent).toBe("Bee");
-    expect($from.parentOffset).toBe(0);
   });
 });

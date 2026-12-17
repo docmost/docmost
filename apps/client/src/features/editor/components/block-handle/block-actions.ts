@@ -2,7 +2,6 @@ import { generateNodeId } from "@docmost/editor-ext";
 import type { Editor } from "@tiptap/core";
 import { Fragment, type Node, type ResolvedPos } from "@tiptap/pm/model";
 import { NodeSelection, Selection, TextSelection, type Transaction } from "@tiptap/pm/state";
-import { StepMap } from "@tiptap/pm/transform";
 import { v7 as uuid7 } from "uuid";
 
 export type Block = { node: Node; pos: number };
@@ -23,27 +22,28 @@ export function isListItem(node: Node) {
   return node.type.name === "listItem" || node.type.name === "taskItem";
 }
 
-function apply(editor: Editor, tr: Transaction, target: number | Selection) {
-  const selection = typeof target === "number"
-    ? Selection.near(tr.doc.resolve(Math.min(target, tr.doc.content.size)))
-    : target;
+function apply(editor: Editor, tr: Transaction, pos: number) {
+  const selection = Selection.near(tr.doc.resolve(Math.min(pos, tr.doc.content.size)));
   editor.view.dispatch(tr.setSelection(selection).scrollIntoView());
   editor.view.focus();
   return true;
 }
 
 export function canMove($pos: ResolvedPos, direction: -1 | 1) {
-  const index = $pos.index();
-  const neighbor = $pos.parent.maybeChild(index + direction);
+  return canMoveRun($pos.parent, $pos.index(), $pos.index(), direction);
+}
+
+// Whether children first..last of parent can swap with their neighbor.
+function canMoveRun(parent: Node, first: number, last: number, direction: -1 | 1) {
+  const neighbor = parent.maybeChild(direction < 0 ? first - 1 : last + 1);
   if (!neighbor || (!neighbor.type.isInGroup("block") && !isListItem(neighbor))) {
     return false;
   }
-  const start = Math.min(index, index + direction);
-  return $pos.parent.canReplace(
-    start,
-    start + 2,
-    Fragment.from([$pos.parent.child(start + 1), $pos.parent.child(start)]),
-  );
+  const run: Node[] = [];
+  for (let index = first; index <= last; index++) run.push(parent.child(index));
+  return direction < 0
+    ? parent.canReplace(first - 1, last + 1, Fragment.from([...run, neighbor]))
+    : parent.canReplace(first, last + 2, Fragment.from([neighbor, ...run]));
 }
 
 export function moveBlock(editor: Editor, block: Block, direction: -1 | 1) {
@@ -73,40 +73,60 @@ export function moveBlockTo(editor: Editor, block: Block, boundary: number) {
   const to = tr.mapping.map(boundary);
   const $to = tr.doc.resolve(to);
   if (!$to.parent.canReplaceWith($to.index(), $to.index(), node.type)) return false;
-  tr.insert(to, node);
-  return apply(editor, tr, shiftSelection(editor.state.selection, block, tr, to) ?? to);
+  return apply(editor, tr.insert(to, node), to);
 }
 
-// A selection inside the moved block keeps its place in it, so repeated keyboard moves don't lose it.
-function shiftSelection(selection: Selection, { pos, node }: Block, tr: Transaction, to: number) {
-  if (selection.from < pos || selection.to > pos + node.nodeSize) return undefined;
-  // Mapping, unlike rebuilding from JSON, works for every selection type (gap cursors have no anchor).
-  return selection.map(tr.doc, StepMap.offset(to - pos));
+// Sibling blocks: children first..last of the node at depth around the selection.
+type BlockRun = { depth: number; first: number; last: number };
+
+const cells = ["column", "tableRow", "tableCell", "tableHeader", "tabPanel"];
+
+// What a keyboard move acts on: the innermost run of sibling blocks around the selection that can move.
+// A list item stands for its text, and never leaves its list unless all of its items are selected;
+// nothing leaves a table cell, column or tab.
+function blocksToMove(selection: Selection, direction: -1 | 1): BlockRun | null {
+  const { $from, $to } = selection;
+  let depth = $from.sharedDepth($to.pos);
+  let first = $from.index(depth);
+  // A selection ending between blocks (node selection, select all) stops before the next one.
+  let last = $to.depth > depth ? $to.index(depth) : $to.index(depth) - 1;
+  // A caret, text selection or gap cursor inside one block: start from that block.
+  if ($from.node(depth).inlineContent || last < first) {
+    if (depth === 0) return null;
+    depth--;
+    first = last = $from.index(depth);
+  }
+  for (;;) {
+    const parent = $from.node(depth);
+    const node = parent.child(first);
+    if (cells.includes(node.type.name)) return null;
+    if (!(first === last && node.isTextblock && isListItem(parent))) {
+      if (canMoveRun(parent, first, last, direction)) return { depth, first, last };
+      const wholeList = first < last && first === 0 && last === parent.childCount - 1;
+      if (isListItem(node) && !wholeList) return null;
+    }
+    if (depth === 0) return null;
+    depth--;
+    first = last = $from.index(depth);
+  }
 }
 
-const cells = ["column", "tableCell", "tableHeader", "tabPanel"];
-
-// The block a keyboard move acts on: the innermost one around the selection that can move,
-// a list item rather than its text, and never out of its list, table cell, column or tab.
-export function blockToMove(editor: Editor, direction: -1 | 1): Block | null {
-  const { selection, doc } = editor.state;
+// Moves the selected blocks by moving their neighbor to their other side, in one undo step:
+// the selected blocks, and so the selection in them, stay untouched.
+export function moveSelectedBlocks(editor: Editor, direction: -1 | 1) {
+  if (!editor.isEditable) return false;
+  const { tr, selection } = editor.state;
+  const run = blocksToMove(selection, direction);
+  if (!run) return false;
   const { $from } = selection;
-  const blocks: Block[] = [];
-  if (selection instanceof NodeSelection && selection.node.isBlock) {
-    blocks.push({ node: selection.node, pos: selection.from });
-  }
-  for (let depth = $from.depth; depth > 0; depth--) {
-    blocks.push({ node: $from.node(depth), pos: $from.before(depth) });
-  }
-  for (const block of blocks) {
-    if (selection.to > block.pos + block.node.nodeSize) return null;
-    const $pos = doc.resolve(block.pos);
-    if (block.node.isTextblock && isListItem($pos.parent)) continue;
-    if (cells.includes(block.node.type.name)) return null;
-    if (canMove($pos, direction)) return block;
-    if (isListItem(block.node)) return null;
-  }
-  return null;
+  const from = $from.posAtIndex(run.first, run.depth);
+  const to = $from.posAtIndex(run.last + 1, run.depth);
+  const neighbor = $from.node(run.depth).child(direction < 0 ? run.first - 1 : run.last + 1);
+  const pos = direction < 0 ? from - neighbor.nodeSize : to;
+  tr.delete(pos, pos + neighbor.nodeSize);
+  tr.insert(tr.mapping.map(direction < 0 ? to : from, -1), neighbor);
+  editor.view.dispatch(tr.setSelection(selection.map(tr.doc, tr.mapping)).scrollIntoView());
+  return true;
 }
 
 function duplicate(node: Node): Node {
