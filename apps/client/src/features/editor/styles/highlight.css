@@ -194,67 +194,67 @@ mark[data-color="#d7c4b7"],
 }
 
 
-/* Highlight background colors with light-dark support - solid colors for trigger button */
+/* Highlight background colors for the trigger button, as the page paints them */
 .color-selector-trigger[data-highlight-color="#98d8f2"] {
     background-color: light-dark(
             rgb(224 242 254),
-            rgb(30 64 175)
+            var(--highlight-color-dark)
     ) !important;
 }
 
 .color-selector-trigger[data-highlight-color="#7edb6c"] {
     background-color: light-dark(
             rgb(220 252 231),
-            rgb(21 128 61)
+            var(--highlight-color-dark)
     ) !important;
 }
 
 .color-selector-trigger[data-highlight-color="#e0d6ed"] {
     background-color: light-dark(
             rgb(243 232 255),
-            rgb(107 33 168)
+            var(--highlight-color-dark)
     ) !important;
 }
 
 .color-selector-trigger[data-highlight-color="#ffc6c2"] {
     background-color: light-dark(
             rgb(255 228 230),
-            rgb(185 28 28)
+            var(--highlight-color-dark)
     ) !important;
 }
 
 .color-selector-trigger[data-highlight-color="#faf594"] {
     background-color: light-dark(
             rgb(254 249 195),
-            rgb(161 98 7)
+            var(--highlight-color-dark)
     ) !important;
 }
 
 .color-selector-trigger[data-highlight-color="#f5c8a9"] {
     background-color: light-dark(
             rgb(251 236 221),
-            rgb(194 65 12)
+            var(--highlight-color-dark)
     ) !important;
 }
 
 .color-selector-trigger[data-highlight-color="#f5cfe0"] {
     background-color: light-dark(
             rgb(252 241 246),
-            rgb(157 23 77)
+            var(--highlight-color-dark)
     ) !important;
 }
 
 .color-selector-trigger[data-highlight-color="#dfdfd7"] {
     background-color: light-dark(
             rgb(238 238 235),
-            rgb(115 115 115)
+            var(--highlight-color-dark)
     ) !important;
 }
 
 .color-selector-trigger[data-highlight-color="#d7c4b7"] {
     background-color: light-dark(
             rgb(215 196 183),
-            rgb(120 53 15)
+            var(--highlight-color-dark)
     ) !important;
 }
 
