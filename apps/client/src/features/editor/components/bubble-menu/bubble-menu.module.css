@@ -163,6 +163,15 @@
     }
   }
 
+  &[data-highlight-color] {
+    background-color: var(--highlight-color);
+
+    @mixin dark {
+      color: var(--mantine-color-dark-0);
+      background-color: var(--highlight-color-dark, var(--highlight-color));
+    }
+  }
+
   &[aria-pressed="true"] {
     box-shadow:
       0 0 0 2px var(--swatch-gap),
