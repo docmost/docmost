@@ -22,6 +22,7 @@ import { SetupGuard } from './guards/setup.guard';
 import { EnvironmentService } from '../../integrations/environment/environment.service';
 import { CreateAdminUserDto } from './dto/create-admin-user.dto';
 import { ChangePasswordDto } from './dto/change-password.dto';
+import { RequireSessionAuth } from '../../common/decorators/require-session-auth.decorator';
 import { AuthUser } from '../../common/decorators/auth-user.decorator';
 import { User, Workspace } from '@docmost/db/types/entity.types';
 import { AuthWorkspace } from '../../common/decorators/auth-workspace.decorator';
@@ -184,14 +185,20 @@ export class AuthController {
   }
 
   @SkipThrottle({ [AUTH_THROTTLER]: true })
+  @RequireSessionAuth()
   @UseGuards(JwtAuthGuard)
   @HttpCode(HttpStatus.OK)
   @Post('collab-token')
   async collabToken(
     @AuthUser() user: User,
     @AuthWorkspace() workspace: Workspace,
+    @Req() req: FastifyRequest,
   ) {
-    return this.authService.getCollabToken(user, workspace.id);
+    return this.authService.getCollabToken(
+      user,
+      workspace.id,
+      (req.raw as any).sessionId,
+    );
   }
 
   @SkipThrottle({ [AUTH_THROTTLER]: true })

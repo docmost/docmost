@@ -1,4 +1,4 @@
-import { Forbidden } from '@hocuspocus/common';
+import { Forbidden, Unauthorized } from '@hocuspocus/common';
 import { NotFoundException, UnauthorizedException } from '@nestjs/common';
 import { AuthenticationExtension } from './authentication.extension';
 import { COLLAB_ACCESS_RECHECK_CHANNEL } from '../constants';
@@ -7,12 +7,18 @@ const WRITER = [{ userId: 'any', role: 'writer' }];
 const READER = [{ userId: 'any', role: 'reader' }];
 const NO_ACCESS = JSON.stringify({ type: 'page.permissions', access: 'none' });
 const READ_ACCESS = JSON.stringify({ type: 'page.permissions', access: 'read' });
+const SESSION_ENDED = JSON.stringify({ type: 'session.ended' });
+const ACTIVE_SESSIONS: Record<string, { userId: string; workspaceId: string }> = {
+  session_active: { userId: 'user_1', workspaceId: 'ws_1' },
+  session_user_2: { userId: 'user_2', workspaceId: 'ws_1' },
+  session_other_ws: { userId: 'user_1', workspaceId: 'ws_2' },
+};
 // other values findById resolves to page_1, like a slug id or an uppercase uuid
 const PAGE_1_ALIASES: Record<string, string> = { slug_1: 'page_1', PAGE_1: 'page_1' };
 
-function makeConnection(userId: string) {
+function makeConnection(userId: string, sessionId?: string) {
   return {
-    context: { user: { id: userId, workspaceId: 'ws_1' } },
+    context: { user: { id: userId, workspaceId: 'ws_1' }, sessionId },
     readOnly: false,
     close: jest.fn(),
     sendStateless: jest.fn(),
@@ -39,7 +45,11 @@ async function makeExtension(
     })),
   };
   const extension = new AuthenticationExtension(
-    { verifyJwt: jest.fn(async (token: string) => ({ sub: token, workspaceId: 'ws_1' })) } as any,
+    { verifyJwt: jest.fn(async (token: string) => {
+        const [sub, sessionId] = token.split(':');
+        return { sub, workspaceId: 'ws_1', sessionId };
+      }),
+    } as any,
     {
       findById: jest.fn(async (id: string) => {
         if (id === 'user_broken') throw new Error('db down');
@@ -61,6 +71,7 @@ async function makeExtension(
     spaceMemberRepo as any,
     pagePermissionRepo as any,
     { getOrThrow: () => ({ duplicate: () => subscriber }) } as any,
+    { findActiveById: jest.fn(async (id: string) => ACTIVE_SESSIONS[id]) } as any,
   );
   const instance = {
     documents: new Map(
@@ -181,6 +192,40 @@ describe('AuthenticationExtension access recheck', () => {
     expect(removed.close).toHaveBeenCalledWith(Forbidden);
   });
 
+  it('closes connections whose session ended and keeps active and session-less ones', async () => {
+    const ended = makeConnection('user_1', 'session_revoked');
+    const active = makeConnection('user_1', 'session_active');
+    const sessionless = makeConnection('user_1');
+    const { extension } = await makeExtension(
+      { user_1: WRITER },
+      { 'page.page_1': [ended, active, sessionless] },
+    );
+
+    await extension.recheckAccess({ userIds: ['user_1'] });
+
+    expect(ended.sendStateless).toHaveBeenCalledWith(SESSION_ENDED);
+    expect(ended.readOnly).toBe(true);
+    expect(ended.close).toHaveBeenCalledWith(Unauthorized);
+    for (const connection of [active, sessionless]) {
+      expect(connection.sendStateless).not.toHaveBeenCalled();
+      expect(connection.close).not.toHaveBeenCalled();
+    }
+  });
+
+  it('reports an ended session even when access is gone too', async () => {
+    const ended = makeConnection('user_removed', 'session_revoked');
+    const { extension } = await makeExtension(
+      { user_removed: undefined },
+      { 'page.page_1': [ended] },
+    );
+
+    await extension.recheckAccess({ userIds: ['user_removed'] });
+
+    expect(ended.sendStateless).toHaveBeenCalledTimes(1);
+    expect(ended.sendStateless).toHaveBeenCalledWith(SESSION_ENDED);
+    expect(ended.close).toHaveBeenCalledWith(Unauthorized);
+  });
+
   it('keeps rechecking after one connection fails', async () => {
     const broken = makeConnection('user_broken');
     const removed = makeConnection('user_removed');
@@ -238,6 +283,48 @@ describe('AuthenticationExtension onAuthenticate', () => {
     await expect(extension.onAuthenticate(payload('user_none'))).rejects.toThrow(
       UnauthorizedException,
     );
+    await expect(
+      extension.onAuthenticate(payload('user_none')),
+    ).rejects.not.toMatchObject({ reason: 'session.ended' });
+  });
+
+  it('rejects tokens whose session ended or belongs to someone else', async () => {
+    const { extension } = await makeExtension({ user_1: WRITER });
+    const payload = (token: string) =>
+      ({
+        documentName: 'page.page_1',
+        token,
+        connectionConfig: { readOnly: false },
+      }) as any;
+
+    for (const token of [
+      'user_1:session_revoked',
+      'user_1:session_user_2',
+      'user_1:session_other_ws',
+    ]) {
+      const rejection = extension.onAuthenticate(payload(token));
+      await expect(rejection).rejects.toThrow(UnauthorizedException);
+      await expect(rejection).rejects.toMatchObject({
+        reason: 'session.ended',
+      });
+    }
+  });
+
+  it('accepts tokens from an active session and tokens without one', async () => {
+    const { extension } = await makeExtension({ user_1: WRITER });
+    const payload = (token: string) =>
+      ({
+        documentName: 'page.page_1',
+        token,
+        connectionConfig: { readOnly: false },
+      }) as any;
+
+    await expect(
+      extension.onAuthenticate(payload('user_1:session_active')),
+    ).resolves.toMatchObject({ sessionId: 'session_active' });
+    await expect(
+      extension.onAuthenticate(payload('user_1')),
+    ).resolves.toMatchObject({ user: { id: 'user_1' } });
   });
 
   it('rejects pages from another workspace', async () => {
