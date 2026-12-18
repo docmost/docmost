@@ -22,6 +22,7 @@ import {
 import { useFolderView } from "@/features/integration/hooks/use-folder-view";
 import { useM365Folder } from "@/features/microsoft/queries/microsoft-query";
 import { microsoftApp } from "@/features/microsoft/utils/microsoft-app";
+import { PrintLabel } from "@/features/editor/components/common/print-label";
 import { FileStateCard } from "./file-state-card";
 import { FolderTable } from "./folder-table";
 import { FolderTableSkeleton } from "./folder-table-skeleton";
@@ -188,10 +189,17 @@ function FolderEmbed(props: NodeViewProps) {
 }
 
 export default function MicrosoftFolderView(props: NodeViewProps) {
-  const { driveId, itemId } = props.node.attrs as MicrosoftFolderAttributes;
+  const { t } = useTranslation();
+  const { driveId, itemId, webUrl, name } = props.node.attrs as MicrosoftFolderAttributes;
   return (
     <NodeViewWrapper data-drag-handle className={classes.folderNodeView}>
-      <FolderEmbed key={`${driveId}:${itemId}`} {...props} />
+      <div className="print-hide">
+        <FolderEmbed key={`${driveId}:${itemId}`} {...props} />
+      </div>
+      <PrintLabel
+        label={t("{{app}} folder: {{name}}", { app: microsoftApp(webUrl), name: name || webUrl })}
+        href={sanitizeMicrosoftFolderUrl(webUrl)}
+      />
     </NodeViewWrapper>
   );
 }
