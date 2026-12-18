@@ -12,11 +12,13 @@ import { SessionService } from './session.service';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { AuthUser } from '../../common/decorators/auth-user.decorator';
 import { AuthWorkspace } from '../../common/decorators/auth-workspace.decorator';
+import { RequireSessionAuth } from '../../common/decorators/require-session-auth.decorator';
 import { User, Workspace } from '@docmost/db/types/entity.types';
 import { RevokeSessionDto } from './dto/revoke-session.dto';
 import { FastifyRequest } from 'fastify';
 
 @UseGuards(JwtAuthGuard)
+@RequireSessionAuth()
 @Controller('sessions')
 export class SessionController {
   constructor(private readonly sessionService: SessionService) {}
