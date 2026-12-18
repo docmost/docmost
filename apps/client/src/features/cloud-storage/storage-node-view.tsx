@@ -262,7 +262,7 @@ export function StorageNodeView(props: NodeViewProps) {
               key={item.itemId}
               label={t(folder ? "{{app}} folder: {{name}}" : "{{app}} file: {{name}}", {
                 app: providerNames[provider],
-                name: item.name || item.webUrl,
+                name: item.webUrl,
               })}
               href={item.webUrl}
             />

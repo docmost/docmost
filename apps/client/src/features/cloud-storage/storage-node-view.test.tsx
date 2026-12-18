@@ -205,6 +205,11 @@ it.each([
     expect(links[3].getAttribute("title")).not.toContain("PrivatePlans");
     expect(screen.queryByText(file.name)).toBeNull();
     expect(screen.queryByText(folder.name)).toBeNull();
+    for (const name of [file.name, folder.name, "Private plans"]) expect(document.body.textContent).not.toContain(name);
+    const printLinks = screen.getAllByRole("link").filter((link) => link.closest(".print-only"));
+    expect(printLinks.map((link) => link.getAttribute("href"))).toEqual(
+      links.slice(0, 3).map((link) => link.getAttribute("href")),
+    );
   },
 );
 
@@ -230,8 +235,9 @@ it("prints one link per cloud file item", async () => {
       </Provider>
     </MemoryRouter>,
   );
-  const named = await screen.findByRole("link", { name: `Box file: ${file.name}` });
+  const named = await screen.findByRole("link", { name: `Box file: ${file.webUrl}` });
   expect(named.getAttribute("href")).toBe(file.webUrl);
+  expect(document.body.textContent).not.toContain(file.name);
   const bare = screen.getByRole("link", { name: `Box file: ${unnamed.webUrl}` });
   expect(bare.getAttribute("href")).toBe(unnamed.webUrl);
 });
