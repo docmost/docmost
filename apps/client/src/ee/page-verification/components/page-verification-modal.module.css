@@ -171,6 +171,11 @@
   );
 }
 
+.verifierRow + .verifierRow {
+  border-top: 1px solid
+    light-dark(var(--mantine-color-gray-1), var(--dds-line-row));
+}
+
 .cardFooter {
   display: flex;
   align-items: center;
