@@ -42,3 +42,21 @@ describe('TokenService.generateApiToken', () => {
     ).rejects.toThrow();
   });
 });
+
+describe('TokenService.generateCollabToken', () => {
+  it('carries the login session id', async () => {
+    const { service, jwtService } = createService();
+
+    const token = await service.generateCollabToken(USER, 'ws_1', 'session_1');
+
+    const { sub, workspaceId, type, sessionId, iat, exp } =
+      jwtService.decode(token);
+    expect({ sub, workspaceId, type, sessionId }).toEqual({
+      sub: 'user_1',
+      workspaceId: 'ws_1',
+      type: JwtType.COLLAB,
+      sessionId: 'session_1',
+    });
+    expect(exp - iat).toBe(24 * 60 * 60);
+  });
+});
