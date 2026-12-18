@@ -2,7 +2,7 @@ import { ReactNodeViewRenderer } from "@tiptap/react";
 import { Range, Node, mergeAttributes } from "@tiptap/core";
 import { ResizableNodeView } from "../resizable-nodeview";
 import type { ResizableNodeViewDirection } from "../resizable-nodeview";
-import { normalizeFileUrl } from "../media-utils";
+import { getFileNameFromUrl, normalizeFileUrl } from "../media-utils";
 
 export type VideoResizeOptions = {
   enabled: boolean;
@@ -23,6 +23,7 @@ export interface VideoOptions {
   view: any;
   HTMLAttributes: Record<string, any>;
   resize: VideoResizeOptions | false;
+  printLabel: (fileName: string) => string;
 }
 
 export interface VideoAttributes {
@@ -68,6 +69,7 @@ export const TiptapVideo = Node.create<VideoOptions>({
       view: null,
       HTMLAttributes: {},
       resize: false,
+      printLabel: (fileName: string) => fileName,
     };
   },
 
@@ -252,6 +254,12 @@ export const TiptapVideo = Node.create<VideoOptions>({
 
       let currentNode = node;
 
+      const printLabel = document.createElement("div");
+      printLabel.className = "print-only";
+      printLabel.textContent = this.options.printLabel(
+        getFileNameFromUrl(node.attrs.src),
+      );
+
       const nodeView = new ResizableNodeView({
         element: el,
         editor,
@@ -281,6 +289,9 @@ export const TiptapVideo = Node.create<VideoOptions>({
 
           if (updatedNode.attrs.src !== currentNode.attrs.src) {
             el.src = normalizeFileUrl(updatedNode.attrs.src);
+            printLabel.textContent = this.options.printLabel(
+              getFileNameFromUrl(updatedNode.attrs.src),
+            );
           }
 
           if (updatedNode.attrs.alt !== currentNode.attrs.alt) {
@@ -320,6 +331,7 @@ export const TiptapVideo = Node.create<VideoOptions>({
       });
 
       const dom = nodeView.dom as HTMLElement;
+      dom.appendChild(printLabel);
 
       applyAlignment(dom, node.attrs.align || "center");
 

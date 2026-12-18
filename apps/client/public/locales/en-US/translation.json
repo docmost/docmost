@@ -2783,5 +2783,8 @@
   "Couldn't read this file.": "Couldn't read this file.",
   "{{provider}}: {{url}}": "{{provider}}: {{url}}",
   "{{app}} file: {{name}}": "{{app}} file: {{name}}",
-  "{{app}} folder: {{name}}": "{{app}} folder: {{name}}"
+  "{{app}} folder: {{name}}": "{{app}} folder: {{name}}",
+  "Video: {{name}}": "Video: {{name}}",
+  "Audio: {{name}}": "Audio: {{name}}",
+  "PDF: {{name}}": "PDF: {{name}}"
 }

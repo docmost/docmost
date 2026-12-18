@@ -370,6 +370,7 @@ export const mainExtensions = [
   }),
   TiptapVideo.configure({
     view: VideoView,
+    printLabel: (name: string) => i18n.t("Video: {{name}}", { name }),
     resize: {
       enabled: true,
       directions: ["left", "right"],
