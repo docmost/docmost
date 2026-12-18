@@ -1,6 +1,7 @@
 import { NodeViewProps, NodeViewWrapper, useEditorState } from "@tiptap/react";
 import React, { useMemo, useCallback, useState } from "react";
 import clsx from "clsx";
+import { PrintLabel } from "@/features/editor/components/common/print-label";
 import {
   ActionIcon,
   Button,
@@ -122,7 +123,11 @@ export default function EmbedView(props: NodeViewProps) {
   return (
     <NodeViewWrapper data-drag-handle className={classes.embedNodeView}>
       {embed ? (
-        <div className={classes.embedContainer} data-align={align}>
+        <>
+        <div
+          className={clsx(classes.embedContainer, "print-hide")}
+          data-align={align}
+        >
           <ResizableWrapper
             initialWidth={nodeWidth || 800}
             initialHeight={nodeHeight || 600}
@@ -261,6 +266,14 @@ export default function EmbedView(props: NodeViewProps) {
             />
           </ResizableWrapper>
         </div>
+        <PrintLabel
+          label={t("{{provider}}: {{url}}", {
+            provider: embed.label,
+            url: embed.linkUrl,
+          })}
+          href={embed.linkUrl}
+        />
+        </>
       ) : (
         <Popover
           width={300}
