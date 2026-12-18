@@ -125,7 +125,7 @@ export default function MicrosoftFileView(props: NodeViewProps) {
       </div>
       {items.map((item) => (
         <PrintLabel
-          key={item.itemId}
+          key={`${item.driveId}:${item.itemId}`}
           label={t("{{app}} file: {{name}}", { app: microsoftApp(item.webUrl), name: item.name || item.webUrl })}
           href={item.webUrl}
         />

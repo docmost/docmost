@@ -191,14 +191,17 @@ function FolderEmbed(props: NodeViewProps) {
 export default function MicrosoftFolderView(props: NodeViewProps) {
   const { t } = useTranslation();
   const { driveId, itemId, webUrl, name } = props.node.attrs as MicrosoftFolderAttributes;
+  const folderUrl = sanitizeMicrosoftFolderUrl(webUrl);
+  const folderName = name || folderUrl;
+  const app = microsoftApp(webUrl);
   return (
     <NodeViewWrapper data-drag-handle className={classes.folderNodeView}>
       <div className="print-hide">
         <FolderEmbed key={`${driveId}:${itemId}`} {...props} />
       </div>
       <PrintLabel
-        label={t("{{app}} folder: {{name}}", { app: microsoftApp(webUrl), name: name || webUrl })}
-        href={sanitizeMicrosoftFolderUrl(webUrl)}
+        label={folderName ? t("{{app}} folder: {{name}}", { app, name: folderName }) : t("{{app}} folder", { app })}
+        href={folderUrl}
       />
     </NodeViewWrapper>
   );

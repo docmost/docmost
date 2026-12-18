@@ -20,7 +20,7 @@ function createEditor(src: string) {
           minHeight: 16,
           alwaysPreserveAspectRatio: true,
         },
-        printLabel: (name: string) => `Video: ${name}`,
+        printLabel: (name: string) => (name ? `Video: ${name}` : "Video"),
       }),
     ],
     content: { type: "doc", content: [{ type: "video", attrs: { src } }] },
@@ -44,5 +44,22 @@ describe("video print label", () => {
     const { editor, element } = createEditor("/files/0199a8f2/Old.mp4");
     editor.chain().setNodeSelection(0).updateAttributes("video", { src: "/files/0199a8f2/New.mp4" }).run();
     expect(element.querySelector(".print-only")?.textContent).toBe("Video: New.mp4");
+  });
+
+  it("labels a data video without its encoded body", () => {
+    const { element } = createEditor("data:video/mp4;base64,AAAA");
+    expect(element.querySelector(".print-only")?.textContent).toBe("Video");
+  });
+
+  it("labels an address ending in a slash without a name", () => {
+    const { element } = createEditor("https://example.com/stream/");
+    expect(element.querySelector(".print-only")?.textContent).toBe("Video");
+  });
+
+  it("keeps one label after an update", () => {
+    const { editor, element } = createEditor("/files/0199a8f2/Old.mp4");
+    editor.chain().setNodeSelection(0).updateAttributes("video", { src: "data:video/mp4;base64,AAAA" }).run();
+    expect(element.querySelectorAll(".print-only")).toHaveLength(1);
+    expect(element.querySelector(".print-only")?.textContent).toBe("Video");
   });
 });

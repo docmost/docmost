@@ -26,6 +26,9 @@ export interface VideoOptions {
   printLabel: (fileName: string) => string;
 }
 
+const printNameFromSrc = (src: string | undefined) =>
+  src?.startsWith("data:") ? "" : getFileNameFromUrl(src);
+
 export interface VideoAttributes {
   src?: string;
   alt?: string;
@@ -257,7 +260,7 @@ export const TiptapVideo = Node.create<VideoOptions>({
       const printLabel = document.createElement("div");
       printLabel.className = "print-only";
       printLabel.textContent = this.options.printLabel(
-        getFileNameFromUrl(node.attrs.src),
+        printNameFromSrc(node.attrs.src),
       );
 
       const nodeView = new ResizableNodeView({
@@ -290,7 +293,7 @@ export const TiptapVideo = Node.create<VideoOptions>({
           if (updatedNode.attrs.src !== currentNode.attrs.src) {
             el.src = normalizeFileUrl(updatedNode.attrs.src);
             printLabel.textContent = this.options.printLabel(
-              getFileNameFromUrl(updatedNode.attrs.src),
+              printNameFromSrc(updatedNode.attrs.src),
             );
           }
 

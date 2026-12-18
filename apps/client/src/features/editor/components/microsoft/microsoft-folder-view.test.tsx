@@ -206,6 +206,13 @@ describe("MicrosoftFolderView", () => {
     expect(link.getAttribute("href")).toBe(WEB_URL);
   });
 
+  it("prints a bare label when the folder has no name or address", () => {
+    const { container } = renderView({ name: "", webUrl: "" });
+    const line = container.querySelector(".print-only");
+    expect(line?.textContent).toBe("SharePoint folder");
+    expect(line?.querySelector("a")).toBeNull();
+  });
+
   it("prints a OneDrive folder as a OneDrive link", () => {
     const webUrl =
       "https://contoso-my.sharepoint.com/personal/ada_contoso_com/Documents/Reports";
