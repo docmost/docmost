@@ -2780,5 +2780,7 @@
   "Go to line": "Go to line",
   "go": "go",
   "The preview appears here.": "The preview appears here.",
-  "Couldn't read this file.": "Couldn't read this file."
+  "Couldn't read this file.": "Couldn't read this file.",
+  "View all results for \"{{query}}\"": "View all results for \"{{query}}\"",
+  "Results for \"{{query}}\"": "Results for \"{{query}}\""
 }

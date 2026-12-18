@@ -51,6 +51,11 @@ export class SearchDTO {
   @IsBoolean()
   includeArchived?: boolean;
 
+  // adds each page result's ancestors; members only, an extra query
+  @IsOptional()
+  @IsBoolean()
+  includeBreadcrumbs?: boolean;
+
   @IsOptional()
   @IsInt()
   @Min(1)
