@@ -77,6 +77,7 @@ import { useSearchNavigationParams } from "@/features/editor/components/search-a
 import { useDebouncedCallback, useDocumentVisibility } from "@mantine/hooks";
 import { useIdle } from "@/hooks/use-idle.ts";
 import { queryClient } from "@/main.tsx";
+import { redirectToLogin } from "@/lib/api-client";
 import { IPage } from "@/features/page/types/page.types.ts";
 import { useParams, useSearchParams } from "react-router-dom";
 import { extractPageSlugId, platformModifierKey } from "@/lib";
@@ -194,6 +195,10 @@ export default function PageEditor({
   const handleStateless = ({ payload }: onStatelessParameters) => {
     try {
       const message = JSON.parse(payload);
+      if (message?.type === "session.ended") {
+        redirectToLogin({ loggedOut: true });
+        return;
+      }
       if (message?.type === "page.reauthenticate") {
         if (roomDeniedWrite) setRoomVersion((version) => version + 1);
         return;
