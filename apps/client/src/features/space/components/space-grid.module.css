@@ -1,5 +1,4 @@
 .card {
-    background-color: var(--mantine-color-body);
     @mixin hover {
         box-shadow: var(--mantine-shadow-xs);
         transform: scale(1.02);
@@ -13,7 +12,7 @@
 
 .cardSection {
     position: relative;
-    background: light-dark(var(--mantine-color-gray-1), var(--mantine-color-dark-6));
+    background: light-dark(var(--mantine-color-gray-1), var(--mantine-color-dark-5));
 }
 
 .starButton {
