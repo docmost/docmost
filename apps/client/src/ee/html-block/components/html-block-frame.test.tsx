@@ -146,7 +146,7 @@ describe("HtmlBlockFrame", () => {
     );
   });
 
-  it("keeps the default sandbox when rendering for PDF export", () => {
+  it("runs scripts only when rendering for PDF export", () => {
     vi.stubEnv("HTML_BLOCKS_SANDBOX", "allow-same-origin,allow-modals");
     render(
       <HtmlBlockScopeProvider preloaded={{}}>
@@ -154,7 +154,7 @@ describe("HtmlBlockFrame", () => {
       </HtmlBlockScopeProvider>,
     );
 
-    expect(frame().getAttribute("sandbox")).toBe(DEFAULT_SANDBOX);
+    expect(frame().getAttribute("sandbox")).toBe("allow-scripts");
     expect(frame().getAttribute("srcdoc")).toContain('<base href="about:srcdoc">');
   });
 });
