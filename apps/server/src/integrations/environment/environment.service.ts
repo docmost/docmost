@@ -392,7 +392,7 @@ export class EnvironmentService {
 
   getAnalyticsPostgresRowLimit(): number {
     const limit = Number(this.getConfigValue('ANALYTICS_POSTGRES_ROW_LIMIT'));
-    return Number.isInteger(limit) && limit > 0 ? limit : 20_000_000;
+    return Number.isInteger(limit) && limit > 0 ? limit : 25_000_000;
   }
 
   getSamlDisableRequestedAuthnContext(): boolean {
