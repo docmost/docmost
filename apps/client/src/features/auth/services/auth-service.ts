@@ -1,3 +1,4 @@
+import { isAxiosError } from "axios";
 import api, { setLoggingOut } from "@/lib/api-client";
 import {
   IChangePassword,
@@ -21,6 +22,7 @@ export async function logout(): Promise<void> {
   try {
     await api.post<void>("/auth/logout");
   } catch (error) {
+    if (isAxiosError(error) && error.response?.status === 401) return;
     setLoggingOut(false);
     throw error;
   }
