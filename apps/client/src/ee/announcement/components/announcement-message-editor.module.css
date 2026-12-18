@@ -48,10 +48,12 @@
   padding-inline-end: 6px;
 }
 
+/* The page editor's .ProseMirror background would paint square corners over the field's rounded ones. */
 .content :global(.ProseMirror) {
   min-height: 64px;
   padding: 8px 12px;
   outline: none;
+  background-color: transparent;
   font-size: var(--mantine-font-size-sm);
   line-height: 1.55;
   white-space: pre-wrap;
