@@ -11,6 +11,7 @@ const SESSION_ENDED = JSON.stringify({ type: 'session.ended' });
 const ACTIVE_SESSIONS: Record<string, { userId: string; workspaceId: string }> = {
   session_active: { userId: 'user_1', workspaceId: 'ws_1' },
   session_user_2: { userId: 'user_2', workspaceId: 'ws_1' },
+  session_other_ws: { userId: 'user_1', workspaceId: 'ws_2' },
 };
 // other values findById resolves to page_1, like a slug id or an uppercase uuid
 const PAGE_1_ALIASES: Record<string, string> = { slug_1: 'page_1', PAGE_1: 'page_1' };
@@ -282,6 +283,9 @@ describe('AuthenticationExtension onAuthenticate', () => {
     await expect(extension.onAuthenticate(payload('user_none'))).rejects.toThrow(
       UnauthorizedException,
     );
+    await expect(
+      extension.onAuthenticate(payload('user_none')),
+    ).rejects.not.toMatchObject({ reason: 'session.ended' });
   });
 
   it('rejects tokens whose session ended or belongs to someone else', async () => {
@@ -293,12 +297,17 @@ describe('AuthenticationExtension onAuthenticate', () => {
         connectionConfig: { readOnly: false },
       }) as any;
 
-    await expect(
-      extension.onAuthenticate(payload('user_1:session_revoked')),
-    ).rejects.toThrow(UnauthorizedException);
-    await expect(
-      extension.onAuthenticate(payload('user_1:session_user_2')),
-    ).rejects.toThrow(UnauthorizedException);
+    for (const token of [
+      'user_1:session_revoked',
+      'user_1:session_user_2',
+      'user_1:session_other_ws',
+    ]) {
+      const rejection = extension.onAuthenticate(payload(token));
+      await expect(rejection).rejects.toThrow(UnauthorizedException);
+      await expect(rejection).rejects.toMatchObject({
+        reason: 'session.ended',
+      });
+    }
   });
 
   it('accepts tokens from an active session and tokens without one', async () => {

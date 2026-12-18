@@ -10,6 +10,7 @@ import React, {
 import {
   MessageType,
   WebSocketStatus,
+  onAuthenticationFailedParameters,
   onStatelessParameters,
 } from "@hocuspocus/provider";
 import type { Doc as YDoc } from "yjs";
@@ -223,7 +224,13 @@ export default function PageEditor({
     }
   };
 
-  const handleAuthenticationFailed = () => {
+  const handleAuthenticationFailed = ({
+    reason,
+  }: onAuthenticationFailedParameters) => {
+    if (reason === "session.ended") {
+      redirectToLogin({ loggedOut: true });
+      return;
+    }
     const payload = jwtDecode(collabQuery?.token);
     const now = Date.now().valueOf() / 1000;
     const isTokenExpired = now >= payload.exp;

@@ -94,9 +94,13 @@ export class AuthenticationExtension implements Extension {
         this.isSessionActive(jwtPayload.sessionId, userId, workspaceId),
     ]);
 
-    if (!user || isUserDisabled(user) || !sessionActive) {
-      throw new UnauthorizedException();
+    if (!sessionActive) {
+      throw Object.assign(new UnauthorizedException(), {
+        reason: 'session.ended',
+      });
     }
+
+    if (!user || isUserDisabled(user)) throw new UnauthorizedException();
 
     // one document per page, so other names for it would load a second copy
     if (

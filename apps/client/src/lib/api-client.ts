@@ -87,6 +87,7 @@ api.interceptors.response.use(
   },
 );
 
+// stays set after a successful logout, so callers must leave with a full page load
 let loggingOut = false;
 
 export function setLoggingOut(value: boolean): void {
