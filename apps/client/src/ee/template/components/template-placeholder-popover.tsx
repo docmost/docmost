@@ -11,7 +11,9 @@ import { useClickOutside } from "@mantine/hooks";
 import { posToDOMRect, type Editor, type EditorEvents } from "@tiptap/core";
 import { closeHistory } from "@tiptap/pm/history";
 import { NodeSelection, TextSelection } from "@tiptap/pm/state";
+import clsx from "clsx";
 import { useTranslation } from "react-i18next";
+import classes from "./template-placeholder-popover.module.css";
 
 interface Props {
   editor: Editor;
@@ -138,8 +140,7 @@ export function TemplatePlaceholderPopover({ editor, onClose, saveRef }: Props) 
     <Portal>
       <Paper
         ref={setFloating}
-        className="print-hide"
-        bd="2px solid light-dark(var(--mantine-primary-color-6), var(--mantine-primary-color-4))"
+        className={clsx("print-hide", classes.popover)}
         shadow="sm"
         radius="md"
         px="xs"
