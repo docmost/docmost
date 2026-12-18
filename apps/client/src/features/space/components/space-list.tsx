@@ -12,22 +12,30 @@ import Paginate from "@/components/common/paginate.tsx";
 import { CustomAvatar } from "@/components/ui/custom-avatar.tsx";
 import { AvatarIconType } from "@/features/attachments/types/attachment.types.ts";
 import { AutoTooltipText } from "@/components/ui/auto-tooltip-text.tsx";
+import { Tag } from "@/components/ui/tag";
 import { SearchInput } from "@/components/common/search-input.tsx";
 import NoTableResults from "@/components/common/no-table-results.tsx";
 import { usePaginateAndSearch } from "@/hooks/use-paginate-and-search.tsx";
 import rowClasses from "@/components/ui/clickable-table-row.module.css";
-import SpaceArchiveFilter from "@/features/space/components/space-archive-filter.tsx";
+import SpaceStatusFilter from "@/features/space/components/space-status-filter.tsx";
+import TrashedSpaceList from "@/features/space/components/trashed-space-list.tsx";
+import { SpaceListView } from "@/features/space/types/space.types.ts";
 
 export default function SpaceList() {
   const { t } = useTranslation();
   const { search, cursor, goNext, goPrev, handleSearch, resetPagination } =
     usePaginateAndSearch();
-  const [archived, setArchived] = useState(false);
-  const { data, isPlaceholderData } = useGetSpacesQuery({
-    cursor,
-    query: search,
-    archived: archived || undefined,
-  });
+  const [status, setStatus] = useState<SpaceListView>("active");
+  const inTrash = status === "trash";
+  const { data, isPlaceholderData } = useGetSpacesQuery(
+    {
+      cursor,
+      query: search,
+      status: inTrash ? undefined : status,
+      includeMemberCount: true,
+    },
+    !inTrash,
+  );
   const [opened, { open, close }] = useDisclosure(false);
   const [selectedSpaceId, setSelectedSpaceId] = useState<string>(null);
 
@@ -36,13 +44,16 @@ export default function SpaceList() {
     open();
   };
 
-  const handleArchivedChange = (value: boolean) => {
-    setArchived(value);
+  const handleStatusChange = (value: SpaceListView) => {
+    setStatus(value);
     resetPagination();
   };
 
   const activeListEmpty =
-    !archived && !search && !isPlaceholderData && data?.items.length === 0;
+    status === "active" &&
+    !search &&
+    !isPlaceholderData &&
+    data?.items.length === 0;
   const hasArchivedSpaces = useHasArchivedSpaces(activeListEmpty);
   const noActiveSpaces = activeListEmpty && hasArchivedSpaces;
 
@@ -50,13 +61,23 @@ export default function SpaceList() {
     <>
       <Group gap="sm" align="flex-start">
         <SearchInput onSearch={handleSearch} />
-        <SpaceArchiveFilter
-          archived={archived}
-          onChange={handleArchivedChange}
+        <SpaceStatusFilter
+          status={status}
+          onChange={handleStatusChange}
+          showTrash
         />
       </Group>
+      {inTrash ? (
+        <TrashedSpaceList
+          search={search}
+          cursor={cursor}
+          goNext={goNext}
+          goPrev={goPrev}
+        />
+      ) : (
+        <>
       <Table.ScrollContainer minWidth={500}>
-        <Table highlightOnHover verticalSpacing="sm" layout="fixed">
+        <Table highlightOnHover layout="fixed">
           <Table.Thead>
             <Table.Tr>
               <Table.Th>{t("Space")}</Table.Th>
@@ -91,9 +112,14 @@ export default function SpaceList() {
                       name={space.name}
                     />
                     <div style={{ minWidth: 0, overflow: "hidden" }}>
-                      <AutoTooltipText fz="sm" fw={500} lineClamp={1}>
-                        {space.name}
-                      </AutoTooltipText>
+                      <Group gap="xs" wrap="nowrap">
+                        <AutoTooltipText fz="sm" fw={500} lineClamp={1}>
+                          {space.name}
+                        </AutoTooltipText>
+                        {space.archivedAt && (
+                          <Tag style={{ flexShrink: 0 }}>{t("Archived")}</Tag>
+                        )}
+                      </Group>
                       <Text fz="xs" c="dimmed" lineClamp={2}>
                         {space.description}
                       </Text>
@@ -101,7 +127,7 @@ export default function SpaceList() {
                   </Group>
                 </Table.Td>
                 <Table.Td>
-                  <Text size="sm" style={{ whiteSpace: "nowrap" }}>
+                  <Text size="sm" c="var(--dds-text-secondary)" style={{ whiteSpace: "nowrap" }}>
                     {formatMemberCount(space.memberCount, t)}
                   </Text>
                 </Table.Td>
@@ -128,6 +154,8 @@ export default function SpaceList() {
           onNext={() => goNext(data?.meta?.nextCursor)}
           onPrev={goPrev}
         />
+      )}
+        </>
       )}
 
       {selectedSpaceId && (

@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { IBase, IBaseProperty, IBaseView } from "@/ee/base/types/base.types";
 import { useUpdateViewMutation } from "@/ee/base/queries/base-view-query";
 import { propertyTypes } from "@/ee/base/property-types/property-type.registry";
+import { orderProperties } from "@/ee/base/utils/property-order";
 import { BaseDropEdgeIndicator } from "@/ee/base/components/grid/base-drop-edge-indicator";
 import { combine } from "@atlaskit/pragmatic-drag-and-drop/combine";
 import {
@@ -24,11 +25,16 @@ import propClasses from "@/ee/base/styles/property.module.css";
 const DRAG_TYPE = "base-card-property";
 
 type KanbanCardPropertiesProps = {
-  opened: boolean;
-  onClose: () => void;
+  opened?: boolean;
+  onClose?: () => void;
   base: IBase;
   view: IBaseView;
   pageId: string;
+  title?: string;
+  visibleIds?: string[];
+  order?: string[];
+  onChangeVisible?: (ids: string[]) => void;
+  onChangeOrder?: (ids: string[]) => void;
   children: React.ReactNode;
 };
 
@@ -38,21 +44,23 @@ export function KanbanCardProperties({
   base,
   view,
   pageId,
+  title,
+  visibleIds: shownIds,
+  order,
+  onChangeVisible,
+  onChangeOrder,
   children,
 }: KanbanCardPropertiesProps) {
   const { t } = useTranslation();
   const updateView = useUpdateViewMutation();
 
   const nonPrimaryProperties = base.properties.filter((p) => !p.isPrimary);
-  const visibleIds = view.config?.visiblePropertyIds ?? [];
+  const visibleIds = shownIds ?? view.config?.visiblePropertyIds ?? [];
 
-  const savedOrder = view.config?.propertyOrder ?? [];
-  const orderedProperties = [
-    ...savedOrder
-      .map((id) => nonPrimaryProperties.find((p) => p.id === id))
-      .filter((p): p is IBaseProperty => p !== undefined),
-    ...nonPrimaryProperties.filter((p) => !savedOrder.includes(p.id)),
-  ];
+  const orderedProperties = orderProperties(
+    nonPrimaryProperties,
+    order ?? view.config?.propertyOrder,
+  );
 
   const primaryProperty = base.properties.find((p) => p.isPrimary);
   const PrimaryIcon = primaryProperty
@@ -64,9 +72,10 @@ export function KanbanCardProperties({
       const next = checked
         ? [...visibleIds, propertyId]
         : visibleIds.filter((id) => id !== propertyId);
-      updateView.mutate({ viewId: view.id, pageId, config: { visiblePropertyIds: next } });
+      if (onChangeVisible) onChangeVisible(next);
+      else updateView.mutate({ viewId: view.id, pageId, config: { visiblePropertyIds: next } });
     },
-    [updateView, view.id, visibleIds, pageId],
+    [updateView, view.id, visibleIds, pageId, onChangeVisible],
   );
 
   const handleReorder = useCallback(
@@ -82,20 +91,18 @@ export function KanbanCardProperties({
       });
       if (finishIndex === startIndex) return;
       const reordered = reorder({ list: orderedProperties, startIndex, finishIndex });
-      updateView.mutate({
-        viewId: view.id,
-        pageId,
-        config: { propertyOrder: reordered.map((p) => p.id) },
-      });
+      const ids = reordered.map((p) => p.id);
+      if (onChangeOrder) onChangeOrder(ids);
+      else updateView.mutate({ viewId: view.id, pageId, config: { propertyOrder: ids } });
     },
-    [orderedProperties, updateView, view.id, pageId],
+    [orderedProperties, updateView, view.id, pageId, onChangeOrder],
   );
 
   return (
     <Popover
       opened={opened}
       onChange={(o) => {
-        if (!o) onClose();
+        if (!o) onClose?.();
       }}
       onClose={onClose}
       position="bottom-end"
@@ -111,10 +118,10 @@ export function KanbanCardProperties({
         <Stack gap={4}>
           <Group justify="space-between" px={4} py={2}>
             <Text size="xs" fw={600} c="dimmed">
-              {t("Card properties")}
+              {title ?? t("Card properties")}
             </Text>
           </Group>
-          <ScrollArea.Autosize mah="min(60vh, 420px)" scrollbarSize={6} offsetScrollbars>
+          <ScrollArea.Autosize mah="min(60vh, 420px)" scrollbars="y" scrollbarSize={6} offsetScrollbars>
           <Stack gap={0}>
             {primaryProperty && (
               <div className={cellClasses.menuItem} style={{ paddingLeft: 4, cursor: "default" }}>
@@ -128,6 +135,7 @@ export function KanbanCardProperties({
                   </Text>
                 </Group>
                 <Switch
+                  aria-label={primaryProperty.name}
                   size="xs"
                   checked
                   disabled
@@ -238,6 +246,7 @@ function SortablePropertyRow({
           </Text>
         </Group>
         <Switch
+          aria-label={property.name}
           size="xs"
           checked={isVisible}
           onChange={() => {}}

@@ -171,6 +171,7 @@ export function ExpirationFields({
     <div>
       <Group align="flex-start" gap="xs" wrap="wrap">
         <Select
+          aria-label={t("Expiration")}
           data={modeOptions}
           value={mode}
           onChange={(val) => val && onModeChange(val as ExpirationMode)}
@@ -186,6 +187,7 @@ export function ExpirationFields({
             style={{ flex: "1 1 220px", minWidth: 220 }}
           >
             <NumberInput
+              aria-label={t("Period")}
               value={periodAmount}
               onChange={(val) => {
                 const n =
@@ -200,6 +202,7 @@ export function ExpirationFields({
               hideControls
             />
             <Select
+              aria-label={t("Period")}
               data={unitOptions}
               value={periodUnit}
               onChange={(val) => val && handleUnitChange(val as PeriodUnit)}
@@ -212,6 +215,7 @@ export function ExpirationFields({
 
         {mode === "fixed" && (
           <DateInput
+            aria-label={t("Fixed date")}
             value={fixedDate || undefined}
             onChange={(val) => onFixedDateChange(val ?? "")}
             placeholder={t("Pick a date")}

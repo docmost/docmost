@@ -1,5 +1,5 @@
-import { useState, useRef, useEffect, useCallback, useMemo } from "react";
-import { TextInput } from "@mantine/core";
+import { useState, useRef, useEffect, useCallback, useMemo, useId } from "react";
+import { useTranslation } from "react-i18next";
 import { IconX } from "@tabler/icons-react";
 import clsx from "clsx";
 import {
@@ -11,6 +11,8 @@ import { choiceColor } from "@/ee/base/components/cells/choice-color";
 import { useUpdatePropertyMutation } from "@/ee/base/queries/base-property-query";
 import { generateBaseChoiceId } from "@/ee/base/utils/generate-base-id";
 import { useListKeyboardNav } from "@/ee/base/hooks/use-list-keyboard-nav";
+import { SearchInput } from "@/components/ui/search-input";
+import { OptionCheck } from "@/components/ui/option-check";
 import cellClasses from "@/ee/base/styles/cells.module.css";
 
 const CHOICE_COLORS = [
@@ -41,6 +43,7 @@ type ChoicePickerProps = {
   grouped?: boolean;
   /** Offer "Add option: <search>" when the search has no exact match. */
   allowCreate?: boolean;
+  onSaveChoices?: (options: SelectTypeOptions) => Promise<unknown>;
   onToggle: (choice: Choice) => void;
   onEscape: () => void;
 };
@@ -53,9 +56,13 @@ export function ChoicePicker({
   multiple = false,
   grouped = false,
   allowCreate = false,
+  onSaveChoices,
   onToggle,
   onEscape,
 }: ChoicePickerProps) {
+  const { t } = useTranslation();
+  const listId = useId();
+  const adding = useRef(false);
   const typeOptions = property.typeOptions as SelectTypeOptions | undefined;
   const choices = typeOptions?.choices ?? [];
   const selectedSet = useMemo(() => new Set(selectedIds), [selectedIds]);
@@ -121,26 +128,34 @@ export function ChoicePicker({
   const { activeIndex, setActiveIndex, handleNavKey, setOptionRef } =
     useListKeyboardNav(navItems.length, [search, showAddOption]);
 
-  const handleAddOption = useCallback(() => {
-    if (!trimmedSearch) return;
+  const handleAddOption = useCallback(async () => {
+    if (!trimmedSearch || adding.current) return;
     const newChoice: Choice = {
       id: generateBaseChoiceId(),
       name: trimmedSearch,
       color: addOptionColor,
     };
     const newChoices = [...choices, newChoice];
-    updatePropertyMutation.mutate({
-      propertyId: property.id,
-      pageId: property.pageId,
-      typeOptions: {
-        ...typeOptions,
-        choices: newChoices,
-        choiceOrder: newChoices.map((c) => c.id),
-      },
-    });
+    const options = {
+      ...typeOptions,
+      choices: newChoices,
+      choiceOrder: newChoices.map((c) => c.id),
+    };
+    // The server rejects a cell that names a choice it hasn't saved yet.
+    adding.current = true;
+    try {
+      if (onSaveChoices) await onSaveChoices(options);
+      else await updatePropertyMutation.mutateAsync({
+        propertyId: property.id, pageId: property.pageId, typeOptions: options,
+      });
+    } catch {
+      return; // the mutation shows the error toast
+    } finally {
+      adding.current = false;
+    }
     onToggle(newChoice);
     setSearch("");
-  }, [trimmedSearch, addOptionColor, choices, typeOptions, property, updatePropertyMutation, onToggle]);
+  }, [trimmedSearch, addOptionColor, choices, typeOptions, property, updatePropertyMutation, onSaveChoices, onToggle]);
 
   const handleKeyDown = useCallback(
     (e: React.KeyboardEvent) => {
@@ -182,6 +197,7 @@ export function ChoicePicker({
               {choice.name}
               <button
                 type="button"
+                aria-label={t("Remove {{name}}", { name: choice.name })}
                 className={`${cellClasses.personTagRemove} ${cellClasses.badgeRemoveBtn}`}
                 onClick={(e) => {
                   e.stopPropagation();
@@ -194,21 +210,25 @@ export function ChoicePicker({
           ))}
         </div>
       )}
-      <TextInput
+      <SearchInput
         ref={searchRef}
-        size="xs"
-        placeholder="Search..."
+        placeholder={t("Search...")}
+        role="combobox"
+        aria-label={t("Search options for {{name}}", { name: property.name })}
+        aria-expanded
+        aria-controls={listId}
+        aria-activedescendant={activeIndex >= 0 ? `${listId}-${activeIndex}` : undefined}
         value={search}
         onChange={(e) => setSearch(e.currentTarget.value)}
         onKeyDown={handleKeyDown}
         mb={4}
         data-autofocus
       />
-      <div className={cellClasses.selectDropdown}>
+      <div className={cellClasses.selectDropdown} role="listbox" id={listId} aria-label={property.name} aria-multiselectable={multiple}>
         {groups.map((group) => (
           <div key={group.label ?? "all"}>
             {group.label && (
-              <div className={cellClasses.selectCategoryLabel}>{group.label}</div>
+              <div className={cellClasses.selectCategoryLabel}>{t(group.label)}</div>
             )}
             {group.choices.map((choice) => {
               const idx = choiceIdxMap.get(choice.id) ?? -1;
@@ -216,9 +236,13 @@ export function ChoicePicker({
               return (
                 <div
                   key={choice.id}
+                  role="option"
+                  aria-selected={isSelected}
+                  id={`${listId}-${idx}`}
                   ref={setOptionRef(idx)}
                   className={clsx(
                     cellClasses.selectOption,
+                    !multiple && cellClasses.choiceOption,
                     isSelected && cellClasses.selectOptionActive,
                     idx === activeIndex && cellClasses.selectOptionKeyboardActive,
                   )}
@@ -231,6 +255,9 @@ export function ChoicePicker({
                   >
                     {choice.name}
                   </span>
+                  {isSelected && (
+                    <OptionCheck className={cellClasses.selectOptionCheck} />
+                  )}
                 </div>
               );
             })}
@@ -239,6 +266,9 @@ export function ChoicePicker({
         {showAddOption && (
           <div
             ref={setOptionRef(addOptionIdx)}
+            role="option"
+            aria-selected={false}
+            id={`${listId}-${addOptionIdx}`}
             className={clsx(
               cellClasses.addOptionRow,
               addOptionIdx === activeIndex && cellClasses.selectOptionKeyboardActive,
@@ -246,7 +276,7 @@ export function ChoicePicker({
             onMouseEnter={() => setActiveIndex(addOptionIdx)}
             onClick={handleAddOption}
           >
-            <span className={cellClasses.addOptionLabel}>Add option:</span>
+            <span className={cellClasses.addOptionLabel}>{t("Add option")}:</span>
             <span className={cellClasses.badge} style={choiceColor(addOptionColor)}>
               {trimmedSearch}
             </span>

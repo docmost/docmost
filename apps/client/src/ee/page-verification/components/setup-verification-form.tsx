@@ -3,7 +3,6 @@ import {
   Button,
   Checkbox,
   Divider,
-  Group,
   Stack,
   Text,
   UnstyledButton,
@@ -19,7 +18,10 @@ import { useTranslation } from "react-i18next";
 import { useAtom } from "jotai";
 import classes from "./page-verification-modal.module.css";
 import { currentUserAtom } from "@/features/user/atoms/current-user-atom";
-import { useSetupVerificationMutation } from "@/ee/page-verification/queries/page-verification-query";
+import {
+  useReviewConfirmation,
+  useSetupVerificationMutation,
+} from "@/ee/page-verification/queries/page-verification-query";
 import {
   ExpirationMode,
   PeriodUnit,
@@ -33,6 +35,7 @@ import {
 import { VerifierPicker } from "./verifier-picker";
 import { VerifierList } from "./verifier-list";
 import { MAX_VERIFIERS, UserOptionItem } from "./user-option";
+import { ModalFooter } from "@/components/ui/modal-footer";
 
 type WorkflowChooserProps = {
   onSelect: (type: VerificationType) => void;
@@ -143,7 +146,8 @@ export function SetupVerificationForm({
   const [periodAmount, setPeriodAmount] = useState<number>(1);
   const [periodUnit, setPeriodUnit] = useState<PeriodUnit>("month");
   const [fixedDate, setFixedDate] = useState<string>("");
-  const [confirmed, setConfirmed] = useState(false);
+  const { confirmed, setConfirmed, reviewRevision, reset, failed } =
+    useReviewConfirmation(pageId, type === "expiring");
   const [selectedVerifiers, setSelectedVerifiers] = useState<UserOptionItem[]>(
     [],
   );
@@ -182,25 +186,31 @@ export function SetupVerificationForm({
   };
 
   const handleSetup = () => {
-    if (selectedVerifiers.length === 0) return;
+    if (!selectedVerifiers.length || (!isQms && !confirmed)) return;
     setupMutation.mutate(
       {
         pageId,
-        type,
-        ...(!isQms && {
-          mode,
-          ...(mode === "period" && {
-            periodAmount,
-            periodUnit,
-          }),
-          ...(mode === "fixed" &&
-            fixedDate && {
-              fixedExpiresAt: new Date(fixedDate).toISOString(),
+        ...(isQms
+          ? { type: "qms" as const }
+          : {
+              type: "expiring" as const,
+              reviewRevision,
+              mode,
+              ...(mode === "period" && {
+                periodAmount,
+                periodUnit,
+              }),
+              ...(mode === "fixed" &&
+                fixedDate && {
+                  fixedExpiresAt: new Date(fixedDate).toISOString(),
+                }),
             }),
-        }),
         verifierIds: selectedVerifiers.map((v) => v.value),
       },
       {
+        onError: () => {
+          if (!isQms) reset();
+        },
         onSuccess: () => {
           if (!isQms) {
             onClose();
@@ -225,111 +235,116 @@ export function SetupVerificationForm({
     : hasVerifiers && confirmed && periodValid && fixedDateValid;
 
   return (
-    <Stack>
-      <div>
-        <button
-          type="button"
-          className={classes.backButton}
-          onClick={() => setType(null)}
-        >
-          <IconArrowLeft size={12} stroke={2.2} />
-          {t("Back")}
-        </button>
-        <div className={classes.configureHeader}>
-          <span className={classes.iconStamp}>
-            {isQms ? (
-              <IconCertificate2 size={16} stroke={1.6} />
-            ) : (
-              <IconRefresh size={16} stroke={1.6} />
-            )}
-          </span>
-          <div>
-            <span className={classes.configureEyebrow}>
-              {isQms ? t("Quality management") : t("Recurring")}
+    <>
+      <Stack>
+        <div>
+          <button
+            type="button"
+            className={classes.backButton}
+            onClick={() => setType(null)}
+          >
+            <IconArrowLeft size={12} stroke={2.2} />
+            {t("Back")}
+          </button>
+          <div className={classes.configureHeader}>
+            <span className={classes.iconStamp}>
+              {isQms ? (
+                <IconCertificate2 size={16} stroke={1.6} />
+              ) : (
+                <IconRefresh size={16} stroke={1.6} />
+              )}
             </span>
-            <Text size="sm" c="dimmed" mt={2}>
-              {isQms
-                ? t("Pages move through draft, approval, and approved stages.")
-                : t(
-                    "Assigned verifiers must periodically re-verify this page.",
-                  )}
-            </Text>
+            <div>
+              <span className={classes.configureEyebrow}>
+                {isQms ? t("Quality management") : t("Recurring")}
+              </span>
+              <Text size="sm" c="dimmed" mt={2}>
+                {isQms
+                  ? t("Pages move through draft, approval, and approved stages.")
+                  : t(
+                      "Assigned verifiers must periodically re-verify this page.",
+                    )}
+              </Text>
+            </div>
           </div>
         </div>
-      </div>
 
-      <div>
-        <Text size="sm" fw={600} tt="uppercase" c="dimmed" mb={4}>
-          {t("Verifiers")}
-        </Text>
-        {selectedVerifiers.length > 0 && (
-          <div style={{ marginBottom: "var(--mantine-spacing-xs)" }}>
-            <VerifierList
-              verifiers={selectedVerifiers.map((v) => ({
-                id: v.value,
-                name: v.label,
-                email: v.email,
-                avatarUrl: v.avatarUrl,
-              }))}
-              canManage
-              onRemove={handleRemoveVerifier}
+        <div>
+          <Text size="sm" fw={600} c="dimmed" mb={4}>
+            {t("Verifiers")}
+          </Text>
+          {selectedVerifiers.length > 0 && (
+            <div style={{ marginBottom: "var(--mantine-spacing-xs)" }}>
+              <VerifierList
+                verifiers={selectedVerifiers.map((v) => ({
+                  id: v.value,
+                  name: v.label,
+                  email: v.email,
+                  avatarUrl: v.avatarUrl,
+                }))}
+                canManage
+                onRemove={handleRemoveVerifier}
+              />
+            </div>
+          )}
+          {canAddMore && (
+            <VerifierPicker
+              excludeIds={selectedVerifiers.map((v) => v.value)}
+              onSelect={handleAddVerifier}
             />
-          </div>
+          )}
+        </div>
+
+        {!isQms && (
+          <>
+            <Divider />
+
+            <div>
+              <Text size="sm" fw={600} mb={6}>
+                {t("Expiration")}
+              </Text>
+              <ExpirationFields
+                mode={mode}
+                periodAmount={periodAmount}
+                periodUnit={periodUnit}
+                fixedDate={fixedDate}
+                onModeChange={setMode}
+                onPeriodAmountChange={setPeriodAmount}
+                onPeriodUnitChange={setPeriodUnit}
+                onFixedDateChange={setFixedDate}
+              />
+            </div>
+
+            <Divider />
+
+            <div>
+              <Text size="sm" fw={600} mb={4}>
+                {t("Confirm")}
+              </Text>
+              {failed && (
+                <Button variant="subtle" onClick={reset}>
+                  {t("Could not load the current version. Try again")}
+                </Button>
+              )}
+              <Checkbox
+                label={t("I've reviewed this page for accuracy")}
+                disabled={!reviewRevision}
+                checked={confirmed}
+                onChange={(event) => setConfirmed(event.currentTarget.checked)}
+              />
+            </div>
+          </>
         )}
-        {canAddMore && (
-          <VerifierPicker
-            excludeIds={selectedVerifiers.map((v) => v.value)}
-            onSelect={handleAddVerifier}
-          />
-        )}
-      </div>
-
-      {!isQms && (
-        <>
-          <Divider />
-
-          <div>
-            <Text size="sm" fw={600} mb={6}>
-              {t("Expiration")}
-            </Text>
-            <ExpirationFields
-              mode={mode}
-              periodAmount={periodAmount}
-              periodUnit={periodUnit}
-              fixedDate={fixedDate}
-              onModeChange={setMode}
-              onPeriodAmountChange={setPeriodAmount}
-              onPeriodUnitChange={setPeriodUnit}
-              onFixedDateChange={setFixedDate}
-            />
-          </div>
-
-          <Divider />
-
-          <div>
-            <Text size="sm" fw={600} mb={4}>
-              {t("Confirm")}
-            </Text>
-            <Checkbox
-              label={t("I've reviewed this page for accuracy")}
-              checked={confirmed}
-              onChange={(event) => setConfirmed(event.currentTarget.checked)}
-              color="dark"
-            />
-          </div>
-        </>
-      )}
-
-      <Group justify="flex-end">
+      </Stack>
+      <ModalFooter>
         <Button
           onClick={handleSetup}
           disabled={!canSubmit}
           loading={setupMutation.isPending}
-          color="dark"
         >
           {isQms ? t("Set up") : t("Verify")}
         </Button>
-      </Group>
-    </Stack>
+      </ModalFooter>
+    </>
   );
 }

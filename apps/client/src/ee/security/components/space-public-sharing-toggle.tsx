@@ -1,4 +1,4 @@
-import { Group, Text, Switch, Tooltip } from "@mantine/core";
+import { Text, Switch, Tooltip } from "@mantine/core";
 import { modals } from "@mantine/modals";
 import { useAtom } from "jotai";
 import { workspaceAtom } from "@/features/user/atoms/current-user-atom.ts";
@@ -9,6 +9,7 @@ import { useUpdateSpaceMutation } from "@/features/space/queries/space-query.ts"
 import { useHasFeature } from "@/ee/hooks/use-feature.ts";
 import { Feature } from "@/ee/features.ts";
 import { useUpgradeLabel } from "@/ee/hooks/use-upgrade-label.ts";
+import { SettingsRow } from "@/components/ui/settings-row";
 
 type SpacePublicSharingToggleProps = {
   space: ISpace;
@@ -64,15 +65,14 @@ export default function SpacePublicSharingToggle({
   };
 
   return (
-    <Group justify="space-between" wrap="nowrap" gap="xl">
-      <div>
-        <Text size="md">{t("Disable public sharing")}</Text>
-        <Text size="sm" c="dimmed">
-          {workspaceDisabled
-            ? t("Public sharing is disabled at the workspace level")
-            : t("Prevent pages in this space from being shared publicly.")}
-        </Text>
-      </div>
+    <SettingsRow
+      label={t("Disable public sharing")}
+      description={
+        workspaceDisabled
+          ? t("Public sharing is disabled at the workspace level")
+          : t("Prevent pages in this space from being shared publicly.")
+      }
+    >
       <Tooltip
         label={!hasSharingControls ? upgradeLabel : t("Public sharing is disabled at the workspace level")}
         disabled={!isDisabled}
@@ -86,6 +86,6 @@ export default function SpacePublicSharingToggle({
           aria-label={t("Toggle space public sharing")}
         />
       </Tooltip>
-    </Group>
+    </SettingsRow>
   );
 }

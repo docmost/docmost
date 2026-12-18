@@ -2,6 +2,7 @@ import {
   BadRequestException,
   ForbiddenException,
   Logger,
+  NotFoundException,
 } from '@nestjs/common';
 import { OAuthController } from './oauth.controller';
 import { OAuthCompleteAuthFilter } from './oauth-complete-auth.filter';
@@ -87,18 +88,19 @@ function buildController(
   const verifySignedState = jest.fn((signed: string) =>
     signed === 'signed-state' ? { ...signedStatePayload, ...state } : null,
   );
+  const getProvider = jest.fn().mockReturnValue({ definition: {} });
 
   const controller = new OAuthController(
     { getInstallAuthorizationUrl, getAuthorizationUrl, exchangeCodeForTokens, verifySignedState } as any,
     {} as any,
     new WorkspaceAbilityFactory(),
     { hasFeature: jest.fn().mockReturnValue(true) } as any,
-    { getProvider: jest.fn().mockReturnValue({ definition: {} }) } as any,
+    { getProvider } as any,
     encryptionService,
     environment,
   );
 
-  return { controller, exchangeCodeForTokens, getInstallAuthorizationUrl, getAuthorizationUrl };
+  return { controller, exchangeCodeForTokens, getInstallAuthorizationUrl, getAuthorizationUrl, getProvider };
 }
 
 function issueTicket(fields: Record<string, unknown> = {}, purpose = EncryptionPurpose.OAUTH_COMPLETION) {
@@ -197,6 +199,20 @@ describe('OAuthController nonce cookie', () => {
 });
 
 describe('OAuthController callback', () => {
+  it('does not issue a completion ticket when the provider is disabled', async () => {
+    const { controller, getProvider } = buildController(
+      { type: 'box', returnUrl: 'https://acme.docmost.example' },
+      cloudEnvironment,
+    );
+    getProvider.mockReturnValue(undefined);
+    const res = redirectReply();
+
+    await expect(
+      controller.callback('box', 'auth-code', 'signed-state', res),
+    ).rejects.toThrow(NotFoundException);
+    expect(res.redirect).not.toHaveBeenCalled();
+  });
+
   it('hands the code to the workspace host instead of exchanging it', async () => {
     const { controller, exchangeCodeForTokens } = buildController();
     const res = redirectReply();

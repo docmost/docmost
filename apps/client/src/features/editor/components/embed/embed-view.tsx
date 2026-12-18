@@ -14,7 +14,6 @@ import {
   Tooltip,
 } from "@mantine/core";
 import {
-  IconCheck,
   IconDots,
   IconEdit,
   IconExternalLink,
@@ -38,6 +37,7 @@ import {
   sanitizeUrl,
 } from "@docmost/editor-ext";
 import { RadioMenuItem } from "@/components/ui/radio-menu-item";
+import { OptionCheck } from "@/components/ui/option-check";
 import { ResizableWrapper } from "../common/resizable-wrapper";
 import { EmbedProviderIcon } from "./embed-provider-icon";
 import classes from "./embed-view.module.css";
@@ -61,6 +61,7 @@ export default function EmbedView(props: NodeViewProps) {
     align,
     width: nodeWidth,
     height: nodeHeight,
+    widthPercent,
   } = node.attrs;
   const clipboard = useClipboard();
   const [menuOpen, setMenuOpen] = useState(false);
@@ -83,9 +84,10 @@ export default function EmbedView(props: NodeViewProps) {
 
   const handleResize = useCallback(
     (newWidth: number, newHeight: number) => {
-      updateAttributes({ width: newWidth, height: newHeight });
+      if (editor.isDestroyed) return;
+      updateAttributes({ width: newWidth, height: newHeight, widthPercent: null });
     },
-    [updateAttributes],
+    [editor, updateAttributes],
   );
 
   function saveLink(url: string): boolean {
@@ -109,7 +111,7 @@ export default function EmbedView(props: NodeViewProps) {
   }
 
   function handleCopyLink() {
-    clipboard.copy(src);
+    clipboard.copy(embed.linkUrl);
     notifications.show({ message: t("Link copied") });
   }
 
@@ -121,9 +123,18 @@ export default function EmbedView(props: NodeViewProps) {
     <NodeViewWrapper data-drag-handle className={classes.embedNodeView}>
       {embed ? (
         <div className={classes.embedContainer} data-align={align}>
-          <div
-            className={classes.frame}
-            data-menu-open={menuOpen || editingLink ? "true" : "false"}
+          <ResizableWrapper
+            initialWidth={nodeWidth || 800}
+            initialHeight={nodeHeight || 600}
+            widthPercent={widthPercent}
+            fitToContainer
+            onResize={handleResize}
+            isEditable={isEditable}
+            selected={selected}
+            className={clsx(classes.embedWrapper, {
+              "ProseMirror-selectednode": selected,
+              [classes.menuOpen]: menuOpen || editingLink,
+            })}
           >
             <Popover
               opened={editingLink}
@@ -142,7 +153,7 @@ export default function EmbedView(props: NodeViewProps) {
                 >
                   <Button
                     component="a"
-                    href={sanitizeUrl(src)}
+                    href={sanitizeUrl(embed.linkUrl)}
                     target="_blank"
                     rel="noopener noreferrer"
                     variant="default"
@@ -204,10 +215,9 @@ export default function EmbedView(props: NodeViewProps) {
                             aria-checked={align === value}
                             leftSection={<Icon size={14} />}
                             rightSection={
-                              align === value ? (
-                                <IconCheck size={14} aria-hidden />
-                              ) : null
+                              align === value ? <OptionCheck /> : null
                             }
+                            fw={align === value ? 500 : undefined}
                             onClick={() => updateAttributes({ align: value })}
                           >
                             {t(label)}
@@ -240,31 +250,16 @@ export default function EmbedView(props: NodeViewProps) {
               </Popover.Dropdown>
             </Popover>
 
-            <ResizableWrapper
-              initialWidth={nodeWidth || 800}
-              initialHeight={nodeHeight || 600}
-              minWidth={200}
-              maxWidth={1200}
-              minHeight={200}
-              maxHeight={1200}
-              onResize={handleResize}
-              isEditable={isEditable}
-              selected={selected}
-              className={clsx(classes.embedWrapper, {
-                "ProseMirror-selectednode": selected,
-              })}
-            >
-              <iframe
-                className={classes.embedIframe}
-                src={sanitizeUrl(embed.embedUrl)}
-                allow="encrypted-media; clipboard-read; clipboard-write; picture-in-picture;"
-                loading="lazy"
-                sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-downloads"
-                allowFullScreen
-                frameBorder="0"
-              />
-            </ResizableWrapper>
-          </div>
+            <iframe
+              className={classes.embedIframe}
+              src={sanitizeUrl(embed.embedUrl)}
+              allow="encrypted-media; clipboard-read; clipboard-write; picture-in-picture;"
+              loading="lazy"
+              sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-downloads"
+              allowFullScreen
+              frameBorder="0"
+            />
+          </ResizableWrapper>
         </div>
       ) : (
         <Popover
@@ -338,6 +333,7 @@ function EmbedLinkForm({
     <form onSubmit={form.onSubmit(({ url }) => onSubmit(url))}>
       <FocusTrap active={true}>
         <TextInput
+          aria-label={placeholder}
           placeholder={placeholder}
           key={form.key("url")}
           {...form.getInputProps("url")}

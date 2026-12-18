@@ -11,7 +11,11 @@ import { ExpressionBuilder, sql } from 'kysely';
 import { PaginationOptions } from '../../pagination/pagination-options';
 import { DB, Groups } from '@docmost/db/types/db';
 import { DefaultGroup } from '../../../core/group/dto/create-group.dto';
-import { executeWithCursorPagination } from '@docmost/db/pagination/cursor-pagination';
+import {
+  CursorPaginationResult,
+  executeWithCursorPagination,
+} from '@docmost/db/pagination/cursor-pagination';
+import { UserGroupRow } from './types';
 
 @Injectable()
 export class GroupRepo {
@@ -35,6 +39,7 @@ export class GroupRepo {
     workspaceId: string,
     opts?: {
       includeMemberCount?: boolean;
+      adminView?: boolean;
       includeScimExternalId?: boolean;
       trx?: KyselyTransaction;
     },
@@ -43,7 +48,9 @@ export class GroupRepo {
     return db
       .selectFrom('groups')
       .select(this.baseFields)
-      .$if(opts?.includeMemberCount, (qb) => qb.select(this.withMemberCount))
+      .$if(opts?.includeMemberCount, (qb) =>
+        qb.select((eb) => this.withMemberCount(eb, opts)),
+      )
       .$if(opts?.includeScimExternalId, (qb) => qb.select('scimExternalId'))
       .where('id', '=', groupId)
       .where('workspaceId', '=', workspaceId)
@@ -55,6 +62,7 @@ export class GroupRepo {
     workspaceId: string,
     opts?: {
       includeMemberCount?: boolean;
+      adminView?: boolean;
       includeScimExternalId?: boolean;
       trx?: KyselyTransaction;
     },
@@ -63,7 +71,9 @@ export class GroupRepo {
     return db
       .selectFrom('groups')
       .select(this.baseFields)
-      .$if(opts?.includeMemberCount, (qb) => qb.select(this.withMemberCount))
+      .$if(opts?.includeMemberCount, (qb) =>
+        qb.select((eb) => this.withMemberCount(eb, opts)),
+      )
       .$if(opts?.includeScimExternalId, (qb) => qb.select('scimExternalId'))
       .where(sql`LOWER(name)`, '=', sql`LOWER(${groupName})`)
       .where('workspaceId', '=', workspaceId)
@@ -129,11 +139,15 @@ export class GroupRepo {
     return this.insertGroup(insertableGroup, trx);
   }
 
-  async getGroupsPaginated(workspaceId: string, pagination: PaginationOptions) {
+  async getGroupsPaginated(
+    workspaceId: string,
+    pagination: PaginationOptions,
+    opts?: { adminView?: boolean },
+  ) {
     let baseQuery = this.db
       .selectFrom('groups')
       .select(this.baseFields)
-      .select((eb) => this.withMemberCount(eb))
+      .select((eb) => this.withMemberCount(eb, opts))
       .where('workspaceId', '=', workspaceId);
 
     if (pagination.query) {
@@ -172,11 +186,84 @@ export class GroupRepo {
     });
   }
 
-  withMemberCount(eb: ExpressionBuilder<DB, 'groups'>) {
+  async getUserGroupsPaginated(
+    userId: string,
+    workspaceId: string,
+    pagination: PaginationOptions,
+  ): Promise<CursorPaginationResult<UserGroupRow>> {
+    let baseQuery = this.db
+      .selectFrom('groups')
+      .innerJoin('groupUsers', 'groupUsers.groupId', 'groups.id')
+      .select(['groups.id', 'groups.name', 'groups.isDefault'])
+      .select((eb) => this.withMemberCount(eb, { adminView: true }))
+      .select((eb) =>
+        eb
+          .selectFrom('spaceMembers')
+          .innerJoin('spaces', 'spaces.id', 'spaceMembers.spaceId')
+          .select((eb) =>
+            eb.fn.count('spaceMembers.spaceId').distinct().as('count'),
+          )
+          .whereRef('spaceMembers.groupId', '=', 'groups.id')
+          .where('spaces.deletedAt', 'is', null)
+          .as('spaceCount'),
+      )
+      .where('groupUsers.userId', '=', userId)
+      .where('groups.workspaceId', '=', workspaceId);
+
+    if (pagination.query) {
+      baseQuery = baseQuery.where(
+        sql`f_unaccent(groups.name)`,
+        'ilike',
+        sql`f_unaccent(${'%' + pagination.query + '%'})`,
+      );
+    }
+
+    const query = this.db.selectFrom(baseQuery.as('sub')).selectAll('sub');
+
+    return executeWithCursorPagination(query, {
+      perPage: pagination.limit,
+      cursor: pagination.cursor,
+      beforeCursor: pagination.beforeCursor,
+      fields: [
+        { expression: 'sub.name', direction: 'asc', key: 'name' },
+        { expression: 'sub.id', direction: 'asc', key: 'id' },
+      ],
+      parseCursor: (cursor) => ({ name: cursor.name, id: cursor.id }),
+    }) as Promise<CursorPaginationResult<UserGroupRow>>;
+  }
+
+  async countUserGroups(
+    userId: string,
+    workspaceId: string,
+  ): Promise<number | string> {
+    const row = await this.db
+      .selectFrom('groups')
+      .innerJoin('groupUsers', 'groupUsers.groupId', 'groups.id')
+      .select((eb) => eb.fn.count('groups.id').as('count'))
+      .where('groupUsers.userId', '=', userId)
+      .where('groups.workspaceId', '=', workspaceId)
+      .executeTakeFirst();
+
+    return (row?.count ?? 0) as number | string;
+  }
+
+  withMemberCount(
+    eb: ExpressionBuilder<DB, 'groups'>,
+    opts?: { adminView?: boolean },
+  ) {
     return eb
       .selectFrom('groupUsers')
       .select((eb) => eb.fn.countAll().as('count'))
       .whereRef('groupUsers.groupId', '=', 'groups.id')
+      .$if(!opts?.adminView, (qb) =>
+        qb
+          .innerJoin(
+            'users as groupMember',
+            'groupMember.id',
+            'groupUsers.userId',
+          )
+          .where('groupMember.deactivatedAt', 'is', null),
+      )
       .as('memberCount');
   }
 

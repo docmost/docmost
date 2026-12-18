@@ -1,7 +1,7 @@
 .container {
   display: flex;
   flex-direction: column;
-  height: calc(100vh - 60px);
+  height: calc(100vh - var(--dds-modal-header-height));
   position: relative;
   overflow: hidden;
 }
@@ -20,7 +20,7 @@
   cursor: pointer;
 
   &:hover {
-    background-color: light-dark(var(--mantine-color-gray-0), var(--mantine-color-dark-5));
+    background-color: light-dark(var(--mantine-color-gray-0), var(--dds-hover-ghost));
   }
 }
 
@@ -32,11 +32,11 @@
   padding: var(--mantine-spacing-xs) var(--mantine-spacing-sm);
 
   &[data-combobox-selected] {
-    background-color: light-dark(var(--mantine-color-gray-1), var(--mantine-color-dark-5));
+    background-color: light-dark(var(--mantine-color-gray-1), var(--dds-hover-ghost));
   }
 
   &:hover {
-    background-color: light-dark(var(--mantine-color-gray-1), var(--mantine-color-dark-5));
+    background-color: light-dark(var(--mantine-color-gray-1), var(--dds-hover-ghost));
   }
 }
 

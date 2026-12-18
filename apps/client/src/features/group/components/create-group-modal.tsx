@@ -1,4 +1,4 @@
-import { Button, Divider, Modal } from "@mantine/core";
+import { Button, Modal } from "@mantine/core";
 import { useDisclosure } from "@mantine/hooks";
 import { CreateGroupForm } from "@/features/group/components/create-group-form.tsx";
 import { useTranslation } from "react-i18next";
@@ -17,7 +17,6 @@ export default function CreateGroupModal() {
         title={t("Create group")}
         closeButtonProps={{ "aria-label": t("Close") }}
       >
-        <Divider size="xs" mb="xs" />
         <CreateGroupForm />
       </Modal>
     </>

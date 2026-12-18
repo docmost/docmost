@@ -43,6 +43,10 @@ export class UpdateWorkspaceDto extends PartialType(CreateWorkspaceDto) {
 
   @IsOptional()
   @IsBoolean()
+  disableExport: boolean;
+
+  @IsOptional()
+  @IsBoolean()
   allowPublicSpaces: boolean;
 
   @IsOptional()
@@ -69,6 +73,10 @@ export class UpdateWorkspaceDto extends PartialType(CreateWorkspaceDto) {
   @IsOptional()
   @IsBoolean()
   allowMemberTemplates: boolean;
+
+  @IsOptional()
+  @IsBoolean()
+  htmlBlocks: boolean;
 
   @IsOptional()
   @IsBoolean()

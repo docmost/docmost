@@ -5,13 +5,13 @@ import {
   Select,
   Button,
   Stack,
-  Group,
 } from "@mantine/core";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 import { useCreateTemplateMutation } from "../queries/template-query";
 import { useGetSpacesQuery } from "@/features/space/queries/space-query";
 import useUserRole from "@/hooks/use-user-role";
+import { ModalFooter } from "@/components/ui/modal-footer";
 
 type CreateTemplateModalProps = {
   opened: boolean;
@@ -99,20 +99,19 @@ export default function CreateTemplateModal({
           searchable
           placeholder={t("Select scope")}
         />
-
-        <Group justify="flex-end" mt="sm">
-          <Button variant="default" onClick={handleClose}>
-            {t("Cancel")}
-          </Button>
-          <Button
-            onClick={handleCreate}
-            loading={createMutation.isPending}
-            disabled={!title.trim()}
-          >
-            {t("Create")}
-          </Button>
-        </Group>
       </Stack>
+      <ModalFooter>
+        <Button variant="default" onClick={handleClose}>
+          {t("Cancel")}
+        </Button>
+        <Button
+          onClick={handleCreate}
+          loading={createMutation.isPending}
+          disabled={!title.trim()}
+        >
+          {t("Create")}
+        </Button>
+      </ModalFooter>
     </Modal>
   );
 }

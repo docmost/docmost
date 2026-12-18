@@ -124,6 +124,7 @@ export function CloudLoginForm() {
                 {t("Find your workspaces")}
               </Text>
               <TextInput
+                aria-label={t("Find your workspaces")}
                 type="email"
                 placeholder="name@company.com"
                 description={t(

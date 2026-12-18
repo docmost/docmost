@@ -51,7 +51,7 @@
   padding: 10px 14px;
   background: light-dark(
     var(--mantine-color-gray-0),
-    var(--mantine-color-dark-6)
+    var(--dds-surface-subtle)
   );
   border-bottom: 1px solid
     light-dark(var(--mantine-color-gray-2), var(--mantine-color-dark-4));
@@ -128,7 +128,7 @@
 .row:hover {
   background: light-dark(
     var(--mantine-color-gray-1),
-    var(--mantine-color-dark-5)
+    var(--dds-hover-ghost)
   );
 }
 
@@ -162,7 +162,6 @@
 .badge {
   font-size: 10px;
   font-weight: 600;
-  letter-spacing: 0.05em;
   padding: 2px 7px;
   border-radius: 999px;
   background: light-dark(
@@ -173,18 +172,17 @@
     var(--mantine-color-gray-7),
     var(--mantine-color-dark-1)
   );
-  text-transform: uppercase;
   flex: none;
 }
 
 .badgeAccent {
   background: light-dark(
-    var(--mantine-color-blue-0),
-    var(--mantine-color-blue-9)
+    var(--mantine-primary-color-0),
+    var(--mantine-primary-color-9)
   );
   color: light-dark(
-    var(--mantine-color-blue-7),
-    var(--mantine-color-blue-2)
+    var(--mantine-primary-color-7),
+    var(--mantine-primary-color-2)
   );
 }
 

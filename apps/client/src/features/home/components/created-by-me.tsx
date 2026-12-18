@@ -1,7 +1,5 @@
 import {
   Text,
-  Group,
-  UnstyledButton,
   Badge,
   Table,
   Button,
@@ -11,7 +9,8 @@ import PageListSkeleton from "@/components/ui/page-list-skeleton";
 import { buildPageUrl, getPageTitle } from "@/features/page/page.utils";
 import { formattedDate } from "@/lib/time";
 import { useCreatedByQuery } from "@/features/page/queries/page-query";
-import { PageListIcon } from "@/components/common/page-list-icon";
+import { usePagePrefetch } from "@/features/page/hooks/use-page-prefetch";
+import { PageListEntry } from "@/components/common/page-list-entry";
 import { IconFiles } from "@tabler/icons-react";
 import { EmptyState } from "@/components/ui/empty-state";
 import { getSpaceUrl } from "@/lib/config";
@@ -33,6 +32,8 @@ export default function CreatedByMe({ spaceId }: Props) {
     fetchNextPage,
     isFetchingNextPage,
   } = useCreatedByQuery({ spaceId });
+  const { prefetch: prefetchPage, cancel: cancelPagePrefetch } =
+    usePagePrefetch();
 
   const pages = data?.pages.flatMap((p) => p.items) ?? [];
 
@@ -47,27 +48,26 @@ export default function CreatedByMe({ spaceId }: Props) {
   return pages.length > 0 ? (
     <>
       <Table.ScrollContainer minWidth={500}>
-        <Table highlightOnHover verticalSpacing="sm">
+        <Table highlightOnHover>
           <Table.Tbody>
             {pages.map((page) => (
               <Table.Tr key={page.id} className={rowClasses.row}>
                 <Table.Td>
-                  <UnstyledButton
-                    className={rowClasses.link}
-                    component={Link}
+                  <PageListEntry
                     to={buildPageUrl(
                       page?.space.slug,
                       page.slugId,
                       page.title,
                     )}
-                  >
-                    <Group wrap="nowrap">
-                      <PageListIcon icon={page.icon} isBase={page.isBase} />
-                      <Text fw={500} size="md" lineClamp={1}>
-                        {getPageTitle(page.title, page.isBase, t)}
-                      </Text>
-                    </Group>
-                  </UnstyledButton>
+                    title={getPageTitle(page.title, page.isBase, t)}
+                    icon={page.icon}
+                    isBase={page.isBase}
+                    onMouseEnter={() => prefetchPage(page.id)}
+                    onMouseLeave={cancelPagePrefetch}
+                    meta={t("Created {{time}}", {
+                      time: formattedDate(page.createdAt),
+                    })}
+                  />
                 </Table.Td>
                 {!spaceId && (
                   <Table.Td>
@@ -82,16 +82,6 @@ export default function CreatedByMe({ spaceId }: Props) {
                     </Badge>
                   </Table.Td>
                 )}
-                <Table.Td>
-                  <Text
-                    c="dimmed"
-                    style={{ whiteSpace: "nowrap" }}
-                    size="xs"
-                    fw={500}
-                  >
-                    {formattedDate(page.createdAt)}
-                  </Text>
-                </Table.Td>
               </Table.Tr>
             ))}
           </Table.Tbody>

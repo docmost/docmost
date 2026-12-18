@@ -1,4 +1,4 @@
-import { Group, Text, SegmentedControl } from "@mantine/core";
+import { Select } from "@mantine/core";
 import { useAtom } from "jotai";
 import { workspaceAtom } from "@/features/user/atoms/current-user-atom.ts";
 import { useState, useEffect } from "react";
@@ -7,23 +7,20 @@ import { updateWorkspace } from "@/features/workspace/services/workspace-service
 import { notifications } from "@mantine/notifications";
 import { getApiErrorMessage } from "@/lib/api-error.ts";
 import { PageEditMode } from "@/features/user/types/user.types.ts";
+import { SettingsRow } from "@/components/ui/settings-row";
 
 export default function WorkspaceDefaultPageEditMode() {
   const { t } = useTranslation();
 
   return (
-    <Group justify="space-between" wrap="nowrap" gap="xl">
-      <div>
-        <Text size="md">{t("Default page edit mode")}</Text>
-        <Text size="sm" c="dimmed">
-          {t(
-            "Choose the page edit mode new members start with. Existing members are not affected.",
-          )}
-        </Text>
-      </div>
-
+    <SettingsRow
+      label={t("Default page edit mode")}
+      description={t(
+        "Choose the page edit mode new members start with. Existing members are not affected.",
+      )}
+    >
       <DefaultPageEditModeControl />
-    </Group>
+    </SettingsRow>
   );
 }
 
@@ -42,6 +39,7 @@ function DefaultPageEditModeControl() {
         defaultPageEditMode: newValue,
       });
       setWorkspace(updatedWorkspace);
+      notifications.show({ message: t("Updated successfully") });
     } catch (err) {
       setValue(prevValue);
       notifications.show({
@@ -58,14 +56,17 @@ function DefaultPageEditModeControl() {
   }, [defaultPageEditMode, value]);
 
   return (
-    <SegmentedControl
+    <Select
       aria-label={t("Default page edit mode")}
+      data={[
+        { label: t("Editing"), value: PageEditMode.Edit },
+        { label: t("Viewing"), value: PageEditMode.Read },
+      ]}
       value={value}
       onChange={handleChange}
-      data={[
-        { label: t("Edit"), value: PageEditMode.Edit },
-        { label: t("Read"), value: PageEditMode.Read },
-      ]}
+      allowDeselect={false}
+      checkIconPosition="right"
+      w={220}
     />
   );
 }

@@ -1,8 +1,8 @@
 import React, { useState, useEffect } from "react";
-import { TextInput, Group } from "@mantine/core";
+import { Group } from "@mantine/core";
 import { useDebouncedValue } from "@mantine/hooks";
-import { IconSearch } from "@tabler/icons-react";
 import { useTranslation } from "react-i18next";
+import { SearchInput as SearchInputBase } from "@/components/ui/search-input";
 
 export interface SearchInputProps {
   placeholder?: string;
@@ -27,11 +27,9 @@ export function SearchInput({
 
   return (
     <Group mb="sm">
-      <TextInput
-        size="sm"
+      <SearchInputBase
         placeholder={placeholder || t("Search...")}
         aria-label={ariaLabel || placeholder || t("Search")}
-        leftSection={<IconSearch size={16} />}
         value={value}
         onChange={(e) => setValue(e.currentTarget.value)}
       />

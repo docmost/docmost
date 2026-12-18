@@ -8,7 +8,6 @@ import {
 import {
   IconBrightnessFilled,
   IconBrush,
-  IconCheck,
   IconChevronDown,
   IconDeviceDesktop,
   IconLogout,
@@ -20,7 +19,7 @@ import {
   IconUsers,
 } from "@tabler/icons-react";
 import { useDisclosure } from "@mantine/hooks";
-import { getSpaceUrl } from "@/lib/config.ts";
+import { getSpaceUrl, getUserProfileUrl } from "@/lib/config.ts";
 import { useHasFeature } from "@/ee/hooks/use-feature";
 import { Feature } from "@/ee/features";
 import { usePersonalSpaceQuery } from "@/ee/personal-space/queries/personal-space-query";
@@ -31,6 +30,7 @@ import { Link } from "react-router-dom";
 import APP_ROUTE from "@/lib/app-route.ts";
 import useAuth from "@/features/auth/hooks/use-auth.ts";
 import { CustomAvatar } from "@/components/ui/custom-avatar.tsx";
+import { OptionCheck } from "@/components/ui/option-check";
 import { useTranslation } from "react-i18next";
 import { AvatarIconType } from "@/features/attachments/types/attachment.types.ts";
 
@@ -97,7 +97,7 @@ export default function TopMenu() {
         <Menu.Divider />
 
         <Menu.Label>{t("Account")}</Menu.Label>
-        <Menu.Item component={Link} to={APP_ROUTE.SETTINGS.ACCOUNT.PROFILE}>
+        <Menu.Item component={Link} to={getUserProfileUrl(user.id)}>
           <Group wrap={"nowrap"}>
             <CustomAvatar
               size={"sm"}
@@ -162,27 +162,24 @@ export default function TopMenu() {
             <Menu.Item
               onClick={() => setColorScheme("light")}
               leftSection={<IconSun size={16} />}
-              rightSection={
-                colorScheme === "light" ? <IconCheck size={16} /> : null
-              }
+              rightSection={colorScheme === "light" ? <OptionCheck /> : null}
+              fw={colorScheme === "light" ? 500 : undefined}
             >
               {t("Light")}
             </Menu.Item>
             <Menu.Item
               onClick={() => setColorScheme("dark")}
               leftSection={<IconMoon size={16} />}
-              rightSection={
-                colorScheme === "dark" ? <IconCheck size={16} /> : null
-              }
+              rightSection={colorScheme === "dark" ? <OptionCheck /> : null}
+              fw={colorScheme === "dark" ? 500 : undefined}
             >
               {t("Dark")}
             </Menu.Item>
             <Menu.Item
               onClick={() => setColorScheme("auto")}
               leftSection={<IconDeviceDesktop size={16} />}
-              rightSection={
-                colorScheme === "auto" ? <IconCheck size={16} /> : null
-              }
+              rightSection={colorScheme === "auto" ? <OptionCheck /> : null}
+              fw={colorScheme === "auto" ? 500 : undefined}
             >
               {t("System settings")}
             </Menu.Item>

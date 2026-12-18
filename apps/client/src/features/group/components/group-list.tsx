@@ -31,7 +31,7 @@ export default function GroupList() {
     <>
       <SearchInput onSearch={handleSearch} />
       <Table.ScrollContainer minWidth={500}>
-        <Table highlightOnHover verticalSpacing="sm" layout="fixed">
+        <Table highlightOnHover layout="fixed">
           <Table.Thead>
             <Table.Tr>
               <Table.Th>{t("Group")}</Table.Th>
@@ -77,7 +77,7 @@ export default function GroupList() {
                     underline="never"
                     style={{
                       cursor: "pointer",
-                      color: "var(--mantine-color-text)",
+                      color: "var(--dds-text-secondary, var(--mantine-color-text))",
                       whiteSpace: "nowrap",
                     }}
                     component={Link}

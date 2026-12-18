@@ -4,6 +4,14 @@
    * inline base embeds (top offset). One source of truth; if the
    * page header ever changes height, edit only this. */
   --page-header-height: 45px;
+  /* softer than pure black and white for long reading, still above 11:1 contrast;
+   * on :root so the page loading title can match it */
+  --editor-text-color: var(--mantine-color-gray-9);
+}
+
+/* light-dark() never flips inside a bare :root */
+:root[data-mantine-color-scheme="dark"] {
+  --editor-text-color: var(--mantine-color-gray-3);
 }
 
 .ProseMirror {
@@ -11,10 +19,7 @@
     var(--mantine-color-white),
     var(--mantine-color-dark-7)
   );
-  color: light-dark(
-    var(--mantine-color-default-color),
-    var(--mantine-color-white)
-  );
+  color: var(--editor-text-color);
   font-size: var(--mantine-font-size-md);
   line-height: var(--mantine-line-height-xl);
   font-weight: 400;
@@ -32,12 +37,18 @@
     padding: 0;
   }
 
-  > * + * {
+  /* "> * + *" without the universal sibling selector, which restyles the whole page whenever a block is added or removed */
+  > :where(:not(:first-child)) {
     margin-top: 0.75em;
   }
 
   &:focus {
     outline: none;
+  }
+
+  /* tiptap draws the gap cursor black; follow the text color so it shows in dark mode */
+  .ProseMirror-gapcursor::after {
+    border-top-color: currentColor;
   }
 
   p {
@@ -75,17 +86,29 @@
 
   h1 {
     font-size: 1.875rem;
-    margin-top: 1.875rem;
+    margin-top: 1em;
+
+    @media (max-width: $mantine-breakpoint-sm) {
+      font-size: 1.625rem;
+    }
   }
 
   h2 {
     font-size: 1.5rem;
-    margin-top: 1.5rem;
+    margin-top: 1em;
+
+    @media (max-width: $mantine-breakpoint-sm) {
+      font-size: 1.375rem;
+    }
   }
 
   h3 {
     font-size: 1.25rem;
-    margin-top: 1.25rem;
+    margin-top: 1em;
+
+    @media (max-width: $mantine-breakpoint-sm) {
+      font-size: 1.125rem;
+    }
   }
 
   h4,
@@ -185,7 +208,7 @@
 
   .selection,
   *::selection {
-    background-color: light-dark(Highlight, var(--mantine-color-gray-7));
+    background-color: light-dark(Highlight, color-mix(in srgb, var(--dds-text) 25%, transparent));
   }
 
   .comment-mark {
@@ -234,12 +257,7 @@
 
 }
 
-.ProseMirror > h1,
-.ProseMirror > h2,
-.ProseMirror > h3,
-.ProseMirror > h4,
-.ProseMirror > h5,
-.ProseMirror > h6 {
+.ProseMirror :is(h1, h2, h3, h4, h5, h6) {
 
   > .link-btn {
     cursor: pointer;
@@ -248,6 +266,11 @@
   }
 
   > .link-btn > .link-btn-content {
+    background: none;
+    border: 0;
+    padding: 0;
+    color: inherit;
+    cursor: pointer;
     opacity: 0;
     position: absolute;
     left: 5px;
@@ -259,11 +282,38 @@
     flex-direction: column;
   }
 
-  &:hover > .link-btn > .link-btn-content {
+  &:hover > .link-btn > .link-btn-content,
+  > .link-btn > .link-btn-content:focus-visible {
     opacity: 1;
   }
 
-  scroll-margin-top: 80px; /* match your header height */
+  .link-btn-content:is(:hover, :focus-visible)::after {
+    content: attr(aria-label);
+    position: absolute;
+    bottom: calc(100% + 4px);
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 10;
+    padding: 4px 8px;
+    border-radius: var(--mantine-radius-sm);
+    background: light-dark(var(--mantine-color-gray-9), var(--mantine-color-dark-4));
+    color: light-dark(var(--mantine-color-white), var(--dds-text));
+    font: 400 var(--mantine-font-size-xs)/1.4 var(--mantine-font-family);
+    white-space: nowrap;
+    pointer-events: none;
+
+    @mixin dark {
+      box-shadow: var(--dds-shadow-popover);
+    }
+  }
+}
+
+/* Link targets land below the fixed app header, page header and formatting toolbar. */
+.ProseMirror :is(h1, h2, h3, h4, h5, h6, [id], [data-id]) {
+  scroll-margin-top: calc(
+    var(--app-shell-header-offset, 0rem) + var(--page-header-height) +
+      var(--editor-toolbar-offset, 0px) + 16px
+  );
 }
 
 .ProseMirror-icon {
@@ -293,6 +343,10 @@
   font-weight: 700;
   margin-top: 0;
   margin-bottom: 0.75em;
+
+  @media (max-width: $mantine-breakpoint-sm) {
+    font-size: 2rem;
+  }
 }
 
 /* The full-page base view positions its title with its own outer
@@ -302,6 +356,11 @@
 .base-page-title .ProseMirror {
   padding-left: 0;
   padding-right: 0;
+}
+
+/* view tabs sit close under a base page's title */
+.base-page-title .ProseMirror h1 {
+  margin-bottom: 0.25em;
 }
 
 /* Definite height so the inner .tableScrollport scrolls and the sticky table

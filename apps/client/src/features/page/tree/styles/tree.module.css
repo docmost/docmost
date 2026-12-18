@@ -27,7 +27,7 @@
        second tap, requiring a double-tap to navigate. */
     @media (hover: hover) {
         &:hover {
-            background-color: light-dark(var(--mantine-color-gray-3), var(--mantine-color-dark-5));
+            background-color: light-dark(var(--mantine-color-gray-1), var(--mantine-color-dark-5));
         }
 
         &:hover .actions {
@@ -61,6 +61,15 @@
     color: light-dark(var(--mantine-color-dark-3), var(--mantine-color-gray-4));
 }
 
+/* Mantine's hover color beat the light color above until Mantine's CSS moved into a layer. */
+.actionIcon:global(.mantine-ActionIcon-root) {
+    @mixin light {
+        @mixin hover {
+            color: var(--ai-hover-color, var(--ai-color));
+        }
+    }
+}
+
 .text {
     flex: 1;
     /* min-width: 0 lets a flex child shrink below its content size — required
@@ -75,6 +84,22 @@
 
 .arrow {
     display: flex;
+}
+
+.chevron {
+    transition: transform 100ms ease;
+
+    @media (prefers-reduced-motion: reduce) {
+        transition: none;
+    }
+}
+
+button[aria-expanded="false"] .chevron {
+    transform: rotate(-90deg);
+
+    [dir="rtl"] & {
+        transform: rotate(90deg);
+    }
 }
 
 [role="treeitem"] {
@@ -104,8 +129,8 @@
 
 .node:focus-visible {
     outline: 2px solid light-dark(
-        var(--mantine-color-blue-5),
-        var(--mantine-color-blue-4)
+        var(--mantine-primary-color-5),
+        var(--mantine-primary-color-4)
     );
     outline-offset: -2px;
 }
@@ -119,6 +144,10 @@
         var(--mantine-color-gray-3),
         var(--mantine-color-dark-6)
     );
+
+    > .node {
+        background-color: transparent;
+    }
 }
 
 .node[data-selected="true"] .actions {
@@ -128,12 +157,12 @@
 
 .node[data-receiving-drop="make-child"] {
     background-color: light-dark(
-        var(--mantine-color-blue-1),
+        var(--mantine-primary-color-1),
         rgba(56, 139, 253, 0.15)
     );
     outline: 2px solid light-dark(
-        var(--mantine-color-blue-5),
-        var(--mantine-color-blue-7)
+        var(--mantine-primary-color-5),
+        var(--mantine-primary-color-7)
     );
     outline-offset: -1px;
 }
@@ -151,8 +180,8 @@
     right: 8px;
     height: 2px;
     background: light-dark(
-        var(--mantine-color-blue-5),
-        var(--mantine-color-blue-4)
+        var(--mantine-primary-color-5),
+        var(--mantine-primary-color-4)
     );
     pointer-events: none;
     z-index: 1;
@@ -168,8 +197,8 @@
     border: 2px solid currentColor;
     border-radius: 50%;
     color: light-dark(
-        var(--mantine-color-blue-5),
-        var(--mantine-color-blue-4)
+        var(--mantine-primary-color-5),
+        var(--mantine-primary-color-4)
     );
     background: var(--mantine-color-body);
 }

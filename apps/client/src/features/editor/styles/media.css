@@ -8,9 +8,43 @@
     }
   }
 
-  .node-image, .node-video, .node-pdf, .node-excalidraw, .node-drawio {
+  .node-image,
+  .node-video,
+  .node-pdf,
+  .node-excalidraw,
+  .node-drawio,
+  .node-cloudFile,
+  .node-cloudFolder,
+  .node-microsoftFile,
+  .node-microsoftFolder {
     &.ProseMirror-selectednode {
       outline: none;
+    }
+  }
+
+  &[contenteditable="true"] [data-empty-diagram] {
+    min-width: 10rem;
+    max-width: 100%;
+    min-height: 2.5rem;
+    outline: 1px dashed var(--mantine-color-dimmed);
+
+    img {
+      min-width: 100%;
+      height: 2.5rem !important;
+      object-fit: contain;
+    }
+
+    &::after {
+      content: attr(data-empty-diagram);
+      position: absolute;
+      inset: 0;
+      padding: 0.5rem 0.75rem;
+      color: var(--mantine-color-dimmed);
+      font-size: var(--mantine-font-size-sm);
+      overflow: hidden;
+      white-space: nowrap;
+      text-overflow: ellipsis;
+      pointer-events: none;
     }
   }
 
@@ -51,6 +85,8 @@
     cursor: default;
     user-select: none;
     background-color: var(--mantine-color-body);
+    opacity: 0;
+    transition: opacity 0.2s ease;
 
     @mixin light {
       border: 1px solid var(--mantine-color-gray-3);
@@ -90,6 +126,11 @@
     &:hover::after {
       display: block;
     }
+  }
+
+  [data-resize-wrapper]:hover > .media-alt-badge,
+  .ProseMirror-selectednode > [data-resize-wrapper] > .media-alt-badge {
+    opacity: 1;
   }
 
   .media-pulse {

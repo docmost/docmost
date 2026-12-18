@@ -1,10 +1,11 @@
-import { Button, Divider, Group, Modal } from "@mantine/core";
+import { Button, Modal } from "@mantine/core";
 import { useDisclosure } from "@mantine/hooks";
 import React, { useState } from "react";
 import { MultiUserSelect } from "@/features/group/components/multi-user-select.tsx";
 import { useParams } from "react-router-dom";
 import { useAddGroupMemberMutation } from "@/features/group/queries/group-query.ts";
 import { useTranslation } from "react-i18next";
+import { ModalFooter } from "@/components/ui/modal-footer";
 
 export default function AddGroupMemberModal() {
   const { t } = useTranslation();
@@ -37,18 +38,16 @@ export default function AddGroupMemberModal() {
         title={t("Add group members")}
         closeButtonProps={{ "aria-label": t("Close") }}
       >
-        <Divider size="xs" mb="xs" />
-
         <MultiUserSelect
           label={t("Add group members")}
           onChange={handleMultiSelectChange}
         />
 
-        <Group justify="flex-end" mt="md">
+        <ModalFooter>
           <Button onClick={handleSubmit} type="submit">
             {t("Add")}
           </Button>
-        </Group>
+        </ModalFooter>
       </Modal>
     </>
   );

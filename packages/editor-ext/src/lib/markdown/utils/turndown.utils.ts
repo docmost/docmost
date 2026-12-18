@@ -1,12 +1,16 @@
 import * as _TurndownService from '@joplin/turndown';
 import * as TurndownPluginGfm from '@joplin/turndown-plugin-gfm';
 import { getBasename } from './basename';
+import { getFileNameFromUrl } from '../../media-utils';
+import { normalizeItemsByLabelAttributes } from '../../items-by-label';
 
 // CJS/ESM interop: .default exists in Vite, not in NestJS
 const TurndownService = (_TurndownService as any).default || _TurndownService;
 
 // queried one at a time, as domino sorts all matches of a selector list
 const NESTING_BLOCKS = ['details', 'ol.footnotes'];
+
+const CODE_BR_GUARD = '\uE000\uE001';
 
 function sanitizeMdLinkText(value: string): string {
   return value
@@ -15,12 +19,57 @@ function sanitizeMdLinkText(value: string): string {
     .replace(/[\r\n]+/g, ' ');
 }
 
+function isItemsByLabel(node: HTMLElement): boolean {
+  return (
+    node.nodeName === 'DIV' &&
+    node.getAttribute('data-type') === 'items-by-label'
+  );
+}
+
+function itemsByLabelMarkdown(
+  service: _TurndownService,
+  node: HTMLElement,
+): string {
+  const paragraph = node.ownerDocument.createElement('p');
+  let heading = '';
+  try {
+    const attrs = JSON.parse(node.getAttribute('data-config') ?? '{}');
+    heading = normalizeItemsByLabelAttributes(attrs).heading.trim();
+  } catch {
+    // Older or incomplete HTML can contain only the marker.
+  }
+  paragraph.textContent = heading || 'Pages by label';
+  // Rich tables emit outerHTML after converting their children.
+  node.parentNode.replaceChild(paragraph, node);
+  return '\n\n' + service.turndown(paragraph) + '\n\n';
+}
+
 export function htmlToMarkdown(html: string): string {
   const turndownService = new TurndownService({
     headingStyle: 'atx',
     codeBlockStyle: 'fenced',
     hr: '---',
     bulletListMarker: '-',
+    // Turndown bypasses custom rules for nodes with no text.
+    blankReplacement: (
+      _content: string,
+      node: HTMLElement & { isBlock: boolean },
+    ) => {
+      if (isItemsByLabel(node))
+        return itemsByLabelMarkdown(turndownService, node);
+      if (
+        node.nodeName === 'DIV' &&
+        node.getAttribute('data-type') === 'htmlBlock'
+      ) {
+        // Rich tables use outerHTML. Drop the marker without shifting the
+        // siblings Turndown is still iterating over.
+        node.parentNode.replaceChild(
+          node.ownerDocument.createTextNode(''),
+          node,
+        );
+      }
+      return node.isBlock ? '\n\n' : '';
+    },
   });
 
   turndownService.use([
@@ -36,16 +85,32 @@ export function htmlToMarkdown(html: string): string {
     mathInline,
     mathBlock,
     iframeEmbed,
+    pdf,
     image,
     video,
+    audio,
     footnoteRef,
     footnotesList,
   ]);
+  turndownService.addRule('itemsByLabel', {
+    filter: isItemsByLabel,
+    replacement: (_content: string, node: HTMLElement) =>
+      itemsByLabelMarkdown(turndownService, node),
+  });
   const htmlWithoutColgroups = html.replace(
     /<colgroup\b[^>]*>[\s\S]*?<\/colgroup>/gi,
     '',
   );
-  return turndownService.turndown(htmlWithoutColgroups).replaceAll('<br>', ' ');
+  // turndown writes table cell line breaks as <br>; keep any <br> typed in code
+  const guardedHtml = htmlWithoutColgroups.replace(
+    /<code\b[^>]*>[\s\S]*?<\/code>/gi,
+    (code) => code.replaceAll('&lt;br&gt;', `&lt;br${CODE_BR_GUARD}&gt;`),
+  );
+  return turndownService
+    .turndown(guardedHtml)
+    .replaceAll('<br>', ' ')
+    .replaceAll(`<br${CODE_BR_GUARD}>`, '<br>')
+    .replaceAll(`&lt;br${CODE_BR_GUARD}&gt;`, '&lt;br&gt;');
 }
 
 // domino, the server's DOM, silently matches nothing for :scope selectors
@@ -118,12 +183,30 @@ function listParagraph(turndownService: _TurndownService) {
   turndownService.addRule('paragraph', {
     filter: ['p'],
     replacement: (content: string, node: HTMLInputElement) => {
-      if (node.parentElement?.nodeName === 'LI') {
+      if (
+        node.parentElement?.nodeName === 'LI' &&
+        !node.previousElementSibling
+      ) {
         return content;
       }
       return `\n\n${content}\n\n`;
     },
   });
+}
+
+function listItemBody(content: string, container: Element, indent: number) {
+  let body = content.trimEnd().replace(/^\n+/, '');
+  const first = container.firstElementChild;
+  // Keep an empty label before a child block, especially for GFM checkboxes.
+  if (
+    body &&
+    first?.nodeName === 'P' &&
+    !first.hasChildNodes() &&
+    first.nextElementSibling
+  ) {
+    body = '&#32;\n\n' + body;
+  }
+  return body.replace(/\n(?!\n)/g, '\n' + ' '.repeat(indent));
 }
 
 function orderedListItem(turndownService: _TurndownService) {
@@ -139,11 +222,6 @@ function orderedListItem(turndownService: _TurndownService) {
         return content;
       }
 
-      content = content
-        .replace(/^\n+/, '')
-        .replace(/\n+$/, '\n')
-        .replace(/\n/gm, '\n  ');
-
       let prefix: string;
       if (parent.nodeName === 'OL') {
         const start = parseInt(parent.getAttribute('start') || '1', 10);
@@ -153,11 +231,8 @@ function orderedListItem(turndownService: _TurndownService) {
         prefix = `${options.bulletListMarker} `;
       }
 
-      return (
-        prefix +
-        content +
-        (node.nextSibling && !/\n$/.test(content) ? '\n' : '')
-      );
+      const body = listItemBody(content, node, prefix.length);
+      return prefix + body + (node.nextSibling ? '\n' : '');
     },
   });
 }
@@ -184,16 +259,11 @@ function taskList(turndownService: _TurndownService) {
         node.parentNode.nodeName === 'UL'
       );
     },
-    replacement: function (_content: string, node: HTMLInputElement) {
+    replacement: function (content: string, node: HTMLInputElement) {
       const isChecked = node.getAttribute('data-checked') === 'true';
-      const div = node.querySelector('div');
-      const text = div ? div.textContent.trim() : node.textContent.trim();
-
       const prefix = `- ${isChecked ? '[x]' : '[ ]'} `;
-
-      return (
-        prefix + text + (node.nextSibling && !/\n$/.test(text) ? '\n' : '')
-      );
+      const body = listItemBody(content, node.querySelector('div') ?? node, 2);
+      return prefix + body + (node.nextSibling ? '\n' : '');
     },
   });
 }
@@ -340,6 +410,25 @@ function footnotesList(turndownService: _TurndownService) {
   });
 }
 
+// a link to the file, named after it, instead of the generic iframe rule
+function pdf(turndownService: _TurndownService) {
+  turndownService.addRule('pdf', {
+    filter: function (node: HTMLElement) {
+      return (
+        node.nodeName === 'DIV' && node.getAttribute('data-type') === 'pdf'
+      );
+    },
+    replacement: function (_content: string, node: HTMLElement) {
+      const src = node.getAttribute('src') || '';
+      if (!src) return '';
+      const name = sanitizeMdLinkText(
+        node.getAttribute('data-name') || getFileNameFromUrl(src) || src,
+      );
+      return '\n\n[' + name + '](' + src + ')\n\n';
+    },
+  });
+}
+
 function video(turndownService: _TurndownService) {
   turndownService.addRule('video', {
     filter: function (node: HTMLInputElement) {
@@ -350,6 +439,22 @@ function video(turndownService: _TurndownService) {
       const ariaLabel = node.getAttribute('aria-label');
       const name = sanitizeMdLinkText(ariaLabel || getBasename(src) || src);
       return '[' + name + '](' + src + ')';
+    },
+  });
+}
+
+function audio(turndownService: _TurndownService) {
+  turndownService.addRule('audio', {
+    filter: function (node: HTMLInputElement) {
+      return node.tagName === 'AUDIO';
+    },
+    replacement: function (_content: string, node: HTMLInputElement) {
+      const src = node.getAttribute('src') || '';
+      if (!src) return '';
+      const name = sanitizeMdLinkText(
+        node.getAttribute('data-name') || getFileNameFromUrl(src) || src,
+      );
+      return '\n\n[' + name + '](' + src + ')\n\n';
     },
   });
 }

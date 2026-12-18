@@ -5,7 +5,8 @@ import {
 } from '@nestjs/common';
 import { InjectKysely } from 'nestjs-kysely';
 import { KyselyDB, KyselyTransaction } from '@docmost/db/types/kysely.types';
-import { dbOrTx, executeTx } from '@docmost/db/utils';
+import { dbOrTx, executeTx, invalidateAfterCommit } from '@docmost/db/utils';
+import { SpaceMemberRepo } from '@docmost/db/repos/space/space-member.repo';
 import { sql } from 'kysely';
 import { GroupUser, InsertableGroupUser } from '@docmost/db/types/entity.types';
 import { PaginationOptions } from '../../pagination/pagination-options';
@@ -19,6 +20,7 @@ export class GroupUserRepo {
     @InjectKysely() private readonly db: KyselyDB,
     private readonly groupRepo: GroupRepo,
     private readonly userRepo: UserRepo,
+    private readonly spaceMemberRepo: SpaceMemberRepo,
   ) {}
 
   async getGroupUserById(
@@ -47,11 +49,25 @@ export class GroupUserRepo {
       .executeTakeFirst();
   }
 
-  async getGroupUsersPaginated(groupId: string, pagination: PaginationOptions) {
+  async getGroupUsersPaginated(
+    groupId: string,
+    pagination: PaginationOptions,
+    opts?: { adminView?: boolean },
+  ) {
     let query = this.db
       .selectFrom('groupUsers')
       .innerJoin('users', 'users.id', 'groupUsers.userId')
-      .selectAll('users')
+      .select(
+        this.userRepo.memberFields.map((field) => `users.${field}` as const),
+      )
+      .$if(opts?.adminView, (qb) =>
+        qb.select(
+          this.userRepo.adminFields.map((field) => `users.${field}` as const),
+        ),
+      )
+      .$if(!opts?.adminView, (qb) =>
+        qb.where('users.deactivatedAt', 'is', null),
+      )
       .where('groupId', '=', groupId);
 
     if (pagination.query) {
@@ -74,10 +90,6 @@ export class GroupUserRepo {
       beforeCursor: pagination.beforeCursor,
       fields: [{ expression: 'users.id', direction: 'asc', key: 'id' }],
       parseCursor: (cursor) => ({ id: cursor.id }),
-    });
-
-    result.items.map((user) => {
-      delete user.password;
     });
 
     return result;
@@ -143,6 +155,8 @@ export class GroupUserRepo {
           workspaceId,
           trx,
         );
+        if (!defaultGroup) return;
+
         await this.insertGroupUser(
           {
             userId,
@@ -150,6 +164,12 @@ export class GroupUserRepo {
           },
           trx,
         );
+
+        // Invitations can add other groups later in the same transaction.
+        await invalidateAfterCommit(trx, async () => {
+          const ids = await this.spaceMemberRepo.getUserSpaceIds(userId);
+          await this.spaceMemberRepo.invalidateMemberCounts(ids);
+        });
       },
       trx,
     );

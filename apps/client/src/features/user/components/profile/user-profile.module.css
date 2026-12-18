@@ -1,0 +1,125 @@
+/* wraps by the card's own width, which the sidebar narrows */
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mantine-spacing-md) var(--mantine-spacing-lg);
+}
+
+.headerBody {
+  flex: 1 1 240px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.name {
+  word-break: break-word;
+}
+
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px var(--mantine-spacing-md);
+}
+
+.metaItem {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  color: var(--mantine-color-dimmed);
+  word-break: break-word;
+
+  svg {
+    flex-shrink: 0;
+  }
+}
+
+.pageIcon {
+  font-size: 16px;
+  line-height: 1;
+}
+
+/* same 8px hover inset as the space rows */
+.recentList > .recentRow {
+  margin: 0 -8px;
+  padding: var(--dds-space-cell) 8px;
+}
+
+/* divider drawn inside the hover inset so it stays straight under the rounded rows */
+.recentList > .recentRow + .recentRow {
+  position: relative;
+  border-top-color: transparent;
+}
+
+.recentList > .recentRow + .recentRow::before {
+  content: "";
+  position: absolute;
+  top: -1px;
+  left: 8px;
+  right: 8px;
+  border-top: 1px solid var(--dds-line-row);
+}
+
+.recentList > .recentRow:hover::before,
+.recentList > .recentRow:hover + .recentRow::before {
+  border-top-color: transparent;
+}
+
+.recentList > a.recentRow:hover {
+  @mixin light {
+    background-color: var(--dds-hover-secondary);
+  }
+}
+
+.recentRow .recentTitle {
+  font-size: var(--dds-body-size);
+}
+
+/* lines the icon up with the 14px title */
+.recentRow .pageIcon {
+  margin-top: 0;
+}
+
+/* the space and time line is a caption under the title */
+.recentRow .recentMeta,
+.recentRow .recentMeta > span {
+  font-size: var(--dds-caption-size);
+
+  @mixin light {
+    color: var(--dds-text-tertiary);
+  }
+}
+
+/* rows reach into the card padding so icons line up with the heading */
+.spaceList {
+  margin: 0 -8px;
+}
+
+.spaceRow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 36px;
+  padding: 0 8px;
+  border-radius: var(--mantine-radius-sm);
+  color: var(--dds-text);
+  text-decoration: none;
+}
+
+a.spaceRow:hover {
+  background-color: var(--dds-hover-secondary);
+}
+
+.spaceName {
+  min-width: 0;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 20px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}

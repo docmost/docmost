@@ -2,7 +2,6 @@ import { useMemo, useState } from "react";
 import {
   Button,
   Modal,
-  TextInput,
   ScrollArea,
   Loader,
   Text,
@@ -13,7 +12,6 @@ import {
 import { useDebouncedValue } from "@mantine/hooks";
 import {
   IconArrowRight,
-  IconSearch,
   IconFileText,
 } from "@tabler/icons-react";
 import { Link, useNavigate } from "react-router-dom";
@@ -27,10 +25,12 @@ import {
   useUnlistedSpaceQuery,
 } from "@/features/space/queries/space-query";
 import { includeSpace } from "@/features/space/space.utils";
-import { ITemplate } from "@/ee/template/types/template.types";
+import { ITemplate, type TemplateVariableValues } from "@/ee/template/types/template.types";
+import { useTemplateVariables } from "./template-variables-form";
 import UseTemplateModal from "@/ee/template/components/use-template-modal";
 import TemplatePreviewModal from "@/ee/template/components/template-preview-modal";
 import { buildPageUrl } from "@/features/page/page.utils";
+import { SearchInput } from "@/components/ui/search-input";
 import classes from "./template-picker-modal.module.css";
 
 type TemplatePickerModalProps = {
@@ -39,7 +39,7 @@ type TemplatePickerModalProps = {
   /** Pre-select this space in the destination picker after a template is chosen. */
   initialSpaceId?: string;
   /** Receives the chosen template instead of creating a page from it. */
-  onUse?: (template: ITemplate) => void;
+  onUse?: (template: ITemplate, values?: TemplateVariableValues) => Promise<boolean>;
 };
 
 type ScopeFilter = "current" | "all";
@@ -58,14 +58,11 @@ export default function TemplatePickerModal({
   const [scope, setScope] = useState<ScopeFilter>(
     initialSpaceId ? "current" : "all",
   );
-  // Two-stage selection: previewing first, then destination-picker.
-  // `previewTemplate` is set when the user clicks a row in the picker.
-  // `destinationTemplate` is set when they click "Use template" in the preview.
   const [previewTemplate, setPreviewTemplate] = useState<ITemplate | null>(
     null,
   );
   const [destinationTemplate, setDestinationTemplate] =
-    useState<ITemplate | null>(null);
+    useState<{ template: ITemplate; values?: TemplateVariableValues } | null>(null);
 
   const { data, isPending } = useGetTemplatesQuery({
     spaceId: scope === "current" ? initialSpaceId : undefined,
@@ -95,12 +92,22 @@ export default function TemplatePickerModal({
     return all.filter((tpl) => tpl.title.toLowerCase().includes(term));
   }, [data, debouncedQuery]);
 
-  const createInInitialSpace = async (tpl: ITemplate) => {
-    if (!initialSpaceId) return;
+  const variables = useTemplateVariables(async (tpl, variableValues) => {
+    if (onUse) {
+      const applied = await onUse(tpl, variableValues);
+      if (applied) handleClose();
+      return applied;
+    }
+    if (!initialSpaceId) {
+      setDestinationTemplate({ template: tpl, values: variableValues });
+      setPreviewTemplate(null);
+      return;
+    }
     try {
       const page = await useTemplateMutation.mutateAsync({
-        templateId: tpl.id,
+        template: tpl,
         spaceId: initialSpaceId,
+        variableValues,
       });
       setPreviewTemplate(null);
       onClose();
@@ -109,44 +116,17 @@ export default function TemplatePickerModal({
         navigate(buildPageUrl(space.slug, page.slugId, page.title));
       }
     } catch {
-      // error notification handled by mutation's onError
+      return false;
     }
-  };
+  }, onUse ? t("Apply template") : initialSpaceId ? t("Create page") : t("Continue"));
 
   const handlePick = (tpl: ITemplate) => {
+    variables.cancel();
     setPreviewTemplate(tpl);
   };
 
-  const handleQuickUse = (tpl: ITemplate) => {
-    if (onUse) {
-      onUse(tpl);
-      handleClose();
-      return;
-    }
-    if (initialSpaceId) {
-      createInInitialSpace(tpl);
-      return;
-    }
-    setDestinationTemplate(tpl);
-  };
-
   const handlePreviewClose = () => {
-    // Closing preview returns to the picker list (no full unmount).
-    setPreviewTemplate(null);
-  };
-
-  const handlePreviewUse = () => {
-    if (onUse && previewTemplate) {
-      onUse(previewTemplate);
-      handleClose();
-      return;
-    }
-    if (initialSpaceId && previewTemplate) {
-      createInInitialSpace(previewTemplate);
-      return;
-    }
-    // Move from preview into destination-picker stage.
-    setDestinationTemplate(previewTemplate);
+    variables.cancel();
     setPreviewTemplate(null);
   };
 
@@ -156,6 +136,7 @@ export default function TemplatePickerModal({
   };
 
   const handleClose = () => {
+    variables.cancel();
     setQuery("");
     setScope(initialSpaceId ? "current" : "all");
     setPreviewTemplate(null);
@@ -166,16 +147,16 @@ export default function TemplatePickerModal({
   return (
     <>
       <Modal
-        opened={opened && !previewTemplate && !destinationTemplate}
+        opened={opened && !previewTemplate && !destinationTemplate && !variables.form}
         onClose={handleClose}
         size={550}
         padding="lg"
         yOffset="10vh"
-        title={<Text fw={500}>{t("Use a template")}</Text>}
+        title={t("Use a template")}
       >
-        <TextInput
-          leftSection={<IconSearch size={16} />}
+        <SearchInput
           placeholder={t("Search templates...")}
+          aria-label={t("Search templates...")}
           variant="filled"
           value={query}
           onChange={(e) => setQuery(e.currentTarget.value)}
@@ -236,9 +217,9 @@ export default function TemplatePickerModal({
                   size="compact-xs"
                   variant="filled"
                   className={classes.useButton}
-                  loading={useTemplateMutation.isPending}
-                  disabled={useTemplateMutation.isPending}
-                  onClick={() => handleQuickUse(tpl)}
+                  disabled={!!variables.loadingId}
+                  loading={variables.loadingId === tpl.id}
+                  onClick={() => variables.choose(tpl)}
                 >
                   {t("Use")}
                 </Button>
@@ -261,19 +242,21 @@ export default function TemplatePickerModal({
         </Group>
       </Modal>
 
+      {variables.form}
       {previewTemplate && (
         <TemplatePreviewModal
           templateId={previewTemplate.id}
-          opened={true}
+          opened={!variables.form}
           onClose={handlePreviewClose}
-          onUse={handlePreviewUse}
-          useLoading={useTemplateMutation.isPending}
+          onUse={() => variables.choose(previewTemplate)}
+          useLoading={!!variables.loadingId}
         />
       )}
 
       {destinationTemplate && (
         <UseTemplateModal
-          template={destinationTemplate}
+          template={destinationTemplate.template}
+          variableValues={destinationTemplate.values}
           opened={true}
           onClose={handleDestinationClose}
           initialSpaceId={initialSpaceId}

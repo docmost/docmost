@@ -42,8 +42,18 @@
   flex-shrink: 0;
 }
 
-.spacer {
-  height: 45px;
+/* Size the selector to its widest translation so a selection change keeps the
+   other controls in place. */
+.blockTypeLabel {
+  display: inline-grid;
+}
+
+.blockTypeLabel > span {
+  grid-area: 1 / 1;
+}
+
+.blockTypeLabel > [aria-hidden="true"] {
+  visibility: hidden;
 }
 
 .divider {
@@ -57,9 +67,20 @@
   );
 }
 
+/* Dimmed icon only, without Mantine's filled disabled box. */
+.inner button:disabled {
+  background-color: transparent;
+  border-color: transparent;
+}
+
+/* Enabled icons in the text color, so only disabled ones look dimmed. */
+.inner :global(.mantine-ActionIcon-root[data-variant="subtle"]):not(:disabled, .active) {
+  color: var(--dds-text);
+}
+
 .active,
 .active:hover {
-  color: var(--mantine-color-blue-6);
+  color: var(--dds-accent-text);
   background-color: light-dark(
     var(--mantine-color-gray-1),
     var(--mantine-color-dark-5)

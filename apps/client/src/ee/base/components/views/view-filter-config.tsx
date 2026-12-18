@@ -17,13 +17,12 @@ import {
   SelectTypeOptions,
   FilterCondition,
   FilterOperator,
+  RelationTypeOptions,
 } from "@/ee/base/types/base.types";
 import { useTranslation } from "react-i18next";
-import {
-  getDescriptor,
-  DEFAULT_FILTER_OPERATORS,
-} from "@/ee/base/property-types/property-type.registry";
+import { filterSpecOf } from "@/ee/base/property-types/property-type.registry";
 import { FilterPersonInput } from "./filter-person-input";
+import { FilterRelationInput } from "./filter-relation-input";
 import { FilterDateInput } from "./filter-date-input";
 import { useEscapeClose } from "@/ee/base/hooks/use-escape-close";
 import viewClasses from "@/ee/base/styles/views.module.css";
@@ -65,13 +64,12 @@ function valueClass(op: FilterOperator, inputKind: string): string {
   return "scalar";
 }
 
-function inputKindForProperty(property: IBaseProperty | undefined): string {
-  return getDescriptor(property?.type ?? "")?.filterInput ?? "text";
-}
-
-function getOperatorsForType(type: string): FilterOperator[] {
-  return (getDescriptor(type)?.filterOperators ??
-    DEFAULT_FILTER_OPERATORS) as FilterOperator[];
+// relation row ids carry over only between relations to the same base
+function filterValueKind(property: IBaseProperty | undefined): string {
+  if (!property) return "text";
+  const { input } = filterSpecOf(property);
+  if (input !== "relation") return input;
+  return `relation:${(property.typeOptions as RelationTypeOptions).targetBaseId}`;
 }
 
 function isMultiChoice(op: FilterCondition["op"]): boolean {
@@ -89,19 +87,25 @@ function FilterValueInput({
   onChange: (value: unknown) => void;
   t: (key: string) => string;
 }) {
+  const textValue =
+    typeof condition.value === "string" || typeof condition.value === "number"
+      ? String(condition.value)
+      : "";
+
   if (!property) {
     return (
       <TextInput
+        aria-label={t("Value")}
         size="xs"
         placeholder={t("Value")}
-        value={(condition.value as string) ?? ""}
+        value={textValue}
         onChange={(e) => onChange(e.currentTarget.value)}
         w={100}
       />
     );
   }
 
-  const kind = getDescriptor(property.type)?.filterInput ?? "text";
+  const kind = filterSpecOf(property).input;
 
   if (kind === "person") {
     return (
@@ -111,6 +115,21 @@ function FilterValueInput({
         value={condition.value}
         onChange={onChange}
         placeholder={t("Select")}
+      />
+    );
+  }
+
+  if (kind === "relation") {
+    const { value } = condition;
+    return (
+      <FilterRelationInput
+        property={property}
+        value={
+          Array.isArray(value)
+            ? value.filter((id): id is string => typeof id === "string")
+            : undefined
+        }
+        onChange={onChange}
       />
     );
   }
@@ -138,6 +157,7 @@ function FilterValueInput({
 
       return (
         <MultiSelect
+          aria-label={t("Value")}
           size="xs"
           data={choiceOptions}
           comboboxProps={{ withinPortal: false }}
@@ -157,6 +177,7 @@ function FilterValueInput({
 
     return (
       <Select
+        aria-label={t("Value")}
         size="xs"
         comboboxProps={{ withinPortal: false }}
         data={choiceOptions}
@@ -171,10 +192,11 @@ function FilterValueInput({
   if (kind === "number") {
     return (
       <TextInput
+        aria-label={t("Value")}
         size="xs"
         type="number"
         placeholder={t("Value")}
-        value={(condition.value as string) ?? ""}
+        value={textValue}
         onChange={(e) => onChange(e.currentTarget.value)}
         w={100}
       />
@@ -184,6 +206,7 @@ function FilterValueInput({
   if (kind === "boolean") {
     return (
       <Select
+        aria-label={t("Value")}
         size="xs"
         comboboxProps={{ withinPortal: false }}
         data={[
@@ -199,9 +222,10 @@ function FilterValueInput({
 
   return (
     <TextInput
+      aria-label={t("Value")}
       size="xs"
       placeholder={t("Value")}
-      value={(condition.value as string) ?? ""}
+      value={textValue}
       onChange={(e) => onChange(e.currentTarget.value)}
       w={100}
     />
@@ -249,7 +273,7 @@ export function ViewFilterConfigPopover({
   const handleStartDraft = useCallback(() => {
     const firstProperty = properties[0];
     if (!firstProperty) return;
-    const validOperators = getOperatorsForType(firstProperty.type);
+    const validOperators = filterSpecOf(firstProperty).operators;
     const defaultOperator = validOperators.includes("contains")
       ? ("contains" as FilterOperator)
       : validOperators[0];
@@ -281,12 +305,10 @@ export function ViewFilterConfigPopover({
         setDraft({ ...draft, propertyId });
         return;
       }
-      const validOperators = getOperatorsForType(newProperty.type);
+      const validOperators = filterSpecOf(newProperty).operators;
       const currentOperatorValid = validOperators.includes(draft.op);
-      const sameKind =
-        inputKindForProperty(
-          properties.find((p) => p.id === draft.propertyId),
-        ) === inputKindForProperty(newProperty);
+      const oldProperty = properties.find((p) => p.id === draft.propertyId);
+      const sameKind = filterValueKind(oldProperty) === filterValueKind(newProperty);
       setDraft({
         ...draft,
         propertyId,
@@ -301,9 +323,8 @@ export function ViewFilterConfigPopover({
     (operator: string | null) => {
       if (!operator || !draft) return;
       const op = operator as FilterOperator;
-      const kind = inputKindForProperty(
-        properties.find((p) => p.id === draft.propertyId),
-      );
+      const draftProperty = properties.find((p) => p.id === draft.propertyId);
+      const kind = draftProperty ? filterSpecOf(draftProperty).input : "text";
       const keep = valueClass(draft.op, kind) === valueClass(op, kind);
       setDraft({ ...draft, op, value: keep ? draft.value : undefined });
     },
@@ -335,12 +356,10 @@ export function ViewFilterConfigPopover({
         current.map((f, i) => {
           if (i !== index) return f;
           if (newProperty) {
-            const validOperators = getOperatorsForType(newProperty.type);
+            const validOperators = filterSpecOf(newProperty).operators;
             const currentOperatorValid = validOperators.includes(f.op);
-            const sameKind =
-              inputKindForProperty(
-                properties.find((p) => p.id === f.propertyId),
-              ) === inputKindForProperty(newProperty);
+            const oldProperty = properties.find((p) => p.id === f.propertyId);
+            const sameKind = filterValueKind(oldProperty) === filterValueKind(newProperty);
             return {
               ...f,
               propertyId,
@@ -363,9 +382,8 @@ export function ViewFilterConfigPopover({
       setDraftConditions((current) =>
         current.map((f, i) => {
           if (i !== index) return f;
-          const kind = inputKindForProperty(
-            properties.find((p) => p.id === f.propertyId),
-          );
+          const conditionProperty = properties.find((p) => p.id === f.propertyId);
+          const kind = conditionProperty ? filterSpecOf(conditionProperty).input : "text";
           const keep = valueClass(f.op, kind) === valueClass(op, kind);
           return { ...f, op, value: keep ? f.value : undefined };
         }),
@@ -426,7 +444,7 @@ export function ViewFilterConfigPopover({
               (p) => p.id === condition.propertyId,
             );
             const validOperators = property
-              ? getOperatorsForType(property.type)
+              ? filterSpecOf(property).operators
               : OPERATORS.map((op) => op.value);
             const operatorOptions = OPERATORS.filter((op) =>
               validOperators.includes(op.value),
@@ -438,6 +456,7 @@ export function ViewFilterConfigPopover({
             return (
               <Group key={index} gap="xs" wrap="nowrap">
                 <Select
+                  aria-label={t("Filter by")}
                   size="xs"
                   comboboxProps={{ withinPortal: false }}
                   data={propertyOptions}
@@ -471,6 +490,7 @@ export function ViewFilterConfigPopover({
                   variant="subtle"
                   color="gray"
                   size="sm"
+                  aria-label={t("Remove")}
                   onClick={() => handleRemove(index)}
                 >
                   <IconTrash size={14} />
@@ -483,7 +503,7 @@ export function ViewFilterConfigPopover({
             const needsValue = !NO_VALUE_OPERATORS.includes(draft.op);
             const property = properties.find((p) => p.id === draft.propertyId);
             const validOperators = property
-              ? getOperatorsForType(property.type)
+              ? filterSpecOf(property).operators
               : OPERATORS.map((op) => op.value);
             const operatorOptions = OPERATORS.filter((op) =>
               validOperators.includes(op.value),
@@ -493,6 +513,7 @@ export function ViewFilterConfigPopover({
               <Stack gap={6}>
                 <Group gap="xs" wrap="nowrap">
                   <Select
+                    aria-label={t("Filter by")}
                     size="xs"
                     comboboxProps={{ withinPortal: false }}
                     data={propertyOptions}

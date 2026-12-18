@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { useSpaceQuery } from "@/features/space/queries/space-query.ts";
 import { EditSpaceForm } from "@/features/space/components/edit-space-form.tsx";
-import { Button, Divider, Text, Title } from "@mantine/core";
+import { Button, Divider, Text, Title, Tooltip } from "@mantine/core";
 import DeleteSpaceModal from "./delete-space-modal";
 import ArchiveSpaceModal from "./archive-space-modal";
 import { useDisclosure } from "@mantine/hooks";
@@ -15,11 +15,8 @@ import { useTranslation } from "react-i18next";
 import { AvatarIconType } from "@/features/attachments/types/attachment.types.ts";
 import { queryClient } from "@/main.tsx";
 import SpaceHomePageSelect from "@/features/space/components/space-home-page-select.tsx";
-import {
-  ResponsiveSettingsContent,
-  ResponsiveSettingsControl,
-  ResponsiveSettingsRow,
-} from "@/components/ui/responsive-settings-row.tsx";
+import { SettingsRow } from "@/components/ui/settings-row";
+import { useExportDisabled } from "@/ee/security/hooks/use-export-disabled.ts";
 
 
 interface SpaceDetailsProps {
@@ -29,6 +26,7 @@ interface SpaceDetailsProps {
 export default function SpaceDetails({ spaceId, readOnly }: SpaceDetailsProps) {
   const { t } = useTranslation();
   const { data: space, isLoading, refetch } = useSpaceQuery(spaceId);
+  const { exportDisabled, exportDisabledLabel } = useExportDisabled(spaceId);
   const [exportOpened, { open: openExportModal, close: closeExportModal }] =
     useDisclosure(false);
   const [isIconUploading, setIsIconUploading] = useState(false);
@@ -92,73 +90,65 @@ export default function SpaceDetails({ spaceId, readOnly }: SpaceDetailsProps) {
 
           <Divider my="lg" />
 
-          <ResponsiveSettingsRow>
-            <ResponsiveSettingsContent>
-              <Text size="md">{t("Home page")}</Text>
-              <Text size="sm" c="dimmed">
-                {t("The page people see when they open this space.")}
-              </Text>
-            </ResponsiveSettingsContent>
-            <ResponsiveSettingsControl>
-              <SpaceHomePageSelect space={space} readOnly={readOnly} />
-            </ResponsiveSettingsControl>
-          </ResponsiveSettingsRow>
+          <SettingsRow
+            label={t("Home page")}
+            description={t("The page people see when they open this space.")}
+          >
+            <SpaceHomePageSelect space={space} readOnly={readOnly} />
+          </SettingsRow>
 
           {!readOnly && (
             <>
               <Divider my="lg" />
 
-              <ResponsiveSettingsRow>
-                <ResponsiveSettingsContent>
-                  <Text size="md">{t("Export space")}</Text>
-                  <Text size="sm" c="dimmed">
-                    {t("Export all pages and attachments in this space.")}
-                  </Text>
-                </ResponsiveSettingsContent>
-                <ResponsiveSettingsControl>
-                  <Button onClick={openExportModal}>{t("Export")}</Button>
-                </ResponsiveSettingsControl>
-              </ResponsiveSettingsRow>
+              <SettingsRow
+                label={t("Export space")}
+                description={t("Export all pages and attachments in this space.")}
+              >
+                <Tooltip
+                  label={exportDisabledLabel}
+                  disabled={!exportDisabled}
+                  withArrow
+                >
+                  <Button
+                    onClick={openExportModal}
+                    disabled={exportDisabled}
+                    data-disabled={exportDisabled || undefined}
+                  >
+                    {t("Export")}
+                  </Button>
+                </Tooltip>
+              </SettingsRow>
 
               <Divider my="lg" />
 
               {!space.isPersonal && (
                 <>
-                  <ResponsiveSettingsRow>
-                    <ResponsiveSettingsContent>
-                      <Text size="md">
-                        {space.archivedAt
-                          ? t("Restore space")
-                          : t("Archive space")}
-                      </Text>
-                      <Text size="sm" c="dimmed">
-                        {space.archivedAt
-                          ? t("Make this space active again.")
-                          : t(
-                              "Archive a stale space to keep it out of lists and search.",
-                            )}
-                      </Text>
-                    </ResponsiveSettingsContent>
-                    <ResponsiveSettingsControl>
-                      <ArchiveSpaceModal space={space} />
-                    </ResponsiveSettingsControl>
-                  </ResponsiveSettingsRow>
+                  <SettingsRow
+                    label={
+                      space.archivedAt ? t("Restore space") : t("Archive space")
+                    }
+                    description={
+                      space.archivedAt
+                        ? t("Make this space active again.")
+                        : t(
+                            "Archive a stale space to keep it out of lists and search.",
+                          )
+                    }
+                  >
+                    <ArchiveSpaceModal space={space} />
+                  </SettingsRow>
 
                   <Divider my="lg" />
                 </>
               )}
 
-              <ResponsiveSettingsRow>
-                <ResponsiveSettingsContent>
-                  <Text size="md">{t("Delete space")}</Text>
-                  <Text size="sm" c="dimmed">
-                    {t("Delete this space with all its pages and data.")}
-                  </Text>
-                </ResponsiveSettingsContent>
-                <ResponsiveSettingsControl>
-                  <DeleteSpaceModal space={space} />
-                </ResponsiveSettingsControl>
-              </ResponsiveSettingsRow>
+              <SettingsRow
+                label={t("Delete space")}
+                description={t("Move this space and its pages to the trash.")}
+              >
+                <DeleteSpaceModal space={space} />
+              </SettingsRow>
 
               <ExportModal
                 type="space"

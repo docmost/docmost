@@ -4,7 +4,16 @@
   overflow-x: auto;
   & table {
     overflow-x: hidden;
-    min-width: 700px !important;
+  }
+}
+
+/* Let a single-cell image table fit its layout column. */
+[data-type="column"] .tableWrapper > table:has(> tbody > tr:only-child > :is(td, th):only-child img) {
+  min-width: min(700px, 100%) !important;
+  max-width: 100%;
+
+  & > colgroup > col:only-child {
+    width: auto !important;
   }
 }
 
@@ -15,7 +24,7 @@
 }
 
 .table-dnd-drop-indicator {
-  background-color: var(--mantine-color-blue-5);
+  background-color: var(--mantine-primary-color-5);
   z-index: 3;
 }
 
@@ -24,11 +33,11 @@
     border-collapse: collapse;
     margin: 0;
     table-layout: fixed;
-    width: 100%;
+    width: max(100%, var(--table-preferred-width, 0px));
 
     td,
     th {
-      border: 1px solid #ced4da;
+      border: 1px solid light-dark(#ced4da, rgba(255, 255, 255, 0.12));
       box-sizing: border-box;
       min-width: 1em;
       padding: 3px 5px;
@@ -58,7 +67,7 @@
     }
 
     .column-resize-handle {
-      background-color: var(--mantine-color-blue-5);
+      background-color: var(--mantine-primary-color-5);
       bottom: -1px;
       position: absolute;
       right: -1px;
@@ -86,6 +95,16 @@
 .ProseMirror {
   table {
     @mixin dark {
+      /* Arbitrary (imported) colors: derive a dark variant; the hand-tuned
+         palette rules below override this for native colors. */
+      td[data-background-color],
+      th[data-background-color] {
+        background-color: oklch(
+          from var(--cell-bg, #fff) min(l, clamp(0.28, calc(1.22 - l), 0.45))
+            min(calc(c * 1.8), 0.09) h
+        ) !important;
+      }
+
       /* Blue */
       td[data-background-color="#b4d5ff"],
       th[data-background-color="#b4d5ff"] {
@@ -252,12 +271,12 @@
 .tableReadonlySortChevron[data-sort="asc"],
 .tableReadonlySortChevron[data-sort="desc"] {
   background: light-dark(
-    var(--mantine-color-blue-1),
-    var(--mantine-color-blue-9)
+    var(--mantine-primary-color-1),
+    var(--mantine-primary-color-9)
   );
   color: light-dark(
-    var(--mantine-color-blue-7),
-    var(--mantine-color-blue-2)
+    var(--mantine-primary-color-7),
+    var(--mantine-primary-color-2)
   );
 }
 

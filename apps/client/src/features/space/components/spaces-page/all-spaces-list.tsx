@@ -9,6 +9,7 @@ import {
   Anchor,
   Tooltip,
   VisuallyHidden,
+  useMantineTheme,
 } from "@mantine/core";
 import { IconDots, IconSettings, IconEye, IconEyeOff } from "@tabler/icons-react";
 import StarButton from "@/features/favorite/components/star-button";
@@ -28,16 +29,19 @@ import { SearchInput } from "@/components/common/search-input";
 import Paginate from "@/components/common/paginate";
 import NoTableResults from "@/components/common/no-table-results";
 import SpaceSettingsModal from "@/features/space/components/settings-modal";
-import SpaceArchiveFilter from "@/features/space/components/space-archive-filter";
+import SpaceStatusFilter from "@/features/space/components/space-status-filter";
+import { SpaceListStatus } from "@/features/space/types/space.types";
 import classes from "./all-spaces-list.module.css";
 import rowClasses from "@/components/ui/clickable-table-row.module.css";
 import clsx from "clsx";
 import { CustomAvatar } from "@/components/ui/custom-avatar.tsx";
 import { AvatarIconType } from "@/features/attachments/types/attachment.types.ts";
 import { AutoTooltipText } from "@/components/ui/auto-tooltip-text.tsx";
+import { Tag } from "@/components/ui/tag";
 
 function WatchButton({ spaceId, watchedIds, size = 16 }: { spaceId: string; watchedIds: Set<string>; size?: number }) {
   const { t } = useTranslation();
+  const theme = useMantineTheme();
   const watchMutation = useWatchSpaceMutation();
   const unwatchMutation = useUnwatchSpaceMutation();
   const isWatching = watchedIds.has(spaceId);
@@ -59,7 +63,7 @@ function WatchButton({ spaceId, watchedIds, size = 16 }: { spaceId: string; watc
     <Tooltip label={label} openDelay={250} withArrow>
       <ActionIcon
         variant="subtle"
-        color={isWatching ? "blue" : "gray"}
+        color={isWatching ? theme.primaryColor : "gray"}
         aria-label={label}
         aria-pressed={isWatching}
         onClick={handleToggle}
@@ -77,8 +81,8 @@ function WatchButton({ spaceId, watchedIds, size = 16 }: { spaceId: string; watc
 
 interface AllSpacesListProps {
   spaces: any[];
-  archived: boolean;
-  onArchivedChange: (archived: boolean) => void;
+  status: SpaceListStatus;
+  onStatusChange: (status: SpaceListStatus) => void;
   emptyText?: string;
   onSearch: (query: string) => void;
   hasPrevPage?: boolean;
@@ -89,8 +93,8 @@ interface AllSpacesListProps {
 
 export default function AllSpacesList({
   spaces,
-  archived,
-  onArchivedChange,
+  status,
+  onStatusChange,
   emptyText,
   onSearch,
   hasPrevPage,
@@ -113,13 +117,13 @@ export default function AllSpacesList({
     <Box>
       <Group gap="sm" align="flex-start">
         <SearchInput onSearch={onSearch} />
-        <SpaceArchiveFilter archived={archived} onChange={onArchivedChange} />
+        <SpaceStatusFilter status={status} onChange={onStatusChange} />
       </Group>
 
       <Space h="md" />
 
       <Table.ScrollContainer minWidth={500}>
-        <Table highlightOnHover verticalSpacing="sm" layout="fixed">
+        <Table highlightOnHover layout="fixed">
           <Table.Caption>
             <VisuallyHidden>
               {t("List of spaces in this workspace")}
@@ -166,9 +170,14 @@ export default function AllSpacesList({
                           size="md"
                         />
                         <div style={{ minWidth: 0, overflow: "hidden", maxWidth: 350 }}>
-                          <AutoTooltipText fz="sm" fw={500} lineClamp={1}>
-                            {space.name}
-                          </AutoTooltipText>
+                          <Group gap="xs" wrap="nowrap">
+                            <AutoTooltipText fz="sm" fw={500} lineClamp={1}>
+                              {space.name}
+                            </AutoTooltipText>
+                            {space.archivedAt && (
+                              <Tag style={{ flexShrink: 0 }}>{t("Archived")}</Tag>
+                            )}
+                          </Group>
                           {space.description && (
                             <Text fz="xs" c="dimmed" lineClamp={2}>
                               {space.description}
@@ -179,7 +188,7 @@ export default function AllSpacesList({
                     </Anchor>
                   </Table.Td>
                   <Table.Td>
-                    <Text size="sm" style={{ whiteSpace: "nowrap" }}>
+                    <Text size="sm" c="var(--dds-text-secondary)" style={{ whiteSpace: "nowrap" }}>
                       {formatMemberCount(space.memberCount, t)}
                     </Text>
                   </Table.Td>

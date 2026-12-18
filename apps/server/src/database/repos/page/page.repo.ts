@@ -6,6 +6,7 @@ import {
   InsertablePage,
   Page,
   UpdatablePage,
+  User,
 } from '@docmost/db/types/entity.types';
 import { PaginationOptions } from '@docmost/db/pagination/pagination-options';
 import { executeWithCursorPagination } from '@docmost/db/pagination/cursor-pagination';
@@ -16,6 +17,10 @@ import { jsonArrayFrom, jsonObjectFrom } from 'kysely/helpers/postgres';
 import { SpaceMemberRepo } from '@docmost/db/repos/space/space-member.repo';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { EventName } from '../../../common/events/event.contants';
+import type { RecentlyUpdatedDto } from '../../../core/page/dto/recently-updated.dto';
+import { recentlyUpdatedFilter } from './recently-updated-filter';
+import { PagePermissionRepo } from './page-permission.repo';
+import { UserRecentPageActivity } from '../../../core/user/user.types';
 
 @Injectable()
 export class PageRepo {
@@ -23,6 +28,7 @@ export class PageRepo {
     @InjectKysely() private readonly db: KyselyDB,
     private spaceMemberRepo: SpaceMemberRepo,
     private eventEmitter: EventEmitter2,
+    private readonly pagePermissionRepo: PagePermissionRepo,
   ) {}
 
   private baseFields: Array<keyof Page> = [
@@ -51,6 +57,7 @@ export class PageRepo {
     pageId: string,
     opts?: {
       includeContent?: boolean;
+      includeContentForEditCheck?: boolean;
       includeTextContent?: boolean;
       includeYdoc?: boolean;
       includeSpace?: boolean;
@@ -62,13 +69,22 @@ export class PageRepo {
       withLock?: boolean;
       trx?: KyselyTransaction;
     },
-  ): Promise<Page> {
+  ): Promise<Page & { hasStoredYdoc?: boolean }> {
     const db = dbOrTx(this.db, opts?.trx);
 
     let query = db
       .selectFrom('pages')
       .select(this.baseFields)
       .$if(opts?.includeContent, (qb) => qb.select('content'))
+      .$if(opts?.includeContentForEditCheck, (qb) =>
+        qb.select(sql<boolean>`ydoc is not null`.as('hasStoredYdoc'))
+          .$if(!opts.includeContent, (qb) =>
+            // Only legacy documents and marked elements need a JSON fidelity check.
+            qb.select(sql<Page['content']>`case
+              when ydoc is null or content @? 'strict $.** ? (@.type != "text" && exists(@.marks[0]))'
+              then content end`.as('content')),
+          ),
+      )
       .$if(opts?.includeYdoc, (qb) => qb.select('ydoc'))
       .$if(opts?.includeTextContent, (qb) => qb.select('textContent'))
       .$if(opts?.includeHasChildren, (qb) =>
@@ -140,6 +156,15 @@ export class PageRepo {
     return this.updatePages(updatablePage, [pageId], trx);
   }
 
+  async saveYdocState(pageId: string, ydoc: Buffer, trx?: KyselyTransaction) {
+    await dbOrTx(this.db, trx)
+      .updateTable('pages')
+      .set({ ydoc })
+      .where(isValidUUID(pageId) ? 'id' : 'slugId', '=', pageId)
+      .where('ydoc', 'is distinct from', ydoc)
+      .executeTakeFirst();
+  }
+
   async updatePages(
     updatePageData: UpdatablePage,
     pageIds: string[],
@@ -147,7 +172,8 @@ export class PageRepo {
   ) {
     const result = await dbOrTx(this.db, trx)
       .updateTable('pages')
-      .set({ ...updatePageData, updatedAt: new Date() })
+      // a caller's updatedAt wins, so saves that aren't edits can keep it
+      .set({ updatedAt: new Date(), ...updatePageData })
       .where(
         pageIds.some((pageId) => !isValidUUID(pageId)) ? 'slugId' : 'id',
         'in',
@@ -251,6 +277,10 @@ export class PageRepo {
           .execute();
 
         await trx.deleteFrom('shares').where('pageId', 'in', pageIds).execute();
+        await trx
+          .deleteFrom('baseViewShares')
+          .where('pageId', 'in', pageIds)
+          .execute();
 
         await trx
           .updateTable('spaces')
@@ -267,76 +297,76 @@ export class PageRepo {
   }
 
   async restorePage(pageId: string, workspaceId: string): Promise<void> {
-    // First, check if the page being restored has a deleted parent
-    const pageToRestore = await this.db
-      .selectFrom('pages')
-      .select(['id', 'parentPageId'])
-      .where('id', '=', pageId)
-      .executeTakeFirst();
-
-    if (!pageToRestore) {
-      return;
-    }
-
-    // Check if the parent is also deleted
-    let shouldDetachFromParent = false;
-    if (pageToRestore.parentPageId) {
-      const parent = await this.db
-        .selectFrom('pages')
-        .select(['id', 'deletedAt'])
-        .where('id', '=', pageToRestore.parentPageId)
-        .executeTakeFirst();
-
-      // If parent is deleted, we should detach this page from it
-      shouldDetachFromParent = parent?.deletedAt !== null;
-    }
-
-    // Find all descendants to restore
-    const pages = await this.db
-      .withRecursive('page_descendants', (db) =>
-        db
+    const pageIds = await this.db
+      .transaction()
+      .setIsolationLevel('repeatable read')
+      .execute(async (trx) => {
+        const root = await trx
           .selectFrom('pages')
-          .select(['id'])
+          .select(['id', 'parentPageId', 'spaceId'])
           .where('id', '=', pageId)
-          .unionAll((exp) =>
-            exp
-              .selectFrom('pages as p')
-              .select(['p.id'])
-              .innerJoin('page_descendants as pd', 'pd.id', 'p.parentPageId'),
-          ),
-      )
-      .selectFrom('page_descendants')
-      .selectAll()
-      .execute();
+          .where('workspaceId', '=', workspaceId)
+          .forUpdate()
+          .executeTakeFirst();
+        if (!root) return [];
 
-    const pageIds = pages.map((p) => p.id);
+        if (root.parentPageId) {
+          const parent = await trx
+            .selectFrom('pages')
+            .select(['deletedAt', 'spaceId'])
+            .where('id', '=', root.parentPageId)
+            .executeTakeFirst();
+          if (!parent || parent.deletedAt || parent.spaceId !== root.spaceId) {
+            await this.pagePermissionRepo.preserveRestrictionsOnDetach(
+              [pageId],
+              trx,
+            );
+            await trx
+              .updateTable('pages')
+              .set({ parentPageId: null })
+              .where('id', '=', pageId)
+              .execute();
+          }
+        }
 
-    // Restore all pages, but only detach the root page if its parent is deleted
-    await this.db
-      .updateTable('pages')
-      .set({ deletedById: null, deletedAt: null })
-      .where('id', 'in', pageIds)
-      .execute();
-
-    // If we need to detach the restored page from its deleted parent
-    if (shouldDetachFromParent) {
-      await this.db
-        .updateTable('pages')
-        .set({ parentPageId: null })
-        .where('id', '=', pageId)
-        .execute();
+        const restored = await trx
+          .withRecursive('page_descendants', (db) =>
+            db
+              .selectFrom('pages')
+              .select(['id', 'spaceId'])
+              .where('id', '=', pageId)
+              .unionAll((exp) =>
+                exp
+                  .selectFrom('pages as p')
+                  .select(['p.id', 'p.spaceId'])
+                  .innerJoin(
+                    'page_descendants as pd',
+                    'pd.id',
+                    'p.parentPageId',
+                  )
+                  .whereRef('p.spaceId', '=', 'pd.spaceId')
+                  .where('p.workspaceId', '=', workspaceId),
+              ),
+          )
+          .updateTable('pages')
+          .set({ deletedById: null, deletedAt: null })
+          .where('id', 'in', (eb) =>
+            eb.selectFrom('page_descendants').select('id'),
+          )
+          .returning('id')
+          .execute();
+        return restored.map((p) => p.id);
+      });
+    if (pageIds.length) {
+      this.eventEmitter.emit(EventName.PAGE_RESTORED, { pageIds, workspaceId });
     }
-    this.eventEmitter.emit(EventName.PAGE_RESTORED, {
-      pageIds: pageIds,
-      workspaceId: workspaceId,
-    });
   }
 
   async getRecentPagesInSpace(spaceId: string, pagination: PaginationOptions) {
     const query = this.db
       .selectFrom('pages')
       .select(this.baseFields)
-      .select((eb) => this.withSpace(eb))
+      .select((eb) => [this.withSpace(eb), this.withLastUpdatedBy(eb)])
       .where('spaceId', '=', spaceId)
       .where('deletedAt', 'is', null);
 
@@ -355,11 +385,42 @@ export class PageRepo {
     });
   }
 
+  async getRecentlyUpdatedPages(userId: string, workspaceId: string, options: RecentlyUpdatedDto) {
+    const hasNamedSpaces = options.spaceIds.length > 0;
+    if ((options.scope === 'spaces') !== hasNamedSpaces) return [];
+
+    return this.db
+      .selectFrom('pages')
+      .innerJoin('spaces', 'spaces.id', 'pages.spaceId')
+      .leftJoin('users', (join) => join
+        .onRef('users.id', '=', 'pages.lastUpdatedById')
+        .onRef('users.workspaceId', '=', 'pages.workspaceId'))
+      .select([
+        'pages.id', 'pages.slugId', 'pages.title', 'pages.icon', 'pages.isBase',
+        'pages.updatedAt', 'spaces.slug as spaceSlug', 'spaces.name as spaceName',
+        'users.name as lastEditorName', 'users.avatarUrl as lastEditorAvatarUrl',
+      ])
+      .where('pages.workspaceId', '=', workspaceId)
+      .whereRef('spaces.workspaceId', '=', 'pages.workspaceId')
+      .where('pages.deletedAt', 'is', null)
+      .where('spaces.deletedAt', 'is', null)
+      .where('pages.spaceId', 'in', this.spaceMemberRepo.getUserSpaceIdsQuery(userId, {
+        excludeArchived: true,
+        keepArchivedSpaceId: options.spaceId,
+      }))
+      .where(this.pagePermissionRepo.canUserAccessPageExpression(userId))
+      .where((eb) => recentlyUpdatedFilter(eb, options))
+      .orderBy('pages.updatedAt', 'desc')
+      .orderBy('pages.id', 'desc')
+      .limit(options.limit)
+      .execute();
+  }
+
   async getRecentPages(userId: string, pagination: PaginationOptions) {
     const query = this.db
       .selectFrom('pages')
       .select(this.baseFields)
-      .select((eb) => this.withSpace(eb))
+      .select((eb) => [this.withSpace(eb), this.withLastUpdatedBy(eb)])
       .where(
         'spaceId',
         'in',
@@ -414,6 +475,70 @@ export class PageRepo {
       ],
       parseCursor: (cursor) => ({
         updatedAt: new Date(cursor.updatedAt),
+        id: cursor.id,
+      }),
+    });
+  }
+
+  async getRecentPagesByUser(
+    userId: string,
+    viewerId: string,
+    workspaceId: string,
+    pagination: PaginationOptions,
+  ) {
+    const editedByUser = sql`pages.last_updated_by_id = ${userId} and (pages.creator_id is distinct from ${userId} or pages.updated_at > pages.created_at)`;
+
+    const baseQuery = this.db
+      .selectFrom('pages')
+      .select(['id', 'slugId', 'title', 'icon', 'isBase', 'spaceId'])
+      .select((eb) =>
+        jsonObjectFrom(
+          eb
+            .selectFrom('spaces')
+            .select(['spaces.id', 'spaces.name', 'spaces.slug', 'spaces.logo'])
+            .whereRef('spaces.id', '=', 'pages.spaceId'),
+        ).as('space'),
+      )
+      .select(
+        sql<UserRecentPageActivity>`case when ${editedByUser} then 'edited' else 'created' end`.as(
+          'activity',
+        ),
+      )
+      // truncated to the millisecond precision cursors carry
+      .select(
+        sql<Date>`date_trunc('milliseconds', case when ${editedByUser} then pages.updated_at else pages.created_at end)`.as(
+          'activityAt',
+        ),
+      )
+      .where('workspaceId', '=', workspaceId)
+      .where('deletedAt', 'is', null)
+      .where((eb) =>
+        eb.or([
+          eb('creatorId', '=', userId),
+          eb('lastUpdatedById', '=', userId),
+        ]),
+      )
+      .where(
+        'spaceId',
+        'in',
+        this.spaceMemberRepo.getUserSpaceIdsQuery(viewerId, {
+          excludeArchived: true,
+        }),
+      )
+      .where(this.pagePermissionRepo.canUserAccessPageExpression(viewerId));
+
+    const query = this.db.selectFrom(baseQuery.as('sub')).selectAll('sub');
+
+    return executeWithCursorPagination(query, {
+      perPage: pagination.limit,
+      cursor: pagination.cursor,
+      beforeCursor: pagination.beforeCursor,
+      fields: [
+        { expression: 'sub.activityAt', direction: 'desc', key: 'activityAt' },
+        { expression: 'sub.id', direction: 'desc', key: 'id' },
+      ],
+      parseCursor: (cursor) => ({
+        activityAt: new Date(cursor.activityAt),
         id: cursor.id,
       }),
     });
@@ -529,9 +654,27 @@ export class PageRepo {
       .as('hasChildren');
   }
 
+  async getPageIdsInSpaces(
+    pageIds: string[],
+    spaceIds: string[],
+  ): Promise<string[]> {
+    if (pageIds.length === 0 || spaceIds.length === 0) return [];
+    const rows = await this.db
+      .selectFrom('pages')
+      .select('id')
+      .where('id', 'in', pageIds)
+      .where('spaceId', 'in', spaceIds)
+      .execute();
+    return rows.map((row) => row.id);
+  }
+
   async getPageAndDescendants(
     parentPageId: string,
-    opts: { includeContent: boolean; trx?: KyselyTransaction },
+    opts: {
+      includeContent: boolean;
+      trx?: KyselyTransaction;
+      copySource?: { userId: string; workspaceId: string; spaceId: string };
+    },
   ) {
     return dbOrTx(this.db, opts.trx)
       .withRecursive('page_hierarchy', (db) =>
@@ -554,6 +697,16 @@ export class PageRepo {
           ])
           .$if(opts?.includeContent, (qb) => qb.select('content'))
           .where('id', '=', parentPageId)
+          .$if(!!opts.copySource, (qb) =>
+            qb
+              .where('workspaceId', '=', opts.copySource.workspaceId)
+              .where('spaceId', '=', opts.copySource.spaceId)
+              .where(
+                'spaceId',
+                'in',
+                this.spaceMemberRepo.getUserSpaceIdsQuery(opts.copySource.userId),
+              ),
+          )
           .where('deletedAt', 'is', null)
           .unionAll((exp) =>
             exp
@@ -575,12 +728,35 @@ export class PageRepo {
               ])
               .$if(opts?.includeContent, (qb) => qb.select('p.content'))
               .innerJoin('page_hierarchy as ph', 'p.parentPageId', 'ph.id')
-              .where('p.deletedAt', 'is', null),
+              .where('p.deletedAt', 'is', null)
+              .whereRef('p.spaceId', '=', 'ph.spaceId'),
           ),
       )
       .selectFrom('page_hierarchy')
       .selectAll()
       .execute();
+  }
+
+  async copyPageProperties(
+    pageIds: Map<string, string>,
+    sourceSpaceId: string,
+    actor: Pick<User, 'id' | 'workspaceId'>,
+    trx: KyselyTransaction,
+  ): Promise<void> {
+    if (pageIds.size === 0) return;
+
+    await sql`
+      INSERT INTO page_properties (page_id, id, name, type, position, type_options, value, workspace_id)
+      SELECT target.id, p.id, p.name, p.type, p.position, p.type_options, p.value, p.workspace_id
+      FROM unnest(${[...pageIds.keys()]}::uuid[], ${[...pageIds.values()]}::uuid[]) AS m(source_id, target_id)
+      JOIN pages ON pages.id = m.source_id
+      JOIN pages target ON target.id = m.target_id AND target.workspace_id = pages.workspace_id
+      JOIN page_properties p ON p.page_id = pages.id AND p.workspace_id = pages.workspace_id
+      WHERE pages.workspace_id = ${actor.workspaceId} AND pages.space_id = ${sourceSpaceId}
+        AND pages.space_id IN (${this.spaceMemberRepo.getUserSpaceIdsQuery(actor.id)})
+        AND ${this.pagePermissionRepo.canUserAccessPageExpression(actor.id, actor.workspaceId)}
+        AND pages.deleted_at IS NULL AND NOT pages.is_base AND NOT target.is_base
+    `.execute(trx);
   }
 
   async isPageDescendant(
@@ -664,6 +840,7 @@ export class PageRepo {
                 ])
                 .$if(opts?.includeContent, (qb) => qb.select('p.content'))
                 .where('p.deletedAt', 'is', null)
+                .whereRef('p.spaceId', '=', 'ph.spaceId')
                 // Only recurse into children of non-restricted pages
                 .where('ph.isRestricted', '=', false),
             ),
@@ -730,6 +907,7 @@ export class PageRepo {
                 sql<boolean>`page_access.id IS NOT NULL`.as('isRestricted'),
               ])
               .where('p.deletedAt', 'is', null)
+              .whereRef('p.spaceId', '=', 'ph.spaceId')
               .where('ph.isRestricted', '=', false),
           ),
       )

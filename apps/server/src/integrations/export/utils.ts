@@ -35,31 +35,30 @@ export function getSafePageTitle(title: string): string {
   return sanitized || 'untitled';
 }
 
-export function updateAttachmentUrlsToLocalPaths(prosemirrorJson: any) {
+export function updateAttachmentUrlsToLocalPaths(
+  prosemirrorJson: any,
+  attachments?: ReadonlyMap<string, { fileName: string }>,
+) {
   const doc = jsonToNode(prosemirrorJson);
   if (!doc) return null;
 
-  // Helper function to replace specific URL prefixes
   const replacePrefix = (url: string): string => {
-    const prefixes = ['/files', '/api/files'];
-    for (const prefix of prefixes) {
-      if (url.startsWith(prefix)) {
-        return url.replace(prefix, 'files');
-      }
-    }
-    return url;
+    const local = url.replace(/^\/(?:api\/)?files\//, 'files/');
+    const match = /^files\/([^/]+)\/[^?#]+([?#].*)?$/.exec(local);
+    const attachment = match && attachments?.get(match[1]);
+    if (!attachment) return local;
+    return `files/${match[1]}/${encodeURIComponent(attachment.fileName)}${match[2] || ''}`;
   };
 
   doc?.descendants((node: Node) => {
     if (isAttachmentNode(node.type.name)) {
-      if (node.attrs.src) {
-        // @ts-ignore
-        node.attrs.src = replacePrefix(node.attrs.src);
+      const attrs = node.attrs as Record<string, string>;
+      if (node.type.name === 'drawio' || node.type.name === 'excalidraw') {
+        const attachment = attachments?.get(attrs.attachmentId);
+        if (attachment) attrs.title = attachment.fileName;
       }
-      if (node.attrs.url) {
-        // @ts-ignore
-        node.attrs.url = replacePrefix(node.attrs.url);
-      }
+      if (attrs.src) attrs.src = replacePrefix(attrs.src);
+      if (attrs.url) attrs.url = replacePrefix(attrs.url);
     }
   });
 
@@ -136,27 +135,51 @@ export function extractPageSlugId(input: string): string {
   return parts.length > 1 ? parts[parts.length - 1] : input;
 }
 
+// the file name a page gets, compared the way case-insensitive file systems do
+function fileNameKey(title: string): string {
+  return getSafePageTitle(title).normalize('NFC').toLowerCase();
+}
+
+export function getHtmlBlockFolder(pages: Page[]): string {
+  const names = new Set(pages.map((page) => fileNameKey(page.title)));
+  let folder = 'HTML blocks';
+  for (let n = 2; names.has(folder.toLowerCase()); n++) {
+    folder = `HTML blocks ${n}`;
+  }
+  return folder;
+}
+
+function truncateUtf8Bytes(text: string, maxBytes: number): string {
+  let out = '';
+  for (const char of text) {
+    if (Buffer.byteLength(out + char) > maxBytes) break;
+    out += char;
+  }
+  return out;
+}
+
 export function buildTree(pages: Page[]): PageExportTree {
   const tree: PageExportTree = {};
-  const titleCount: Record<string, Record<string, number>> = {};
+  const usedFileNames: Record<string, Set<string>> = {};
 
   for (const page of pages) {
     const parentPageId = page.parentPageId;
 
-    if (!titleCount[parentPageId]) {
-      titleCount[parentPageId] = {};
+    if (!usedFileNames[parentPageId]) {
+      usedFileNames[parentPageId] = new Set();
     }
+    const used = usedFileNames[parentPageId];
 
-    let title = getPageTitle(page.title);
-
-    if (titleCount[parentPageId][title]) {
-      title = `${title} (${titleCount[parentPageId][title]})`;
-      titleCount[parentPageId][getPageTitle(page.title)] += 1;
-    } else {
-      titleCount[parentPageId][title] = 1;
+    const title = getPageTitle(page.title);
+    let uniqueTitle = title;
+    // shortened first, so the number survives the 255-byte cap on file names
+    for (let n = 1; used.has(fileNameKey(uniqueTitle)); n++) {
+      const suffix = ` (${n})`;
+      uniqueTitle = truncateUtf8Bytes(title, 255 - suffix.length) + suffix;
     }
+    used.add(fileNameKey(uniqueTitle));
 
-    page.title = title;
+    page.title = uniqueTitle;
     if (!tree[parentPageId]) {
       tree[parentPageId] = [];
     }

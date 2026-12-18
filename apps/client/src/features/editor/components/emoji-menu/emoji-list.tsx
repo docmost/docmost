@@ -207,8 +207,8 @@ function EmojiList({
       </div>
       {searching ? (
         <>
-          {isLoading && <Loader m="xs" size="xs" color="blue" type="dots" />}
-          <ScrollArea.Autosize mah={260} scrollbarSize={6} viewportRef={listViewport}>
+          {isLoading && <Loader m="xs" size="xs" type="dots" />}
+          <ScrollArea.Autosize mah={260} scrollbars="y" scrollbarSize={6} viewportRef={listViewport}>
             <div style={{ padding: 4 }}>
               {items.length === 0 && !isLoading ? (
                 <Text size="sm" c="dimmed" p="xs">{t("No results")}</Text>
@@ -231,7 +231,7 @@ function EmojiList({
           </ScrollArea.Autosize>
         </>
       ) : browseLoading ? (
-        <Loader m="xs" size="xs" color="blue" type="dots" />
+        <Loader m="xs" size="xs" type="dots" />
       ) : (
         <>
           <div className={classes.catBar} role="tablist" ref={catBar}>

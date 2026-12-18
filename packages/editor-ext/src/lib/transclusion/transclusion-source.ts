@@ -1,4 +1,4 @@
-import { mergeAttributes, Node } from "@tiptap/core";
+import { isNodeActive, mergeAttributes, Node } from "@tiptap/core";
 import { ReactNodeViewRenderer } from "@tiptap/react";
 import { TRANSCLUSION_SOURCE_CONTENT_EXPRESSION } from "./constants";
 
@@ -99,8 +99,22 @@ export const TransclusionSource = Node.create<TransclusionSourceOptions>({
         },
       toggleTransclusionSource:
         () =>
-        ({ commands }) =>
-          commands.toggleWrap(this.name),
+        ({ commands, state }) => {
+          // Where a synced block can't sit, wrapping slips another wrapper
+          // around it (a quote in table cells), so refuse instead.
+          const range = state.selection.$from.blockRange(state.selection.$to);
+          if (
+            !isNodeActive(state, this.type) &&
+            !range?.parent.canReplaceWith(
+              range.startIndex,
+              range.endIndex,
+              this.type,
+            )
+          ) {
+            return false;
+          }
+          return commands.toggleWrap(this.name);
+        },
       unsyncTransclusionSource:
         () =>
         ({ state, tr, dispatch }) => {

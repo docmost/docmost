@@ -39,7 +39,7 @@ import {
 } from "@/features/page/queries/page-query";
 import { treeDataAtom } from "@/features/page/tree/atoms/tree-data-atom";
 import { treeModel } from "@/features/page/tree/model/tree-model";
-import { SpaceTreeNode } from "@/features/page/tree/types";
+import { toSpaceTreeNode } from "@/features/page/tree/utils";
 import { useTranslation } from "react-i18next";
 import { useQueryEmit } from "@/features/websocket/use-query-emit";
 import { extractPageSlugId } from "@/lib";
@@ -262,20 +262,19 @@ const MentionList = forwardRef<any, MentionListProps>((props, ref) => {
     try {
       createdPage = await createPageMutation.mutateAsync(payload);
       const parentId = page.id || null;
-      const newNode: SpaceTreeNode = {
-        id: createdPage.id,
-        slugId: createdPage.slugId,
-        name: createdPage.title,
-        position: createdPage.position,
-        spaceId: createdPage.spaceId,
-        parentPageId: createdPage.parentPageId,
-        hasChildren: false,
-        children: [],
-      };
+      const newNode = toSpaceTreeNode(createdPage);
 
       const lastIndex = data.length;
 
-      setData(treeModel.insert(data, parentId, newNode, lastIndex));
+      setData(
+        treeModel.insert(
+          data,
+          parentId,
+          // this user's edit right; other tabs get the node without it
+          { ...newNode, canEdit: createdPage.permissions?.canEdit },
+          lastIndex,
+        ),
+      );
 
       props.command({
         id: uuid7(),
@@ -355,7 +354,6 @@ const MentionList = forwardRef<any, MentionListProps>((props, ref) => {
         scrollbars={"y"}
         scrollbarSize={6}
         overscrollBehavior={"contain"}
-        styles={{ content: { minWidth: 0 } }}
       >
         {renderItems?.map((item, index) => {
           if (item.entityType === "header") {
@@ -370,7 +368,6 @@ const MentionList = forwardRef<any, MentionListProps>((props, ref) => {
                   px="sm"
                   pt={isFirst ? 2 : 4}
                   pb={4}
-                  tt="uppercase"
                   style={{ userSelect: "none" }}
                 >
                   {item.label}

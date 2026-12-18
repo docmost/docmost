@@ -1,20 +1,20 @@
 import {
   Text,
   Group,
-  UnstyledButton,
   Badge,
   Table,
   Container,
   Title,
-  ThemeIcon,
   Button,
 } from "@mantine/core";
 import { Link } from "react-router-dom";
 import { buildPageUrl, getPageTitle } from "@/features/page/page.utils";
 import { formattedDate } from "@/lib/time";
 import { useFavoritesQuery } from "@/features/favorite/queries/favorite-query";
-import { IconFileDescription, IconStar } from "@tabler/icons-react";
+import { IconStar } from "@tabler/icons-react";
+import { PageListEntry } from "@/components/common/page-list-entry";
 import { EmptyState } from "@/components/ui/empty-state";
+import { Tag } from "@/components/ui/tag";
 import { getSpaceUrl } from "@/lib/config";
 import { useTranslation } from "react-i18next";
 import { getInitialsColor } from "@/lib/get-initials-color";
@@ -56,36 +56,29 @@ export default function FavoritesPage() {
       {favorites.length > 0 ? (
         <>
           <Table.ScrollContainer minWidth={500}>
-            <Table highlightOnHover verticalSpacing="sm">
+            <Table highlightOnHover>
               <Table.Tbody>
                 {favorites.map((fav) =>
                   fav.page ? (
                     <Table.Tr key={fav.id} className={rowClasses.row}>
                       <Table.Td>
-                        <UnstyledButton
-                          className={rowClasses.link}
-                          component={Link}
+                        <PageListEntry
                           to={buildPageUrl(
                             fav.space?.slug,
                             fav.page.slugId,
                             fav.page.title,
                           )}
-                        >
-                          <Group wrap="nowrap">
-                            {fav.page.icon || (
-                              <ThemeIcon
-                                variant="transparent"
-                                color="gray"
-                                size={18}
-                              >
-                                <IconFileDescription size={18} />
-                              </ThemeIcon>
-                            )}
-                            <Text fw={500} size="md" lineClamp={1}>
-                              {getPageTitle(fav.page.title, undefined, t)}
-                            </Text>
-                          </Group>
-                        </UnstyledButton>
+                          title={getPageTitle(
+                            fav.page.title,
+                            fav.page.isBase,
+                            t,
+                          )}
+                          icon={fav.page.icon}
+                          isBase={fav.page.isBase}
+                          meta={t("Starred {{time}}", {
+                            time: formattedDate(new Date(fav.createdAt)),
+                          })}
+                        />
                       </Table.Td>
                       <Table.Td>
                         {fav.space && (
@@ -100,22 +93,10 @@ export default function FavoritesPage() {
                               {fav.space.name}
                             </Badge>
                             {fav.space.archivedAt && (
-                              <Badge size="xs" variant="light" color="gray">
-                                {t("Archived")}
-                              </Badge>
+                              <Tag>{t("Archived")}</Tag>
                             )}
                           </Group>
                         )}
-                      </Table.Td>
-                      <Table.Td>
-                        <Text
-                          c="dimmed"
-                          style={{ whiteSpace: "nowrap" }}
-                          size="xs"
-                          fw={500}
-                        >
-                          {formattedDate(new Date(fav.createdAt))}
-                        </Text>
                       </Table.Td>
                     </Table.Tr>
                   ) : null,

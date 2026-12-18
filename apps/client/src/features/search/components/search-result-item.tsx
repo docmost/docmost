@@ -3,15 +3,19 @@ import {
   Group,
   Center,
   Text,
-  Badge,
   ActionIcon,
   Tooltip,
   getDefaultZIndex,
 } from "@mantine/core";
 import { Spotlight } from "@mantine/spotlight";
 import { Link } from "react-router-dom";
-import { IconFile, IconDownload } from "@tabler/icons-react";
+import {
+  IconFile,
+  IconDownload,
+  IconRosetteDiscountCheckFilled,
+} from "@tabler/icons-react";
 import { buildPageUrl } from "@/features/page/page.utils";
+import { Tag } from "@/components/ui/tag";
 import { getPageIcon } from "@/lib";
 import {
   IAttachmentSearch,
@@ -20,6 +24,11 @@ import {
 import DOMPurify from "dompurify";
 import { useTranslation } from "react-i18next";
 import { timeAgo } from "@/lib/time.ts";
+import { VERIFIED_STATUSES } from "@/ee/page-verification/page-verification.constants";
+import {
+  getStatusTextClassName,
+  getStatusLabel,
+} from "@/ee/page-verification/components/verification-status";
 
 interface SearchResultItemProps {
   result: IPageSearch | IAttachmentSearch;
@@ -86,14 +95,7 @@ export function SearchResultItem({
                 {attachmentResult.space.name} • {attachmentResult.page.title}
               </Text>
               {showSpace && attachmentResult.space.archivedAt && (
-                <Badge
-                  variant="light"
-                  size="xs"
-                  color="gray"
-                  style={{ flexShrink: 0 }}
-                >
-                  {t("Archived")}
-                </Badge>
+                <Tag style={{ flexShrink: 0 }}>{t("Archived")}</Tag>
               )}
             </Group>
 
@@ -116,7 +118,12 @@ export function SearchResultItem({
             zIndex={getDefaultZIndex("max")}
             withArrow
           >
-            <ActionIcon variant="subtle" color="gray" onClick={handleDownload}>
+            <ActionIcon
+              variant="subtle"
+              color="gray"
+              aria-label={t("Download attachment")}
+              onClick={handleDownload}
+            >
               <IconDownload size={18} />
             </ActionIcon>
           </Tooltip>
@@ -125,6 +132,12 @@ export function SearchResultItem({
     );
   } else {
     const pageResult = result as IPageSearch;
+    const verificationStatus = pageResult.verificationStatus;
+    const isVerified =
+      !!verificationStatus && VERIFIED_STATUSES.includes(verificationStatus);
+    const verificationLabel = isVerified
+      ? getStatusLabel(verificationStatus, t)
+      : undefined;
     return (
       <Spotlight.Action
         component={Link}
@@ -145,7 +158,24 @@ export function SearchResultItem({
 
           <div style={{ flex: 1, minWidth: 0 }}>
             <Group justify="space-between" wrap="nowrap" gap="xs">
-              <Text truncate>{pageResult.title || t("Untitled")}</Text>
+              <Group gap={4} wrap="nowrap" miw={0}>
+                {isVerified && (
+                  <Tooltip
+                    label={verificationLabel}
+                    zIndex={getDefaultZIndex("max")}
+                    withArrow
+                  >
+                    <IconRosetteDiscountCheckFilled
+                      size={16}
+                      role="img"
+                      aria-label={verificationLabel}
+                      className={getStatusTextClassName(verificationStatus)}
+                      style={{ flexShrink: 0 }}
+                    />
+                  </Tooltip>
+                )}
+                <Text truncate>{pageResult.title || t("Untitled")}</Text>
+              </Group>
               <Text size="xs" c="dimmed" style={{ flexShrink: 0 }}>
                 {timeAgo(pageResult.updatedAt)}
               </Text>
@@ -153,14 +183,8 @@ export function SearchResultItem({
 
             {showSpace && pageResult.space && (
               <Group justify="space-between" gap="xs">
-                <Badge variant="light" size="xs" color="gray">
-                  {pageResult.space.name}
-                </Badge>
-                {pageResult.space.archivedAt && (
-                  <Badge variant="light" size="xs" color="gray">
-                    {t("Archived")}
-                  </Badge>
-                )}
+                <Tag>{pageResult.space.name}</Tag>
+                {pageResult.space.archivedAt && <Tag>{t("Archived")}</Tag>}
               </Group>
             )}
 

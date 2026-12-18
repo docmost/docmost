@@ -83,7 +83,11 @@ export class TokenService {
     return this.jwtService.sign(payload, { expiresIn: '1h' });
   }
 
-  async generateMfaToken(user: User, workspaceId: string): Promise<string> {
+  async generateMfaToken(
+    user: User,
+    workspaceId: string,
+    ldapProviderId?: string,
+  ): Promise<string> {
     if (isUserDisabled(user)) {
       throw new ForbiddenException();
     }
@@ -92,6 +96,7 @@ export class TokenService {
       sub: user.id,
       workspaceId,
       type: JwtType.MFA_TOKEN,
+      ldapProviderId,
     };
     return this.jwtService.sign(payload, { expiresIn: '5m' });
   }
@@ -100,7 +105,7 @@ export class TokenService {
     apiKeyId: string;
     user: User;
     workspaceId: string;
-    expiresIn?: StringValue | number;
+    expiresIn: StringValue | number;
   }): Promise<string> {
     const { apiKeyId, user, workspaceId, expiresIn } = opts;
     if (isUserDisabled(user)) {
@@ -114,14 +119,16 @@ export class TokenService {
       type: JwtType.API_KEY,
     };
 
-    return this.jwtService.sign(payload, expiresIn ? { expiresIn } : {});
+    return this.jwtService.sign(payload, { expiresIn });
   }
 
   async generatePdfRenderToken(
     pageId: string,
     workspaceId: string,
+    userId: string,
   ): Promise<string> {
     const payload: JwtPdfRenderPayload = {
+      sub: userId,
       pageId,
       workspaceId,
       type: JwtType.PDF_RENDER,
@@ -132,8 +139,10 @@ export class TokenService {
   async generatePdfExportDownloadToken(
     fileTaskId: string,
     workspaceId: string,
+    userId: string,
   ): Promise<string> {
     const payload: JwtPdfExportDownloadPayload = {
+      sub: userId,
       fileTaskId,
       workspaceId,
       type: JwtType.PDF_EXPORT_DOWNLOAD,

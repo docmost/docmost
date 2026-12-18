@@ -221,10 +221,10 @@
   padding: 0 6px;
   font-size: var(--mantine-font-size-xs);
   font-weight: 500;
-  color: var(--mantine-color-blue-7);
+  color: var(--mantine-primary-color-7);
   background: light-dark(
-    var(--mantine-color-blue-0),
-    var(--mantine-color-blue-9)
+    var(--mantine-primary-color-0),
+    var(--mantine-primary-color-9)
   );
   border-radius: var(--mantine-radius-sm);
 }

@@ -1,9 +1,10 @@
 import { Menu, Text, UnstyledButton, Group } from "@mantine/core";
-import { IconChevronDown, IconCheck } from "@tabler/icons-react";
+import { IconChevronDown } from "@tabler/icons-react";
 import { useTranslation } from "react-i18next";
 import { useAtomValue } from "jotai";
 import { CustomAvatar } from "@/components/ui/custom-avatar";
 import { AutoTooltipText } from "@/components/ui/auto-tooltip-text";
+import { OptionCheck } from "@/components/ui/option-check";
 import { IconGroupCircle } from "@/components/icons/icon-people-circle";
 import { userAtom } from "@/features/user/atoms/current-user-atom";
 import { formatMemberCount } from "@/lib";
@@ -80,11 +81,16 @@ export function PagePermissionItem({
                   key={role.value}
                   onClick={() => onRoleChange(member.id, member.type, role.value)}
                   rightSection={
-                    role.value === member.role ? <IconCheck size={16} /> : null
+                    role.value === member.role ? <OptionCheck /> : null
                   }
                 >
                   <div>
-                    <Text size="sm">{t(role.label)}</Text>
+                    <Text
+                      size="sm"
+                      fw={role.value === member.role ? 500 : undefined}
+                    >
+                      {t(role.label)}
+                    </Text>
                     <Text size="xs" c="dimmed">
                       {t(role.description)}
                     </Text>

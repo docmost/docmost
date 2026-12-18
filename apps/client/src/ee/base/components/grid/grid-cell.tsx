@@ -14,6 +14,7 @@ import {
   FormulaEditorTarget,
 } from "@/ee/base/atoms/base-atoms";
 import { FormulaPropertyEditor } from "@/ee/base/components/formula/formula-property-editor";
+import { FormulaCellCopyButton } from "@/ee/base/components/cells/cell-formula";
 import {
   isSystemPropertyType,
   getDescriptor,
@@ -207,12 +208,20 @@ export const GridCell = memo(function GridCell({
         property={property}
         rowId={rowId}
         isEditing={isEditing}
+        relation={cell.row.original.relations?.[property.id]}
         readOnly={readOnly}
         onCommit={handleCommit}
         onValueChange={handleValueChange}
         onCancel={handleCancel}
         onTabNavigate={handleTabNavigate}
       />
+      {property.type === "formula" && (
+        <FormulaCellCopyButton
+          value={value}
+          property={property}
+          rowNumber={rowIndex + 1}
+        />
+      )}
       {property.isPrimary && onExpandRow && !isEditing && (
         <span className={classes.rowExpandAnchor}>
           <Tooltip label={t("Expand")} position="bottom" openDelay={400}>
@@ -291,7 +300,11 @@ function gridCellPropsEqual(prev: GridCellProps, next: GridCellProps) {
     return false;
   }
   if (prev.cell === next.cell) return true;
+  const propertyId = next.cell.column.columnDef.meta?.property?.id;
   return (
+    (propertyId === undefined ||
+      prev.cell.row.original.relations?.[propertyId] ===
+        next.cell.row.original.relations?.[propertyId]) &&
     prev.cell.row.id === next.cell.row.id &&
     prev.cell.column.id === next.cell.column.id &&
     prev.cell.column.columnDef.meta?.property ===

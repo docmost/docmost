@@ -2,6 +2,7 @@ import { Text, SimpleGrid, Card, rem, Group, Button, Title } from "@mantine/core
 import React from "react";
 import {
   prefetchSpace,
+  prefetchSpacesPage,
   useGetSpacesQuery,
 } from "@/features/space/queries/space-query.ts";
 import { getSpaceUrl } from "@/lib/config.ts";
@@ -17,7 +18,10 @@ import { useFavoriteIds } from "@/features/favorite/queries/favorite-query";
 
 export default function SpaceGrid() {
   const { t } = useTranslation();
-  const { data, isLoading } = useGetSpacesQuery({ limit: 10 });
+  const { data, isLoading } = useGetSpacesQuery({
+    limit: 10,
+    includeMemberCount: true,
+  });
   const spaceFavoriteIds = useFavoriteIds("space");
 
   const cards = data?.items.slice(0, 6).map((space, index) => (
@@ -74,6 +78,7 @@ export default function SpaceGrid() {
             variant="subtle"
             rightSection={<IconArrowRight size={16} />}
             size="sm"
+            onMouseEnter={prefetchSpacesPage}
           >
             {t("View all spaces")}
           </Button>

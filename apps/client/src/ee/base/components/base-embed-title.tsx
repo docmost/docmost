@@ -17,7 +17,7 @@ import classes from "@/ee/base/styles/grid.module.css";
 export function BaseEmbedTitle({ pageId }: { pageId: string }) {
   const { t } = useTranslation();
   const { data: page } = usePageQuery({ pageId });
-  const { mutateAsync: updateTitleAsync } = useUpdateTitlePageMutation();
+  const { mutateAsync: updateTitleAsync } = useUpdateTitlePageMutation(pageId);
   const emit = useQueryEmit();
   const [value, setValue] = useState("");
   const focusedRef = useRef(false);
@@ -39,6 +39,7 @@ export function BaseEmbedTitle({ pageId }: { pageId: string }) {
         id: updated.id,
         payload: {
           title: updated.title,
+          updatedAt: updated.updatedAt,
           slugId: updated.slugId,
           parentPageId: updated.parentPageId,
           icon: updated.icon,

@@ -20,6 +20,7 @@ import {
   useMarkObsoleteMutation,
   usePageVerificationInfoQuery,
   useRejectApprovalMutation,
+  useReviewConfirmation,
   useRemoveVerificationMutation,
   useSubmitForApprovalMutation,
   useUpdateVerificationMutation,
@@ -40,6 +41,7 @@ import {
 } from "./expiration-fields";
 import { VerifierPicker } from "./verifier-picker";
 import { MAX_VERIFIERS } from "./user-option";
+import { ModalFooter } from "@/components/ui/modal-footer";
 
 type ManageVerificationFormProps = {
   pageId: string;
@@ -102,7 +104,8 @@ function ExpiringManageContent({ pageId, info, onClose }: ManageContentProps) {
   const verifyMutation = useVerifyPageMutation();
   const removeMutation = useRemoveVerificationMutation();
   const updateMutation = useUpdateVerificationMutation();
-  const [confirmed, setConfirmed] = useState(false);
+  const { confirmed, setConfirmed, reviewRevision, reset, failed } =
+    useReviewConfirmation(pageId, !!info.permissions?.canVerify);
 
   const initialMode: ExpirationMode = (info.mode as ExpirationMode) ?? "period";
   const initialPeriodAmount = info.periodAmount ?? 1;
@@ -148,12 +151,17 @@ function ExpiringManageContent({ pageId, info, onClose }: ManageContentProps) {
   const existingVerifierIds = info.verifiers?.map((v) => v.id) ?? [];
 
   const handleVerify = () => {
-    verifyMutation.mutate(pageId, {
-      onSuccess: () => {
-        setConfirmed(false);
-        onClose();
+    if (!confirmed || !reviewRevision) return;
+    verifyMutation.mutate(
+      { pageId, reviewRevision },
+      {
+        onError: reset,
+        onSuccess: () => {
+          setConfirmed(false);
+          onClose();
+        },
       },
-    });
+    );
   };
 
   const handleRemove = () => {
@@ -204,169 +212,176 @@ function ExpiringManageContent({ pageId, info, onClose }: ManageContentProps) {
   const status = info.status;
 
   return (
-    <Stack>
-      <Text size="sm" c="dimmed">
-        {t("Assigned verifiers must periodically re-verify this page.")}
-      </Text>
-
-      {status === "invalidated" && info.invalidatedAt && (
-        <Text size="sm">
-          {t("Changed by {{name}} {{time}}", {
-            name: info.invalidatedBy?.name ?? t("Someone"),
-            time: invalidatedAtAgo,
-          })}
+    <>
+      <Stack>
+        <Text size="sm" c="dimmed">
+          {t("Assigned verifiers must periodically re-verify this page.")}
         </Text>
-      )}
 
-      {info.verifiedBy && (
-        <Group gap="sm">
-          <div>
-            <Text size="sm">
-              {status === "expired"
-                ? t("Last verified by {{name}} {{time}} (expired)", {
-                    name: info.verifiedBy.name,
-                    time: verifiedAtAgo,
-                  })
-                : status === "invalidated"
-                ? t("Last verified by {{name}} {{time}}", {
-                    name: info.verifiedBy.name,
-                    time: verifiedAtAgo,
-                  })
-                : t("Verified by {{name}} {{time}}", {
-                    name: info.verifiedBy.name,
-                    time: verifiedAtAgo,
-                  })}
-            </Text>
-            {info.expiresAt && status !== "invalidated" && (
-              <Text size="xs" c="dimmed">
-                {t(status === "expired" ? "Expired {{date}}" : "Expires {{date}}", {
-                  date: new Date(info.expiresAt).toLocaleDateString(
-                    i18n.language,
-                    {
-                      month: "long",
-                      day: "numeric",
-                      year: "numeric",
-                    },
-                  ),
-                })}
-              </Text>
-            )}
-          </div>
-        </Group>
-      )}
-
-      <ReviewChangesButton pageId={pageId} info={info} />
-
-      <Divider />
-
-      {info.verifiers && info.verifiers.length > 0 && (
-        <>
-          <div>
-            <Text size="sm" fw={600} tt="uppercase" c="dimmed" mb={4}>
-              {t("Verifiers")}
-            </Text>
-            <VerifierList
-              verifiers={info.verifiers}
-              canManage={info.permissions?.canManage}
-              onRemove={
-                info.permissions?.canManage ? handleRemoveVerifier : undefined
-              }
-            />
-            {info.permissions?.canManage &&
-              info.verifiers.length < MAX_VERIFIERS && (
-                <div style={{ marginTop: "var(--mantine-spacing-xs)" }}>
-                  <VerifierPicker
-                    excludeIds={existingVerifierIds}
-                    onSelect={(user) => handleAddVerifier(user.value)}
-                  />
-                </div>
-              )}
-          </div>
-          <Divider />
-        </>
-      )}
-
-      {info.permissions?.canManage && (
-        <>
-          <div>
-            <Text size="sm" fw={600} mb={6}>
-              {t("Expiration")}
-            </Text>
-            <ExpirationFields
-              mode={mode}
-              periodAmount={periodAmount}
-              periodUnit={periodUnit}
-              fixedDate={fixedDate}
-              onModeChange={setMode}
-              onPeriodAmountChange={setPeriodAmount}
-              onPeriodUnitChange={setPeriodUnit}
-              onFixedDateChange={setFixedDate}
-              baseDate={
-                info.verifiedAt ? new Date(info.verifiedAt) : undefined
-              }
-            />
-            {hasExpirationChange && (
-              <Button
-                size="compact-sm"
-                mt="xs"
-                color="dark"
-                onClick={handleSaveExpiration}
-                loading={updateMutation.isPending}
-                disabled={!canSaveExpiration}
-              >
-                {t("Save")}
-              </Button>
-            )}
-          </div>
-          <Divider />
-        </>
-      )}
-
-      {info.permissions?.canVerify && (
-        <div>
-          <Text size="sm" fw={600} mb={4}>
-            {t("Confirm")}
+        {status === "invalidated" && info.invalidatedAt && (
+          <Text size="sm">
+            {t("Changed by {{name}} {{time}}", {
+              name: info.invalidatedBy?.name ?? t("Someone"),
+              time: invalidatedAtAgo,
+            })}
           </Text>
-          <Checkbox
-            label={t("I've reviewed this page for accuracy")}
-            checked={confirmed}
-            onChange={(event) => setConfirmed(event.currentTarget.checked)}
-            color="dark"
-          />
-          {storedFixedExpired && (
-            <Text size="xs" c="red" mt={6}>
-              {t("The fixed expiration date has passed.")}
-            </Text>
-          )}
-        </div>
-      )}
+        )}
 
-      <Group justify="space-between">
-        {info.permissions?.canManage && (
-          <Button
-            variant="subtle"
-            color="red"
-            size="compact-sm"
-            onClick={handleRemove}
-            loading={removeMutation.isPending}
-          >
-            {t("Remove verification")}
+        {info.verifiedBy && (
+          <Group gap="sm">
+            <div>
+              <Text size="sm">
+                {status === "expired"
+                  ? t("Last verified by {{name}} {{time}} (expired)", {
+                      name: info.verifiedBy.name,
+                      time: verifiedAtAgo,
+                    })
+                  : status === "invalidated"
+                  ? t("Last verified by {{name}} {{time}}", {
+                      name: info.verifiedBy.name,
+                      time: verifiedAtAgo,
+                    })
+                  : t("Verified by {{name}} {{time}}", {
+                      name: info.verifiedBy.name,
+                      time: verifiedAtAgo,
+                    })}
+              </Text>
+              {info.expiresAt && status !== "invalidated" && (
+                <Text size="xs" c="dimmed">
+                  {t(status === "expired" ? "Expired {{date}}" : "Expires {{date}}", {
+                    date: new Date(info.expiresAt).toLocaleDateString(
+                      i18n.language,
+                      {
+                        month: "long",
+                        day: "numeric",
+                        year: "numeric",
+                      },
+                    ),
+                  })}
+                </Text>
+              )}
+            </div>
+          </Group>
+        )}
+
+        <ReviewChangesButton pageId={pageId} info={info} />
+        {failed && (
+          <Button variant="subtle" onClick={reset}>
+            {t("Could not load the current version. Try again")}
           </Button>
         )}
 
+        <Divider />
+
+        {info.verifiers && info.verifiers.length > 0 && (
+          <>
+            <div>
+              <Text size="sm" fw={600} c="dimmed" mb={4}>
+                {t("Verifiers")}
+              </Text>
+              <VerifierList
+                verifiers={info.verifiers}
+                canManage={info.permissions?.canManage}
+                onRemove={
+                  info.permissions?.canManage ? handleRemoveVerifier : undefined
+                }
+              />
+              {info.permissions?.canManage &&
+                info.verifiers.length < MAX_VERIFIERS && (
+                  <div style={{ marginTop: "var(--mantine-spacing-xs)" }}>
+                    <VerifierPicker
+                      excludeIds={existingVerifierIds}
+                      onSelect={(user) => handleAddVerifier(user.value)}
+                    />
+                  </div>
+                )}
+            </div>
+            <Divider />
+          </>
+        )}
+
+        {info.permissions?.canManage && (
+          <>
+            <div>
+              <Text size="sm" fw={600} mb={6}>
+                {t("Expiration")}
+              </Text>
+              <ExpirationFields
+                mode={mode}
+                periodAmount={periodAmount}
+                periodUnit={periodUnit}
+                fixedDate={fixedDate}
+                onModeChange={setMode}
+                onPeriodAmountChange={setPeriodAmount}
+                onPeriodUnitChange={setPeriodUnit}
+                onFixedDateChange={setFixedDate}
+                baseDate={
+                  info.verifiedAt ? new Date(info.verifiedAt) : undefined
+                }
+              />
+              {hasExpirationChange && (
+                <Button
+                  size="compact-sm"
+                  mt="xs"
+                  onClick={handleSaveExpiration}
+                  loading={updateMutation.isPending}
+                  disabled={!canSaveExpiration}
+                >
+                  {t("Save")}
+                </Button>
+              )}
+            </div>
+            <Divider />
+          </>
+        )}
+
+        {info.permissions?.canVerify && (
+          <div>
+            <Text size="sm" fw={600} mb={4}>
+              {t("Confirm")}
+            </Text>
+            <Checkbox
+              label={t("I've reviewed this page for accuracy")}
+              disabled={!reviewRevision}
+              checked={confirmed}
+              onChange={(event) => setConfirmed(event.currentTarget.checked)}
+            />
+            {storedFixedExpired && (
+              <Text size="xs" c="red" mt={6}>
+                {t("The fixed expiration date has passed.")}
+              </Text>
+            )}
+          </div>
+        )}
+      </Stack>
+      <ModalFooter
+        leftSection={
+          info.permissions?.canManage && (
+            <Button
+              variant="subtle"
+              color="red"
+              size="compact-sm"
+              onClick={handleRemove}
+              loading={removeMutation.isPending}
+            >
+              {t("Remove verification")}
+            </Button>
+          )
+        }
+      >
         {info.permissions?.canVerify && (
           <Button
             onClick={handleVerify}
             disabled={!confirmed || storedFixedExpired}
             loading={verifyMutation.isPending}
-            color={status === "expired" ? "red" : "dark"}
+            color={status === "expired" ? "red" : undefined}
             ml="auto"
           >
             {t("Verify")}
           </Button>
         )}
-      </Group>
-    </Stack>
+      </ModalFooter>
+    </>
   );
 }
 
@@ -378,8 +393,13 @@ function QmsManageContent({ pageId, info, onClose }: ManageContentProps) {
   const obsoleteMutation = useMarkObsoleteMutation();
   const removeMutation = useRemoveVerificationMutation();
   const updateMutation = useUpdateVerificationMutation();
-  const [confirmed, setConfirmed] = useState(false);
-  const [showRejectForm, setShowRejectForm] = useState(false);
+  const { confirmed, setConfirmed, reviewRevision, reviewKey, reset, failed } =
+    useReviewConfirmation(
+      pageId,
+      info.status === "in_approval" && !!info.permissions?.canVerify,
+    );
+  const [rejectRevision, setRejectRevision] = useState<string>();
+  const showRejectForm = !!reviewKey && rejectRevision === reviewKey;
   const [rejectComment, setRejectComment] = useState("");
   const verifiedAtAgo = useTimeAgo(info.verifiedAt ?? new Date().toISOString());
   const requestedAtAgo = useTimeAgo(
@@ -399,20 +419,30 @@ function QmsManageContent({ pageId, info, onClose }: ManageContentProps) {
   };
 
   const handleVerify = () => {
-    verifyMutation.mutate(pageId, {
-      onSuccess: () => {
-        setConfirmed(false);
-        onClose();
+    if (!confirmed || !reviewRevision) return;
+    verifyMutation.mutate(
+      { pageId, reviewRevision },
+      {
+        onError: reset,
+        onSuccess: () => {
+          setConfirmed(false);
+          onClose();
+        },
       },
-    });
+    );
   };
 
   const handleReject = () => {
+    if (!showRejectForm || !reviewRevision) return;
     rejectMutation.mutate(
-      { pageId, comment: rejectComment || undefined },
+      { pageId, reviewRevision, comment: rejectComment || undefined },
       {
+        onError: () => {
+          setRejectRevision(undefined);
+          reset();
+        },
         onSuccess: () => {
-          setShowRejectForm(false);
+          setRejectRevision(undefined);
           setRejectComment("");
           onClose();
         },
@@ -477,166 +507,174 @@ function QmsManageContent({ pageId, info, onClose }: ManageContentProps) {
     info.permissions?.canManage && status !== "obsolete";
 
   return (
-    <Stack>
-      <Text size="sm" c="dimmed">
-        {t("Pages move through draft, approval, and approved stages.")}
-      </Text>
-
-      {status === "draft" && (
-        <>
-          {info.rejectedBy && info.rejectedAt && (
-            <div>
-              <Text size="sm" c="red">
-                {t("Returned by {{name}} {{time}}", {
-                  name: info.rejectedBy.name,
-                  time: rejectedAtAgo,
-                })}
-              </Text>
-              {info.rejectionComment && (
-                <Text size="sm" c="dimmed" mt={4} fs="italic">
-                  &ldquo;{info.rejectionComment}&rdquo;
-                </Text>
-              )}
-            </div>
-          )}
-          {!info.rejectedBy &&
-            (info.invalidatedAt ? (
-              <Text size="sm">
-                {t("Changed by {{name}} {{time}}. Submit it for approval again.", {
-                  name: info.invalidatedBy?.name ?? t("Someone"),
-                  time: invalidatedAtAgo,
-                })}
-              </Text>
-            ) : (
-              <Text size="sm">{t("No approval has been requested yet.")}</Text>
-            ))}
-        </>
-      )}
-
-      {status === "in_approval" && (
-        <div>
-          <Text size="sm">
-            {t("Submitted by {{name}} {{time}}", {
-              name: info.requestedBy?.name ?? t("Someone"),
-              time: requestedAtAgo,
-            })}
-          </Text>
-        </div>
-      )}
-
-      {status === "approved" && info.verifiedBy && (
-        <div>
-          <Text size="sm">
-            {t("Approved by {{name}} {{time}}", {
-              name: info.verifiedBy.name,
-              time: verifiedAtAgo,
-            })}
-          </Text>
-        </div>
-      )}
-
-      {status === "obsolete" && (
+    <>
+      <Stack>
         <Text size="sm" c="dimmed">
-          {t("This document has been marked as obsolete.")}
+          {t("Pages move through draft, approval, and approved stages.")}
         </Text>
-      )}
 
-      <ReviewChangesButton pageId={pageId} info={info} />
-
-      <Divider />
-
-      {info.verifiers && info.verifiers.length > 0 && (
-        <>
-          <div>
-            <Text size="sm" fw={600} tt="uppercase" c="dimmed" mb={4}>
-              {t("Verifiers")}
-            </Text>
-            <VerifierList
-              verifiers={info.verifiers}
-              canManage={canManageVerifiers}
-              onRemove={canManageVerifiers ? handleRemoveVerifier : undefined}
-            />
-            {canManageVerifiers && info.verifiers.length < MAX_VERIFIERS && (
-              <div style={{ marginTop: "var(--mantine-spacing-xs)" }}>
-                <VerifierPicker
-                  excludeIds={existingVerifierIds}
-                  onSelect={(user) => handleAddVerifier(user.value)}
-                />
+        {status === "draft" && (
+          <>
+            {info.rejectedBy && info.rejectedAt && (
+              <div>
+                <Text size="sm" c="red">
+                  {t("Returned by {{name}} {{time}}", {
+                    name: info.rejectedBy.name,
+                    time: rejectedAtAgo,
+                  })}
+                </Text>
+                {info.rejectionComment && (
+                  <Text size="sm" c="dimmed" mt={4} fs="italic">
+                    &ldquo;{info.rejectionComment}&rdquo;
+                  </Text>
+                )}
               </div>
             )}
+            {!info.rejectedBy &&
+              (info.invalidatedAt ? (
+                <Text size="sm">
+                  {t("Changed by {{name}} {{time}}. Submit it for approval again.", {
+                    name: info.invalidatedBy?.name ?? t("Someone"),
+                    time: invalidatedAtAgo,
+                  })}
+                </Text>
+              ) : (
+                <Text size="sm">{t("No approval has been requested yet.")}</Text>
+              ))}
+          </>
+        )}
+
+        {status === "in_approval" && (
+          <div>
+            <Text size="sm">
+              {t("Submitted by {{name}} {{time}}", {
+                name: info.requestedBy?.name ?? t("Someone"),
+                time: requestedAtAgo,
+              })}
+            </Text>
           </div>
-          <Divider />
-        </>
-      )}
+        )}
 
-      {status === "in_approval" && info.permissions?.canVerify && (
-        <>
-          {showRejectForm ? (
-            <div>
-              <Text size="sm" fw={600} mb={4}>
-                {t("Rejection comment")}
-              </Text>
-              <Textarea
-                value={rejectComment}
-                onChange={(e) => setRejectComment(e.currentTarget.value)}
-                placeholder={t("Reason for returning this document...")}
-                minRows={2}
-                variant="filled"
-                maxLength={500}
-              />
-              <Group justify="flex-end" mt="sm" gap="xs">
-                <Button
-                  variant="subtle"
-                  color="gray"
-                  size="compact-sm"
-                  onClick={() => {
-                    setShowRejectForm(false);
-                    setRejectComment("");
-                  }}
-                >
-                  {t("Cancel")}
-                </Button>
-                <Button
-                  color="red"
-                  onClick={handleReject}
-                  loading={rejectMutation.isPending}
-                >
-                  {t("Confirm rejection")}
-                </Button>
-              </Group>
-            </div>
-          ) : (
-            <div>
-              <Checkbox
-                label={t("I've reviewed this page for accuracy")}
-                checked={confirmed}
-                onChange={(event) => setConfirmed(event.currentTarget.checked)}
-                color="dark"
-              />
-            </div>
-          )}
-        </>
-      )}
+        {status === "approved" && info.verifiedBy && (
+          <div>
+            <Text size="sm">
+              {t("Approved by {{name}} {{time}}", {
+                name: info.verifiedBy.name,
+                time: verifiedAtAgo,
+              })}
+            </Text>
+          </div>
+        )}
 
-      <Group justify="space-between">
-        {info.permissions?.canManage && (
-          <Button
-            variant="subtle"
-            color="red"
-            size="compact-sm"
-            onClick={handleRemove}
-            loading={removeMutation.isPending}
-          >
-            {t("Remove verification")}
+        {status === "obsolete" && (
+          <Text size="sm" c="dimmed">
+            {t("This document has been marked as obsolete.")}
+          </Text>
+        )}
+
+        <ReviewChangesButton pageId={pageId} info={info} />
+        {failed && (
+          <Button variant="subtle" onClick={reset}>
+            {t("Could not load the current version. Try again")}
           </Button>
         )}
 
+        <Divider />
+
+        {info.verifiers && info.verifiers.length > 0 && (
+          <>
+            <div>
+              <Text size="sm" fw={600} c="dimmed" mb={4}>
+                {t("Verifiers")}
+              </Text>
+              <VerifierList
+                verifiers={info.verifiers}
+                canManage={canManageVerifiers}
+                onRemove={canManageVerifiers ? handleRemoveVerifier : undefined}
+              />
+              {canManageVerifiers && info.verifiers.length < MAX_VERIFIERS && (
+                <div style={{ marginTop: "var(--mantine-spacing-xs)" }}>
+                  <VerifierPicker
+                    excludeIds={existingVerifierIds}
+                    onSelect={(user) => handleAddVerifier(user.value)}
+                  />
+                </div>
+              )}
+            </div>
+            <Divider />
+          </>
+        )}
+
+        {status === "in_approval" && info.permissions?.canVerify && (
+          <>
+            {showRejectForm ? (
+              <div>
+                <Text size="sm" fw={600} mb={4}>
+                  {t("Rejection comment")}
+                </Text>
+                <Textarea
+                  aria-label={t("Rejection comment")}
+                  value={rejectComment}
+                  onChange={(e) => setRejectComment(e.currentTarget.value)}
+                  placeholder={t("Reason for returning this document...")}
+                  minRows={2}
+                  variant="filled"
+                  maxLength={500}
+                />
+                <Group justify="flex-end" mt="sm" gap="xs">
+                  <Button
+                    variant="subtle"
+                    color="gray"
+                    size="compact-sm"
+                    onClick={() => {
+                      setRejectRevision(undefined);
+                      setRejectComment("");
+                    }}
+                  >
+                    {t("Cancel")}
+                  </Button>
+                  <Button
+                    color="red"
+                    onClick={handleReject}
+                    loading={rejectMutation.isPending}
+                  >
+                    {t("Confirm rejection")}
+                  </Button>
+                </Group>
+              </div>
+            ) : (
+              <div>
+                <Checkbox
+                  label={t("I've reviewed this page for accuracy")}
+                  disabled={!reviewRevision}
+                  checked={confirmed}
+                  onChange={(event) => setConfirmed(event.currentTarget.checked)}
+                />
+              </div>
+            )}
+          </>
+        )}
+      </Stack>
+      <ModalFooter
+        leftSection={
+          info.permissions?.canManage && (
+            <Button
+              variant="subtle"
+              color="red"
+              size="compact-sm"
+              onClick={handleRemove}
+              loading={removeMutation.isPending}
+            >
+              {t("Remove verification")}
+            </Button>
+          )
+        }
+      >
         <Group gap="xs" ml="auto">
           {status === "draft" && info.permissions?.canSubmitForApproval && (
             <Button
               onClick={handleSubmitForApproval}
               loading={submitMutation.isPending}
-              color="dark"
             >
               {t("Submit for approval")}
             </Button>
@@ -649,7 +687,11 @@ function QmsManageContent({ pageId, info, onClose }: ManageContentProps) {
                 <Button
                   variant="light"
                   color="red"
-                  onClick={() => setShowRejectForm(true)}
+                  disabled={!reviewRevision}
+                  onClick={() => {
+                    if (reviewKey !== rejectRevision) setRejectComment("");
+                    setRejectRevision(reviewKey);
+                  }}
                 >
                   {t("Reject")}
                 </Button>
@@ -657,7 +699,6 @@ function QmsManageContent({ pageId, info, onClose }: ManageContentProps) {
                   onClick={handleVerify}
                   disabled={!confirmed}
                   loading={verifyMutation.isPending}
-                  color="dark"
                 >
                   {t("Approve")}
                 </Button>
@@ -688,7 +729,7 @@ function QmsManageContent({ pageId, info, onClose }: ManageContentProps) {
             </>
           )}
         </Group>
-      </Group>
-    </Stack>
+      </ModalFooter>
+    </>
   );
 }

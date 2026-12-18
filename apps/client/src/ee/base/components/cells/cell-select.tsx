@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect, useCallback, useMemo } from "react";
-import { Popover, TextInput } from "@mantine/core";
+import { Popover } from "@mantine/core";
+import { useTranslation } from "react-i18next";
 import clsx from "clsx";
 import {
   IBaseProperty,
@@ -10,6 +11,8 @@ import { choiceColor } from "@/ee/base/components/cells/choice-color";
 import { ChoiceBadge } from "@/ee/base/components/cells/choice-badge";
 import { useUpdatePropertyMutation } from "@/ee/base/queries/base-property-query";
 import { generateBaseChoiceId } from "@/ee/base/utils/generate-base-id";
+import { SearchInput } from "@/components/ui/search-input";
+import { OptionCheck } from "@/components/ui/option-check";
 import cellClasses from "@/ee/base/styles/cells.module.css";
 import { useListKeyboardNav } from "@/ee/base/hooks/use-list-keyboard-nav";
 
@@ -43,6 +46,7 @@ export function CellSelect({
   const selectedId = typeof value === "string" ? value : null;
   const selectedChoice = choices.find((c) => c.id === selectedId);
 
+  const { t } = useTranslation();
   const [search, setSearch] = useState("");
   const searchRef = useRef<HTMLInputElement>(null);
 
@@ -93,23 +97,28 @@ export function CellSelect({
   const { activeIndex, setActiveIndex, handleNavKey, setOptionRef } =
     useListKeyboardNav(navItems.length, [search, isEditing, showAddOption]);
 
-  const handleAddOption = useCallback(() => {
-    if (!trimmedSearch) return;
+  const handleAddOption = useCallback(async () => {
+    if (!trimmedSearch || updatePropertyMutation.isPending) return;
     const newChoice: Choice = {
       id: generateBaseChoiceId(),
       name: trimmedSearch,
       color: addOptionColor,
     };
     const newChoices = [...choices, newChoice];
-    updatePropertyMutation.mutate({
-      propertyId: property.id,
-      pageId: property.pageId,
-      typeOptions: {
-        ...typeOptions,
-        choices: newChoices,
-        choiceOrder: newChoices.map((c) => c.id),
-      },
-    });
+    // The server rejects a cell that names a choice it hasn't saved yet.
+    try {
+      await updatePropertyMutation.mutateAsync({
+        propertyId: property.id,
+        pageId: property.pageId,
+        typeOptions: {
+          ...typeOptions,
+          choices: newChoices,
+          choiceOrder: newChoices.map((c) => c.id),
+        },
+      });
+    } catch {
+      return; // the mutation shows the error toast
+    }
     onCommit(newChoice.id);
   }, [trimmedSearch, addOptionColor, choices, typeOptions, property, updatePropertyMutation, onCommit]);
 
@@ -168,10 +177,10 @@ export function CellSelect({
           </div>
         </Popover.Target>
         <Popover.Dropdown p={4}>
-          <TextInput
+          <SearchInput
             ref={searchRef}
-            size="xs"
             placeholder="Search..."
+            aria-label={t("Search...")}
             value={search}
             onChange={(e) => setSearch(e.currentTarget.value)}
             onKeyDown={handleKeyDown}
@@ -186,6 +195,7 @@ export function CellSelect({
                   ref={setOptionRef(idx)}
                   className={clsx(
                     cellClasses.selectOption,
+                    cellClasses.choiceOption,
                     isSelected && cellClasses.selectOptionActive,
                     idx === activeIndex && cellClasses.selectOptionKeyboardActive,
                   )}
@@ -198,6 +208,9 @@ export function CellSelect({
                   >
                     {choice.name}
                   </span>
+                  {isSelected && (
+                    <OptionCheck className={cellClasses.selectOptionCheck} />
+                  )}
                 </div>
               );
             })}

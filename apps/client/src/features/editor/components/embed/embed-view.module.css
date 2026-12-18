@@ -15,10 +15,6 @@
   justify-content: flex-end;
 }
 
-.frame {
-  position: relative;
-}
-
 .controls {
   position: absolute;
   bottom: calc(100% + 4px);
@@ -41,8 +37,8 @@
   height: 8px;
 }
 
-.frame:hover .controls,
-.frame[data-menu-open="true"] .controls,
+.embedWrapper:hover .controls,
+.menuOpen .controls,
 .controls:focus-within {
   opacity: 1;
   pointer-events: auto;
@@ -60,11 +56,13 @@
   }
 
   @mixin dark {
-    background-color: var(--mantine-color-dark-7);
+    background-color: var(--dds-canvas);
   }
 }
 
 .embedIframe {
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
   border: none;

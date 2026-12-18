@@ -12,10 +12,12 @@ import {
   IconMathFunction,
   IconPointFilled,
 } from "@tabler/icons-react";
+import { useTranslation } from "react-i18next";
 import { registry } from "@docmost/base-formula/client";
 import { FormulaInput } from "./formula-input";
 import { PropertyChipRow } from "./property-chip-row";
 import { FunctionPalette } from "./function-palette";
+import { RESULT_TYPE_LABELS } from "./formula-labels";
 import { useFormulaParser } from "@/ee/base/hooks/use-formula-parser";
 import type { IBaseProperty } from "@/ee/base/types/base.types";
 import classes from "@/ee/base/styles/formula.module.css";
@@ -44,6 +46,7 @@ export function FormulaEditor({
   onSave,
   onCancel,
 }: Props) {
+  const { t } = useTranslation();
   const [source, setSource] = useState(initialSource);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const pendingCursorRef = useRef<number | null>(null);
@@ -141,7 +144,7 @@ export function FormulaEditor({
           />
           <Group justify="space-between" gap={8} mih={16}>
             {parseState.state === "error" ? (
-              <Group gap={6} c="red.7">
+              <Group gap={6} className={classes.parseError}>
                 <IconAlertTriangle size={12} />
                 <Text size="xs">{parseState.message}</Text>
               </Group>
@@ -149,10 +152,9 @@ export function FormulaEditor({
               <Group gap={6} c="dimmed">
                 <IconPointFilled size={10} color="var(--mantine-color-teal-6)" />
                 <Text size="xs">
-                  Returns{" "}
-                  <Text span fw={600} c="gray.8">
-                    {parseState.resultType}
-                  </Text>
+                  {t("Returns {{type}}", {
+                    type: t(RESULT_TYPE_LABELS[parseState.resultType]),
+                  })}
                 </Text>
               </Group>
             ) : (
@@ -167,7 +169,8 @@ export function FormulaEditor({
 
         <Stack gap={8} px={14} pt={10} pb={10}>
           <PropertyChipRow
-            properties={properties.filter((p) => p.id !== editingPropertyId)}
+            // formulas can't read relations
+            properties={properties.filter((p) => p.id !== editingPropertyId && p.type !== "relation")}
             onInsert={(name) => insertAtCursor(`prop("${name}")`)}
           />
         </Stack>
@@ -175,7 +178,7 @@ export function FormulaEditor({
         <Divider />
 
         <Stack gap={6} px={14} pt={10} pb={10}>
-          <Text size="xs" fw={600} c="gray.7">
+          <Text size="xs" fw={600} className={classes.sectionLabel}>
             Functions
           </Text>
           <FunctionPalette

@@ -9,14 +9,23 @@ export interface ISpaceSharingSettings {
   disabled?: boolean;
 }
 
+export interface ISpaceExportSettings {
+  disabled?: boolean;
+}
+
 export interface ISpaceCommentsSettings {
   allowViewerComments?: boolean;
 }
 
 export interface ISpaceSettings {
   sharing?: ISpaceSharingSettings;
+  export?: ISpaceExportSettings;
   comments?: ISpaceCommentsSettings;
 }
+
+export type SpaceListStatus = "active" | "archived" | "all";
+
+export type SpaceListView = SpaceListStatus | "trash";
 
 export type ISpaceHomePage = {
   id: string;
@@ -39,6 +48,9 @@ export interface ISpace {
   archivedAt?: Date | null;
   archivedById?: string | null;
   archivedBy?: { id: string; name: string; avatarUrl: string } | null;
+  deletedAt?: Date | null;
+  deletedBy?: { id: string; name: string; avatarUrl: string } | null;
+  permissions?: { canRestore: boolean; canPermanentlyDelete: boolean };
   memberCount?: number;
   isPublished?: boolean;
   spaceId?: string;
@@ -48,6 +60,7 @@ export interface ISpace {
   homePage?: ISpaceHomePage | null;
   // for updates
   disablePublicSharing?: boolean;
+  disableExport?: boolean;
   allowViewerComments?: boolean;
 }
 

@@ -1,0 +1,23 @@
+/* Colors come from the Badge variables set in status-pill.tsx. */
+
+.root {
+  --badge-height: var(--dds-status-pill-height);
+  --badge-fz: var(--dds-caption-size);
+  --badge-radius: var(--dds-radius-pill);
+  padding: 0 var(--dds-status-pill-padding-end) 0 var(--dds-status-pill-padding-start);
+  font-weight: var(--dds-label-weight);
+  letter-spacing: inherit;
+  text-transform: none;
+}
+
+.section {
+  --badge-section-margin: var(--dds-status-pill-dot-gap);
+}
+
+/* In the text color, before the label. */
+.dot {
+  width: var(--dds-status-pill-dot-size);
+  height: var(--dds-status-pill-dot-size);
+  border-radius: 50%;
+  background-color: currentColor;
+}

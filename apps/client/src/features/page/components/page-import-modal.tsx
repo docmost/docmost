@@ -29,6 +29,7 @@ import { IPage } from "@/features/page/types/page.types.ts";
 import React, { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ConfluenceIcon } from "@/components/icons/confluence-icon.tsx";
+import { Tag } from "@/components/ui/tag";
 import { getFileImportSizeLimit } from "@/lib/config.ts";
 import { formatBytes } from "@/lib";
 import { useHasFeature } from "@/ee/hooks/use-feature";
@@ -57,7 +58,6 @@ export default function PageImportModal({
         opened={open}
         onClose={onClose}
         size={600}
-        padding="xl"
         yOffset="10vh"
         xOffset={0}
         mah={400}
@@ -65,8 +65,8 @@ export default function PageImportModal({
       >
         <Modal.Overlay />
         <Modal.Content style={{ overflow: "hidden" }}>
-          <Modal.Header py={0}>
-            <Modal.Title fw={500}>{t("Import pages")}</Modal.Title>
+          <Modal.Header>
+            <Modal.Title>{t("Import pages")}</Modal.Title>
             <Modal.CloseButton aria-label={t("Close")} />
           </Modal.Header>
           <Modal.Body>
@@ -323,7 +323,6 @@ function ImportFormatSelection({ spaceId, onClose }: ImportFormatSelection) {
         message: t("Unable to import pages. Please try again."),
         icon: <IconX size={18} />,
         loading: false,
-        autoClose: 5000,
       });
     }
   };
@@ -465,6 +464,7 @@ function ImportFormatSelection({ spaceId, onClose }: ImportFormatSelection) {
                 justify="start"
                 variant="default"
                 leftSection={<ConfluenceIcon size={18} />}
+                rightSection={<Tag>{t("Basic")}</Tag>}
                 {...props}
               >
                 Confluence

@@ -1,6 +1,13 @@
 import { useAtom } from "jotai";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useParams } from "react-router-dom";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import { useLocation, useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { Text } from "@mantine/core";
 import {
@@ -15,26 +22,33 @@ import { useTreeMutation } from "@/features/page/tree/hooks/use-tree-mutation.ts
 import {
   buildTree,
   buildTreeWithChildren,
+  findPageInTree,
   mergeRootTrees,
   spaceRoots,
   updateSpaceRoots,
 } from "@/features/page/tree/utils/utils.ts";
 import { SpaceTreeNode } from "@/features/page/tree/types.ts";
+import type { PageTreeSort } from "@/features/user/types/user.types";
 import { getPageTitle } from "@/features/page/page.utils";
 import { treeModel } from "@/features/page/tree/model/tree-model";
 import { getPageBreadcrumbs } from "@/features/page/services/page-service.ts";
-import { IPage } from "@/features/page/types/page.types.ts";
 import { extractPageSlugId } from "@/lib";
-import { DocTree } from "./doc-tree";
+import { DocTree, type RenderRowProps } from "./doc-tree";
 import { SpaceTreeRow } from "./space-tree-row";
 
 interface SpaceTreeProps {
   spaceId: string;
   readOnly: boolean;
+  sortBy?: PageTreeSort;
 }
 
-export default function SpaceTree({ spaceId, readOnly }: SpaceTreeProps) {
-  const { t } = useTranslation();
+export default function SpaceTree({
+  spaceId,
+  readOnly,
+  sortBy = "tree",
+}: SpaceTreeProps) {
+  const { t, i18n } = useTranslation();
+  const location = useLocation();
   const { pageSlug } = useParams();
   const [data, setData] = useAtom(treeDataAtom);
   const { handleMove } = useTreeMutation(spaceId);
@@ -45,12 +59,59 @@ export default function SpaceTree({ spaceId, readOnly }: SpaceTreeProps) {
     isFetching,
   } = useGetRootSidebarPagesQuery({ spaceId });
   const [openTreeNodes, setOpenTreeNodes] = useAtom(openTreeNodesAtom);
+  const [pressedId, setPressedId] = useState<string>();
+  const [pendingPage, setPendingPage] = useState<{
+    id: string;
+    pathname: string;
+  }>();
   const [isDataLoaded, setIsDataLoaded] = useState(false);
   const spaceIdRef = useRef(spaceId);
   spaceIdRef.current = spaceId;
-  const { data: currentPage } = usePageQuery({
-    pageId: extractPageSlugId(pageSlug),
-  });
+  const pageId = extractPageSlugId(pageSlug);
+  const { data: currentPage } = usePageQuery({ pageId });
+
+  useEffect(() => {
+    if (!pressedId) return;
+    const events = new AbortController();
+    const options = { capture: true, signal: events.signal };
+    const clear = () => setPressedId(undefined);
+    const release = (event: PointerEvent) => {
+      const target =
+        event.target instanceof Element
+          ? event.target.closest<HTMLElement>("[data-row-id], button, [data-page-action]")
+          : null;
+      if (
+        target?.dataset.rowId !== pressedId ||
+        event.metaKey || event.ctrlKey || event.altKey || event.shiftKey
+      ) clear();
+    };
+    window.addEventListener("pointerup", release, options);
+    window.addEventListener("pointercancel", clear, options);
+    window.addEventListener("dragstart", clear, options);
+    window.addEventListener("click", clear, { signal: events.signal });
+    window.addEventListener("blur", clear, { signal: events.signal });
+    return () => events.abort();
+  }, [pressedId]);
+
+  const handlePageClick = useCallback((id: string, pathname: string) => {
+    setPendingPage({ id, pathname });
+    setPressedId(undefined);
+  }, []);
+
+  useLayoutEffect(() => {
+    if (!pendingPage) return;
+    // The browser URL changes on click. Keep the highlight until the router
+    // catches up, or history moves away (Back can cancel an uncommitted route).
+    const reconcile = () => {
+      if (
+        location.pathname === pendingPage.pathname ||
+        window.location.pathname !== pendingPage.pathname
+      ) setPendingPage(undefined);
+    };
+    reconcile();
+    window.addEventListener("popstate", reconcile);
+    return () => window.removeEventListener("popstate", reconcile);
+  }, [location, pendingPage]);
 
   useEffect(() => {
     setIsDataLoaded(false);
@@ -84,10 +145,15 @@ export default function SpaceTree({ spaceId, readOnly }: SpaceTreeProps) {
 
     const fetchData = async () => {
       if (isDataLoaded && currentPage) {
-        // check if pageId node is present in the tree
         const node = treeModel.find(data, currentPage.id);
         if (node) {
-          // if node is found, no need to traverse its ancestors
+          // Collaborative edits update the open page without refetching the sidebar.
+          const { updatedAt } = currentPage;
+          if (updatedAt && (!node.updatedAt || updatedAt > node.updatedAt)) {
+            setData((tree) =>
+              treeModel.update(tree, currentPage.id, { updatedAt }),
+            );
+          }
           return;
         }
 
@@ -98,33 +164,26 @@ export default function SpaceTree({ spaceId, readOnly }: SpaceTreeProps) {
         if (spaceIdRef.current !== effectSpaceId) return;
 
         if (ancestors && ancestors.length > 1) {
-          let flatTreeItems = [...buildTree(ancestors)];
+          const fetchPromises = ancestors
+            .filter((ancestor) => ancestor.id !== currentPage.id)
+            .map((ancestor) =>
+              fetchAllAncestorChildren({
+                pageId: ancestor.id,
+                spaceId: ancestor.spaceId,
+              }),
+            );
 
-          const fetchAndUpdateChildren = async (ancestor: IPage) => {
-            // we don't want to fetch the children of the opened page
-            if (ancestor.id === currentPage.id) return;
-            const children = await fetchAllAncestorChildren({
-              pageId: ancestor.id,
-              spaceId: ancestor.spaceId,
-            });
-
-            flatTreeItems = [
-              ...flatTreeItems,
-              ...children.filter(
-                (child) => !flatTreeItems.some((item) => item.id === child.id),
-              ),
-            ];
-          };
-
-          const fetchPromises = ancestors.map((ancestor) =>
-            fetchAndUpdateChildren(ancestor),
-          );
-
-          Promise.all(fetchPromises).then(() => {
+          Promise.all(fetchPromises).then((groups) => {
             if (spaceIdRef.current !== effectSpaceId) return;
 
-            // build tree with children
-            const ancestorsTree = buildTreeWithChildren(flatTreeItems);
+            // Sidebar rows include edit rights and modification dates missing from breadcrumbs.
+            const items = new Map(
+              buildTree(ancestors).map((node) => [node.id, node]),
+            );
+            for (const group of groups) {
+              for (const node of group) items.set(node.id, node);
+            }
+            const ancestorsTree = buildTreeWithChildren([...items.values()]);
             // child of root page we're attaching the built ancestors to
             const rootChild = ancestorsTree[0];
 
@@ -153,7 +212,7 @@ export default function SpaceTree({ spaceId, readOnly }: SpaceTreeProps) {
     };
 
     fetchData();
-  }, [isDataLoaded, currentPage?.id]);
+  }, [isDataLoaded, currentPage?.id, currentPage?.updatedAt]);
 
   const openIds = useMemo(
     () => new Set(Object.keys(openTreeNodes).filter((k) => openTreeNodes[k])),
@@ -184,24 +243,61 @@ export default function SpaceTree({ spaceId, readOnly }: SpaceTreeProps) {
     () => spaceRoots(data, spaceId),
     [data, spaceId],
   );
+  const selectedId = useMemo(
+    () => currentPage?.id ?? findPageInTree(filteredData, pageId)?.id,
+    [currentPage?.id, filteredData, pageId],
+  );
 
   // Stable callbacks for DocTree. Without these, every parent render recreates
   // the props and tears down every row's draggable/dropTarget subscription,
   // defeating memo(DocTreeRow).
   const renderRow = useCallback(
-    (rowProps: Parameters<typeof SpaceTreeRow>[0]) => (
-      <SpaceTreeRow {...rowProps} readOnly={readOnly} />
+    (rowProps: RenderRowProps<SpaceTreeNode>) => (
+      <SpaceTreeRow
+        {...rowProps}
+        readOnly={readOnly}
+        onPagePress={setPressedId}
+        onPageClick={handlePageClick}
+      />
     ),
-    [readOnly],
+    [readOnly, handlePageClick],
   );
   const disableDragDrop = useCallback(
     (n: SpaceTreeNode) => n.canEdit === false,
     [],
   );
-  const getDragLabel = useCallback(
+  const getLabel = useCallback(
     (n: SpaceTreeNode) => getPageTitle(n.name, n.isBase, t),
     [t],
   );
+  const sortSiblings = useMemo(() => {
+    if (sortBy === "tree") return;
+    const collator =
+      sortBy === "title"
+        ? new Intl.Collator(i18n.resolvedLanguage, {
+            numeric: true,
+            sensitivity: "base",
+          })
+        : null;
+    const compare = (a: SpaceTreeNode, b: SpaceTreeNode) => {
+      if (collator) return collator.compare(getLabel(a), getLabel(b));
+      if (!a.updatedAt) return b.updatedAt ? 1 : 0;
+      if (!b.updatedAt) return -1;
+      return a.updatedAt < b.updatedAt ? 1 : a.updatedAt > b.updatedAt ? -1 : 0;
+    };
+
+    // Reuse the order of unchanged siblings when a branch opens or closes.
+    const cache = new WeakMap<SpaceTreeNode[], SpaceTreeNode[]>();
+    return (nodes: SpaceTreeNode[]) => {
+      if (nodes.length < 2) return nodes;
+      let sorted = cache.get(nodes);
+      if (!sorted) {
+        sorted = [...nodes].sort(compare);
+        cache.set(nodes, sorted);
+      }
+      return sorted;
+    };
+  }, [sortBy, i18n.resolvedLanguage, getLabel]);
 
   return (
     <div className={classes.treeContainer}>
@@ -212,16 +308,19 @@ export default function SpaceTree({ spaceId, readOnly }: SpaceTreeProps) {
       )}
       {isDataLoaded && filteredData.length > 0 && (
         <DocTree<SpaceTreeNode>
+          key={sortBy}
           data={filteredData}
+          sortSiblings={sortSiblings}
           openIds={openIds}
-          selectedId={currentPage?.id}
+          selectedId={selectedId}
+          pendingSelectionId={pressedId ?? pendingPage?.id}
           renderRow={renderRow}
           onMove={handleMove}
           onToggle={handleToggle}
-          readOnly={readOnly}
+          readOnly={readOnly || sortBy !== "tree"}
           disableDrag={disableDragDrop}
           disableDrop={disableDragDrop}
-          getDragLabel={getDragLabel}
+          getDragLabel={getLabel}
           aria-label={t("Pages")}
         />
       )}

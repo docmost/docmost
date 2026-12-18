@@ -23,6 +23,8 @@ import {
   useUnsyncReferenceMutation,
 } from "@/features/transclusion/queries/transclusion-query";
 import { buildPageUrl } from "@/features/page/page.utils";
+import { useExportDisabled } from "@/ee/security/hooks/use-export-disabled";
+import { useDisablePrint } from "@/ee/security/hooks/use-disable-print";
 
 export default function TransclusionReferenceView(props: NodeViewProps) {
   const isEditable = props.editor.isEditable;
@@ -62,7 +64,7 @@ function TransclusionReferenceBody({
   const transclusionId: string | null = node.attrs.transclusionId ?? null;
   const isEditable = editor.isEditable;
 
-  const { result, refresh } = useTransclusionLookup(
+  const { result, refresh, isPublic } = useTransclusionLookup(
     sourcePageId,
     transclusionId,
   );
@@ -78,14 +80,20 @@ function TransclusionReferenceBody({
   // @ts-ignore - editor.storage.pageId is set by the host editor
   const hostPageId: string | undefined = editor.storage?.pageId;
   const unsyncMutation = useUnsyncReferenceMutation();
+  const showsSource = !!result && !("status" in result);
   // Cached against the dropdown's identical query so the source link target
   // is ready as soon as the controls fade in on hover, without a second
-  // fetch.
+  // fetch. Viewers need it too while the source shows: its space can block
+  // printing.
   const referencesQuery = useReferencesQuery(
     sourcePageId,
     transclusionId,
-    isEditable,
+    isEditable || (!isPublic && showsSource),
   );
+  const { exportDisabledLabel } = useExportDisabled(
+    referencesQuery.data?.source?.spaceId,
+  );
+  useDisablePrint(showsSource ? exportDisabledLabel : null);
   const sourcePageHref = (() => {
     const source = referencesQuery.data?.source;
     const base = source?.spaceSlug
@@ -143,6 +151,7 @@ function TransclusionReferenceBody({
               variant="subtle"
               color="gray"
               size="sm"
+              aria-label={t("Refresh")}
               onClick={handleRefresh}
               loading={refreshing}
               disabled={!sourcePageId || !transclusionId}
@@ -155,6 +164,7 @@ function TransclusionReferenceBody({
               <ActionIcon
                 component={Link}
                 to={sourcePageHref}
+                aria-label={t("Edit source")}
                 variant="subtle"
                 color="gray"
                 size="sm"
@@ -169,7 +179,7 @@ function TransclusionReferenceBody({
           )}
           <Menu position="bottom-end" withinPortal onChange={trackOpen}>
             <Menu.Target>
-              <ActionIcon variant="subtle" color="gray" size="sm">
+              <ActionIcon variant="subtle" color="gray" size="sm" aria-label={t("More options")}>
                 <IconDots size={14} />
               </ActionIcon>
             </Menu.Target>
@@ -198,17 +208,19 @@ function TransclusionReferenceBody({
         </div>
       )}
 
-      {!sourcePageId || !transclusionId ? (
-        <NotFoundPlaceholder />
-      ) : !result ? (
-        <div style={{ minHeight: 24 }} />
-      ) : !("status" in result) ? (
-        <TransclusionContent content={result.content} />
-      ) : result.status === "no_access" ? (
-        <NoAccessPlaceholder />
-      ) : (
-        <NotFoundPlaceholder />
-      )}
+      <div data-drag-preview>
+        {!sourcePageId || !transclusionId ? (
+          <NotFoundPlaceholder />
+        ) : !result ? (
+          <div style={{ minHeight: 24 }} />
+        ) : !("status" in result) ? (
+          <TransclusionContent content={result.content} />
+        ) : result.status === "no_access" ? (
+          <NoAccessPlaceholder />
+        ) : (
+          <NotFoundPlaceholder />
+        )}
+      </div>
     </>
   );
 }

@@ -10,6 +10,7 @@ import { IBaseProperty } from "@/ee/base/types/base.types";
 import cellClasses from "@/ee/base/styles/cells.module.css";
 import { uploadFile } from "@/features/page/services/page-service";
 import { getFileUrl } from "@/lib/config";
+import { useTranslation } from "react-i18next";
 
 export type FileValue = {
   id: string;
@@ -56,6 +57,7 @@ export function CellFile({
   onCommit,
   onCancel,
 }: CellFileProps) {
+  const { t } = useTranslation();
   const files = parseFiles(value);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
@@ -81,7 +83,7 @@ export function CellFile({
       // access check as any other page attachment.
       for (const file of Array.from(fileList)) {
         try {
-          const attachment = await uploadFile(file, property.pageId);
+          const attachment = await uploadFile(file, { pageId: property.pageId });
           newFiles.push({
             id: attachment.id,
             fileName: attachment.fileName,
@@ -162,6 +164,7 @@ export function CellFile({
                   variant="subtle"
                   color="gray"
                   size="xs"
+                  aria-label={t("Remove {{name}}", { name: file.fileName })}
                   onClick={() => handleRemove(file.id)}
                 >
                   <IconX size={12} />
@@ -190,7 +193,7 @@ export function CellFile({
                 style={{
                   color: uploading
                     ? "var(--mantine-color-gray-5)"
-                    : "var(--mantine-color-blue-6)",
+                    : "var(--dds-accent-text)",
                 }}
               >
                 <IconUpload size={14} />

@@ -1,0 +1,77 @@
+/* Same field box as the theme's inputs. */
+.root {
+  border: 1px solid var(--dds-field-border);
+  border-radius: var(--mantine-radius-sm);
+  background-color: var(--dds-panel);
+  box-shadow: var(--dds-shadow-input);
+  transition: border-color 100ms ease;
+
+  &[data-error] {
+    margin-bottom: calc(var(--mantine-spacing-xs) / 2);
+    border-color: var(--dds-error);
+  }
+
+  &:focus-within {
+    border-color: var(--dds-accent-text);
+    box-shadow:
+      0 0 0 var(--dds-focus-ring) var(--dds-accent-ring),
+      var(--dds-shadow-input);
+  }
+
+  /* An error keeps its border on focus, as other fields do. */
+  &[data-error]:focus-within {
+    border-color: var(--dds-error);
+  }
+}
+
+.toolbar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  border-bottom: 1px solid var(--dds-line-section);
+}
+
+/* Enabled icons in the text color, as in the page editor's toolbar; element-only specificity lets the active mark keep its color. */
+:where(.toolbar)
+  button:where(
+    :global(.mantine-ActionIcon-root[data-variant="subtle"]):not(
+        :disabled,
+        [data-disabled]
+      )
+  ) {
+  color: var(--dds-text);
+}
+
+.counter {
+  margin-inline-start: auto;
+  padding-inline-end: 6px;
+}
+
+.content :global(.ProseMirror) {
+  min-height: 64px;
+  padding: 8px 12px;
+  outline: none;
+  font-size: var(--mantine-font-size-sm);
+  line-height: 1.55;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.content :global(.ProseMirror p) {
+  margin: 0;
+}
+
+.content :global(.ProseMirror a) {
+  color: var(--mantine-color-anchor);
+  text-decoration: underline;
+}
+
+.content :global(.ProseMirror p.is-editor-empty:first-child::before) {
+  content: attr(data-placeholder);
+  float: left;
+  height: 1lh;
+  margin-bottom: -1lh;
+  pointer-events: none;
+  color: var(--mantine-color-placeholder);
+}

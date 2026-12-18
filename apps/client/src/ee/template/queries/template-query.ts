@@ -1,4 +1,5 @@
 import {
+  infiniteQueryOptions,
   useInfiniteQuery,
   useMutation,
   useQuery,
@@ -7,6 +8,7 @@ import {
   InfiniteData,
   keepPreviousData,
 } from "@tanstack/react-query";
+import { queryClient as appQueryClient } from "@/main.tsx";
 import { useAtom, useStore } from "jotai";
 import {
   getTemplates,
@@ -25,18 +27,16 @@ import { treeDataAtom } from "@/features/page/tree/atoms/tree-data-atom.ts";
 import { treeModel } from "@/features/page/tree/model/tree-model";
 import {
   spaceRoots,
+  toSpaceTreeNode,
   updateSpaceRoots,
 } from "@/features/page/tree/utils/utils.ts";
-import { SpaceTreeNode } from "@/features/page/tree/types.ts";
 import { IPage } from "@/features/page/types/page.types.ts";
 import { useQueryEmit } from "@/features/websocket/use-query-emit.ts";
 
-export function useGetTemplatesQuery(params?: {
-  spaceId?: string;
-  currentSpaceId?: string;
-}) {
-  const { spaceId, currentSpaceId } = params ?? {};
-  return useInfiniteQuery({
+type TemplatesParams = { spaceId?: string; currentSpaceId?: string };
+
+const templatesQuery = ({ spaceId, currentSpaceId }: TemplatesParams = {}) =>
+  infiniteQueryOptions({
     queryKey: ["templates", { spaceId, currentSpaceId }],
     queryFn: ({ pageParam }) =>
       getTemplates({ spaceId, currentSpaceId, cursor: pageParam, limit: 30 }),
@@ -45,6 +45,13 @@ export function useGetTemplatesQuery(params?: {
       lastPage.meta.hasNextPage ? lastPage.meta.nextCursor : undefined,
     placeholderData: keepPreviousData,
   });
+
+export function useGetTemplatesQuery(params?: TemplatesParams) {
+  return useInfiniteQuery(templatesQuery(params));
+}
+
+export function prefetchTemplates(params?: TemplatesParams) {
+  void appQueryClient.prefetchInfiniteQuery(templatesQuery(params));
 }
 
 export function useGetTemplateByIdQuery(
@@ -172,7 +179,7 @@ export function useUseTemplateMutation() {
   return useMutation<
     IPage,
     Error,
-    { templateId: string; spaceId: string; parentPageId?: string }
+    Parameters<typeof useTemplate>[0]
   >({
     mutationFn: (data) => useTemplate(data),
     onSuccess: (page) => {
@@ -180,17 +187,7 @@ export function useUseTemplateMutation() {
       invalidateOnCreatePage(page);
 
       const parentId = page.parentPageId ?? null;
-      const newNode: SpaceTreeNode = {
-        id: page.id,
-        slugId: page.slugId,
-        name: page.title,
-        icon: page.icon,
-        position: page.position,
-        spaceId: page.spaceId,
-        parentPageId: page.parentPageId,
-        hasChildren: false,
-        children: [],
-      };
+      const newNode = toSpaceTreeNode(page);
 
       // Only mutate the tree atom and broadcast if this space's tree is
       // loaded. Cross-space template-use (e.g., from the gallery picking
@@ -208,7 +205,14 @@ export function useUseTemplateMutation() {
 
       setTreeData((prev) =>
         updateSpaceRoots(prev, page.spaceId, (roots) =>
-          treeModel.insert(roots, parentId, newNode, lastIndex),
+          treeModel.insert(
+            roots,
+            parentId,
+            // using a template takes edit rights where the page lands; other
+            // tabs get the node without them
+            { ...newNode, canEdit: true },
+            lastIndex,
+          ),
         ),
       );
 
@@ -227,7 +231,7 @@ export function useUseTemplateMutation() {
     onError: (error) => {
       const errorMessage = error["response"]?.data?.message;
       notifications.show({
-        message: errorMessage || t("Failed to create page from template"),
+        message: t(errorMessage || "Failed to create page from template"),
         color: "red",
       });
     },

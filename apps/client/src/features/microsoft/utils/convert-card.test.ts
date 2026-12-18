@@ -90,11 +90,26 @@ describe("convertCardToMicrosoftEmbed", () => {
     const node = editor.state.doc.firstChild;
     expect(node?.type.name).toBe("microsoftFolder");
     expect(node?.attrs).toEqual({
+      view: "list",
       driveId: "b!d",
       itemId: "F1",
       webUrl: url,
       name: "Reports",
     });
+  });
+
+  it("keeps gallery layout through HTML copy and paste and normalizes unknown layouts", () => {
+    const editor = createEditor();
+    editor.commands.setContent({
+      type: "doc",
+      content: [{ type: "microsoftFolder", attrs: { ...libraryRoot, view: "gallery" } }],
+    });
+    const html = editor.getHTML();
+    expect(html).toContain('data-view="gallery"');
+    editor.commands.setContent(html);
+    expect(editor.state.doc.firstChild?.attrs.view).toBe("gallery");
+    editor.commands.setContent(html.replace('data-view="gallery"', 'data-view="unknown"'));
+    expect(editor.state.doc.firstChild?.attrs.view).toBe("list");
   });
 
   it("embeds a document library at its top level", async () => {
@@ -111,6 +126,7 @@ describe("convertCardToMicrosoftEmbed", () => {
     const node = editor.state.doc.firstChild;
     expect(node?.type.name).toBe("microsoftFolder");
     expect(node?.attrs).toEqual({
+      view: "list",
       driveId: "b!d",
       itemId: "ROOT",
       webUrl: libraryUrl,

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef } from "react";
 import { Text, Stack } from "@mantine/core";
 import { useAtom } from "jotai";
 import { IconTable } from "@tabler/icons-react";
@@ -25,6 +25,7 @@ import {
 import { useUpdateViewMutation } from "@/ee/base/queries/base-view-query";
 import {
   activeViewIdAtomFamily,
+  baseImportOpenedAtomFamily,
   editingCellAtomFamily,
   focusedCellAtomFamily,
 } from "@/ee/base/atoms/base-atoms";
@@ -38,18 +39,25 @@ import { BaseToolbar } from "@/ee/base/components/base-toolbar";
 import { BaseViewDraftBanner } from "@/ee/base/components/base-view-draft-banner";
 import { BaseEmbedTitle } from "@/ee/base/components/base-embed-title";
 import { BaseTableSkeleton } from "@/ee/base/components/base-table-skeleton";
+import { TimelineSkeleton } from "@/ee/base/components/timeline/timeline-skeleton";
 import { ViewRenderer } from "@/ee/base/components/views/view-renderer";
 import { RowDetailModal } from "@/ee/base/components/row-detail-modal/row-detail-modal";
 import { useRowDetailModal } from "@/ee/base/hooks/use-row-detail-modal";
 import { BaseEditableProvider } from "@/ee/base/context/base-editable";
 import { RowExpandProvider } from "@/ee/base/context/row-expand";
 import { usePageQuery } from "@/features/page/queries/page-query";
+import type { IPage } from "@/features/page/types/page.types";
+import { DeletedPageBanner } from "@/features/page/trash/components/deleted-page-banner";
 import { buildPageUrl } from "@/features/page/page.utils";
-import { getAppUrl } from "@/lib/config.ts";
+import { getAppUrl, isBetaBaseForms } from "@/lib/config.ts";
+import { Feature } from "@/ee/features";
+import { useHasFeature } from "@/ee/hooks/use-feature";
+import { UpgradeAlert } from "@/ee/components/upgrade-alert";
 import { useNavigate } from "react-router-dom";
 import classes from "@/ee/base/styles/grid.module.css";
 import viewClasses from "@/ee/base/styles/base-view.module.css";
 import kanbanClasses from "@/ee/base/styles/kanban.module.css";
+import formClasses from "@/ee/base/styles/form.module.css";
 
 type BaseViewProps = {
   pageId: string;
@@ -58,9 +66,71 @@ type BaseViewProps = {
    *  embedded ANDs that with the host editor's editability. */
   editable?: boolean;
   titleSlot?: React.ReactNode;
+  /** Static stand-in while the base loads, so the live titleSlot mounts only once. */
+  loadingTitleSlot?: React.ReactNode;
 };
 
-export function BaseView({ pageId, embedded, editable = true, titleSlot }: BaseViewProps) {
+const CsvImportModal = lazy(
+  () => import("@/ee/base/components/csv-import/csv-import-modal"),
+);
+
+export function BasePageView({
+  page,
+  editable,
+  titleSlot,
+  loadingTitleSlot,
+}: Pick<BaseViewProps, "editable" | "titleSlot" | "loadingTitleSlot"> & { page: IPage }) {
+  if (page.deletedAt) {
+    return (
+      <>
+        <DeletedPageBanner slugId={page.slugId} />
+        {titleSlot}
+      </>
+    );
+  }
+
+  return (
+    <BaseView
+      pageId={page.id}
+      editable={editable}
+      titleSlot={titleSlot}
+      loadingTitleSlot={loadingTitleSlot}
+    />
+  );
+}
+
+export function BaseView(props: BaseViewProps) {
+  return (
+    <>
+      <BaseViewContent {...props} />
+      <BaseCsvImport pageId={props.pageId} />
+    </>
+  );
+}
+
+// a sibling of the view, so its loading and error states can't unmount the dialog
+function BaseCsvImport({ pageId }: { pageId: string }) {
+  const [opened, setOpened] = useAtom(baseImportOpenedAtomFamily(pageId));
+  const { data: base } = useBaseQuery(pageId);
+
+  // otherwise the dialog would reopen on the next visit
+  useEffect(() => () => setOpened(false), [setOpened]);
+
+  if (!opened || !base) return null;
+  return (
+    <Suspense fallback={null}>
+      <CsvImportModal base={base} opened onClose={() => setOpened(false)} />
+    </Suspense>
+  );
+}
+
+function BaseViewContent({
+  pageId,
+  embedded,
+  editable = true,
+  titleSlot,
+  loadingTitleSlot,
+}: BaseViewProps) {
   const { t } = useTranslation();
   // Subscribe so other clients' edits, schema changes, and async-job completions reconcile into cache.
   useBaseSocket(pageId);
@@ -97,9 +167,11 @@ export function BaseView({ pageId, embedded, editable = true, titleSlot }: BaseV
 
   const views = useMemo(
     () =>
-      [...(base?.views ?? [])].sort((a, b) =>
-        a.position < b.position ? -1 : a.position > b.position ? 1 : 0,
-      ),
+      (base?.views ?? [])
+        .filter((view) => view.type !== "form" || isBetaBaseForms())
+        .sort((a, b) =>
+          a.position < b.position ? -1 : a.position > b.position ? 1 : 0,
+        ),
     [base?.views],
   );
   const activeView = useMemo(() => {
@@ -150,6 +222,10 @@ export function BaseView({ pageId, embedded, editable = true, titleSlot }: BaseV
   // Gate on base to avoid a "bland" list request before the active view's
   // config resolves, which would double network traffic for sorted/filtered views.
   const isKanban = activeView?.type === "kanban";
+  const isForm = activeView?.type === "form";
+  const isCalendar = activeView?.type === "calendar";
+  const isTimeline = activeView?.type === "timeline";
+  const loadsRows = !isKanban && !isForm && !isCalendar;
 
   const {
     data: rowsData,
@@ -157,7 +233,11 @@ export function BaseView({ pageId, embedded, editable = true, titleSlot }: BaseV
     fetchNextPage,
     hasNextPage,
     isFetchingNextPage,
-  } = useBaseRowsQuery(base && !isKanban ? pageId : undefined, activeFilter, activeSorts);
+  } = useBaseRowsQuery(base && loadsRows ? pageId : undefined, activeFilter, activeSorts);
+
+  const hasTimelineFeature = useHasFeature(Feature.BASE_TIMELINE);
+  const timelineLocked = isTimeline && !hasTimelineFeature;
+  const viewEditable = editable && !timelineLocked;
 
   const updateRowMutation = useUpdateRowMutation();
   const createRowMutation = useCreateRowMutation();
@@ -373,8 +453,14 @@ export function BaseView({ pageId, embedded, editable = true, titleSlot }: BaseV
     [editable, pageId, reorderRow],
   );
 
-  if (baseLoading || (!isKanban && rowsLoading)) {
-    return <BaseTableSkeleton />;
+  if (baseLoading || (loadsRows && rowsLoading && !isTimeline)) {
+    if (embedded) return <BaseTableSkeleton />;
+    return (
+      <div className={kanbanClasses.standalone}>
+        <div className={kanbanClasses.bandWrap}>{loadingTitleSlot}</div>
+        <BaseTableSkeleton />
+      </div>
+    );
   }
   if (baseError) {
     return (
@@ -415,12 +501,19 @@ export function BaseView({ pageId, embedded, editable = true, titleSlot }: BaseV
     />
   );
 
-  const kanbanBand = (
+  const band = (
     <div className={kanbanClasses.bandWrap}>
       {embedded ? null : titleSlot}
       {banner}
       {toolbar}
       {embedded ? <BaseEmbedTitle pageId={pageId} /> : null}
+      {timelineLocked && (
+        <UpgradeAlert
+          compact
+          message={t("Timeline is available in the Docmost paid editions.")}
+          mb="xs"
+        />
+      )}
     </div>
   );
 
@@ -432,7 +525,7 @@ export function BaseView({ pageId, embedded, editable = true, titleSlot }: BaseV
       table={table}
       pageId={pageId}
       embedded={embedded}
-      editable={editable}
+      editable={viewEditable}
       isFiltered={isFiltered}
       hasNextPage={!!hasNextPage}
       isFetchingNextPage={isFetchingNextPage}
@@ -444,17 +537,94 @@ export function BaseView({ pageId, embedded, editable = true, titleSlot }: BaseV
       onRowReorder={editable ? handleRowReorder : undefined}
       persistViewConfig={guardedPersistViewConfig}
       scrollportRef={scrollportRef}
-      kanbanFilter={activeFilter}
+      activeFilter={activeFilter}
       aboveBand={folded}
     />
   );
+
+  if (isForm) {
+    return (
+      <BaseEditableProvider editable={editable}>
+        {embedded ? (
+          <>
+            {band}
+            {viewRenderer(null)}
+          </>
+        ) : (
+          <div className={viewClasses.fullHeight}>
+            <div className={formClasses.scroll}>
+              {band}
+              {viewRenderer(null)}
+            </div>
+          </div>
+        )}
+        <RowDetailModal
+          base={base}
+          rows={rows}
+          openRowId={openRowId}
+          onClose={closeRow}
+          onNavigate={handleRowNavigate}
+        />
+      </BaseEditableProvider>
+    );
+  }
+
+  if (isCalendar) {
+    return (
+      <BaseEditableProvider editable={editable}>
+        {embedded ? (
+          <>
+            {band}
+            {viewRenderer(null)}
+          </>
+        ) : (
+          <div className={kanbanClasses.standalone}>
+            {band}
+            {viewRenderer(null)}
+          </div>
+        )}
+      </BaseEditableProvider>
+    );
+  }
+
+  if (isTimeline) {
+    const timeline = rowsLoading ? (
+      <TimelineSkeleton embedded={embedded} />
+    ) : (
+      <BaseEditableProvider editable={viewEditable}>{viewRenderer(null)}</BaseEditableProvider>
+    );
+    return (
+      <BaseEditableProvider editable={editable}>
+        <RowExpandProvider value={handleExpandRow}>
+          {embedded ? (
+            <>
+              {band}
+              {timeline}
+            </>
+          ) : (
+            <div className={kanbanClasses.standalone}>
+              {band}
+              {timeline}
+            </div>
+          )}
+        </RowExpandProvider>
+        <RowDetailModal
+          base={base}
+          rows={rows}
+          openRowId={openRowId}
+          onClose={closeRow}
+          onNavigate={handleRowNavigate}
+        />
+      </BaseEditableProvider>
+    );
+  }
 
   if (embedded) {
     if (isKanban) {
       return (
         <BaseEditableProvider editable={editable}>
           <RowExpandProvider value={handleExpandRow}>
-            {kanbanBand}
+            {band}
             {viewRenderer(null)}
           </RowExpandProvider>
           <RowDetailModal
@@ -497,7 +667,7 @@ export function BaseView({ pageId, embedded, editable = true, titleSlot }: BaseV
       <BaseEditableProvider editable={editable}>
         <div className={kanbanClasses.standalone}>
           <RowExpandProvider value={handleExpandRow}>
-            {kanbanBand}
+            {band}
             {viewRenderer(null)}
           </RowExpandProvider>
         </div>

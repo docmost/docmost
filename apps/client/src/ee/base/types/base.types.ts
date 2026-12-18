@@ -1,4 +1,6 @@
 import type { ResolvedPage } from "@/ee/base/queries/base-page-resolver-query";
+import type { DateFormat } from "@/ee/base/utils/date-format";
+import type { DateOperand } from "@docmost/base-formula/client";
 
 export type UserRef = { id: string; name: string | null; avatarUrl: string | null };
 export type RowReferences = {
@@ -16,16 +18,20 @@ export type BasePropertyType =
   | 'person'
   | 'file'
   | 'page'
+  | 'relation'
   | 'checkbox'
   | 'url'
   | 'email'
   | 'createdAt'
+  | 'createdBy'
   | 'lastEditedAt'
   | 'lastEditedBy'
   | 'formula'
   | 'longText';
 
-export type BaseViewType = 'table' | 'kanban' | 'calendar';
+export type BaseViewType = 'table' | 'kanban' | 'calendar' | 'timeline' | 'form';
+
+export type BaseTemplate = 'kanban' | 'calendar' | 'timeline' | 'form';
 
 export type Choice = {
   id: string;
@@ -59,10 +65,9 @@ export type NumberTypeOptions = {
 };
 
 export type DateTypeOptions = {
-  dateFormat?: string;
+  dateFormat?: DateFormat;
   timeFormat?: '12h' | '24h';
   includeTime?: boolean;
-  defaultValue?: string | null;
 };
 
 export type TextTypeOptions = {
@@ -89,6 +94,38 @@ export type PersonTypeOptions = {
 
 export type PageTypeOptions = Record<string, never>;
 
+export type RelationTypeOptions = {
+  relationId: string;
+  targetBaseId: string;
+  direction: 'source' | 'target';
+  inversePropertyId: string | null;
+  allowMultiple: boolean;
+};
+
+export type RelationCreateTypeOptions = {
+  targetBaseId: string;
+  twoWay?: boolean;
+  inverseName?: string;
+  allowMultiple?: boolean;
+};
+
+export type RelationUpdateTypeOptions = {
+  allowMultiple?: boolean;
+  twoWay?: boolean;
+  inverseName?: string;
+};
+
+export type RelationPreviewRow = { id: string; title: string };
+
+export type RelationPreview = {
+  count: number;
+  rows: RelationPreviewRow[];
+  restricted?: true;
+  // with restricted: the related base is in the trash or deleted
+  deleted?: true;
+  permissions?: { canEdit: boolean };
+};
+
 export type TypeOptions =
   | SelectTypeOptions
   | NumberTypeOptions
@@ -99,6 +136,9 @@ export type TypeOptions =
   | EmailTypeOptions
   | PersonTypeOptions
   | PageTypeOptions
+  | RelationTypeOptions
+  | RelationCreateTypeOptions
+  | RelationUpdateTypeOptions
   | Record<string, unknown>;
 
 export type IBaseProperty = {
@@ -123,8 +163,9 @@ export type IBaseRow = {
   id: string;
   pageId: string;
   cells: Record<string, unknown>;
+  relations?: Record<string, RelationPreview>;
   position: string;
-  creatorId: string;
+  creatorId: string | null;
   lastUpdatedById: string | null;
   workspaceId: string;
   createdAt: string;
@@ -159,30 +200,11 @@ export type FilterOperator =
   | 'all'
   | 'isWithin';
 
-export type DateFilterAnchor =
-  | 'today'
-  | 'tomorrow'
-  | 'yesterday'
-  | 'oneWeekAgo'
-  | 'oneWeekFromNow'
-  | 'oneMonthAgo'
-  | 'oneMonthFromNow';
+export type DateFilterAnchor = Extract<DateOperand, { mode: 'relative' }>['preset'];
 
-export type DateFilterRange =
-  | 'pastWeek'
-  | 'pastMonth'
-  | 'pastYear'
-  | 'thisWeek'
-  | 'thisMonth'
-  | 'thisYear'
-  | 'nextWeek'
-  | 'nextMonth'
-  | 'nextYear';
+export type DateFilterRange = Extract<DateOperand, { mode: 'range' }>['preset'];
 
-export type DateFilterValue =
-  | { mode: 'exact'; date: string }
-  | { mode: 'relative'; preset: DateFilterAnchor }
-  | { mode: 'range'; preset: DateFilterRange };
+export type DateFilterValue = DateOperand;
 
 export type FilterCondition = {
   propertyId: string;
@@ -203,6 +225,41 @@ export const KANBAN_CARD_DRAG_TYPE = "base-kanban-card";
 export const KANBAN_COLUMN_DRAG_TYPE = "base-kanban-column";
 export type KanbanColumn = { key: string; name: string; color?: string; isNoValue: boolean };
 
+export type CalendarLayout = 'month' | 'week';
+
+export type CalendarViewConfig = {
+  datePropertyId?: string;
+  layout?: CalendarLayout;
+  showWeekends?: boolean;
+};
+
+export type TimelineZoom =
+  | 'hours'
+  | 'day'
+  | 'week'
+  | 'twoWeeks'
+  | 'month'
+  | 'quarter'
+  | 'year'
+  | 'fiveYears';
+
+export type TimelineDependencyShift = "overlap" | "keepGap" | "none";
+
+export type TimelineViewConfig = {
+  datePropertyId?: string;
+  endPropertyId?: string;
+  dependencyPropertyId?: string;
+  dependencyShift?: TimelineDependencyShift;
+  zoom?: TimelineZoom;
+  showTable?: boolean;
+  tableWidth?: number;
+  tablePropertyIds?: string[];
+};
+
+export type TimelineViewConfigPatch = {
+  [K in keyof TimelineViewConfig]?: TimelineViewConfig[K] | null;
+};
+
 export type ViewConfig = {
   sorts?: ViewSortConfig[];
   filter?: FilterGroup;
@@ -214,10 +271,126 @@ export type ViewConfig = {
   groupByPropertyId?: string;
   hiddenChoiceIds?: string[];
   choiceOrder?: string[];
+  form?: FormConfig;
+  calendar?: CalendarViewConfig;
+  timeline?: TimelineViewConfig;
+};
+
+export type FormFieldConfig = {
+  propertyId: string;
+  label?: string;
+  description?: string;
+  required?: boolean;
+};
+
+export type FormConfig = {
+  title?: string;
+  description?: string;
+  fields?: FormFieldConfig[];
+  submitLabel?: string;
+  successTitle?: string;
+  successMessage?: string;
+  allowResubmit?: boolean;
+};
+
+export type FormAccess = 'none' | 'workspace' | 'public';
+
+export type FormShareInfo = {
+  viewId: string;
+  access: FormAccess;
+  key: string | null;
+  publicSharingAllowed: boolean;
+};
+
+export type UpdateFormShareInput = {
+  pageId: string;
+  viewId: string;
+  access: FormAccess;
+  requestId?: string;
+};
+
+export type FormFieldType =
+  | 'text'
+  | 'longText'
+  | 'number'
+  | 'select'
+  | 'multiSelect'
+  | 'date'
+  | 'checkbox'
+  | 'url'
+  | 'email'
+  | 'person';
+
+export type FormFieldError = 'required' | 'invalid';
+
+export type PublicFormChoice = { id: string; name: string; color: string };
+
+export type PublicFormNumberFormat = {
+  format?: NumberTypeOptions['format'];
+  precision?: number;
+  currencyCode?: string;
+  currencySymbol?: string;
+};
+
+export type PublicFormField = {
+  propertyId: string;
+  type: FormFieldType;
+  label: string;
+  description: string | null;
+  required: boolean;
+  defaultValue: unknown;
+  choices?: PublicFormChoice[];
+  numberFormat?: PublicFormNumberFormat;
+  allowMultiple?: boolean;
+  includeTime?: boolean;
+  dateFormat?: DateFormat;
+  timeFormat?: '12h' | '24h';
+};
+
+export type PublicForm = {
+  title: string | null;
+  description: string | null;
+  submitLabel: string | null;
+  successTitle: string | null;
+  successMessage: string | null;
+  allowResubmit: boolean;
+  access: Exclude<FormAccess, 'none'>;
+  fields: PublicFormField[];
+};
+
+export type FormRespondent = {
+  name: string | null;
+  email: string;
+  avatarUrl: string | null;
+};
+
+export type PublicFormResponse =
+  | {
+      status: 'open';
+      form: PublicForm;
+      respondent: FormRespondent | null;
+      users: Record<string, UserRef>;
+    }
+  | { status: 'closed' }
+  | { status: 'signInRequired'; workspaceName: string };
+
+export type SubmitPublicFormInput = {
+  key: string;
+  answers: Record<string, unknown>;
+  timeZone?: string;
+};
+
+export type SubmitFormPreviewInput = {
+  pageId: string;
+  viewId: string;
+  answers: Record<string, unknown>;
+  timeZone?: string;
 };
 
 export type ViewConfigPatch = {
-  [K in keyof ViewConfig]?: ViewConfig[K] | null;
+  [K in keyof Omit<ViewConfig, 'timeline'>]?: ViewConfig[K] | null;
+} & {
+  timeline?: TimelineViewConfigPatch | null;
 };
 
 export type IBaseView = {
@@ -324,6 +497,45 @@ export type UpdateRowInput = {
   requestId?: string;
 };
 
+export type RescheduleRowInput = {
+  pageId: string;
+  viewId: string;
+  rowId: string;
+  cells: Record<string, unknown>;
+  timeZone: string;
+  requestId?: string;
+};
+
+export type RescheduleRowResult = {
+  rows: {
+    rowId: string;
+    cells: Record<string, unknown>;
+    before: Record<string, unknown>;
+    after: Record<string, unknown>;
+  }[];
+  moved: number;
+  loop: boolean;
+  updatedAt: string;
+};
+
+export type UndoRescheduleInput = {
+  pageId: string;
+  viewId: string;
+  rows: {
+    rowId: string;
+    before: Record<string, unknown>;
+    after: Record<string, unknown>;
+  }[];
+  requestId?: string;
+};
+
+export type UndoRescheduleResult = {
+  rows: { rowId: string; cells: Record<string, unknown> }[];
+  restored: number;
+  skipped: number;
+  updatedAt: string;
+};
+
 export type DeleteRowInput = {
   rowId: string;
   pageId: string;
@@ -356,7 +568,9 @@ export type UpdateViewInput = {
   name?: string;
   type?: BaseViewType;
   config?: ViewConfigPatch;
+  expectedForm?: FormConfig;
   position?: string;
+  requestId?: string;
 };
 
 export type DeleteViewInput = {

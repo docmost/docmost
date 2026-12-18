@@ -62,7 +62,7 @@ export function AiSearchResult({
     <Stack gap="md" p="md">
       <Paper p="md" radius="md" withBorder>
         <Group gap="xs" mb="sm">
-          <IconSparkles size={20} color="var(--mantine-color-blue-6)" />
+          <IconSparkles size={20} color="var(--mantine-primary-color-6)" />
           <Text fw={600} size="sm">
             {t("AI Answer")}
           </Text>

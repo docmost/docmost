@@ -11,9 +11,14 @@ import {
 import { QueryParams } from "@/lib/types";
 import { IPagination } from "@/lib/types.ts";
 import { saveAs } from "file-saver";
+import { v7 as uuid7 } from "uuid";
 import { InfiniteData } from "@tanstack/react-query";
 import { IFileTask } from '@/features/file-task/types/file-task.types.ts';
-import { IAttachment } from '@/features/attachments/types/attachment.types.ts';
+import type { UploadTarget } from "@docmost/editor-ext";
+import type {
+  DiagramType,
+  IAttachment,
+} from "@/features/attachments/types/attachment.types.ts";
 
 export async function createPage(data: Partial<IPage>): Promise<IPage> {
   const req = await api.post<IPage>("/pages/create", data);
@@ -23,7 +28,11 @@ export async function createPage(data: Partial<IPage>): Promise<IPage> {
 export async function getPageById(
   pageInput: Partial<IPageInput>,
 ): Promise<IPage> {
-  const req = await api.post<IPage>("/pages/info", pageInput);
+  // The properties panel fetches its own live, permission-aware copy.
+  const req = await api.post<IPage>("/pages/info", {
+    ...pageInput,
+    includeProperties: false,
+  });
   return req.data;
 }
 
@@ -49,8 +58,9 @@ export async function restorePage(pageId: string): Promise<IPage> {
   return response.data;
 }
 
-export async function movePage(data: IMovePage): Promise<void> {
-  await api.post<void>("/pages/move", data);
+export async function movePage(data: IMovePage) {
+  const req = await api.post<Pick<IPage, "updatedAt">>("/pages/move", data);
+  return req.data;
 }
 
 export async function movePageToSpace(data: IMovePageToSpace): Promise<void> {
@@ -195,14 +205,26 @@ export async function getAttachmentInfo(
 
 export async function uploadFile(
   file: File,
-  pageId: string,
-  attachmentId?: string,
+  uploadTarget: UploadTarget,
+  options?: {
+    type: DiagramType;
+    previousAttachmentId?: string;
+    publishId?: string;
+  },
 ): Promise<IAttachment> {
   const formData = new FormData();
-  if (attachmentId) {
-    formData.append("attachmentId", attachmentId);
+  if (options?.previousAttachmentId) {
+    formData.append("previousAttachmentId", options.previousAttachmentId);
   }
-  formData.append("pageId", pageId);
+  if (options?.type) {
+    formData.append("type", options.type);
+    formData.append("publishId", options.publishId ?? uuid7());
+  }
+  if ("pageId" in uploadTarget) {
+    formData.append("pageId", uploadTarget.pageId);
+  } else {
+    formData.append("templateId", uploadTarget.templateId);
+  }
   formData.append("file", file);
 
   const req = await api.post<IAttachment>("/files/upload", formData, {

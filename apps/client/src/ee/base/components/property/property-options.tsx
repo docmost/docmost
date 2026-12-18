@@ -1,13 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
+  Box,
   Stack,
   NumberInput,
   Select,
-  Switch,
   Text,
-  Button,
   Group,
-  Divider,
   TextInput,
   Textarea,
 } from "@mantine/core";
@@ -20,15 +18,33 @@ import {
   Choice,
 } from "@/ee/base/types/base.types";
 import { ChoiceEditor } from "./choice-editor";
+import { RemoveTimeConfirmation } from "./remove-time-confirmation";
+import { OptionsFooter } from "./options-footer";
+import { RelationOptions } from "./relation-options";
+import { useEditableTypeOptions } from "@/ee/base/hooks/use-editable-type-options";
 import { FilterPersonInput } from "@/ee/base/components/views/filter-person-input";
 import {
   CURRENCIES,
   DEFAULT_CURRENCY_CODE,
 } from "@/ee/base/constants/currencies";
+import {
+  DATE_FORMAT_LABELS,
+  DATE_FORMATS,
+  DateFormat,
+  dateTypeOptionsOf,
+  formatDateCell,
+  resolveTimeFormat,
+  TIME_FORMAT_LABELS,
+} from "@/ee/base/utils/date-format";
+import { useViewerDateContext } from "@/ee/base/hooks/use-viewer-date-context";
+import { OptionCheck } from "@/components/ui/option-check";
 import { useTranslation } from "react-i18next";
+import { SettingsSwitchRow } from "@/components/ui/settings-switch-row";
+
+type ConfigurableProperty = Pick<IBaseProperty, "name" | "type" | "typeOptions" | "pageId">;
 
 type PropertyOptionsProps = {
-  property: IBaseProperty;
+  property: ConfigurableProperty;
   onUpdate: (typeOptions: Record<string, unknown>) => void;
   onClose: () => void;
   onDirtyChange?: (dirty: boolean) => void;
@@ -104,6 +120,17 @@ export function PropertyOptions({
           dropdownPortalTarget={dropdownPortalTarget}
         />
       );
+    case "relation":
+      return (
+        <RelationOptions
+          property={property}
+          onUpdate={onUpdate}
+          onClose={onClose}
+          onDirtyChange={onDirtyChange}
+          hideButtons={hideButtons}
+          dropdownPortalTarget={dropdownPortalTarget}
+        />
+      );
     case "text":
     case "longText":
     case "url":
@@ -137,110 +164,13 @@ export function PropertyOptions({
 }
 
 type OptionEditorProps = {
-  property: IBaseProperty;
+  property: ConfigurableProperty;
   onUpdate: (typeOptions: Record<string, unknown>) => void;
   onClose: () => void;
   onDirtyChange?: (dirty: boolean) => void;
   hideButtons?: boolean;
   dropdownPortalTarget?: HTMLElement | null;
 };
-
-const EMPTY_OPTIONS: Record<string, unknown> = {};
-
-function optionsEqual(
-  a: Record<string, unknown>,
-  b: Record<string, unknown>,
-): boolean {
-  const keys = new Set([...Object.keys(a), ...Object.keys(b)]);
-  for (const key of keys) {
-    const av = a[key];
-    const bv = b[key];
-    if (Array.isArray(av) && Array.isArray(bv)) {
-      if (av.length !== bv.length || av.some((v, i) => v !== bv[i])) {
-        return false;
-      }
-    } else if (av !== bv) {
-      return false;
-    }
-  }
-  return true;
-}
-
-// Draft hook for non-choice option editors: live in create flow, staged in edit menu.
-function useEditableTypeOptions(
-  initialRaw: Record<string, unknown> | undefined,
-  {
-    onUpdate,
-    onClose,
-    onDirtyChange,
-    hideButtons,
-  }: {
-    onUpdate: (opts: Record<string, unknown>) => void;
-    onClose: () => void;
-    onDirtyChange?: (dirty: boolean) => void;
-    hideButtons?: boolean;
-  },
-) {
-  const initial = initialRaw ?? EMPTY_OPTIONS;
-  const [draft, setDraft] = useState<Record<string, unknown>>(initial);
-
-  useEffect(() => {
-    if (!hideButtons) setDraft(initial);
-  }, [initial, hideButtons]);
-
-  const onUpdateRef = useRef(onUpdate);
-  onUpdateRef.current = onUpdate;
-  useEffect(() => {
-    if (hideButtons) onUpdateRef.current(draft);
-  }, [hideButtons, draft]);
-
-  const isDirty = useMemo(() => !optionsEqual(draft, initial), [draft, initial]);
-  useEffect(() => {
-    onDirtyChange?.(isDirty);
-  }, [isDirty, onDirtyChange]);
-
-  const update = useCallback(
-    (patch: Record<string, unknown>) =>
-      setDraft((prev) => ({ ...prev, ...patch })),
-    [],
-  );
-  const save = useCallback(() => {
-    onUpdate(draft);
-    onClose();
-  }, [draft, onUpdate, onClose]);
-  const cancel = useCallback(() => {
-    setDraft(initial);
-    onDirtyChange?.(false);
-    onClose();
-  }, [initial, onClose, onDirtyChange]);
-
-  return { draft, update, isDirty, save, cancel };
-}
-
-function OptionsFooter({
-  isDirty,
-  onCancel,
-  onSave,
-}: {
-  isDirty: boolean;
-  onCancel: () => void;
-  onSave: () => void;
-}) {
-  const { t } = useTranslation();
-  return (
-    <>
-      <Divider />
-      <Group justify="flex-end" gap="xs">
-        <Button variant="default" size="xs" onClick={onCancel}>
-          {t("Cancel")}
-        </Button>
-        <Button size="xs" onClick={onSave} disabled={!isDirty}>
-          {t("Save")}
-        </Button>
-      </Group>
-    </>
-  );
-}
 
 function SelectOptions({
   property,
@@ -425,38 +355,134 @@ function DateOptions({
   hideButtons,
   dropdownPortalTarget,
 }: OptionEditorProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const { timeZone, today } = useViewerDateContext();
+  const storedOptions = useMemo(
+    () => dateTypeOptionsOf(property.typeOptions),
+    [property.typeOptions],
+  );
   const { draft, update, isDirty, save, cancel } = useEditableTypeOptions(
-    property.typeOptions as Record<string, unknown> | undefined,
+    storedOptions,
     { onUpdate, onClose, onDirtyChange, hideButtons },
   );
+  const [confirmingTimeRemoval, setConfirmingTimeRemoval] = useState(false);
   const options = draft as DateTypeOptions;
+  const includeTime = options.includeTime === true;
+  const locale = i18n.language;
+  const dateFormat: DateFormat = DATE_FORMATS.includes(options.dateFormat)
+    ? options.dateFormat
+    : "medium";
+  const timeFormat = resolveTimeFormat(options.timeFormat, locale);
+  const removesTime = storedOptions.includeTime === true && !includeTime;
+  useEffect(() => {
+    if (!removesTime) setConfirmingTimeRemoval(false);
+  }, [removesTime]);
+  const includeTimeRef = useRef<HTMLInputElement>(null);
+  const focusIncludeTimeRef = useRef(false);
+  useEffect(() => {
+    if (!confirmingTimeRemoval && focusIncludeTimeRef.current) {
+      focusIncludeTimeRef.current = false;
+      includeTimeRef.current?.focus();
+    }
+  }, [confirmingTimeRemoval]);
+  const handleSave = () => {
+    if (removesTime) {
+      setConfirmingTimeRemoval(true);
+    } else {
+      save();
+    }
+  };
+  const comboboxProps = {
+    portalProps: { target: dropdownPortalTarget ?? undefined },
+  };
+
+  if (confirmingTimeRemoval) {
+    return (
+      <RemoveTimeConfirmation
+        propertyName={property.name}
+        onCancel={() => {
+          focusIncludeTimeRef.current = true;
+          setConfirmingTimeRemoval(false);
+        }}
+        onConfirm={save}
+      />
+    );
+  }
 
   return (
     <Stack gap="xs">
-      <Switch
+      <Select
         size="xs"
-        label={t("Include time")}
-        checked={options.includeTime ?? false}
-        onChange={(e) => update({ includeTime: e.currentTarget.checked })}
+        label={t("Date format")}
+        allowDeselect={false}
+        comboboxProps={comboboxProps}
+        data={DATE_FORMATS.map((format) => ({
+          value: format,
+          label: t(DATE_FORMAT_LABELS[format]),
+        }))}
+        value={dateFormat}
+        onChange={(val) => {
+          if (val && val !== dateFormat) update({ dateFormat: val });
+        }}
+        renderOption={({ option, checked }) => (
+          <Group
+            gap="xs"
+            wrap="nowrap"
+            justify="space-between"
+            style={{ flex: 1 }}
+          >
+            <Text size="xs" truncate fw={checked ? 500 : undefined}>
+              {option.label}
+            </Text>
+            <Group gap={6} wrap="nowrap">
+              <Text size="xs" c="dimmed" style={{ whiteSpace: "nowrap" }}>
+                {formatDateCell(
+                  { start: today },
+                  {
+                    dateFormat: option.value as DateFormat,
+                    locale,
+                    timeZone,
+                    today,
+                  },
+                )}
+              </Text>
+              <Box
+                display="flex"
+                style={{ visibility: checked ? "visible" : "hidden" }}
+              >
+                <OptionCheck />
+              </Box>
+            </Group>
+          </Group>
+        )}
       />
-      {options.includeTime && (
-        <Select
-          size="xs"
-          label={t("Time format")}
-          allowDeselect={false}
-          checkIconPosition="right"
-          comboboxProps={{ portalProps: { target: dropdownPortalTarget ?? undefined } }}
-          data={[
-            { value: "12h", label: "12-hour" },
-            { value: "24h", label: "24-hour" },
-          ]}
-          value={options.timeFormat ?? "12h"}
-          onChange={(val) => update({ timeFormat: val ?? "12h" })}
-        />
-      )}
+      <SettingsSwitchRow
+        ref={includeTimeRef}
+        label={t("Include time")}
+        description={t("Applies to every date in this property")}
+        checked={includeTime}
+        onChange={(e) => update({ includeTime: e.currentTarget.checked })}
+      >
+        {includeTime && (
+          <Select
+            size="xs"
+            label={t("Time format")}
+            allowDeselect={false}
+            checkIconPosition="right"
+            comboboxProps={comboboxProps}
+            data={(["12h", "24h"] as const).map((format) => ({
+              value: format,
+              label: t(TIME_FORMAT_LABELS[format]),
+            }))}
+            value={timeFormat}
+            onChange={(val) => {
+              if (val && val !== timeFormat) update({ timeFormat: val });
+            }}
+          />
+        )}
+      </SettingsSwitchRow>
       {!hideButtons && (
-        <OptionsFooter isDirty={isDirty} onCancel={cancel} onSave={save} />
+        <OptionsFooter isDirty={isDirty} onCancel={cancel} onSave={handleSave} />
       )}
     </Stack>
   );
@@ -489,8 +515,7 @@ function PersonOptions({
 
   return (
     <Stack gap="xs">
-      <Switch
-        size="xs"
+      <SettingsSwitchRow
         label={t("Allow multiple people")}
         checked={allowMultiple}
         onChange={(e) => handleAllowMultipleChange(e.currentTarget.checked)}
@@ -606,8 +631,7 @@ function CheckboxOptions({
 
   return (
     <Stack gap="xs">
-      <Switch
-        size="xs"
+      <SettingsSwitchRow
         label={t("Checked by default")}
         checked={draft.defaultValue === true}
         onChange={(e) =>

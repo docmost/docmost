@@ -52,10 +52,7 @@
 }
 
 .card:hover {
-  border-color: light-dark(
-    var(--mantine-color-dark-9),
-    var(--mantine-color-gray-3)
-  );
+  border-color: var(--dds-accent-text);
   transform: translateY(-2px);
   box-shadow:
     0 1px 0 0
@@ -73,15 +70,8 @@
 
 .card:focus-visible {
   outline: none;
-  border-color: light-dark(
-    var(--mantine-color-dark-9),
-    var(--mantine-color-gray-3)
-  );
-  box-shadow: 0 0 0 3px
-    light-dark(
-      rgba(15, 15, 20, 0.08),
-      rgba(255, 255, 255, 0.12)
-    );
+  border-color: var(--dds-accent-text);
+  box-shadow: 0 0 0 3px var(--dds-accent-ring);
 }
 
 .titleRow {
@@ -100,7 +90,7 @@
   border-radius: 7px;
   background: light-dark(
     var(--mantine-color-gray-1),
-    var(--mantine-color-dark-6)
+    var(--mantine-color-dark-5)
   );
   color: light-dark(
     var(--mantine-color-dark-7),
@@ -114,13 +104,10 @@
 }
 
 .card:hover .iconStamp {
-  background: light-dark(
-    var(--mantine-color-dark-9),
-    var(--mantine-color-gray-1)
-  );
+  background: var(--dds-accent);
   color: light-dark(
     var(--mantine-color-gray-0),
-    var(--mantine-color-dark-9)
+    var(--mantine-color-white)
   );
   transform: rotate(-4deg);
 }
@@ -152,7 +139,7 @@
   height: 1px;
   background: light-dark(
     var(--mantine-color-gray-2),
-    var(--mantine-color-dark-5)
+    var(--dds-line-section)
   );
   margin: 10px 0 8px;
 }
@@ -221,10 +208,7 @@
 
 .card:hover .arrow {
   transform: translateX(4px);
-  color: light-dark(
-    var(--mantine-color-dark-9),
-    var(--mantine-color-gray-0)
-  );
+  color: var(--dds-accent-text);
 }
 
 .backButton {
@@ -255,7 +239,7 @@
   );
   background: light-dark(
     var(--mantine-color-gray-1),
-    var(--mantine-color-dark-6)
+    var(--dds-hover-ghost)
   );
 }
 
@@ -269,8 +253,6 @@
 .configureEyebrow {
   font-size: 10px;
   font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.14em;
   color: light-dark(
     var(--mantine-color-gray-6),
     var(--mantine-color-dark-2)

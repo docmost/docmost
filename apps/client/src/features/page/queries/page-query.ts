@@ -1,5 +1,7 @@
 import {
   InfiniteData,
+  infiniteQueryOptions,
+  type Query,
   QueryKey,
   useInfiniteQuery,
   UseInfiniteQueryResult,
@@ -23,7 +25,6 @@ import {
   restorePage,
 } from "@/features/page/services/page-service";
 import {
-  IMovePage,
   IPage,
   IPageInput,
   SidebarPagesParams,
@@ -31,14 +32,14 @@ import {
 import { notifications } from "@mantine/notifications";
 import { IPagination, QueryParams } from "@/lib/types.ts";
 import { queryClient } from "@/main.tsx";
-import { buildTree } from "@/features/page/tree/utils";
+import { buildTree, toSpaceTreeNode } from "@/features/page/tree/utils";
 import { useEffect } from "react";
 import { validate as isValidUuid } from "uuid";
 import { useTranslation } from "react-i18next";
 import { useAtom } from "jotai";
 import { treeDataAtom } from "@/features/page/tree/atoms/tree-data-atom";
 import { treeModel } from "@/features/page/tree/model/tree-model";
-import { SpaceTreeNode } from "@/features/page/tree/types";
+import { NOTIFICATION_KEY } from "@/features/notification/queries/notification-query";
 import { useQueryEmit } from "@/features/websocket/use-query-emit";
 
 export function usePageQuery(
@@ -72,6 +73,23 @@ export function usePageQuery(
   }, [query.data]);
 
   return query;
+}
+
+// Fills both keys the page route reads, so a hovered link opens from cache.
+export async function prefetchPage(pageId: string) {
+  await queryClient.prefetchQuery({
+    queryKey: ["pages", pageId],
+    queryFn: () => getPageById({ pageId }),
+    staleTime: 5 * 60 * 1000,
+  });
+  const cached = queryClient.getQueryState<IPage>(["pages", pageId]);
+  const slugId = cached?.data?.slugId;
+  if (!slugId || slugId === pageId) return;
+  const mirrored = queryClient.getQueryState(["pages", slugId]);
+  if (mirrored?.data && mirrored.dataUpdatedAt >= cached.dataUpdatedAt) return;
+  queryClient.setQueryData(["pages", slugId], cached.data, {
+    updatedAt: cached.dataUpdatedAt,
+  });
 }
 
 export function useCreatePageMutation() {
@@ -108,12 +126,14 @@ export function updatePageData(data: IPage) {
     data.id,
     data.title,
     data.icon,
+    data.updatedAt,
   );
 }
 
-export function useUpdateTitlePageMutation() {
+export function useUpdateTitlePageMutation(pageId: string) {
   return useMutation<IPage, Error, Partial<IPageInput>>({
     mutationFn: (data) => updatePage(data),
+    scope: { id: `page-title-${pageId}` },
   });
 }
 
@@ -126,7 +146,7 @@ export function useUpdatePageMutation() {
   });
 }
 
-export function useRemovePageMutation() {
+export function useRemovePageMutation(spaceId?: string) {
   const { t } = useTranslation();
   return useMutation({
     mutationFn: (pageId: string) => deletePage(pageId, false),
@@ -141,12 +161,12 @@ export function useRemovePageMutation() {
         queryClient.setQueryData(["pages", cached.slugId], stamped);
       }
 
-      invalidateOnDeletePage(pageId);
       queryClient.invalidateQueries({ queryKey: ["space"] });
       queryClient.invalidateQueries({
         predicate: (item) =>
           ["trash-list"].includes(item.queryKey[0] as string),
       });
+      return invalidateOnDeletePage(pageId, spaceId ?? cached?.spaceId);
     },
     onError: (error) => {
       notifications.show({ message: t("Failed to delete page"), color: "red" });
@@ -154,19 +174,19 @@ export function useRemovePageMutation() {
   });
 }
 
-export function useDeletePageMutation() {
+export function useDeletePageMutation(spaceId?: string) {
   const { t } = useTranslation();
   return useMutation({
     mutationFn: (pageId: string) => deletePage(pageId, true),
-    onSuccess: (data, pageId) => {
+    onSuccess: (_, pageId) => {
       notifications.show({ message: t("Page deleted successfully") });
-      invalidateOnDeletePage(pageId);
 
       // Invalidate to refresh trash lists
       queryClient.invalidateQueries({
         predicate: (item) =>
           ["trash-list"].includes(item.queryKey[0] as string),
       });
+      return invalidateOnDeletePage(pageId, spaceId);
     },
     onError: (error) => {
       const message =
@@ -177,9 +197,7 @@ export function useDeletePageMutation() {
 }
 
 export function useMovePageMutation() {
-  return useMutation<void, Error, IMovePage>({
-    mutationFn: (data) => movePage(data),
-  });
+  return useMutation({ mutationFn: movePage });
 }
 
 export function useRestorePageMutation() {
@@ -195,18 +213,7 @@ export function useRestorePageMutation() {
       // Check if the page already exists in the tree (it shouldn't)
       if (!treeModel.find(treeData, restoredPage.id)) {
         // Create the tree node data with hasChildren from backend
-        const nodeData: SpaceTreeNode = {
-          id: restoredPage.id,
-          slugId: restoredPage.slugId,
-          name: restoredPage.title || "Untitled",
-          icon: restoredPage.icon,
-          position: restoredPage.position,
-          spaceId: restoredPage.spaceId,
-          parentPageId: restoredPage.parentPageId,
-          hasChildren: restoredPage.hasChildren || false,
-          isBase: restoredPage.isBase,
-          children: [],
-        };
+        const nodeData = toSpaceTreeNode(restoredPage);
 
         // Determine the parent and index
         const parentId = restoredPage.parentPageId || null;
@@ -234,17 +241,11 @@ export function useRestorePageMutation() {
               parentId,
               index,
               data: nodeData,
+              restored: true,
             },
           });
         }, 50);
       }
-
-      //  await queryClient.invalidateQueries({ queryKey: ["sidebar-pages", restoredPage.spaceId] });
-
-      // Also invalidate deleted pages query to refresh the trash list
-      await queryClient.invalidateQueries({
-        queryKey: ["trash-list", restoredPage.spaceId],
-      });
 
       // Merge — restore endpoint returns a skinny page;
       // Replace would strip space/permissions/content and break the editor.
@@ -252,6 +253,13 @@ export function useRestorePageMutation() {
         cached ? { ...cached, ...restoredPage } : cached;
       queryClient.setQueryData<IPage>(["pages", restoredPage.id], merge);
       queryClient.setQueryData<IPage>(["pages", restoredPage.slugId], merge);
+
+      await Promise.all([
+        queryClient.invalidateQueries({
+          queryKey: ["trash-list", restoredPage.spaceId],
+        }),
+        refreshPageTrashQueries(restoredPage.spaceId),
+      ]);
     },
     onError: (error) => {
       notifications.show({ message: t("Failed to restore page"), color: "red" });
@@ -272,9 +280,13 @@ export function useGetSidebarPagesQuery(
   });
 }
 
-export function useGetRootSidebarPagesQuery(data: SidebarPagesParams) {
+export function useGetRootSidebarPagesQuery(
+  data: SidebarPagesParams,
+  enabled = true,
+) {
   return useInfiniteQuery({
     queryKey: ["root-sidebar-pages", data.spaceId],
+    enabled,
     queryFn: async ({ pageParam }) => {
       return getSidebarPages({ spaceId: data.spaceId, cursor: pageParam, limit: 100 });
     },
@@ -306,8 +318,8 @@ export async function fetchAllAncestorChildren(params: SidebarPagesParams) {
   return buildTree(allItems);
 }
 
-export function useRecentChangesQuery(spaceId?: string) {
-  return useInfiniteQuery({
+const recentChangesQuery = (spaceId?: string) =>
+  infiniteQueryOptions({
     queryKey: ["recent-changes", spaceId],
     queryFn: ({ pageParam }) =>
       getRecentChanges({ spaceId, cursor: pageParam, limit: 15 }),
@@ -316,11 +328,19 @@ export function useRecentChangesQuery(spaceId?: string) {
       lastPage.meta.hasNextPage ? lastPage.meta.nextCursor : undefined,
     refetchOnMount: true,
   });
+
+export function useRecentChangesQuery(spaceId?: string) {
+  return useInfiniteQuery(recentChangesQuery(spaceId));
 }
 
-export function useCreatedByQuery(params?: { userId?: string; spaceId?: string }) {
-  const { userId, spaceId } = params ?? {};
-  return useInfiniteQuery({
+export function prefetchRecentChanges(spaceId?: string) {
+  void queryClient.prefetchInfiniteQuery(recentChangesQuery(spaceId));
+}
+
+type CreatedByParams = { userId?: string; spaceId?: string };
+
+const createdByQuery = ({ userId, spaceId }: CreatedByParams = {}) =>
+  infiniteQueryOptions({
     queryKey: ["pages-created-by-user", { userId, spaceId }],
     queryFn: ({ pageParam }) => getCreatedByPages({ userId, spaceId, cursor: pageParam, limit: 15 }),
     initialPageParam: undefined as string | undefined,
@@ -328,6 +348,13 @@ export function useCreatedByQuery(params?: { userId?: string; spaceId?: string }
       lastPage.meta.hasNextPage ? lastPage.meta.nextCursor : undefined,
     refetchOnMount: true,
   });
+
+export function useCreatedByQuery(params?: CreatedByParams) {
+  return useInfiniteQuery(createdByQuery(params));
+}
+
+export function prefetchCreatedBy(params?: CreatedByParams) {
+  void queryClient.prefetchInfiniteQuery(createdByQuery(params));
 }
 
 export function useDeletedPagesQuery(
@@ -371,6 +398,7 @@ export function invalidateOnCreatePage(data: Partial<IPage>) {
     slugId: data.slugId,
     spaceId: data.spaceId,
     title: data.title,
+    updatedAt: data.updatedAt,
   };
 
   //update all sidebar pages
@@ -456,6 +484,7 @@ export function invalidateOnUpdatePage(
   id: string,
   title: string,
   icon: string,
+  updatedAt?: Date,
 ) {
   //update all sidebar pages
   getChildrenCacheKeys(parentPageId, spaceId).forEach((queryKey) => {
@@ -473,6 +502,7 @@ export function invalidateOnUpdatePage(
                     ...sidebarPage,
                     ...(title !== undefined ? { title } : {}),
                     ...(icon !== undefined ? { icon } : {}),
+                    ...(updatedAt && { updatedAt }),
                   }
                 : sidebarPage,
             ),
@@ -605,7 +635,28 @@ export function updateCacheOnMovePage(
   }
 }
 
-export function invalidateOnDeletePage(pageId: string) {
+export async function refreshPageTrashQueries(spaceId?: string) {
+  // A parent can be trashed or restored while its descendants are outside the loaded tree.
+  const affected = ({ queryKey: [key, type, favoriteSpaceId], state }: Query) => {
+    if (key === "pages") {
+      const page = state.data as IPage | undefined;
+      return !spaceId || !page || page.spaceId === spaceId;
+    }
+    if (spaceId && favoriteSpaceId && favoriteSpaceId !== spaceId) return false;
+    return (
+      (key === "favorites" && (type === undefined || type === "page")) ||
+      (key === "favorite-ids" && type === "page")
+    );
+  };
+
+  queryClient.removeQueries({ predicate: affected, type: "inactive" });
+  await Promise.all([
+    queryClient.resetQueries({ queryKey: NOTIFICATION_KEY }),
+    queryClient.invalidateQueries({ predicate: affected }),
+  ]);
+}
+
+export function invalidateOnDeletePage(pageId: string, spaceId?: string) {
   //update all sidebar pages
   const allSideBarMatches = queryClient.getQueriesData({
     predicate: (query) =>
@@ -632,4 +683,5 @@ export function invalidateOnDeletePage(pageId: string) {
   queryClient.invalidateQueries({
     queryKey: ["recent-changes"],
   });
+  return refreshPageTrashQueries(spaceId);
 }

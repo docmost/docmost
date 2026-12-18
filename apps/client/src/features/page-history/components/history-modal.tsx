@@ -28,7 +28,7 @@ export default function HistoryModal({ pageId, pageTitle }: Props) {
         <Modal.Content style={{ overflow: "hidden" }}>
           <Modal.Header>
             <Modal.Title>
-              <Text size="md" fw={500}>
+              <Text inherit>
                 {t("Page history")}
               </Text>
             </Modal.Title>
@@ -36,7 +36,7 @@ export default function HistoryModal({ pageId, pageTitle }: Props) {
           </Modal.Header>
           <Modal.Body
             p={0}
-            style={{ height: "calc(100vh - 60px)", overflow: "hidden" }}
+            style={{ height: "calc(100vh - var(--dds-modal-header-height))", overflow: "hidden" }}
           >
             <HistoryModalMobile pageId={pageId} pageTitle={pageTitle} />
           </Modal.Body>
@@ -56,7 +56,7 @@ export default function HistoryModal({ pageId, pageTitle }: Props) {
       <Modal.Content style={{ overflow: "hidden" }}>
         <Modal.Header>
           <Modal.Title>
-            <Text size="md" fw={500}>
+            <Text inherit>
               {t("Page history")}
             </Text>
           </Modal.Title>

@@ -17,6 +17,7 @@ import { Public } from '../../common/decorators/public.decorator';
 import { PublicSpaceService } from './public-space.service';
 import {
   PublicSpaceForSpaceDto,
+  PublicSpaceHtmlBlockDto,
   PublicSpacePageDto,
   PublicSpaceSlugDto,
   PublicSpaceTransclusionLookupDto,
@@ -38,6 +39,7 @@ import {
   IAuditService,
 } from '../../integrations/audit/audit.service';
 import { Feature, FeatureKey } from '../../common/features';
+import { ApiKeyScope } from '../../common/decorators/api-key-scope.decorator';
 
 const PUBLIC_SPACE_FEATURES: FeatureKey[] = [Feature.PUBLIC_SPACE_APPEARANCE];
 
@@ -62,6 +64,7 @@ export class PublicSpaceController {
     }
   }
 
+  @ApiKeyScope('read')
   @HttpCode(HttpStatus.OK)
   @Post('/')
   async getPublishedSpaces(
@@ -156,6 +159,20 @@ export class PublicSpaceController {
     );
   }
 
+  @Public()
+  @HttpCode(HttpStatus.OK)
+  @Post('/html-block/info')
+  async getHtmlBlock(
+    @Body() dto: PublicSpaceHtmlBlockDto,
+    @AuthWorkspace() workspace: Workspace,
+  ) {
+    return this.publicSpaceService.getHtmlBlockForPublicSpace(
+      dto.spaceSlug,
+      dto.htmlBlockId,
+      workspace,
+    );
+  }
+
   private publicFeatures(workspace: Workspace): string[] {
     const features = this.licenseCheckService.resolveFeatures(
       workspace.licenseKey,
@@ -166,6 +183,7 @@ export class PublicSpaceController {
     );
   }
 
+  @ApiKeyScope('read')
   @HttpCode(HttpStatus.OK)
   @Post('/for-space')
   async getForSpace(

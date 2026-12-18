@@ -13,3 +13,7 @@ export type { FormulaFn } from "./functions/index";
 export * from "./graph";
 export * from "./eval";
 export * from "./number";
+export * from "./date";
+export * from "./property";
+export * from "./compile";
+export * from "./timeline";

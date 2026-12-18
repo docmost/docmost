@@ -1,4 +1,4 @@
-import { Button, Divider, Group, Modal, Stack } from "@mantine/core";
+import { Button, Modal, Stack } from "@mantine/core";
 import { useDisclosure } from "@mantine/hooks";
 import React, { useId, useState } from "react";
 import { useAddSpaceMemberMutation } from "@/features/space/queries/space-query.ts";
@@ -6,6 +6,7 @@ import { MultiMemberSelect } from "@/features/space/components/multi-member-sele
 import { SpaceMemberRole } from "@/features/space/components/space-member-role.tsx";
 import { SpaceRole } from "@/lib/types.ts";
 import { useTranslation } from "react-i18next";
+import { ModalFooter } from "@/components/ui/modal-footer";
 
 interface AddSpaceMemberModalProps {
   spaceId: string;
@@ -60,7 +61,6 @@ export default function AddSpaceMembersModal({
             <Modal.CloseButton aria-label={t("Close")} />
           </Modal.Header>
           <Modal.Body>
-            <Divider size="xs" mb="xs" />
 
             <Stack>
               <MultiMemberSelect onChange={handleMultiSelectChange} />
@@ -71,11 +71,11 @@ export default function AddSpaceMembersModal({
               />
             </Stack>
 
-            <Group justify="flex-end" mt="md">
+            <ModalFooter>
               <Button onClick={handleSubmit} type="submit">
                 {t("Add")}
               </Button>
-            </Group>
+            </ModalFooter>
           </Modal.Body>
         </Modal.Content>
       </Modal.Root>

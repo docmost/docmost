@@ -15,7 +15,13 @@ import { IconArrowUp } from "@tabler/icons-react";
 import { showAiMenuAtom } from "@/features/editor/atoms/editor-atoms.ts";
 import { useAiGenerateStreamMutation } from "@/ee/ai/queries/ai-query.ts";
 import { AiAction } from "@/ee/ai/types/ai.types.ts";
-import { CommandItem, commandItems, CommandSet } from "./command-items.ts";
+import {
+  CommandItem,
+  commandItems,
+  CommandSet,
+  getSubmenuItems,
+  OpenSubmenu,
+} from "./command-items.ts";
 import { CommandSelector } from "./command-selector.tsx";
 import { ResultPreview } from "./result-preview.tsx";
 import classes from "./ai-menu.module.css";
@@ -23,15 +29,19 @@ import { marked } from "marked";
 import { DOMSerializer } from "@tiptap/pm/model";
 import { copyToClipboard, htmlToMarkdown, isEditorReady } from "@docmost/editor-ext";
 import { useLocation } from "react-router-dom";
+import { useTranslation } from "react-i18next";
 
 interface EditorAiMenuProps {
   editor: Editor | null;
 }
 
 const EditorAiMenu = ({ editor }: EditorAiMenuProps): JSX.Element | null => {
+  const { t } = useTranslation();
   const aiGenerateStreamMutation = useAiGenerateStreamMutation();
   const location = useLocation();
   const isSmBreakpoint = useMediaQuery("(max-width: 48em)");
+  const canHover = useMediaQuery("(hover: hover) and (pointer: fine)");
+  const withSubmenus = canHover && !isSmBreakpoint;
   const [showAiMenu, setShowAiMenu] = useAtom(showAiMenuAtom);
   const containerRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
@@ -40,6 +50,7 @@ const EditorAiMenu = ({ editor }: EditorAiMenuProps): JSX.Element | null => {
   const [isLoading, setIsLoading] = useState(false);
   const [selectedIndex, setSelectedIndex] = useState(-1);
   const [activeCommandSet, setActiveCommandSet] = useState<CommandSet>("main");
+  const [openSubmenu, setOpenSubmenu] = useState<OpenSubmenu | null>(null);
   const [lastAction, setLastAction] = useState<CommandItem | null>(null);
   const [menuPlacement, setMenuPlacement] = useState<{
     top: number;
@@ -93,9 +104,24 @@ const EditorAiMenu = ({ editor }: EditorAiMenuProps): JSX.Element | null => {
     setPrompt("");
     setOutput("");
     setActiveCommandSet("main");
+    setOpenSubmenu(null);
     setLastAction(null);
     aiGenerateStreamMutation.reset();
   }, [aiGenerateStreamMutation.reset]);
+  const handleSubmenuChange = useCallback(
+    (commandSet: CommandSet, opened: boolean) => {
+      // a late close from the previous submenu must not close the one just opened
+      setOpenSubmenu((current) => {
+        if (opened) {
+          return current?.commandSet === commandSet
+            ? current
+            : { commandSet, selectedIndex: -1 };
+        }
+        return current?.commandSet === commandSet ? null : current;
+      });
+    },
+    [],
+  );
   const debouncedUpdateMenuPlacement = useDebouncedCallback(
     updateMenuPlacement,
     60,
@@ -226,13 +252,47 @@ const EditorAiMenu = ({ editor }: EditorAiMenuProps): JSX.Element | null => {
     (event: React.KeyboardEvent<HTMLInputElement>) => {
       const totalItems = currentItems.length;
       const cycleSize = totalItems + 1;
+      const selectedItem = currentItems[selectedIndex];
+
+      if (openSubmenu && openSubmenu.selectedIndex >= 0) {
+        const subItems = getSubmenuItems(openSubmenu.commandSet);
+
+        if (event.key === "Escape" || event.key === "ArrowLeft") {
+          event.preventDefault();
+
+          return setOpenSubmenu(null);
+        }
+
+        if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+          event.preventDefault();
+          const direction = event.key === "ArrowDown" ? 1 : -1;
+
+          return setOpenSubmenu({
+            ...openSubmenu,
+            selectedIndex:
+              (openSubmenu.selectedIndex + direction + subItems.length) %
+              subItems.length,
+          });
+        }
+
+        if (event.key === "Enter") {
+          event.preventDefault();
+
+          return handleCommand(subItems[openSubmenu.selectedIndex]);
+        }
+
+        return;
+      }
 
       if (event.key === "Escape") {
+        if (openSubmenu) return setOpenSubmenu(null);
+
         return setShowAiMenu(false);
       }
 
       if (event.key === "ArrowDown" || event.key === "ArrowUp") {
         event.preventDefault();
+        setOpenSubmenu(null);
 
         return setSelectedIndex((selectedIndex) => {
           const direction = event.key === "ArrowDown" ? 1 : -1;
@@ -245,13 +305,32 @@ const EditorAiMenu = ({ editor }: EditorAiMenuProps): JSX.Element | null => {
         });
       }
 
+      const caretAtEnd =
+        event.currentTarget.selectionStart === event.currentTarget.value.length;
+      let submenuToOpen: CommandSet | undefined;
+
+      if (withSubmenus && event.key === "Enter") {
+        submenuToOpen = selectedItem?.subCommandSet;
+      } else if (withSubmenus && event.key === "ArrowRight" && caretAtEnd) {
+        submenuToOpen = openSubmenu?.commandSet ?? selectedItem?.subCommandSet;
+      }
+
+      if (submenuToOpen) {
+        event.preventDefault();
+        setSelectedIndex(
+          currentItems.findIndex((item) => item.subCommandSet === submenuToOpen),
+        );
+
+        return setOpenSubmenu({ commandSet: submenuToOpen, selectedIndex: 0 });
+      }
+
       if (event.key === "Enter") {
         event.preventDefault();
 
-        return handleCommand(currentItems[selectedIndex]);
+        return handleCommand(selectedItem);
       }
     },
-    [currentItems, selectedIndex],
+    [currentItems, selectedIndex, openSubmenu, withSubmenus, handleCommand],
   );
 
   useEffect(() => {
@@ -297,7 +376,8 @@ const EditorAiMenu = ({ editor }: EditorAiMenuProps): JSX.Element | null => {
       setSelectedIndex(-1);
     }
     setSelectedIndex(prompt || activeCommandSet !== "main" ? 0 : -1);
-  }, [prompt, activeCommandSet, currentItems]);
+    setOpenSubmenu(null);
+  }, [prompt, activeCommandSet, currentItems, withSubmenus]);
 
   if (!showAiMenu) return null;
 
@@ -324,9 +404,13 @@ const EditorAiMenu = ({ editor }: EditorAiMenuProps): JSX.Element | null => {
           isLoading={isLoading}
           output={output}
           currentItems={currentItems}
+          withSubmenus={withSubmenus}
+          openSubmenu={openSubmenu}
           handleCommand={handleCommand}
+          onSubmenuChange={handleSubmenuChange}
         >
           <TextInput
+            aria-label={t("Ask AI")}
             ref={inputRef}
             className={classes.aiInput}
             placeholder="Ask AI..."
@@ -338,9 +422,9 @@ const EditorAiMenu = ({ editor }: EditorAiMenuProps): JSX.Element | null => {
               <ActionIcon
                 disabled={!prompt || isLoading}
                 variant="filled"
-                color="blue"
                 radius="xl"
                 size="sm"
+                aria-label={t("Send")}
                 onClick={() => handleGenerate()}
               >
                 <IconArrowUp size={14} stroke={2.5} />

@@ -1,10 +1,8 @@
-/* Design tokens for the public docs surface. Declared on :root (not .root)
- * because mobile drawers and the spotlight render in portals outside the shell
- * subtree. The accent pair is overridden at runtime by docs-theme.ts. */
+/* Set docs tokens on the document while the shell is mounted so portals inherit them. */
 /* light-dark() cannot live in a bare :root block (the transform emits a
  * descendant selector that never matches :root), so dark values get their own
  * attribute-qualified block; flipping semantics ride Mantine's own vars. */
-:root {
+:root:has(.root) {
   --docs-header-h: 56px;
   --docs-sidebar-w: 280px;
   --docs-toc-w: 240px;
@@ -26,7 +24,7 @@
   --docs-header-bg: color-mix(in srgb, var(--docs-bg) 78%, transparent);
 }
 
-:root[data-mantine-color-scheme="dark"] {
+:root[data-mantine-color-scheme="dark"]:has(.root) {
   --docs-bg: var(--mantine-color-body);
   --docs-fg: oklch(90% 0 0);
   --docs-nav-fg: oklch(72% 0 0);
@@ -35,6 +33,9 @@
 }
 
 .root {
+  --editor-pin-offset: calc(
+    var(--docs-header-h) + var(--announcement-banners-height, 0px)
+  );
   min-height: 100dvh;
   background-color: var(--docs-bg);
   color: var(--docs-fg);
@@ -44,7 +45,7 @@
 
 .header {
   position: sticky;
-  top: 0;
+  top: var(--announcement-banners-height, 0px);
   z-index: 90;
   height: var(--docs-header-h);
   padding-inline: rem(20px);
@@ -253,8 +254,10 @@
   grid-column: 1;
   width: var(--docs-sidebar-w);
   position: sticky;
-  top: var(--docs-header-h);
-  height: calc(100dvh - var(--docs-header-h));
+  top: calc(var(--docs-header-h) + var(--announcement-banners-height, 0px));
+  height: calc(
+    100dvh - var(--docs-header-h) - var(--announcement-banners-height, 0px)
+  );
   display: flex;
   flex-direction: column;
   padding: rem(20px) rem(10px) rem(16px) rem(20px);
@@ -324,8 +327,10 @@
   grid-column: 3;
   width: var(--docs-toc-w);
   position: sticky;
-  top: var(--docs-header-h);
-  max-height: calc(100dvh - var(--docs-header-h));
+  top: calc(var(--docs-header-h) + var(--announcement-banners-height, 0px));
+  max-height: calc(
+    100dvh - var(--docs-header-h) - var(--announcement-banners-height, 0px)
+  );
   overflow-y: auto;
   scrollbar-width: thin;
   padding: rem(36px) rem(16px) rem(24px) rem(4px);
@@ -820,6 +825,16 @@
   line-height: 1.25;
 }
 
+@media (max-width: $mantine-breakpoint-sm) {
+  .root.root :global(.ProseMirror) h1 {
+    font-size: 1.5rem;
+  }
+
+  .root.root :global(.page-title .ProseMirror) h1 {
+    font-size: 1.875rem;
+  }
+}
+
 .root :global(.ProseMirror) a {
   color: var(--docs-accent);
 }
@@ -835,11 +850,10 @@
   border-bottom-color: color-mix(in srgb, var(--docs-accent) 40%, transparent);
 }
 
-.root :global(.ProseMirror) h1,
-.root :global(.ProseMirror) h2,
-.root :global(.ProseMirror) h3,
-.root :global(.ProseMirror) h4 {
-  scroll-margin-top: calc(var(--docs-header-h) + rem(16px));
+.root :global(.ProseMirror) :is(h1, h2, h3, h4, h5, h6, [id], [data-id]) {
+  scroll-margin-top: calc(
+    var(--docs-header-h) + var(--announcement-banners-height, 0px) + rem(16px)
+  );
 }
 
 /* ---------- Content tables ---------- */
@@ -918,12 +932,6 @@
   :global(body):has(.root) {
     page: public-doc;
     background-color: #fff !important;
-  }
-
-  :global(html[data-docs-print-color-scheme="dark"])
-    .root.root
-    :global(.codeBlock svg) {
-    filter: invert(1) hue-rotate(180deg);
   }
 
   .header,

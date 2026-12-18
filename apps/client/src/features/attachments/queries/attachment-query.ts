@@ -37,20 +37,12 @@ export function useDeleteAttachmentMutation(pageId: string) {
 
   return useMutation<void, Error, string>({
     mutationFn: (attachmentId) => deleteAttachment(attachmentId),
-    onSuccess: (_data, attachmentId) => {
-      queryClient.setQueriesData<InfiniteData<IPagination<IPageAttachment>>>(
-        { queryKey: ["page-attachments", pageId] },
-        (old) => {
-          if (!old) return old;
-          return {
-            ...old,
-            pages: old.pages.map((page) => ({
-              ...page,
-              items: page.items.filter((item) => item.id !== attachmentId),
-            })),
-          };
-        },
-      );
+    onSuccess: async () => {
+      const queryKey = ["page-attachments", pageId];
+      // A search already loading its first page can still return the deleted revision.
+      await queryClient.cancelQueries({ queryKey });
+      queryClient.removeQueries({ queryKey, type: "inactive" });
+      await queryClient.invalidateQueries({ queryKey });
       notifications.show({ message: t("Attachment deleted") });
     },
     onError: (error) => {

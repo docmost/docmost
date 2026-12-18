@@ -34,19 +34,34 @@ import {
   buildSharedPageUrl,
 } from "@/features/page/page.utils.ts";
 import { extractPageSlugId } from "@/lib";
+import { scrollToPageAnchor } from "@/features/editor/utils/scroll-to-page-anchor";
 import {
+  isCloudStorageProvider,
   matchIntegrationLink,
   sanitizeUrl,
   copyToClipboard,
   isEditorReady,
+  isHttpUrl,
 } from "@docmost/editor-ext";
 import { normalizeUrl } from "@/lib/utils";
+import { isCloud, isLinkPreviewDisabled } from "@/lib/config";
+import { Feature } from "@/ee/features";
+import { useHasFeature } from "@/ee/hooks/use-feature";
 import { useInstalledIntegrations } from "@/features/integration/queries/integration-query";
+import { DropboxLinkDestination } from "@/features/cloud-storage/storage-link-access";
+import { isDropboxHomeUrl } from "@/features/cloud-storage/storage-service";
 import {
-  convertIntegrationDisplay,
+  convertLinkToIntegration,
   getIntegrationCardAvailability,
   type IntegrationDisplaySource,
 } from "@/features/editor/components/integration-link/integration-display";
+import {
+  convertLinkDisplay,
+  getLinkDisplayCardAvailability,
+  type LinkDisplaySource,
+} from "@/features/editor/utils/link-display";
+import { LINK_PREVIEW_NODES } from "@/features/editor/components/link-preview/link-preview-display";
+import { markLinkPreviewPending } from "@/features/editor/components/link-preview/link-preview-pending";
 import { IntegrationDisplayMenu } from "@/features/editor/components/integration-link/integration-display-picker";
 
 const parseInternalLink = (
@@ -74,7 +89,19 @@ const parseInternalLink = (
 };
 
 export default function LinkView(props: MarkViewProps) {
-  const { mark, editor } = props;
+  const { href, integrationProvider } = props.mark.attrs;
+  if (integrationProvider === "dropbox" && isDropboxHomeUrl(href)) {
+    return (
+      <DropboxLinkDestination url={href}>
+        {(destination) => <LinkContent {...props} destination={destination} />}
+      </DropboxLinkDestination>
+    );
+  }
+  return <LinkContent {...props} destination={href} />;
+}
+
+function LinkContent(props: MarkViewProps & { destination: string }) {
+  const { mark, editor, destination } = props;
   const href = mark.attrs.href as string;
   const navigate = useNavigate();
   const location = useLocation();
@@ -94,13 +121,15 @@ export default function LinkView(props: MarkViewProps) {
   const dropdownRef = useRef<HTMLDivElement>(null);
   const isEditable = editor.isEditable;
   const integrationMatch = useMemo(() => matchIntegrationLink(href), [href]);
+  const storageLicensed = useHasFeature(Feature.INTEGRATIONS_ADVANCED) && !isCloud();
   const markIntegrationProvider =
     typeof mark.attrs.integrationProvider === "string"
       ? mark.attrs.integrationProvider
       : null;
-  const { data: installedIntegrations } = useInstalledIntegrations(
-    Boolean(markIntegrationProvider || integrationMatch) && isEditable,
-  );
+  const isIntegrationCandidate =
+    Boolean(markIntegrationProvider || integrationMatch) && isEditable;
+  const { data: installedIntegrations, isPending: isIntegrationsPending } =
+    useInstalledIntegrations(isIntegrationCandidate);
   // Only hosts an installed provider unfurls get "Display as".
   const hostIntegrationProvider = useMemo(() => {
     if (!installedIntegrations) return null;
@@ -114,7 +143,8 @@ export default function LinkView(props: MarkViewProps) {
   const detectedIntegrationProvider =
     markIntegrationProvider ?? hostIntegrationProvider;
   const integrationProvider = installedIntegrations?.some(
-    (integration) => integration.type === detectedIntegrationProvider,
+    (integration) => integration.type === detectedIntegrationProvider &&
+      (!isCloudStorageProvider(detectedIntegrationProvider) || storageLicensed),
   )
     ? detectedIntegrationProvider
     : null;
@@ -123,6 +153,17 @@ export default function LinkView(props: MarkViewProps) {
     slugId,
     label: linkLabel,
   } = parseInternalLink(href, mark.attrs.internal);
+
+  // A possible integration link isn't plain until the installed list arrives.
+  const isPlainExternalLink =
+    !isInternal &&
+    !integrationProvider &&
+    !(isIntegrationCandidate && isIntegrationsPending) &&
+    isHttpUrl(href) &&
+    isEditable;
+  const hasDisplayMenu =
+    Boolean(integrationProvider) ||
+    (isPlainExternalLink && !isLinkPreviewDisabled());
 
   const isPopoverVisible = popoverState !== "closed";
   const activeView = isPopoverVisible ? popoverState : lastOpenState.current;
@@ -169,18 +210,25 @@ export default function LinkView(props: MarkViewProps) {
     }
   }, [editor]);
 
+  const getLinkMarkRange = useCallback((): {
+    from: number;
+    to: number;
+  } | null => {
+    const pos = getLinkPos();
+    if (pos === null) return null;
+
+    return (
+      getMarkRange(editor.state.doc.resolve(pos), mark.type, { href }) || null
+    );
+  }, [editor, getLinkPos, href, mark.type]);
+
   const getIntegrationSource = useCallback((): Extract<
     IntegrationDisplaySource,
     { kind: "link" }
   > | null => {
     if (!integrationProvider) return null;
 
-    const pos = getLinkPos();
-    if (pos === null) return null;
-
-    const range = getMarkRange(editor.state.doc.resolve(pos), mark.type, {
-      href,
-    });
+    const range = getLinkMarkRange();
     if (!range) return null;
 
     return {
@@ -190,7 +238,42 @@ export default function LinkView(props: MarkViewProps) {
       url: href,
       provider: integrationProvider,
     };
-  }, [editor, getLinkPos, href, integrationProvider, mark.type]);
+  }, [getLinkMarkRange, href, integrationProvider]);
+
+  const getPlainLinkSource = useCallback((): Extract<
+    LinkDisplaySource,
+    { kind: "link" }
+  > | null => {
+    if (!isPlainExternalLink) return null;
+
+    const range = getLinkMarkRange();
+    if (!range) return null;
+
+    return {
+      kind: "link",
+      from: range.from,
+      to: range.to,
+      url: href,
+      attrs: { url: href },
+    };
+  }, [getLinkMarkRange, href, isPlainExternalLink]);
+
+  const handlePlainLinkDisplay = useCallback(
+    (display: "card" | "mention" | "url") => {
+      const source = getPlainLinkSource();
+      setPopoverState("closed");
+      if (!source || display === "url") {
+        editor.commands.focus(undefined, { scrollIntoView: false });
+        return;
+      }
+
+      markLinkPreviewPending(editor, href);
+      if (convertLinkDisplay(editor, source, display, LINK_PREVIEW_NODES)) {
+        editor.commands.focus(undefined, { scrollIntoView: false });
+      }
+    },
+    [editor, getPlainLinkSource, href],
+  );
 
   const handleUpdateLinkTitle = useCallback(
     (newTitle: string) => {
@@ -315,7 +398,14 @@ export default function LinkView(props: MarkViewProps) {
   }, [isPopoverVisible]);
 
   const handleNavigate = useCallback(() => {
-    if (!href) return;
+    if (!destination) return;
+
+    if (href.startsWith("#")) {
+      const anchor = href.slice(1);
+      scrollToPageAnchor(document, anchor);
+      navigate(`${location.pathname}#${anchor}`, { replace: true });
+      return;
+    }
 
     if (isInternal) {
       let targetPath = href;
@@ -334,11 +424,7 @@ export default function LinkView(props: MarkViewProps) {
       if (anchor) {
         const currentPageSlugId = extractPageSlugId(pageSlug);
         if (!slugId || currentPageSlugId === slugId) {
-          const element =
-            document.querySelector(`[id="${anchor}"]`) ||
-            document.querySelector(`[data-id="${anchor}"]`);
-          if (element) {
-            element.scrollIntoView({ behavior: "smooth", block: "start" });
+          if (scrollToPageAnchor(document, anchor)) {
             navigate(`${location.pathname}#${anchor}`, { replace: true });
             return;
           }
@@ -379,13 +465,14 @@ export default function LinkView(props: MarkViewProps) {
       }
     } else {
       window.open(
-        sanitizeUrl(normalizeUrl(href)),
+        sanitizeUrl(normalizeUrl(destination)),
         "_blank",
         "noopener,noreferrer",
       );
     }
   }, [
     href,
+    destination,
     navigate,
     location.pathname,
     isInternal,
@@ -417,8 +504,9 @@ export default function LinkView(props: MarkViewProps) {
       e.preventDefault();
       e.stopPropagation();
 
+      if (!destination) return;
       const fullUrl = sanitizeUrl(
-        isInternal ? `${window.location.origin}${href}` : href,
+        isInternal ? `${window.location.origin}${href}` : destination,
       );
       copyToClipboard(fullUrl);
       notifications.show({
@@ -426,7 +514,7 @@ export default function LinkView(props: MarkViewProps) {
       });
       setPopoverState("closed");
     },
-    [href, isInternal, t],
+    [href, destination, isInternal, t],
   );
 
   const handleRemoveLink = useCallback(() => {
@@ -437,7 +525,7 @@ export default function LinkView(props: MarkViewProps) {
   }, [editor]);
 
   const handleIntegrationDisplay = useCallback(
-    (display: "card" | "mention" | "url") => {
+    async (display: "card" | "mention" | "url") => {
       const source = getIntegrationSource();
       setPopoverState("closed");
       if (!source || display === "url") {
@@ -445,7 +533,7 @@ export default function LinkView(props: MarkViewProps) {
         return;
       }
 
-      if (convertIntegrationDisplay(editor, source, display)) {
+      if (await convertLinkToIntegration(editor, source, display)) {
         editor.commands.focus(undefined, { scrollIntoView: false });
       }
     },
@@ -462,9 +550,9 @@ export default function LinkView(props: MarkViewProps) {
     return href;
   };
 
-  const displayHref = sanitizeUrl(
-    isInternal ? internalHref() : normalizeUrl(href),
-  );
+  const displayHref = destination
+    ? sanitizeUrl(isInternal ? internalHref() : normalizeUrl(destination))
+    : undefined;
 
   const linkTitleInput = (
     <>
@@ -472,6 +560,7 @@ export default function LinkView(props: MarkViewProps) {
         {t("Link title")}
       </Text>
       <TextInput
+        aria-label={t("Link title")}
         ref={titleInputRef}
         classNames={{ input: classes.linkInput }}
         value={linkTitle}
@@ -529,7 +618,7 @@ export default function LinkView(props: MarkViewProps) {
       width={
         activeView === "edit"
           ? "min(320px, calc(100vw - 24px))"
-          : integrationProvider
+          : hasDisplayMenu
             ? "min(340px, calc(100vw - 24px))"
             : undefined
       }
@@ -561,7 +650,7 @@ export default function LinkView(props: MarkViewProps) {
         ref={dropdownRef}
         p={activeView === "edit" ? "sm" : 6}
         className={
-          activeView === "preview" && integrationProvider
+          activeView === "preview" && hasDisplayMenu
             ? classes.integrationPopover
             : undefined
         }
@@ -614,6 +703,7 @@ export default function LinkView(props: MarkViewProps) {
             ) : (
               <>
                 <TextInput
+                  aria-label={t("Page or URL")}
                   leftSection={
                     <IconWorld
                       size={16}
@@ -678,7 +768,7 @@ export default function LinkView(props: MarkViewProps) {
                 <IconExternalLink size={18} color="gray" />
               )}
               <Text size="sm" truncate fw={500}>
-                {isInternal ? pageTitle || linkLabel : href}
+                {isInternal ? pageTitle || linkLabel : destination || href}
               </Text>
             </Group>
 
@@ -688,19 +778,30 @@ export default function LinkView(props: MarkViewProps) {
             />
 
             {isPopoverVisible &&
-              integrationProvider &&
+              hasDisplayMenu &&
               (() => {
-                const source = getIntegrationSource();
-                const cardAvailability = source
-                  ? getIntegrationCardAvailability(editor, source)
-                  : null;
+                const integrationSource = getIntegrationSource();
+                const plainSource = getPlainLinkSource();
+                const cardAvailability = integrationSource
+                  ? getIntegrationCardAvailability(editor, integrationSource)
+                  : plainSource
+                    ? getLinkDisplayCardAvailability(
+                        editor,
+                        plainSource,
+                        LINK_PREVIEW_NODES,
+                      )
+                    : null;
 
                 return (
                   <IntegrationDisplayMenu
                     current="url"
                     label={t("Display as")}
                     canUseCard={cardAvailability?.canUseCard ?? false}
-                    onChange={handleIntegrationDisplay}
+                    onChange={
+                      integrationProvider
+                        ? handleIntegrationDisplay
+                        : handlePlainLinkDisplay
+                    }
                   />
                 );
               })()}
@@ -734,6 +835,7 @@ export default function LinkView(props: MarkViewProps) {
                 size={32}
                 className={classes.previewAction}
                 aria-label={t("Copy link")}
+                disabled={!destination}
                 onMouseDown={(e) => {
                   e.preventDefault();
                   e.stopPropagation();

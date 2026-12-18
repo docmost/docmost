@@ -3,7 +3,11 @@ import {
   RedisModuleOptions,
   RedisOptionsFactory,
 } from '@nestjs-labs/nestjs-ioredis';
-import { createRetryStrategy, parseRedisUrl } from '../../common/helpers';
+import {
+  createRetryStrategy,
+  parseRedisUrl,
+  REDIS_KEEPALIVE_MS,
+} from '../../common/helpers';
 import { EnvironmentService } from '../environment/environment.service';
 
 @Injectable()
@@ -22,6 +26,7 @@ export class RedisConfigService implements RedisOptionsFactory {
         family: redisConfig.family,
         tls: redisConfig.tls,
         retryStrategy: createRetryStrategy(),
+        keepAlive: REDIS_KEEPALIVE_MS,
       },
     };
   }

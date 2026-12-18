@@ -10,8 +10,10 @@ import {
 import { IPagination, QueryParams } from "@/lib/types.ts";
 import { saveAs } from "file-saver";
 
+export type SpaceListParams = QueryParams & { includeMemberCount?: boolean };
+
 export async function getSpaces(
-  params?: QueryParams,
+  params?: SpaceListParams,
 ): Promise<IPagination<ISpace>> {
   const req = await api.post("/spaces", params);
   return req.data;
@@ -32,8 +34,23 @@ export async function updateSpace(data: Partial<ISpace>): Promise<ISpace> {
   return req.data;
 }
 
-export async function deleteSpace(spaceId: string): Promise<void> {
-  await api.post<void>("/spaces/delete", { spaceId });
+export async function deleteSpace(
+  spaceId: string,
+  opts?: { permanentlyDelete?: boolean },
+): Promise<void> {
+  await api.post<void>("/spaces/delete", { spaceId, ...opts });
+}
+
+export async function getTrashedSpaces(
+  params?: QueryParams,
+): Promise<IPagination<ISpace>> {
+  const req = await api.post("/spaces/trash", params);
+  return req.data;
+}
+
+export async function restoreSpace(spaceId: string): Promise<ISpace> {
+  const req = await api.post<ISpace>("/spaces/restore", { spaceId });
+  return req.data;
 }
 
 export async function archiveSpace(spaceId: string): Promise<ISpace> {

@@ -7,13 +7,11 @@ import {
   Loader,
   Stack,
   Text,
-  TextInput,
   useComputedColorScheme,
 } from "@mantine/core";
 import {
   IconChevronDown,
   IconLabel,
-  IconSearch,
 } from "@tabler/icons-react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
@@ -30,13 +28,14 @@ import { LabelPageRowSkeleton } from "@/features/label/components/label-page-row
 import { normalizeLabelName } from "@/features/label/utils/normalize-label.ts";
 import { SpaceFilterMenu } from "@/features/space/components/space-filter-menu.tsx";
 import { EmptyState } from "@/components/ui/empty-state";
+import { SearchInput } from "@/components/ui/search-input";
 import classes from "@/features/label/label.module.css";
 import { DocumentTitle } from "@/components/ui/document-title.tsx";
 
 export default function LabelPage() {
   const { t } = useTranslation();
   const { labelName: rawName } = useParams<{ labelName: string }>();
-  const labelName = normalizeLabelName(decodeURIComponent(rawName ?? ""));
+  const labelName = normalizeLabelName(rawName ?? "");
   const scheme = useComputedColorScheme("light");
   const c = getLabelColor(labelName, scheme);
 
@@ -129,12 +128,11 @@ export default function LabelPage() {
           </Stack>
 
           <Group gap="sm" wrap="nowrap" align="center">
-            <TextInput
+            <SearchInput
               placeholder={t("Search by title")}
-              leftSection={<IconSearch size={16} />}
+              aria-label={t("Search by title")}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              size="sm"
               style={{ flex: 1 }}
             />
             <SpaceFilterMenu value={spaceId} onChange={setSpaceId}>

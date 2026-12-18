@@ -5,11 +5,11 @@ import { Superscript } from '@tiptap/extension-superscript';
 import SubScript from '@tiptap/extension-subscript';
 import { Typography } from '@tiptap/extension-typography';
 import { TextStyle } from '@tiptap/extension-text-style';
-import { Color } from '@tiptap/extension-color';
 import { Youtube } from '@tiptap/extension-youtube';
 import { TaskList, TaskItem } from '@tiptap/extension-list';
 import {
   Heading,
+  SectionAnchor,
   Callout,
   Comment,
   CustomCodeBlock,
@@ -35,12 +35,18 @@ import {
   Embed,
   Mention,
   Subpages,
+  RecentlyUpdated,
+  ItemsByLabel,
   Highlight,
+  Color,
   Indent,
   UniqueID,
   Columns,
   Column,
   Status,
+  DateNode,
+  TemplatePlaceholder,
+  TemplateVariableNode,
   addUniqueIdsToDoc,
   htmlToMarkdown,
   TransclusionSource,
@@ -51,20 +57,27 @@ import {
   FootnoteReference,
   IntegrationCard,
   IntegrationMention,
+  LinkCard,
+  LinkMention,
   Tabs,
   Tab,
   TabLabel,
   TabPanel,
   MicrosoftFile,
   MicrosoftFolder,
+  CloudFile,
+  CloudFolder,
+  HtmlBlock,
 } from '@docmost/editor-ext';
 import {
   extensions as coreExtensions,
-  generateText,
-  getSchema,
+  getText,
+  getTextSerializersFromSchema,
   JSONContent,
+  type Extensions,
 } from '@tiptap/core';
 import { generateHTML, generateJSON } from '../common/helpers/prosemirror/html';
+import { getDocumentSchema } from '../common/helpers/prosemirror/schema';
 import { collapseBlankLines } from '../common/helpers';
 // @tiptap/html library works best for generating prosemirror json state but not HTML
 // see: https://github.com/ueberdosis/tiptap/issues/5352
@@ -87,8 +100,16 @@ export const tiptapExtensions = [
     content: 'block+ footnotes?',
   }),
   Heading,
+  SectionAnchor,
   UniqueID.configure({
-    types: ['heading', 'paragraph', 'transclusionSource'],
+    types: [
+      'heading',
+      'paragraph',
+      'transclusionSource',
+      'sectionAnchor',
+      'drawio',
+      'excalidraw',
+    ],
   }),
   Comment,
   TextAlign.configure({ types: ['heading', 'paragraph'] }),
@@ -132,55 +153,97 @@ export const tiptapExtensions = [
   Embed,
   Mention,
   Subpages,
+  RecentlyUpdated,
+  ItemsByLabel,
   Columns,
   Column,
   Status,
+  DateNode,
+  TemplatePlaceholder,
   TransclusionSource,
   TransclusionReference,
   BaseEmbed,
+  HtmlBlock,
   Footnotes,
   Footnote,
   FootnoteReference,
   IntegrationCard,
   IntegrationMention,
+  LinkCard,
+  LinkMention,
   MicrosoftFile,
   MicrosoftFolder,
+  CloudFile,
+  CloudFolder,
 ] as any;
 
+export const templateExtensions: Extensions = [
+  ...tiptapExtensions,
+  TemplateVariableNode,
+];
+
+// Pages and templates share serializers. Only template imports retain editable fields.
 export function jsonToHtml(tiptapJson: any) {
-  return generateHTML(tiptapJson, tiptapExtensions);
+  return generateHTML(tiptapJson, templateExtensions);
 }
 
-export function htmlToJson(html: string) {
-  const pmJson = generateJSON(html, tiptapExtensions);
+export function htmlToJson(
+  html: string,
+  extensions: Extensions = tiptapExtensions,
+) {
+  const pmJson = generateJSON(html, extensions);
 
   try {
-    return addUniqueIdsToDoc(pmJson, tiptapExtensions);
+    return addUniqueIdsToDoc(pmJson, extensions);
   } catch (error) {
     console.warn('failed to add unique ids to doc', error);
     return pmJson;
   }
 }
 
+const linkPreviewText = ({ node }: { node: Node }) =>
+  [node.attrs.title, node.attrs.url].filter(Boolean).join(' ');
+
 export function jsonToText(tiptapJson: JSONContent) {
-  return collapseBlankLines(generateText(tiptapJson, tiptapExtensions));
+  const schema = getDocumentSchema(templateExtensions);
+  // Public search snippets use this stored text before the page is rendered.
+  return collapseBlankLines(
+    getText(Node.fromJSON(schema, tiptapJson), {
+      blockSeparator: '\n\n',
+      textSerializers: {
+        ...getTextSerializersFromSchema(schema),
+        itemsByLabel: () => '',
+        linkCard: linkPreviewText,
+        linkMention: linkPreviewText,
+      },
+    }),
+  );
 }
 
-export function jsonToNode(tiptapJson: JSONContent) {
-  const schema = getSchema(tiptapExtensions);
+export function parseDocumentJson(
+  content: JSONContent,
+  extensions: Extensions = tiptapExtensions,
+) {
+  const schema = getDocumentSchema(extensions);
   try {
-    return Node.fromJSON(schema, tiptapJson);
+    return { content, node: Node.fromJSON(schema, content) };
   } catch (error) {
     if (
       error instanceof RangeError &&
       error.message.includes('Unknown node type')
     ) {
-      Logger.warn('Stripping unknown node types from document:', error.message);
-      const cleanedJson = stripUnknownNodes(tiptapJson, schema);
-      return Node.fromJSON(schema, cleanedJson);
+      Logger.warn(
+        `Stripping unknown node types from document: ${error.message}`,
+      );
+      const cleaned = stripUnknownNodes(content, schema);
+      return { content: cleaned, node: Node.fromJSON(schema, cleaned) };
     }
     throw error;
   }
+}
+
+export function jsonToNode(content: JSONContent) {
+  return parseDocumentJson(content).node;
 }
 
 export function getPageId(documentName: string) {
@@ -202,7 +265,7 @@ export function isEmptyParagraphDoc(tiptapJson: JSONContent): boolean {
 function stripUnknownNodes(
   json: JSONContent,
   schema: Schema,
-): JSONContent | null {
+): JSONContent | JSONContent[] | null {
   if (!json || typeof json !== 'object') return json;
 
   // Recursively clean children first, flattening any unwrapped content
@@ -216,15 +279,18 @@ function stripUnknownNodes(
         newContent.push(cleaned);
       }
     }
+    // in place: the single-page export renders the caller's JSON after jsonToNode
     json.content = newContent;
   }
 
   // Check if this node is unknown AFTER processing children
-  if (json.type && !schema.nodes[json.type]) {
+  if (!json.type || !schema.nodes[json.type]) {
+    const label = json.attrs?.name;
+    if (json.type === 'templateVariable' && typeof label === 'string' && label) {
+      return { type: 'text', text: label, ...(json.marks && { marks: json.marks }) };
+    }
     // Unwrap: return cleaned children directly instead of wrapping
-    return (
-      json.content && json.content.length > 0 ? json.content : null
-    ) as any;
+    return json.content?.length ? json.content : null;
   }
 
   return json;

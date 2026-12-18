@@ -4,7 +4,6 @@ import {
   IconAlignJustified,
   IconAlignLeft,
   IconAlignRight,
-  IconCheck,
   IconChevronDown,
 } from "@tabler/icons-react";
 import { Menu, Button, Tooltip, rem } from "@mantine/core";
@@ -12,11 +11,15 @@ import type { Editor } from "@tiptap/react";
 import { useEditorState } from "@tiptap/react";
 import { useTranslation } from "react-i18next";
 import { isEditorReady } from "@docmost/editor-ext";
+import { OptionCheck } from "@/components/ui/option-check";
+import classes from "./bubble-menu.module.css";
 
 interface TextAlignmentProps {
   editor: Editor | null;
   isOpen: boolean;
   setIsOpen: Dispatch<SetStateAction<boolean>>;
+  disabled?: boolean;
+  tooltipWithinPortal?: boolean;
 }
 
 export interface BubbleMenuItem {
@@ -30,6 +33,8 @@ export const TextAlignmentSelector: FC<TextAlignmentProps> = ({
   editor,
   isOpen,
   setIsOpen,
+  disabled,
+  tooltipWithinPortal = false,
 }) => {
   const { t } = useTranslation();
 
@@ -48,10 +53,6 @@ export const TextAlignmentSelector: FC<TextAlignmentProps> = ({
       };
     },
   });
-
-  if (!editor || !editorState) {
-    return null;
-  }
 
   const items: BubbleMenuItem[] = [
     {
@@ -82,37 +83,40 @@ export const TextAlignmentSelector: FC<TextAlignmentProps> = ({
 
   const activeItem = items.filter((item) => item.isActive()).pop() ?? items[0];
 
+  const trigger = (
+    <Tooltip
+      label={t("Text align")}
+      withArrow
+      disabled={isOpen}
+      withinPortal={tooltipWithinPortal}
+    >
+      <Button
+        variant="default"
+        className={classes.control}
+        px="5"
+        rightSection={<IconChevronDown size={16} />}
+        onMouseDown={(e) => e.preventDefault()}
+        onClick={() => editor && setIsOpen(!isOpen)}
+        disabled={disabled}
+        aria-label={t("Text align")}
+        aria-haspopup="menu"
+        aria-expanded={isOpen}
+      >
+        <activeItem.icon style={{ width: rem(16) }} stroke={2} />
+      </Button>
+    </Tooltip>
+  );
+  if (!editor || !editorState) return trigger;
+
   return (
     <Menu
-      shadow="md"
       position="bottom-start"
       withArrow={false}
       opened={isOpen}
       onChange={setIsOpen}
+      classNames={{ dropdown: classes.menuDropdown, item: classes.menuItem }}
     >
-      <Menu.Target>
-        <Tooltip
-          label={t("Text align")}
-          withArrow
-          disabled={isOpen}
-          withinPortal={false}
-        >
-          <Button
-            variant="default"
-            style={{ border: "none", height: "34px" }}
-            px="5"
-            radius="0"
-            rightSection={<IconChevronDown size={16} />}
-            onMouseDown={(e) => e.preventDefault()}
-            onClick={() => setIsOpen(!isOpen)}
-            aria-label={t("Text align")}
-            aria-haspopup="menu"
-            aria-expanded={isOpen}
-          >
-            <activeItem.icon style={{ width: rem(16) }} stroke={2} />
-          </Button>
-        </Tooltip>
-      </Menu.Target>
+      <Menu.Target>{trigger}</Menu.Target>
 
       <Menu.Dropdown>
         {items.map((item, index) => (
@@ -120,8 +124,9 @@ export const TextAlignmentSelector: FC<TextAlignmentProps> = ({
             key={index}
             leftSection={<item.icon size={16} />}
             rightSection={
-              activeItem.name === item.name ? <IconCheck size={16} /> : null
+              activeItem.name === item.name ? <OptionCheck /> : null
             }
+            fw={activeItem.name === item.name ? 500 : undefined}
             onClick={() => {
               if (isEditorReady(editor)) item.command();
               setIsOpen(false);

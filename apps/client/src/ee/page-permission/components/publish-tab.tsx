@@ -23,6 +23,7 @@ import {
   useUpdateShareMutation,
 } from "@/features/share/queries/share-query";
 import useTrial from "@/ee/hooks/use-trial";
+import { SettingsRow } from "@/components/ui/settings-row";
 
 type PublishTabProps = {
   pageId: string;
@@ -98,6 +99,7 @@ export function PublishTab({ pageId, readOnly, isRestricted, workspaceSharingDis
         <TextInput
           variant="filled"
           value={publicLink}
+          aria-label={t("Link")}
           readOnly
           rightSection={<CopyTextButton text={publicLink} />}
           style={{ width: "100%" }}
@@ -108,12 +110,13 @@ export function PublishTab({ pageId, readOnly, isRestricted, workspaceSharingDis
           target="_blank"
           href={publicLink}
           size="sm"
+          aria-label={t("Open link")}
         >
           <IconExternalLink size={16} />
         </ActionIcon>
       </Group>
     ),
-    [publicLink],
+    [publicLink, t],
   );
 
   if (isCloud() && isTrial) {
@@ -197,56 +200,50 @@ export function PublishTab({ pageId, readOnly, isRestricted, workspaceSharingDis
 
   return (
     <Stack gap="sm">
-      <Group justify="space-between" wrap="nowrap" gap="xl">
-        <div>
-          <Text size="sm">
-            {isPagePublic ? t("Shared to web") : t("Share to web")}
-          </Text>
-          <Text size="xs" c="dimmed">
-            {isPagePublic
-              ? t("Anyone with the link can view this page")
-              : t("Make this page publicly accessible")}
-          </Text>
-        </div>
+      <SettingsRow
+        label={isPagePublic ? t("Shared to web") : t("Share to web")}
+        description={
+          isPagePublic
+            ? t("Anyone with the link can view this page")
+            : t("Make this page publicly accessible")
+        }
+      >
         <Switch
+          aria-label={isPagePublic ? t("Shared to web") : t("Share to web")}
           onChange={handleChange}
           checked={isPagePublic}
           disabled={readOnly}
           size="xs"
         />
-      </Group>
+      </SettingsRow>
 
       {pageIsShared && (
         <>
           {shareLink}
-          <Group justify="space-between" wrap="nowrap" gap="xl">
-            <div>
-              <Text size="sm">{t("Include sub-pages")}</Text>
-              <Text size="xs" c="dimmed">
-                {t("Make sub-pages public too")}
-              </Text>
-            </div>
+          <SettingsRow
+            label={t("Include sub-pages")}
+            description={t("Make sub-pages public too")}
+          >
             <Switch
+              aria-label={t("Include sub-pages")}
               onChange={handleSubPagesChange}
               checked={share.includeSubPages}
               size="xs"
               disabled={readOnly}
             />
-          </Group>
-          <Group justify="space-between" wrap="nowrap" gap="xl">
-            <div>
-              <Text size="sm">{t("Search engine indexing")}</Text>
-              <Text size="xs" c="dimmed">
-                {t("Allow search engines to index page")}
-              </Text>
-            </div>
+          </SettingsRow>
+          <SettingsRow
+            label={t("Search engine indexing")}
+            description={t("Allow search engines to index page")}
+          >
             <Switch
+              aria-label={t("Search engine indexing")}
               onChange={handleIndexSearchChange}
               checked={share.searchIndexing}
               size="xs"
               disabled={readOnly}
             />
-          </Group>
+          </SettingsRow>
         </>
       )}
     </Stack>

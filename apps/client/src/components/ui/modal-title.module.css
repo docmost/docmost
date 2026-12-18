@@ -1,0 +1,22 @@
+/* Modal title with a caption line. */
+
+.root {
+  display: flex;
+  flex-direction: column;
+  gap: var(--dds-modal-caption-gap);
+  min-width: 0;
+}
+
+.title {
+  display: block;
+}
+
+.caption {
+  display: block;
+  font-size: var(--dds-description-size);
+  font-weight: var(--dds-description-weight);
+  line-height: var(--dds-description-line-height);
+  letter-spacing: var(--dds-body-tracking);
+
+  color: var(--dds-text-tertiary);
+}

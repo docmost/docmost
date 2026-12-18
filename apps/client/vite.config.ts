@@ -18,7 +18,12 @@ export default defineConfig(({ mode }) => {
     POSTHOG_KEY,
     AI_VECTOR_DRIVER,
     BETA_PUBLIC_SPACES,
+    BETA_BASE_FORMS,
+    BETA_HTML_BLOCKS,
+    DISABLE_HTML_BLOCKS,
+    HTML_BLOCKS_SANDBOX,
     UNSPLASH_ACCESS_KEY,
+    DISABLE_LINK_PREVIEWS,
   } = loadEnv(mode, envPath, "");
 
   return {
@@ -36,7 +41,12 @@ export default defineConfig(({ mode }) => {
         POSTHOG_KEY,
         AI_VECTOR_DRIVER,
         BETA_PUBLIC_SPACES,
+        BETA_BASE_FORMS,
+        BETA_HTML_BLOCKS,
+        DISABLE_HTML_BLOCKS,
+        HTML_BLOCKS_SANDBOX,
         UNSPLASH_ENABLED: UNSPLASH_ACCESS_KEY?.trim() ? "true" : undefined,
+        DISABLE_LINK_PREVIEWS,
       },
       APP_VERSION: JSON.stringify(process.env.npm_package_version),
     },
@@ -48,7 +58,7 @@ export default defineConfig(({ mode }) => {
             groups: [
               {
                 name: "vendor-mantine",
-                test: /[\\/]node_modules[\\/]@mantine[\\/]/,
+                test: /[\\/]node_modules[\\/]@mantine[\\/](?!schedule[\\/])/,
               },
             ],
           },
@@ -59,6 +69,10 @@ export default defineConfig(({ mode }) => {
       alias: {
         "@": "/src",
       },
+    },
+    // the dep scanner skips worker entries, so their deps would trigger a full reload on first use
+    optimizeDeps: {
+      include: ["papaparse"],
     },
     server: {
       proxy: {

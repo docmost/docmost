@@ -1,7 +1,6 @@
 import {
   Text,
   Group,
-  UnstyledButton,
   Badge,
   Table,
   Button,
@@ -11,9 +10,11 @@ import PageListSkeleton from "@/components/ui/page-list-skeleton";
 import { buildPageUrl, getPageTitle } from "@/features/page/page.utils";
 import { formattedDate } from "@/lib/time";
 import { useFavoritesQuery } from "@/features/favorite/queries/favorite-query";
-import { PageListIcon } from "@/components/common/page-list-icon";
+import { usePagePrefetch } from "@/features/page/hooks/use-page-prefetch";
+import { PageListEntry } from "@/components/common/page-list-entry";
 import { IconStar } from "@tabler/icons-react";
 import { EmptyState } from "@/components/ui/empty-state";
+import { Tag } from "@/components/ui/tag";
 import { getSpaceUrl } from "@/lib/config";
 import { useTranslation } from "react-i18next";
 import { getInitialsColor } from "@/lib/get-initials-color";
@@ -33,6 +34,8 @@ export default function FavoritesPages({ spaceId }: Props) {
     fetchNextPage,
     isFetchingNextPage,
   } = useFavoritesQuery("page", spaceId);
+  const { prefetch: prefetchPage, cancel: cancelPagePrefetch } =
+    usePagePrefetch();
 
   const favorites = data?.pages.flatMap((p) => p.items) ?? [];
 
@@ -47,31 +50,27 @@ export default function FavoritesPages({ spaceId }: Props) {
   return favorites.length > 0 ? (
     <>
       <Table.ScrollContainer minWidth={500}>
-        <Table highlightOnHover verticalSpacing="sm">
+        <Table highlightOnHover>
           <Table.Tbody>
             {favorites.map((fav) =>
               fav.page ? (
                 <Table.Tr key={fav.id} className={rowClasses.row}>
                   <Table.Td>
-                    <UnstyledButton
-                      className={rowClasses.link}
-                      component={Link}
+                    <PageListEntry
                       to={buildPageUrl(
                         fav.space?.slug,
                         fav.page.slugId,
                         fav.page.title,
                       )}
-                    >
-                      <Group wrap="nowrap">
-                        <PageListIcon
-                          icon={fav.page.icon}
-                          isBase={fav.page.isBase}
-                        />
-                        <Text fw={500} size="md" lineClamp={1}>
-                          {getPageTitle(fav.page.title, fav.page.isBase, t)}
-                        </Text>
-                      </Group>
-                    </UnstyledButton>
+                      title={getPageTitle(fav.page.title, fav.page.isBase, t)}
+                      icon={fav.page.icon}
+                      isBase={fav.page.isBase}
+                      onMouseEnter={() => prefetchPage(fav.page.id)}
+                      onMouseLeave={cancelPagePrefetch}
+                      meta={t("Starred {{time}}", {
+                        time: formattedDate(new Date(fav.createdAt)),
+                      })}
+                    />
                   </Table.Td>
                   {!spaceId && (
                     <Table.Td>
@@ -87,24 +86,12 @@ export default function FavoritesPages({ spaceId }: Props) {
                             {fav.space.name}
                           </Badge>
                           {fav.space.archivedAt && (
-                            <Badge size="xs" variant="light" color="gray">
-                              {t("Archived")}
-                            </Badge>
+                            <Tag>{t("Archived")}</Tag>
                           )}
                         </Group>
                       )}
                     </Table.Td>
                   )}
-                  <Table.Td>
-                    <Text
-                      c="dimmed"
-                      style={{ whiteSpace: "nowrap" }}
-                      size="xs"
-                      fw={500}
-                    >
-                      {formattedDate(new Date(fav.createdAt))}
-                    </Text>
-                  </Table.Td>
                 </Table.Tr>
               ) : null,
             )}

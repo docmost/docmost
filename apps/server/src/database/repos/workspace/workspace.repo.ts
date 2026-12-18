@@ -38,6 +38,12 @@ export class WorkspaceRepo {
   ];
   constructor(@InjectKysely() private readonly db: KyselyDB) {}
 
+  baseWorkspace(workspace: Workspace): Workspace {
+    return Object.fromEntries(
+      this.baseFields.map((field) => [field, workspace[field]]),
+    ) as Workspace;
+  }
+
   async findById(
     workspaceId: string,
     opts?: {
@@ -158,17 +164,28 @@ export class WorkspaceRepo {
   }
 
   async getActiveUserCount(workspaceId: string): Promise<number> {
-    const users = await this.db
+    const row = await this.db
       .selectFrom('users')
-      .select(['id', 'deactivatedAt', 'deletedAt'])
+      .select((eb) => eb.fn.countAll().as('count'))
       .where('workspaceId', '=', workspaceId)
-      .execute();
+      .where('deletedAt', 'is', null)
+      .where('deactivatedAt', 'is', null)
+      .executeTakeFirstOrThrow();
 
-    const activeUsers = users.filter(
-      (user) => user.deletedAt === null && user.deactivatedAt === null,
-    );
+    return Number(row.count);
+  }
 
-    return activeUsers.length;
+  async getActiveUserCountByLicenseKey(licenseKey: string): Promise<number> {
+    const row = await this.db
+      .selectFrom('users')
+      .innerJoin('workspaces', 'workspaces.id', 'users.workspaceId')
+      .select((eb) => eb.fn.countAll().as('count'))
+      .where('workspaces.licenseKey', '=', licenseKey)
+      .where('users.deletedAt', 'is', null)
+      .where('users.deactivatedAt', 'is', null)
+      .executeTakeFirst();
+
+    return Number(row?.count ?? 0);
   }
 
   async updateApiSettings(
@@ -249,6 +266,26 @@ export class WorkspaceRepo {
       .executeTakeFirst();
   }
 
+  async updateExportSettings(
+    workspaceId: string,
+    prefKey: string,
+    prefValue: string | boolean,
+    trx?: KyselyTransaction,
+  ) {
+    const db = dbOrTx(this.db, trx);
+    return db
+      .updateTable('workspaces')
+      .set({
+        settings: sql`COALESCE(settings, '{}'::jsonb)
+                || jsonb_build_object('export', COALESCE(settings->'export', '{}'::jsonb)
+                || jsonb_build_object('${sql.raw(prefKey)}', ${sql.lit(prefValue)}))`,
+        updatedAt: new Date(),
+      })
+      .where('id', '=', workspaceId)
+      .returning(this.baseFields)
+      .executeTakeFirst();
+  }
+
   async updatePublicSpacesSettings(
     workspaceId: string,
     prefKey: string,
@@ -281,6 +318,26 @@ export class WorkspaceRepo {
       .set({
         settings: sql`COALESCE(settings, '{}'::jsonb)
                 || jsonb_build_object('templates', COALESCE(settings->'templates', '{}'::jsonb)
+                || jsonb_build_object('${sql.raw(prefKey)}', ${sql.lit(prefValue)}))`,
+        updatedAt: new Date(),
+      })
+      .where('id', '=', workspaceId)
+      .returning(this.baseFields)
+      .executeTakeFirst();
+  }
+
+  async updateHtmlBlockSettings(
+    workspaceId: string,
+    prefKey: 'enabled',
+    prefValue: boolean,
+    trx?: KyselyTransaction,
+  ) {
+    const db = dbOrTx(this.db, trx);
+    return db
+      .updateTable('workspaces')
+      .set({
+        settings: sql`COALESCE(settings, '{}'::jsonb)
+                || jsonb_build_object('htmlBlocks', COALESCE(settings->'htmlBlocks', '{}'::jsonb)
                 || jsonb_build_object('${sql.raw(prefKey)}', ${sql.lit(prefValue)}))`,
         updatedAt: new Date(),
       })

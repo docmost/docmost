@@ -3,13 +3,21 @@ import { Logger } from '@nestjs/common';
 import * as path from 'path';
 import { v7 } from 'uuid';
 import { InsertableBacklink } from '@docmost/db/types/entity.types';
-import { Cheerio, CheerioAPI, load } from 'cheerio';
+import { Cheerio, CheerioAPI } from 'cheerio';
+import { loadImportHtml, normalizeImportDates } from './import-dates';
+import { applyConfluenceMarginLeftIndent } from './confluence-indent';
+import { formatConfluenceRecentUpdates } from './confluence-recently-updated';
 import slugify from '@sindresorhus/slugify';
 import { normalizeTableColumnWidths } from './table-utils';
 
 // Check if text contains Unicode characters (for emojis/icons)
 function isUnicodeCharacter(text: string): boolean {
   return text.length > 0 && text.codePointAt(0)! > 127; // Non-ASCII characters
+}
+
+// Newer Notion exports keep emoji icons in data-emoji, not in the text.
+function notionIconText($icon: Cheerio<any>): string {
+  return ($icon.attr('data-emoji') || $icon.text()).trim();
 }
 
 export async function formatImportHtml(opts: {
@@ -25,6 +33,7 @@ export async function formatImportHtml(opts: {
   pageDir?: string;
   attachmentCandidates?: string[];
   spaceSlug?: string;
+  spaceId?: string;
 }): Promise<{
   html: string;
   backlinks: InsertableBacklink[];
@@ -38,7 +47,7 @@ export async function formatImportHtml(opts: {
     sourcePageId,
     workspaceId,
   } = opts;
-  const $: CheerioAPI = load(html);
+  const $: CheerioAPI = loadImportHtml(html);
   const $root: Cheerio<any> = $.root();
 
   let pageIcon: string | null = null;
@@ -46,13 +55,13 @@ export async function formatImportHtml(opts: {
   const headerIconSpan = $root.find('header .page-header-icon .icon');
 
   if (headerIconSpan.length > 0) {
-    const iconText = headerIconSpan.text().trim();
+    const iconText = notionIconText(headerIconSpan);
     if (iconText && isUnicodeCharacter(iconText)) {
       pageIcon = iconText;
     }
   }
 
-  normalizeImportHtml($, $root);
+  normalizeImportHtml($, $root, opts.spaceId);
 
   const backlinks = await rewriteInternalLinksToMentionHtml(
     $,
@@ -83,7 +92,10 @@ export async function formatImportHtml(opts: {
 export function normalizeImportHtml(
   $: CheerioAPI,
   $root: Cheerio<any>,
+  spaceId?: string,
 ): void {
+  normalizeImportDates($, $root);
+  formatConfluenceRecentUpdates($, $root, spaceId);
   notionFormatter($, $root);
   xwikiFormatter($, $root);
   defaultHtmlFormatter($, $root);
@@ -97,25 +109,38 @@ export function xwikiFormatter($: CheerioAPI, $root: Cheerio<any>) {
   }
 }
 
+const sectionAnchorSelector = 'span[data-type="section-anchor"]';
+
 function isBareLink($el: Cheerio<any>): boolean {
-  const href = $el.attr("href")?.trim();
+  const href = $el.attr('href')?.trim();
   const text = $el.text().trim();
-
-  if(!text || !href) return false
-
-  return text === href;
+  return !!href && text === href && !$el.find(sectionAnchorSelector).length;
 }
 
 export function defaultHtmlFormatter($: CheerioAPI, $root: Cheerio<any>) {
   normalizeTableColumnWidths($, $root);
+  applyConfluenceMarginLeftIndent($, $root);
 
+  // Auto-embed only bare links (text equals href) that are the sole meaningful
+  // child of their parent block. Anything else stays an inline link.
   $root.find('a[href]').each((_, el) => {
     const $el = $(el);
-    const url = $el.attr('href')!;
-    const { provider } = getEmbedUrlAndProvider(url);
-    if (provider === 'iframe' || !isBareLink($el)) {
+    if ($el.find('img').length) {
+      const paragraph = $el.parent('p:not([id], [data-id])');
+      // A block image in its own paragraph would otherwise create a blank line.
+      if (
+        paragraph.length &&
+        !paragraph.children('br').length &&
+        isStandaloneLink($el)
+      ) {
+        paragraph.replaceWith($el);
+      }
       return;
     }
+    const url = $el.attr('href')!;
+    const { provider } = getEmbedUrlAndProvider(url);
+    if (provider === 'iframe' || !isBareLink($el)) return;
+    if (!isStandaloneLink($el)) return;
 
     const embed = `<div data-type=\"embed\" data-src=\"${url}\" data-provider=\"${provider}\" data-align=\"center\" data-width=\"640\" data-height=\"480\"></div>`;
     $el.replaceWith(embed);
@@ -129,6 +154,24 @@ export function defaultHtmlFormatter($: CheerioAPI, $root: Cheerio<any>) {
     const embed = `<div data-type=\"embed\" data-src=\"${url}\" data-provider=\"${provider}\" data-align=\"center\" data-width=\"640\" data-height=\"480\"></div>`;
     $el.replaceWith(embed);
   });
+}
+
+function isStandaloneLink($link: Cheerio<any>): boolean {
+  const block = $link.closest(
+    'p, li, td, th, h1, h2, h3, h4, h5, h6, blockquote, div, figcaption, section, article, body',
+  ).get(0);
+  let current = $link;
+  while (current.length && current.get(0) !== block) {
+    const parent = current.parent();
+    const hasSibling = parent.contents().toArray().some((node) => {
+      if (node === current.get(0)) return false;
+      if (node.type === 'text') return !!node.data.trim();
+      return node.type === 'tag' && node.name !== 'br';
+    });
+    if (hasSibling) return false;
+    current = parent;
+  }
+  return true;
 }
 
 const COLUMN_LAYOUTS = [
@@ -150,29 +193,30 @@ export function notionFormatter($: CheerioAPI, $root: Cheerio<any>) {
     if (!$(el).text().trim()) $(el).remove();
   });
 
-  // columns
+  // columns, converted in place so the nested lists found here stay in the page
   $root.find('div.column-list').each((_, el) => {
     const $list = $(el);
-    const $cols = $list.find('div.column');
+    // current exports wrap each column in a display:contents div
+    $list.children('div[style*="display:contents"]').each((_, wrapper) => {
+      $(wrapper).replaceWith($(wrapper).contents());
+    });
+    const $cols = $list.children('div.column');
 
     if ($cols.length <= 1) {
-      $list.replaceWith($cols.html() || '');
+      $list.replaceWith($cols.contents());
       return;
     }
 
     const layout = COLUMN_LAYOUTS[$cols.length] ?? 'two_equal';
-    let cells = '';
+    $list.contents().not($cols).remove();
     $cols.each((_, col) => {
       const $col = $(col);
       $col.children('div[style*="display:contents"]').each((_, wrapper) => {
-        $(wrapper).replaceWith($(wrapper).html() || '');
+        $(wrapper).replaceWith($(wrapper).contents());
       });
-      cells += `<div data-type="column">${$col.html()}</div>`;
+      col.attribs = { 'data-type': 'column' };
     });
-
-    $list.replaceWith(
-      `<div data-type="columns" data-layout="${layout}">${cells}</div>`,
-    );
+    el.attribs = { 'data-type': 'columns', 'data-layout': layout };
   });
 
   // block math → mathBlock
@@ -207,65 +251,116 @@ export function notionFormatter($: CheerioAPI, $root: Cheerio<any>) {
 
   // callouts
   $root
-    .find('figure.callout')
+    .find('figure.callout, aside.callout')
     .get()
     .reverse()
-    .forEach((fig) => {
-      const $fig = $(fig);
-      const $content = $fig.find('div').eq(1);
-      if (!$content.length) return;
+    .forEach((el) => {
+      const $callout = $(el);
       const $wrapper = $('<div>')
         .attr('data-type', 'callout')
         .attr('data-callout-type', 'info');
-      // @ts-ignore
-      $content.children().each((_, child) => $wrapper.append(child));
-      $fig.replaceWith($wrapper);
+
+      // Notion's icon sits alone in the first div; anything else is content.
+      const $iconBox = $callout.children('div').first();
+      const $icon = $iconBox.children('.icon');
+      const isIconBox =
+        $icon.length === 1 &&
+        $iconBox.children().length === 1 &&
+        $iconBox.text().trim() === $icon.text().trim();
+
+      const icon =
+        $callout.attr('data-notion-callout-icon') ||
+        (isIconBox ? notionIconText($icon) : '');
+      if (isUnicodeCharacter(icon)) $wrapper.attr('data-callout-icon', icon);
+      if (isIconBox) $iconBox.remove();
+
+      $callout.children('div[style*="width:100%"]').each((_, body) => {
+        $(body).replaceWith($(body).contents());
+      });
+      $wrapper.append($callout.contents());
+      $callout.replaceWith($wrapper);
     });
 
-  // to-do lists
-  $root.find('ul.to-do-list').each((_, list) => {
-    const $old = $(list);
-    const $new = $('<ul>').attr('data-type', 'taskList');
-    $old.find('li').each((_, li) => {
-      const $li = $(li);
-      const isChecked = $li.find('.checkbox.checkbox-on').length > 0;
-      const text =
-        $li
-          .find('span.to-do-children-unchecked, span.to-do-children-checked')
-          .first()
-          .text()
-          .trim() || '';
-      const $taskItem = $('<li>')
-        .attr('data-type', 'taskItem')
-        .attr('data-checked', String(isChecked));
-      const $label = $('<label>');
-      const $input = $('<input>').attr('type', 'checkbox');
-      if (isChecked) $input.attr('checked', '');
-      $label.append($input, $('<span>'));
-      const $container = $('<div>').append($('<p>').text(text));
-      $taskItem.append($label, $container);
-      $new.append($taskItem);
-    });
-    $old.replaceWith($new);
-  });
-
-  // toggle blocks
+  // to-do lists, innermost first so nested to-dos convert before moving
   $root
-    .find('ul.toggle details')
+    .find('ul.to-do-list')
+    .get()
+    .reverse()
+    .forEach((list) => {
+      const $old = $(list);
+      const $new = $('<ul>').attr('data-type', 'taskList');
+      $old.children('li').each((_, li) => {
+        const $li = $(li);
+        const isChecked = $li.children('.checkbox.checkbox-on').length > 0;
+        const $text = $li
+          .children(
+            'span.to-do-children-unchecked, span.to-do-children-checked',
+          )
+          .first();
+        const $taskItem = $('<li>')
+          .attr('data-type', 'taskItem')
+          .attr('data-checked', String(isChecked));
+        const $label = $('<label>');
+        const $input = $('<input>').attr('type', 'checkbox');
+        if (isChecked) $input.attr('checked', '');
+        $label.append($input, $('<span>'));
+        const $container = $('<div>').append(
+          $('<p>').append($text.contents()),
+          $li.children('div.indented').contents(),
+        );
+        $taskItem.append($label, $container);
+        $new.append($taskItem);
+      });
+      $old.replaceWith($new);
+    });
+
+  // tabs, before toggles: each tab page is a details element
+  $root
+    .find('[data-notion-tab-container]')
+    .get()
+    .reverse()
+    .forEach((el) => {
+      const $container = $(el);
+      const $tabs = $('<div>').attr('data-type', 'tabs');
+      $container.children('[data-notion-tab-page]').each((_, page) => {
+        const $page = $(page);
+        const $summary = $page.children('summary').first();
+        const $label = $('<div>')
+          .attr('data-type', 'tabLabel')
+          .text($summary.text().trim());
+        $summary.remove();
+        const $panel = $('<div>')
+          .attr('data-type', 'tabPanel')
+          .append($page.contents());
+        $tabs.append($('<div>').attr('data-type', 'tab').append($label, $panel));
+      });
+      $container.replaceWith($tabs);
+    });
+
+  // toggles; the body goes in one container, or each wrapped block after the first falls out
+  $root
+    .find('ul.toggle > li > details, details:has(> div.indented)')
     .get()
     .reverse()
     .forEach((det) => {
       const $det = $(det);
-      const $li = $det.closest('li');
-      if ($li.length) {
-        $li.before($det);
-        if (!$li.children().length) $li.remove();
-      }
-      const $ul = $det.closest('ul.toggle');
-      if ($ul.length) {
-        $ul.before($det);
-        if (!$ul.children().length) $ul.remove();
-      }
+      const $summary = $det.children('summary').first();
+      // toggle headings: a toggle title holds text only
+      $summary.children('h1, h2, h3, h4, h5, h6').each((_, heading) => {
+        $(heading).replaceWith($(heading).contents());
+      });
+      $det.append(
+        $('<div>')
+          .attr('data-type', 'detailsContent')
+          .append($det.contents().not($summary)),
+      );
+
+      const $li = $det.parent('li');
+      const $ul = $li.parent('ul.toggle');
+      if (!$ul.length) return;
+      $ul.before($det);
+      if (!$li.children().length) $li.remove();
+      if (!$ul.children().length) $ul.remove();
     });
 
   // bookmarks
@@ -292,6 +387,11 @@ export function notionFormatter($: CheerioAPI, $root: Cheerio<any>) {
 
   // remove user icons
   $root.find('span.user img.user-icon').remove();
+
+  // remove page icons from links to pages, so they read as the page title
+  $root
+    .find('figure.link-to-page .icon, a[data-notion-page-id] .icon')
+    .remove();
 
   // remove toc
   $root.find('nav.table_of_contents').remove();
@@ -378,7 +478,10 @@ export async function rewriteInternalLinksToMentionHtml(
       linkText === meta.title ||
       linkText === meta.title?.trim();
 
-    if (titleMatch) {
+    if (
+      titleMatch &&
+      !$a.find(`img, time[data-type="date"], ${sectionAnchorSelector}`).length
+    ) {
       const mentionId = v7();
       const $mention = $('<span>')
         .attr({

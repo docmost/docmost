@@ -22,6 +22,7 @@ export type SlashMenuItemType = {
   command: (props: CommandProps) => void;
   disable?: (editor: ReturnType<typeof useEditor>) => boolean;
   requiresBases?: true;
+  requiresFeature?: string;
 };
 
 export type SlashMenuGroupedItemsType = {

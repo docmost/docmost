@@ -31,6 +31,8 @@ import Paginate from "@/components/common/paginate.tsx";
 import { useCursorPaginate } from "@/hooks/use-cursor-paginate";
 import { useRestorePageModal } from "@/features/page/hooks/use-restore-page-modal.tsx";
 import { PageListIcon } from "@/components/common/page-list-icon";
+import { useExportDisabled } from "@/ee/security/hooks/use-export-disabled.ts";
+import { useDisablePrint } from "@/ee/security/hooks/use-disable-print.ts";
 
 export default function Trash() {
   const { t } = useTranslation();
@@ -41,7 +43,7 @@ export default function Trash() {
     cursor, limit: 50
   });
   const restorePageMutation = useRestorePageMutation();
-  const deletePageMutation = useDeletePageMutation();
+  const deletePageMutation = useDeletePageMutation(space?.id);
   const { openRestoreModal } = useRestorePageModal();
 
   const [selectedPage, setSelectedPage] = useState<{
@@ -50,6 +52,8 @@ export default function Trash() {
     isBase?: boolean;
   } | null>(null);
   const [modalOpened, setModalOpened] = useState(false);
+  const { exportDisabledLabel } = useExportDisabled(spaceSlug);
+  useDisablePrint(modalOpened ? exportDisabledLabel : null);
 
   const handleRestorePage = async (pageId: string) => {
     await restorePageMutation.mutateAsync(pageId);
@@ -101,7 +105,7 @@ export default function Trash() {
           <></>
         ) : hasPages ? (
           <Table.ScrollContainer minWidth={500}>
-            <Table highlightOnHover verticalSpacing="sm">
+            <Table highlightOnHover>
               <Table.Thead>
                 <Table.Tr>
                   <Table.Th>{t("Page")}</Table.Th>
@@ -139,7 +143,6 @@ export default function Trash() {
                         c="dimmed"
                         style={{ whiteSpace: "nowrap" }}
                         size="xs"
-                        fw={500}
                       >
                         {formattedDate(page.deletedAt)}
                       </Text>

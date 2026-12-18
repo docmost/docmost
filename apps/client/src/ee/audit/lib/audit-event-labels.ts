@@ -18,6 +18,7 @@ export const auditEventLabels: Record<string, string> = {
   "user.created": "Created user",
   "user.deleted": "Deleted user",
   "user.login": "Logged in",
+  "user.login_failed": "Failed to log in",
   "user.logout": "Logged out",
   "user.role_changed": "Changed user role",
   "user.password_changed": "Changed password",
@@ -46,6 +47,8 @@ export const auditEventLabels: Record<string, string> = {
   "space.created": "Created space",
   "space.updated": "Updated space",
   "space.deleted": "Deleted space",
+  "space.trashed": "Trashed space",
+  "space.restored": "Restored space",
   "space.member_added": "Added space member",
   "space.member_removed": "Removed space member",
   "space.member_role_changed": "Changed space member role",
@@ -59,6 +62,7 @@ export const auditEventLabels: Record<string, string> = {
   "group.member_added": "Added group member",
   "group.member_removed": "Removed group member",
 
+  "comment.created": "Created comment",
   "comment.updated": "Updated comment",
   "comment.resolved": "Resolved comment",
   "comment.reopened": "Reopened comment",
@@ -87,6 +91,9 @@ export const auditEventLabels: Record<string, string> = {
   "page.approval_rejected": "Rejected page approval",
   "page.marked_obsolete": "Marked page as obsolete",
 
+  "base.property.updated": "Changed base property type",
+  "base.form_share.updated": "Changed base form sharing",
+
   "share.created": "Created share link",
   "share.deleted": "Deleted share link",
 
@@ -102,7 +109,14 @@ export const auditEventLabels: Record<string, string> = {
   "siem_destination.deleted": "Deleted SIEM destination",
 
   "template.created": "Created template",
+  "template.updated": "Updated template",
   "template.deleted": "Deleted template",
+
+  "announcement.created": "Created announcement",
+  "announcement.updated": "Updated announcement",
+  "announcement.archived": "Archived announcement",
+  "announcement.unarchived": "Unarchived announcement",
+  "announcement.deleted": "Deleted announcement",
 };
 
 export function getEventLabel(event: string): string {
@@ -122,6 +136,7 @@ export const eventFilterOptions: EventGroup[] = [
     group: "User",
     items: [
       { value: "user.login", label: "Logged in" },
+      { value: "user.login_failed", label: "Failed to log in" },
       { value: "user.logout", label: "Logged out" },
       { value: "user.created", label: "Created user" },
       { value: "user.deleted", label: "Deleted user" },
@@ -143,6 +158,8 @@ export const eventFilterOptions: EventGroup[] = [
       { value: "space.created", label: "Created space" },
       { value: "space.updated", label: "Updated space" },
       { value: "space.deleted", label: "Deleted space" },
+      { value: "space.trashed", label: "Trashed space" },
+      { value: "space.restored", label: "Restored space" },
       { value: "space.member_added", label: "Added space member" },
       { value: "space.member_removed", label: "Removed space member" },
       { value: "space.exported", label: "Exported space" },
@@ -163,6 +180,7 @@ export const eventFilterOptions: EventGroup[] = [
   {
     group: "Comment",
     items: [
+      { value: "comment.created", label: "Created comment" },
       { value: "comment.updated", label: "Updated comment" },
       { value: "comment.resolved", label: "Resolved comment" },
       { value: "comment.reopened", label: "Reopened comment" },
@@ -201,6 +219,13 @@ export const eventFilterOptions: EventGroup[] = [
       { value: "page.approval_requested", label: "Requested page approval" },
       { value: "page.approval_rejected", label: "Rejected page approval" },
       { value: "page.marked_obsolete", label: "Marked page as obsolete" },
+    ],
+  },
+  {
+    group: "Base",
+    items: [
+      { value: "base.property.updated", label: "Changed base property type" },
+      { value: "base.form_share.updated", label: "Changed base form sharing" },
     ],
   },
   {
@@ -261,7 +286,18 @@ export const eventFilterOptions: EventGroup[] = [
     group: "Template",
     items: [
       { value: "template.created", label: "Created template" },
+      { value: "template.updated", label: "Updated template" },
       { value: "template.deleted", label: "Deleted template" },
+    ],
+  },
+  {
+    group: "Announcement",
+    items: [
+      { value: "announcement.created", label: "Created announcement" },
+      { value: "announcement.updated", label: "Updated announcement" },
+      { value: "announcement.archived", label: "Archived announcement" },
+      { value: "announcement.unarchived", label: "Unarchived announcement" },
+      { value: "announcement.deleted", label: "Deleted announcement" },
     ],
   },
 ];

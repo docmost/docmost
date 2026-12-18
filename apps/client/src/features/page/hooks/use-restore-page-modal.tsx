@@ -21,7 +21,6 @@ export function useRestorePageModal() {
       ),
       centered: true,
       labels: { confirm: t("Restore"), cancel: t("Cancel") },
-      confirmProps: { color: "blue" },
       onConfirm,
     });
   };

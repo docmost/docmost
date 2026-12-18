@@ -1,0 +1,15 @@
+.blue {
+  color: light-dark(var(--mantine-color-blue-7), var(--dds-accent-text));
+}
+
+.orange {
+  color: light-dark(var(--mantine-color-orange-8), var(--dds-status-orange-text));
+}
+
+.red {
+  color: light-dark(var(--mantine-color-red-7), var(--dds-error));
+}
+
+.gray {
+  color: light-dark(var(--mantine-color-gray-6), var(--dds-status-neutral-text));
+}

@@ -1,5 +1,5 @@
 import WorkspaceInviteModal from "@/features/workspace/components/members/components/workspace-invite-modal";
-import { Group, SegmentedControl, Space, Text } from "@mantine/core";
+import { Box, Group, SegmentedControl, Space, Text } from "@mantine/core";
 import WorkspaceMembersTable from "@/features/workspace/components/members/components/workspace-members-table";
 import SettingsTitle from "@/components/settings/settings-title.tsx";
 import { useEffect, useState } from "react";
@@ -10,11 +10,23 @@ import { useTranslation } from "react-i18next";
 import { useAtom } from "jotai";
 import { workspaceAtom } from "@/features/user/atoms/current-user-atom.ts";
 import { DocumentTitle } from "@/components/ui/document-title.tsx";
+import { useWorkspaceInvitationsQuery } from "@/features/workspace/queries/workspace-query.ts";
+
+// The segmented control's count, at the Docmost 12px; the text stays "(n)".
+const segmentCount = (count: number | string | undefined) => (
+  <Box component="span" fz="var(--dds-segmented-count-size)" lh={1}>
+    {`(${count})`}
+  </Box>
+);
 
 export default function WorkspaceMembers() {
   const { t } = useTranslation();
   const [segmentValue, setSegmentValue] = useState("members");
   const [workspace] = useAtom(workspaceAtom);
+  const { data: invitations } = useWorkspaceInvitationsQuery({ limit: 100 });
+  const pendingCount = invitations?.meta?.hasNextPage
+    ? `${invitations.items.length}+`
+    : invitations?.items.length;
   const [searchParams] = useSearchParams();
   const { isAdmin } = useUserRole();
   const navigate = useNavigate();
@@ -49,10 +61,24 @@ export default function WorkspaceMembers() {
           onChange={handleSegmentChange}
           data={[
             {
-              label: t("Members") + ` (${workspace?.memberCount})`,
+              label: (
+                <>
+                  {t("Members")} {segmentCount(workspace?.memberCount)}
+                </>
+              ),
               value: "members",
             },
-            { label: t("Pending"), value: "invites" },
+            {
+              label:
+                pendingCount === undefined ? (
+                  t("Pending")
+                ) : (
+                  <>
+                    {t("Pending")} {segmentCount(pendingCount)}
+                  </>
+                ),
+              value: "invites",
+            },
           ]}
           withItemsBorders={false}
         />

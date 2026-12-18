@@ -15,13 +15,7 @@ import {
   Stack,
   Divider,
 } from "@mantine/core";
-import {
-  IconPencil,
-  IconTrash,
-  IconTable,
-  IconLink,
-  IconLayoutKanban,
-} from "@tabler/icons-react";
+import { IconPencil, IconTrash, IconLink } from "@tabler/icons-react";
 import { notifications } from "@mantine/notifications";
 import { combine } from "@atlaskit/pragmatic-drag-and-drop/combine";
 import {
@@ -36,12 +30,15 @@ import {
 import { generateJitteredKeyBetween } from "fractional-indexing-jittered";
 import { IBase, IBaseView } from "@/ee/base/types/base.types";
 import { ViewCreateMenu } from "@/ee/base/components/views/view-create-menu";
+import { VIEW_TYPE_ICONS } from "@/ee/base/components/views/view-type-icon";
 import {
   useUpdateViewMutation,
   useDeleteViewMutation,
 } from "@/ee/base/queries/base-view-query";
 import { useTranslation } from "react-i18next";
+import cx from "clsx";
 import cellClasses from "@/ee/base/styles/cells.module.css";
+import classes from "@/ee/base/styles/view-tabs.module.css";
 import { useBaseEditable } from "@/ee/base/context/base-editable";
 import { BaseDropEdgeIndicator } from "@/ee/base/components/grid/base-drop-edge-indicator";
 
@@ -168,28 +165,32 @@ export function ViewTabs({
   );
 
   return (
-    <Group gap={4}>
-      {orderedViews.map((view) => (
-        <ViewTab
-          key={view.id}
-          view={view}
-          isActive={view.id === activeViewId}
-          isEditing={view.id === editingViewId}
-          editingName={editingName}
-          canDelete={orderedViews.length > 1}
-          reorderEnabled={editable && orderedViews.length > 1}
-          onReorder={handleReorder}
-          onClick={() => onViewChange(view.id)}
-          onRenameStart={() => handleRenameStart(view)}
-          onRenameChange={setEditingName}
-          onRenameCommit={handleRenameCommit}
-          onRenameKeyDown={handleRenameKeyDown}
-          onDelete={() => handleDelete(view.id)}
-          getViewShareUrl={getViewShareUrl}
-        />
-      ))}
+    <Group gap={4} wrap="nowrap" align="flex-start">
+      <div className={classes.track}>
+        {orderedViews.map((view) => (
+          <ViewTab
+            key={view.id}
+            view={view}
+            isActive={view.id === activeViewId}
+            isEditing={view.id === editingViewId}
+            editingName={editingName}
+            canDelete={orderedViews.length > 1}
+            reorderEnabled={editable && orderedViews.length > 1}
+            onReorder={handleReorder}
+            onClick={() => onViewChange(view.id)}
+            onRenameStart={() => handleRenameStart(view)}
+            onRenameChange={setEditingName}
+            onRenameCommit={handleRenameCommit}
+            onRenameKeyDown={handleRenameKeyDown}
+            onDelete={() => handleDelete(view.id)}
+            getViewShareUrl={getViewShareUrl}
+          />
+        ))}
+      </div>
       {canAddView && base && (
-        <ViewCreateMenu base={base} pageId={pageId} />
+        <div className={classes.addView}>
+          <ViewCreateMenu base={base} pageId={pageId} />
+        </div>
       )}
     </Group>
   );
@@ -230,6 +231,7 @@ function ViewTab({
   const [menuOpened, setMenuOpened] = useState(false);
   const editable = useBaseEditable();
   const tabRef = useRef<HTMLDivElement>(null);
+  const ViewIcon = VIEW_TYPE_ICONS[view.type] ?? VIEW_TYPE_ICONS.table;
   const [isDragging, setIsDragging] = useState(false);
   const [closestEdge, setClosestEdge] = useState<Edge | null>(null);
 
@@ -288,16 +290,9 @@ function ViewTab({
 
   if (isEditing) {
     return (
-      <div
-        style={{
-          display: "inline-flex",
-          alignItems: "center",
-          padding: "1px 10px",
-          border: "1px solid var(--mantine-color-default-border)",
-          borderRadius: "var(--mantine-radius-xl)",
-        }}
-      >
+      <div className={classes.renameField}>
         <TextInput
+          aria-label={t("Rename")}
           variant="unstyled"
           size="xs"
           value={editingName}
@@ -305,16 +300,7 @@ function ViewTab({
           onBlur={onRenameCommit}
           onKeyDown={onRenameKeyDown}
           autoFocus
-          styles={{
-            input: {
-              height: "auto",
-              minHeight: 0,
-              padding: 0,
-              width: 100,
-              fontSize: "var(--mantine-font-size-sm)",
-              lineHeight: 1.2,
-            },
-          }}
+          classNames={{ input: classes.renameInput }}
         />
       </div>
     );
@@ -343,24 +329,12 @@ function ViewTab({
         <Popover.Target>
           <UnstyledButton
             onClick={handleTabClick}
-            style={{
-              padding: "2px 10px",
-              borderRadius: "var(--mantine-radius-xl)",
-              fontWeight: isActive ? 600 : 400,
-              backgroundColor: isActive
-                ? "light-dark(var(--mantine-color-gray-2), var(--mantine-color-dark-5))"
-                : undefined,
-            }}
+            className={classes.tab}
+            data-active={isActive || undefined}
           >
             <Group gap={6} wrap="nowrap">
-              {view.type === "kanban" ? (
-                <IconLayoutKanban size={14} opacity={isActive ? 1 : 0.5} />
-              ) : (
-                <IconTable size={14} opacity={isActive ? 1 : 0.5} />
-              )}
-              <Text size="sm" lh={1.2} c={isActive ? undefined : "dimmed"}>
-                {view.name}
-              </Text>
+              <ViewIcon className={classes.tabIcon} />
+              <span>{view.name}</span>
             </Group>
           </UnstyledButton>
         </Popover.Target>
@@ -395,12 +369,11 @@ function ViewTab({
             <>
               <Divider my={4} />
               <UnstyledButton
-                className={cellClasses.menuItem}
+                className={cx(cellClasses.menuItem, cellClasses.menuItemDanger)}
                 onClick={() => {
                   setMenuOpened(false);
                   onDelete();
                 }}
-                style={{ color: "var(--mantine-color-red-6)" }}
               >
                 <Group gap={8} wrap="nowrap">
                   <IconTrash size={14} />

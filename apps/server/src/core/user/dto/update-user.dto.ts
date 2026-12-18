@@ -5,8 +5,10 @@ import {
   IsNotEmpty,
   IsOptional,
   IsString,
+  IsTimeZone,
   MaxLength,
   MinLength,
+  ValidateIf,
 } from 'class-validator';
 import { CreateUserDto } from '../../auth/dto/create-user.dto';
 
@@ -22,6 +24,10 @@ export class UpdateUserDto extends PartialType(
   @IsIn(['read', 'edit'])
   pageEditMode: string;
 
+  @ValidateIf((_, value) => value !== undefined)
+  @IsIn(['tree', 'title', 'updatedAt'])
+  pageTreeSort?: 'tree' | 'title' | 'updatedAt';
+
   @IsOptional()
   @IsBoolean()
   editorToolbar: boolean;
@@ -29,6 +35,10 @@ export class UpdateUserDto extends PartialType(
   @IsOptional()
   @IsString()
   locale: string;
+
+  @IsOptional()
+  @IsTimeZone()
+  timezone: string;
 
   @IsOptional()
   @MinLength(8)

@@ -1,9 +1,11 @@
 import { Injectable } from '@nestjs/common';
+import { EventEmitter2 } from '@nestjs/event-emitter';
+import { EventName } from '../../../common/events/event.contants';
 import { InjectKysely } from 'nestjs-kysely';
 import { KyselyDB, KyselyTransaction } from '@docmost/db/types/kysely.types';
 import { DB, Users } from '@docmost/db/types/db';
 import { hashPassword } from '../../../common/helpers';
-import { dbOrTx } from '@docmost/db/utils';
+import { dbOrTx, invalidateAfterCommit } from '@docmost/db/utils';
 import {
   InsertableUser,
   UpdatableUser,
@@ -14,11 +16,16 @@ import { executeWithCursorPagination } from '@docmost/db/pagination/cursor-pagin
 import { ExpressionBuilder, sql } from 'kysely';
 import { jsonObjectFrom } from 'kysely/helpers/postgres';
 import { NotificationSettingKey } from '../../../core/notification/notification.constants';
+import { WorkspaceUserListStatus } from '../../../core/workspace/workspace.constants';
 
 @Injectable()
 export class UserRepo {
-  constructor(@InjectKysely() private readonly db: KyselyDB) {}
+  constructor(
+    @InjectKysely() private readonly db: KyselyDB,
+    private readonly eventEmitter: EventEmitter2,
+  ) {}
 
+  // timezone is private to its owner, see findById's includeTimezone
   public baseFields: Array<keyof Users> = [
     'id',
     'email',
@@ -28,7 +35,6 @@ export class UserRepo {
     'role',
     'workspaceId',
     'locale',
-    'timezone',
     'settings',
     'lastLoginAt',
     'deactivatedAt',
@@ -38,6 +44,29 @@ export class UserRepo {
     'hasGeneratedPassword',
   ];
 
+  // what member lists return about other users
+  public memberFields: Array<keyof Users> = [
+    'id',
+    'email',
+    'name',
+    'avatarUrl',
+    'role',
+    'workspaceId',
+    'deactivatedAt',
+    'updatedAt',
+    'deletedAt',
+  ];
+
+  // added for admins and owners
+  public adminFields: Array<keyof Users> = [
+    'lastLoginAt',
+    'emailVerifiedAt',
+    'createdAt',
+  ];
+
+  // a user's own record also carries their timezone
+  private ownFields: Array<keyof Users> = [...this.baseFields, 'timezone'];
+
   async findById(
     userId: string,
     workspaceId: string,
@@ -45,6 +74,7 @@ export class UserRepo {
       includePassword?: boolean;
       includeUserMfa?: boolean;
       includeScimExternalId?: boolean;
+      includeTimezone?: boolean;
       trx?: KyselyTransaction;
     },
   ): Promise<User> {
@@ -55,6 +85,7 @@ export class UserRepo {
       .$if(opts?.includePassword, (qb) => qb.select('password'))
       .$if(opts?.includeUserMfa, (qb) => qb.select(this.withUserMfa))
       .$if(opts?.includeScimExternalId, (qb) => qb.select('scimExternalId'))
+      .$if(opts?.includeTimezone, (qb) => qb.select('timezone'))
       .where('id', '=', userId)
       .where('workspaceId', '=', workspaceId)
       .executeTakeFirst();
@@ -82,6 +113,21 @@ export class UserRepo {
       .executeTakeFirst();
   }
 
+  async findActiveNamesByIds(
+    userIds: string[],
+    workspaceId: string,
+  ): Promise<{ id: string; name: string }[]> {
+    if (userIds.length === 0) return [];
+    return this.db
+      .selectFrom('users')
+      .select(['id', 'name'])
+      .where('id', 'in', userIds)
+      .where('workspaceId', '=', workspaceId)
+      .where('deletedAt', 'is', null)
+      .where('deactivatedAt', 'is', null)
+      .execute();
+  }
+
   async updateUser(
     updatableUser: UpdatableUser,
     userId: string,
@@ -90,12 +136,25 @@ export class UserRepo {
   ) {
     const db = dbOrTx(this.db, trx);
 
-    return await db
+    const result = await db
       .updateTable('users')
       .set({ ...updatableUser, updatedAt: new Date() })
       .where('id', '=', userId)
       .where('workspaceId', '=', workspaceId)
       .execute();
+
+    if (
+      updatableUser.name !== undefined ||
+      updatableUser.avatarUrl !== undefined
+    ) {
+      await invalidateAfterCommit(trx, () => {
+        this.eventEmitter.emit(EventName.USER_PROFILE_CHANGED, {
+          workspaceId,
+          userId,
+        });
+      });
+    }
+    return result;
   }
 
   async updateLastLogin(userId: string, workspaceId: string) {
@@ -160,12 +219,24 @@ export class UserRepo {
     return count as number;
   }
 
-  async getUsersPaginated(workspaceId: string, pagination: PaginationOptions) {
+  async getUsersPaginated(
+    workspaceId: string,
+    pagination: PaginationOptions,
+    opts?: { status?: WorkspaceUserListStatus; adminView?: boolean },
+  ) {
+    const status = opts?.status ?? 'active';
+
     let query = this.db
       .selectFrom('users')
-      .select(this.baseFields)
+      .select(this.memberFields)
+      .$if(opts?.adminView, (qb) => qb.select(this.adminFields))
       .where('workspaceId', '=', workspaceId)
-      .where('deletedAt', 'is', null);
+      .$if(status === 'deleted', (qb) => qb.where('deletedAt', 'is not', null))
+      .$if(status === 'active' || status === 'deactivated', (qb) =>
+        qb
+          .where('deletedAt', 'is', null)
+          .where('deactivatedAt', status === 'active' ? 'is' : 'is not', null),
+      );
 
     if (pagination.query) {
       query = query.where((eb) =>
@@ -207,7 +278,7 @@ export class UserRepo {
         updatedAt: new Date(),
       })
       .where('id', '=', userId)
-      .returning(this.baseFields)
+      .returning(this.ownFields)
       .executeTakeFirst();
   }
 
@@ -225,7 +296,7 @@ export class UserRepo {
         updatedAt: new Date(),
       })
       .where('id', '=', userId)
-      .returning(this.baseFields)
+      .returning(this.ownFields)
       .executeTakeFirst();
   }
 

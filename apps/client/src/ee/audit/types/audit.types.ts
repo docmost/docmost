@@ -26,6 +26,10 @@ export type IAuditLog = {
     slug?: string;
     slugId?: string;
   };
+  contextPage?: {
+    id: string;
+    name: string | null;
+  };
 };
 
 export type IAuditLogParams = {

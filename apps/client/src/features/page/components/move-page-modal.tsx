@@ -1,4 +1,4 @@
-import { Modal, Button, Group, Text } from "@mantine/core";
+import { Modal, Button, Text } from "@mantine/core";
 import { movePageToSpace } from "@/features/page/services/page-service.ts";
 import { useState } from "react";
 import { notifications } from "@mantine/notifications";
@@ -7,6 +7,7 @@ import { ISpace } from "@/features/space/types/space.types.ts";
 import { queryClient } from "@/main.tsx";
 import { SpaceSelect } from "@/features/space/components/sidebar/space-select.tsx";
 import { useNavigate } from "react-router-dom";
+import { ModalFooter } from "@/components/ui/modal-footer";
 import { buildPageUrl } from "@/features/page/page.utils.ts";
 
 interface MovePageModalProps {
@@ -66,7 +67,6 @@ export default function MovePageModal({
       opened={open}
       onClose={onClose}
       size={500}
-      padding="xl"
       yOffset="10vh"
       xOffset={0}
       mah={400}
@@ -74,8 +74,8 @@ export default function MovePageModal({
     >
       <Modal.Overlay />
       <Modal.Content style={{ overflow: "hidden" }}>
-        <Modal.Header py={0}>
-          <Modal.Title fw={500}>{t("Move page")}</Modal.Title>
+        <Modal.Header>
+          <Modal.Title>{t("Move page")}</Modal.Title>
           <Modal.CloseButton aria-label={t("Close")} />
         </Modal.Header>
         <Modal.Body>
@@ -88,12 +88,12 @@ export default function MovePageModal({
             clearable={false}
             onChange={handleChange}
           />
-          <Group justify="end" mt="md">
+          <ModalFooter>
             <Button onClick={onClose} variant="default">
               {t("Cancel")}
             </Button>
             <Button onClick={handlePageMove}>{t("Move")}</Button>
-          </Group>
+          </ModalFooter>
         </Modal.Body>
       </Modal.Content>
     </Modal.Root>

@@ -1,3 +1,4 @@
+import { sanitizeCloudFileItems, sanitizeCloudStorageUrl, sanitizeCloudItemId } from '../cloud-storage/cloud-storage';
 import {
   BuilderElement,
   CheckBoxUtil,
@@ -10,8 +11,11 @@ import {
 } from 'docx';
 import { Node } from 'prosemirror-model';
 import { sanitizeIntegrationUrl } from '../integration-link/integration-link';
+import { sanitizeLinkPreviewUrl } from '../link-preview/link-preview';
+import { getFileNameFromUrl } from '../media-utils';
 import { sanitizeMicrosoftFileItems } from '../microsoft/microsoft-file';
 import { sanitizeMicrosoftFolderUrl } from '../microsoft/microsoft-folder';
+import { isInternalFileUrl } from '../utils';
 import {
   DocxSerializerAsync,
   MarkSerializer,
@@ -63,8 +67,11 @@ const renderImage: NodeSerializerAsync[string] = async (state, node) => {
 
 // Non-embeddable media render as a labelled line.
 const renderFileLine: NodeSerializerAsync[string] = (state, node) => {
+  const src = node.attrs?.src || node.attrs?.url;
   const label =
-    node.attrs?.name || node.attrs?.src || node.attrs?.url || 'attachment';
+    node.attrs?.name ||
+    (isInternalFileUrl(src) ? getFileNameFromUrl(src) : src) ||
+    'attachment';
   state.text(label);
   state.closeBlock(node);
 };
@@ -93,6 +100,29 @@ const renderIntegrationCard: NodeSerializerAsync[string] = async (
   index,
 ) => {
   await renderIntegrationMention(state, node, parent, index);
+  state.closeBlock(node);
+};
+
+const renderLinkMention: NodeSerializerAsync[string] = (state, node) => {
+  const url = sanitizeLinkPreviewUrl(node.attrs?.url);
+  if (!url) return;
+  const title =
+    typeof node.attrs?.title === 'string' ? node.attrs.title.trim() : '';
+  state.current.push(
+    new ExternalHyperlink({
+      link: url,
+      children: [new TextRun({ text: title || url, style: 'Hyperlink' })],
+    }),
+  );
+};
+
+const renderLinkCard: NodeSerializerAsync[string] = async (
+  state,
+  node,
+  parent,
+  index,
+) => {
+  await renderLinkMention(state, node, parent, index);
   state.closeBlock(node);
 };
 
@@ -218,8 +248,23 @@ export const defaultAsyncNodes: NodeSerializerAsync = {
   youtube: renderEmbedLine,
   integrationCard: renderIntegrationCard,
   integrationMention: renderIntegrationMention,
+  linkCard: renderLinkCard,
+  linkMention: renderLinkMention,
   microsoftFolder: renderMicrosoftFolder,
   microsoftFile: renderMicrosoftFile,
+  cloudFile(state, node) {
+    for (const item of sanitizeCloudFileItems(node.attrs?.items, node.attrs?.provider)) {
+      state.current.push(new ExternalHyperlink({ link: item.webUrl, children: [new TextRun({ text: item.name || item.webUrl, style: 'Hyperlink' })] }));
+      state.closeBlock(node);
+    }
+  },
+  cloudFolder(state, node) {
+    const url = sanitizeCloudItemId(node.attrs?.itemId, node.attrs?.provider) && sanitizeCloudStorageUrl(node.attrs?.webUrl, node.attrs?.provider);
+    const name = typeof node.attrs?.name === 'string' ? node.attrs.name : '';
+    if (url) state.current.push(new ExternalHyperlink({ link: url, children: [new TextRun({ text: name || url, style: 'Hyperlink' })] }));
+    else state.text(name);
+    state.closeBlock(node);
+  },
   async callout(state, node) {
     await state.renderContent(node, { style: 'IntenseQuote' });
   },
@@ -260,6 +305,19 @@ export const defaultAsyncNodes: NodeSerializerAsync = {
   },
   status(state, node) {
     state.text(`[${node.attrs?.text ?? ''}]`);
+  },
+  date(state, node) {
+    state.text(node.textContent);
+  },
+  recentlyUpdated(state, node) {
+    if (node.textContent) {
+      state.text(node.textContent);
+      state.closeBlock(node);
+    }
+  },
+  itemsByLabel(state, node) {
+    state.text(node.attrs.heading || 'Pages by label');
+    state.closeBlock(node);
   },
   pageBreak(state, node) {
     state.closeBlock(node, { pageBreakBefore: true });

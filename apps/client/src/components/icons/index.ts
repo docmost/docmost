@@ -1,10 +1,13 @@
 export { AirtableIcon } from "./airtable-icon.tsx";
 export { AzureDevOpsIcon } from "./azure-devops-icon.tsx";
+export { BoxIcon } from "./box-icon.tsx";
+export { DropboxIcon } from "./dropbox-icon.tsx";
 export { FigmaIcon } from "./figma-icon.tsx";
 export { GithubIcon } from "./github-icon.tsx";
 export { GitlabIcon } from "./gitlab-icon.tsx";
 export { GoogleDocsIcon } from "./google-docs-icon.tsx";
 export { GoogleDriveIcon } from "./google-drive-icon.tsx";
+export { Html5Icon } from "./html5-icon.tsx";
 export { JiraIcon } from "./jira-icon.tsx";
 export { LinearIcon } from "./linear-icon.tsx";
 export { TypeformIcon } from "./typeform-icon.tsx";

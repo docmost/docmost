@@ -4,16 +4,38 @@ import { uploadAttachmentAction } from "../attachment/upload-attachment-action";
 import { uploadPdfAction } from "../pdf/upload-pdf-action";
 import { createMentionAction } from "@/features/editor/components/link/internal-link-paste.ts";
 import { INTERNAL_LINK_REGEX } from "@/lib/constants.ts";
-import { Editor } from "@tiptap/core";
-import { matchIntegrationLink } from "@docmost/editor-ext";
+import { Editor, type EditorEvents } from "@tiptap/core";
+import type { Node as ProseMirrorNode } from "@tiptap/pm/model";
+import { TextSelection } from "@tiptap/pm/state";
+import { find } from "linkifyjs";
+import {
+  isHttpUrl,
+  type UploadTarget,
+} from "@docmost/editor-ext";
+import {
+  resolveDropboxReference,
+  storageLinkReferenceUrl,
+} from "@/features/cloud-storage/storage-service";
+import { linkPasteMenuKey } from "@/features/editor/extensions/link-paste-menu";
+import { isLinkPreviewDisabled } from "@/lib/config";
+import { matchInstalledIntegrationLink } from "@/features/editor/utils/match-installed-integration-link";
+import { pastedNodes } from "@/features/editor/utils/pasted-nodes";
+import {
+  getEditorUploadTarget,
+  uploadTargetKey,
+} from "@/features/editor/utils/upload-target";
 import { integrationPasteMenuKey } from "@/features/editor/extensions/integration-paste-menu";
 import { canPlaceIntegrationCard } from "@/features/editor/components/integration-link/integration-display";
-import { queryClient } from "@/main.tsx";
-import { Integration } from "@/features/integration/types/integration.types";
+import type {
+  DiagramType,
+  IAttachment,
+} from "@/features/attachments/types/attachment.types";
 import {
   getAttachmentInfo,
   uploadFile,
 } from "@/features/page/services/page-service.ts";
+import { watchHtmlBlockInsertion } from "@/ee/html-block/utils/copy-pasted-html-blocks";
+import { canEditHtmlBlocksNow } from "@/ee/html-block/utils/html-block-access";
 
 const ATTACHMENT_NODE_TYPES = [
   "image",
@@ -25,30 +47,127 @@ const ATTACHMENT_NODE_TYPES = [
   "drawio",
 ];
 
-const ATTACHMENT_URL_RE = /\/api\/files\/([0-9a-f-]+)\//;
+const ATTACHMENT_URL_RE = /\/files\/[0-9a-f-]+\//;
 
 // copied cards and mentions paste back as nodes
 const INTEGRATION_NODE_HTML_RE = /data-type="integration(Card|Mention)"/;
+// any Docmost node HTML (cards, mentions, file nodes) pastes back as nodes
+const NODE_HTML_MARKER = 'data-type="';
 
-// Reads the cache the page editor prefetches; a cold cache pastes an ordinary link.
-function matchInstalledIntegrationLink(url: string) {
-  const installed =
-    queryClient.getQueryData<Integration[]>(["installed-integrations"]) ?? [];
-  const unfurlHosts = Object.fromEntries(
-    installed
-      .filter((integration) => integration.unfurlHosts)
-      .map((integration) => [integration.type, integration.unfurlHosts]),
-  );
-  const match = matchIntegrationLink(url, unfurlHosts);
-  return match && installed.some((i) => i.type === match.provider)
-    ? match
-    : null;
+const HTML_BLOCK_NODE_HTML_RE = /data-type=["']htmlBlock["']/i;
+
+function insertIntegrationLink(editor: Editor, url: string, provider: string) {
+  const { $from } = editor.state.selection;
+
+  if (canPlaceIntegrationCard(editor, $from.pos)) {
+    editor
+      .chain()
+      .focus()
+      .setIntegrationCard({ url, provider })
+      // Set the meta in this transaction (BubbleMenu ignores meta-only ones) and find the node by changed range, not url.
+      .command(({ tr }) => {
+        let start: number | null = null;
+        let end: number | null = null;
+        tr.mapping.maps.forEach((map, index) => {
+          const rest = tr.mapping.slice(index + 1);
+          map.forEach((_oldStart, _oldEnd, newStart, newEnd) => {
+            const mappedStart = rest.map(newStart, -1);
+            const mappedEnd = rest.map(newEnd, 1);
+            start =
+              start === null ? mappedStart : Math.min(start, mappedStart);
+            end = end === null ? mappedEnd : Math.max(end, mappedEnd);
+          });
+        });
+        if (start === null || end === null) return true;
+
+        let pastedPos: number | null = null;
+        tr.doc.nodesBetween(
+          start,
+          Math.min(end, tr.doc.content.size),
+          (node, pos) => {
+            if (node.type.name === "integrationCard") {
+              pastedPos = pos;
+            }
+          },
+        );
+        if (pastedPos !== null) {
+          tr.setMeta(integrationPasteMenuKey, {
+            pos: pastedPos,
+            joinBefore: $from.parentOffset > 0,
+            joinAfter: $from.parentOffset < $from.parent.content.size,
+          });
+        }
+        return true;
+      })
+      .run();
+    return true;
+  }
+
+  // Containers such as footnotes only hold paragraphs, but a mention still fits.
+  const mentionType = editor.schema.nodes.integrationMention;
+  if (
+    mentionType &&
+    $from.parent.canReplaceWith($from.index(), $from.index(), mentionType)
+  ) {
+    editor
+      .chain()
+      .focus()
+      .setIntegrationMention({ url, provider })
+      .run();
+    return true;
+  }
+  return false;
+}
+
+async function pasteDropboxPath(editor: Editor, url: string) {
+  let pos = editor.state.selection.from;
+  const hadFocus = editor.isFocused;
+  const owner = uploadTargetKey(getEditorUploadTarget(editor));
+  const followPaste = ({
+    transaction,
+    appendedTransactions,
+  }: EditorEvents["transaction"]) => {
+    for (const tr of [transaction, ...appendedTransactions]) {
+      if (pos < 0) break;
+      const mapped = tr.mapping.mapResult(pos, -1);
+      pos = mapped.deletedAcross ? -1 : mapped.pos;
+    }
+  };
+  editor.on("transaction", followPaste);
+  const reference = await resolveDropboxReference(url);
+  editor.off("transaction", followPaste);
+  if (
+    editor.isDestroyed ||
+    !editor.isEditable ||
+    pos < 0 ||
+    owner !== uploadTargetKey(getEditorUploadTarget(editor))
+  ) return;
+
+  const { doc, selection, schema, tr } = editor.state;
+  const $pos = doc.resolve(pos);
+  if ($pos.parent.type.name !== "paragraph") return;
+
+  const stillAtPaste = selection.empty && selection.from === pos && (!hadFocus || editor.isFocused);
+  if (reference && stillAtPaste && insertIntegrationLink(editor, reference, "dropbox")) return;
+
+  // Keep the cursor and any text typed during the lookup in place.
+  const mention = schema.nodes.integrationMention;
+  if (reference && mention && $pos.parent.canReplaceWith($pos.index(), $pos.index(), mention)) {
+    tr.insert(pos, mention.create({ provider: "dropbox", url: reference }));
+  } else {
+    const link = schema.marks.link;
+    const marks = link && isHttpUrl(url) && $pos.parent.type.allowsMarkType(link)
+      ? [link.create({ href: url })]
+      : [];
+    tr.insert(pos, schema.text(url, marks));
+  }
+  editor.view.dispatch(tr);
 }
 
 export const handlePaste = (
   editor: Editor,
   event: ClipboardEvent,
-  pageId: string,
+  uploadTarget: UploadTarget,
   creatorId?: string,
 ) => {
   const clipboardData = event.clipboardData.getData("text/plain");
@@ -61,87 +180,35 @@ export const handlePaste = (
     editor.state.selection.$from.parent.type.name === "paragraph" &&
     !editor.isActive("code")
   ) {
-    const pastedUrl = clipboardData.trim();
-    const { $from } = editor.state.selection;
-
-    if (canPlaceIntegrationCard(editor, $from.pos)) {
+    const { provider } = integrationMatch;
+    const url = clipboardData.trim();
+    const reference = provider === "dropbox" ? storageLinkReferenceUrl(url, provider) : url;
+    if (!reference) {
       event.preventDefault();
-      editor
-        .chain()
-        .focus()
-        .setIntegrationCard({
-          url: pastedUrl,
-          provider: integrationMatch.provider,
-        })
-        // Set the meta in this transaction (BubbleMenu ignores meta-only ones) and find the node by changed range, not url.
-        .command(({ tr }) => {
-          let start: number | null = null;
-          let end: number | null = null;
-          tr.mapping.maps.forEach((map, index) => {
-            const rest = tr.mapping.slice(index + 1);
-            map.forEach((_oldStart, _oldEnd, newStart, newEnd) => {
-              const mappedStart = rest.map(newStart, -1);
-              const mappedEnd = rest.map(newEnd, 1);
-              start =
-                start === null ? mappedStart : Math.min(start, mappedStart);
-              end = end === null ? mappedEnd : Math.max(end, mappedEnd);
-            });
-          });
-          if (start === null || end === null) return true;
-
-          let pastedPos: number | null = null;
-          tr.doc.nodesBetween(
-            start,
-            Math.min(end, tr.doc.content.size),
-            (node, pos) => {
-              if (node.type.name === "integrationCard") {
-                pastedPos = pos;
-              }
-            },
-          );
-          if (pastedPos !== null) {
-            tr.setMeta(integrationPasteMenuKey, {
-              pos: pastedPos,
-              joinBefore: $from.parentOffset > 0,
-              joinAfter: $from.parentOffset < $from.parent.content.size,
-            });
-          }
-          return true;
-        })
-        .run();
+      void pasteDropboxPath(editor, url);
       return true;
     }
-
-    // Containers such as footnotes only hold paragraphs, but a mention still fits.
-    const mentionType = editor.schema.nodes.integrationMention;
-    if (
-      mentionType &&
-      $from.parent.canReplaceWith($from.index(), $from.index(), mentionType)
-    ) {
+    if (insertIntegrationLink(editor, reference, provider)) {
       event.preventDefault();
-      editor
-        .chain()
-        .focus()
-        .setIntegrationMention({
-          url: pastedUrl,
-          provider: integrationMatch.provider,
-        })
-        .run();
       return true;
     }
   }
 
   // A query, such as a base's ?view=, still links to the same page.
   const pageLink = clipboardData.replace(/\?[^#]*/, "");
-  if (INTERNAL_LINK_REGEX.test(pageLink)) {
+  const { from: pos, empty } = editor.state.selection;
+  const url = pageLink.trim();
+  const match = INTERNAL_LINK_REGEX.test(pageLink)
+    ? INTERNAL_LINK_REGEX.exec(url)
+    : null;
+
+  // a /p/ link on another host is an ordinary link, handled below
+  if (match && (!empty || match[2] === window.location.host)) {
     // we have to do this validation here to allow the default link extension to takeover if needs be
     event.preventDefault();
-    const url = pageLink.trim();
-    const { from: pos, empty } = editor.state.selection;
-    const match = INTERNAL_LINK_REGEX.exec(url);
 
-    // pasted link must be from the same workspace/domain and must not be on a selection
-    if (!empty || match[2] !== window.location.host) {
+    // pasted link must not be on a selection
+    if (!empty) {
       // allow the default link extension to handle this
       return false;
     }
@@ -160,6 +227,38 @@ export const handlePaste = (
     return true;
   }
 
+  const pastedUrl = clipboardData.trim();
+  const linkType = editor.schema.marks.link;
+  const { $from } = editor.state.selection;
+  if (
+    linkType &&
+    !integrationMatch &&
+    empty &&
+    isHttpUrl(pastedUrl) &&
+    // a trailing period or comma stays plain text, as in the default paste
+    find(pastedUrl).some((link) => link.isLink && link.value === pastedUrl) &&
+    !event.clipboardData.files?.length &&
+    !event.clipboardData.getData("text/html").includes(NODE_HTML_MARKER) &&
+    INTERNAL_LINK_REGEX.exec(pastedUrl)?.[2] !== window.location.host &&
+    $from.parent.isTextblock &&
+    $from.parent.type.allowsMarkType(linkType) &&
+    !editor.isActive("code")
+  ) {
+    event.preventDefault();
+    const { tr } = editor.state;
+    const from = tr.selection.from;
+    const to = from + pastedUrl.length;
+    tr.insertText(pastedUrl, from)
+      .addMark(from, to, linkType.create({ href: pastedUrl }))
+      .setSelection(TextSelection.create(tr.doc, to))
+      .scrollIntoView();
+    if (!isLinkPreviewDisabled()) {
+      tr.setMeta(linkPasteMenuKey, { from, to, url: pastedUrl });
+    }
+    editor.view.dispatch(tr);
+    return true;
+  }
+
   const htmlData = event.clipboardData?.getData("text/html");
   const hasHtmlTable = htmlData && /<table[\s>]/i.test(htmlData);
 
@@ -167,19 +266,40 @@ export const handlePaste = (
     event.preventDefault();
     for (const file of event.clipboardData.files) {
       const pos = editor.state.selection.from;
-      uploadImageAction(file, editor, pos, pageId);
-      uploadVideoAction(file, editor, pos, pageId);
-      uploadPdfAction(file, editor, pos, pageId);
-      uploadAttachmentAction(file, editor, pos, pageId);
+      uploadImageAction(file, editor, pos, uploadTarget);
+      uploadVideoAction(file, editor, pos, uploadTarget);
+      uploadPdfAction(file, editor, pos, uploadTarget);
+      uploadAttachmentAction(file, editor, pos, uploadTarget);
     }
     return true;
   }
 
   if (htmlData && ATTACHMENT_URL_RE.test(htmlData)) {
-    const pasteFrom = editor.state.selection.from;
-    setTimeout(() => {
-      reuploadPastedAttachments(editor, pageId, pasteFrom);
-    }, 0);
+    const onPaste = ({
+      transaction,
+      appendedTransactions,
+    }: EditorEvents["transaction"]) => {
+      if (!transaction.docChanged) return;
+      editor.off("transaction", onPaste);
+      const nodes = pastedNodes(
+        transaction,
+        appendedTransactions,
+        editor.state.doc,
+        (node) => ATTACHMENT_NODE_TYPES.includes(node.type.name),
+      );
+      void reuploadPastedAttachments(editor, uploadTarget, nodes);
+    };
+    editor.on("transaction", onPaste);
+    // The editor may decline the paste (for example inside a code block).
+    queueMicrotask(() => editor.off("transaction", onPaste));
+  }
+
+  if (
+    htmlData &&
+    HTML_BLOCK_NODE_HTML_RE.test(htmlData) &&
+    canEditHtmlBlocksNow()
+  ) {
+    watchHtmlBlockInsertion(editor, uploadTarget);
   }
 
   return false;
@@ -187,134 +307,108 @@ export const handlePaste = (
 
 async function reuploadPastedAttachments(
   editor: Editor,
-  pageId: string,
-  pasteFrom: number,
+  uploadTarget: UploadTarget,
+  pasted: Map<number, ProseMirrorNode>,
 ) {
-  const pasteEnd = editor.state.selection.from;
-  if (pasteEnd <= pasteFrom) return;
-
-  type PastedNode = {
+  const pastedFiles: {
     pos: number;
     attachmentId: string;
-    nodeTypeName: string;
-    src?: string;
-    url?: string;
-    fileName?: string;
-  };
-
-  const pastedNodes: PastedNode[] = [];
-  const seenAttachmentIds = new Set<string>();
-
-  editor.state.doc.nodesBetween(pasteFrom, pasteEnd, (node, pos) => {
-    if (!ATTACHMENT_NODE_TYPES.includes(node.type.name)) return;
+    draftId?: string;
+  }[] = [];
+  const files = new Map<string, { name?: string; diagramType?: DiagramType }>();
+  for (const [pos, node] of pasted) {
     const attachmentId = node.attrs.attachmentId;
-    if (!attachmentId) return;
-
     const src = node.attrs.src || node.attrs.url || "";
-    const match = ATTACHMENT_URL_RE.exec(src);
-    if (!match) return;
+    if (!attachmentId || !ATTACHMENT_URL_RE.test(src)) continue;
 
-    const cleanSrc = src.split("?")[0];
-    const fileName =
-      node.attrs.name || cleanSrc.split("/").pop() || "file";
-
-    pastedNodes.push({
-      pos,
-      attachmentId,
-      nodeTypeName: node.type.name,
-      src: node.attrs.src,
-      url: node.attrs.url,
-      fileName,
-    });
-    seenAttachmentIds.add(attachmentId);
-  });
-
-  if (pastedNodes.length === 0) return;
-
-  const attachmentPageMap = new Map<string, string | null>();
-  await Promise.all(
-    [...seenAttachmentIds].map(async (id) => {
-      try {
-        const info = await getAttachmentInfo(id);
-        attachmentPageMap.set(id, info.pageId);
-      } catch {
-        attachmentPageMap.set(id, null);
-      }
-    }),
-  );
-
-  const nodesToReupload = pastedNodes.filter((n) => {
-    const ownerPageId = attachmentPageMap.get(n.attachmentId);
-    return ownerPageId !== null && ownerPageId !== pageId;
-  });
-
-  if (nodesToReupload.length === 0) return;
-
-  const uniqueNodes = new Map<string, (typeof nodesToReupload)[0]>();
-  for (const node of nodesToReupload) {
-    if (!uniqueNodes.has(node.attachmentId)) {
-      uniqueNodes.set(node.attachmentId, node);
+    pastedFiles.push({ pos, attachmentId, draftId: node.attrs.draftId });
+    const type = node.type.name;
+    const diagramType =
+      type === "drawio" || type === "excalidraw" ? type : undefined;
+    const file = files.get(attachmentId);
+    if (!file) {
+      files.set(attachmentId, { name: node.attrs.name, diagramType });
+    } else if (file.diagramType !== diagramType) {
+      // Conflicting uses share one ordinary copy until a diagram is edited.
+      file.diagramType = undefined;
     }
   }
 
-  const reuploadResults = new Map<
-    string,
-    { id: string; fileName: string; fileSize: number; mimeType: string }
-  >();
+  if (!files.size) return;
 
+  const copies = new Map<string, IAttachment>();
   await Promise.all(
-    [...uniqueNodes.values()].map(async (node) => {
-      const fileUrl = node.src || node.url;
-      if (!fileUrl) return;
-
+    Array.from(files, async ([id, file]) => {
       try {
-        const response = await fetch(fileUrl, { credentials: "include" });
+        const source = await getAttachmentInfo(id);
+        const sameOwner =
+          "pageId" in uploadTarget
+            ? source.pageId === uploadTarget.pageId
+            : source.templateId === uploadTarget.templateId;
+        if (sameOwner) return;
+
+        const url = `/api/files/${id}/${encodeURIComponent(source.fileName)}`;
+        const response = await fetch(url, { credentials: "include" });
         if (!response.ok) return;
         const blob = await response.blob();
-        const file = new File([blob], node.fileName, { type: blob.type });
-        const newAttachment = await uploadFile(file, pageId);
-        reuploadResults.set(node.attachmentId, {
-          id: newAttachment.id,
-          fileName: newAttachment.fileName,
-          fileSize: newAttachment.fileSize,
-          mimeType: newAttachment.mimeType,
+        const upload = new File([blob], file.name || source.fileName, {
+          type: blob.type,
         });
+        const copy =
+          file.diagramType && upload.name.toLowerCase().endsWith(".svg")
+            ? await uploadFile(upload, uploadTarget, { type: file.diagramType })
+            : await uploadFile(upload, uploadTarget);
+        copies.set(id, copy);
       } catch {
         // keep original reference on failure
       }
     }),
   );
 
-  if (reuploadResults.size === 0) return;
+  if (copies.size === 0) return;
   if (editor.isDestroyed) return;
+  const owner = getEditorUploadTarget(editor);
+  if (owner && uploadTargetKey(owner) !== uploadTargetKey(uploadTarget)) return;
 
   editor.chain().command(({ tr }) => {
-    const sorted = [...nodesToReupload].sort((a, b) => b.pos - a.pos);
-
-    for (const pastedNode of sorted) {
-      const result = reuploadResults.get(pastedNode.attachmentId);
+    let diagramPositions: Map<string, number> | undefined;
+    for (const pastedFile of pastedFiles) {
+      const result = copies.get(pastedFile.attachmentId);
       if (!result) continue;
 
-      const node = tr.doc.nodeAt(pastedNode.pos);
-      if (!node || node.attrs.attachmentId !== pastedNode.attachmentId)
-        continue;
+      let pos = pastedFile.pos;
+      let node = pos < tr.doc.content.size ? tr.doc.nodeAt(pos) : null;
+      if (pastedFile.draftId && node?.attrs.draftId !== pastedFile.draftId) {
+        // The user may have moved this block while the attachment was uploading.
+        if (!diagramPositions) {
+          diagramPositions = new Map();
+          tr.doc.descendants((current, currentPos) => {
+            if (current.attrs.draftId)
+              diagramPositions.set(current.attrs.draftId, currentPos);
+          });
+        }
+        pos = diagramPositions.get(pastedFile.draftId);
+        if (pos === undefined) continue;
+        node = tr.doc.nodeAt(pos);
+      }
+      if (node?.attrs.attachmentId !== pastedFile.attachmentId) continue;
 
       const newAttrs = { ...node.attrs };
       newAttrs.attachmentId = result.id;
 
-      if (newAttrs.src) {
-        newAttrs.src = `/api/files/${result.id}/${result.fileName}`;
+      const url = `/api/files/${result.id}/${encodeURIComponent(result.fileName)}`;
+      if (newAttrs.src) newAttrs.src = url;
+      if (newAttrs.url) newAttrs.url = url;
+      if (node.type.name === "drawio" || node.type.name === "excalidraw") {
+        newAttrs.title = result.fileName;
       }
-      if (newAttrs.url) {
-        newAttrs.url = `/api/files/${result.id}/${result.fileName}`;
-      }
-      if (pastedNode.nodeTypeName === "attachment") {
+      if (node.type.name === "attachment") {
         newAttrs.name = result.fileName;
         newAttrs.mime = result.mimeType;
         newAttrs.size = result.fileSize;
       }
 
-      tr.setNodeMarkup(pastedNode.pos, undefined, newAttrs);
+      tr.setNodeMarkup(pos, undefined, newAttrs);
     }
 
     return true;
@@ -325,7 +419,7 @@ export const handleFileDrop = (
   editor: Editor,
   event: DragEvent,
   moved: boolean,
-  pageId: string,
+  uploadTarget: UploadTarget,
 ) => {
   if (!moved && event.dataTransfer?.files.length) {
     event.preventDefault();
@@ -336,12 +430,15 @@ export const handleFileDrop = (
         top: event.clientY,
       });
 
-      uploadImageAction(file, editor, coordinates?.pos ?? 0 - 1, pageId);
-      uploadVideoAction(file, editor, coordinates?.pos ?? 0 - 1, pageId);
-      uploadPdfAction(file, editor, coordinates?.pos ?? 0 - 1, pageId);
-      uploadAttachmentAction(file, editor, coordinates?.pos ?? 0 - 1, pageId);
+      uploadImageAction(file, editor, coordinates?.pos ?? 0 - 1, uploadTarget);
+      uploadVideoAction(file, editor, coordinates?.pos ?? 0 - 1, uploadTarget);
+      uploadPdfAction(file, editor, coordinates?.pos ?? 0 - 1, uploadTarget);
+      uploadAttachmentAction(file, editor, coordinates?.pos ?? 0 - 1, uploadTarget);
     }
     return true;
+  }
+  if (!moved && canEditHtmlBlocksNow()) {
+    watchHtmlBlockInsertion(editor, uploadTarget);
   }
   return false;
 };

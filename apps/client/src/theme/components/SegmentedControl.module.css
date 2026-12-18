@@ -1,0 +1,53 @@
+/* Zero-specificity rules, so feature styles override them. */
+
+/* The line height sets the 28px item height. */
+:where(.compact) {
+  padding: var(--dds-segmented-track-padding);
+}
+
+:where(.compact) :where(.label) {
+  line-height: var(--dds-segmented-item-height);
+}
+
+:where(.root) {
+  background-color: var(--dds-canvas);
+}
+
+/* Radius 6 items, including the active label's background drawn before the indicator mounts. */
+:where(.itemRadius),
+:where(.itemRadius[data-active])::before {
+  border-radius: var(--dds-radius-pill);
+}
+
+/* Raised selected item, unless a color prop is set. */
+:where(.indicator) {
+  background-color: var(--sc-color, var(--dds-panel));
+  box-shadow: var(--sc-shadow, none);
+}
+
+:where(.label[data-active])::before {
+  background-color: var(--sc-color, var(--dds-panel));
+  box-shadow: var(--sc-shadow, none);
+}
+
+/* Secondary labels, with hovered and active ones in the text color. */
+:where(.label) {
+  font-weight: var(--dds-label-weight);
+
+  color: var(--dds-text-secondary);
+}
+
+:where(.label:not([data-disabled], [data-active], [data-read-only])) {
+  @mixin where-hover {
+    color: var(--dds-text);
+  }
+}
+
+/* A color prop sets the active label's contrast color inline as --sc-label-color. */
+:where(.label[data-active]) {
+  color: var(--sc-label-color, var(--dds-text));
+}
+
+:where(fieldset:disabled .label, .label[data-disabled]) {
+  color: var(--dds-disabled-text);
+}

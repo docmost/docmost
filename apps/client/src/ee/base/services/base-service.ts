@@ -13,21 +13,31 @@ import {
   ReorderPropertyInput,
   CreateRowInput,
   UpdateRowInput,
+  RescheduleRowInput,
+  RescheduleRowResult,
+  UndoRescheduleInput,
+  UndoRescheduleResult,
   DeleteRowInput,
   DeleteRowsInput,
   ReorderRowInput,
   CreateViewInput,
   UpdateViewInput,
   DeleteViewInput,
+  BaseTemplate,
   UpdatePropertyResult,
   FilterNode,
   ViewSortConfig,
   RowReferences,
 } from "@/ee/base/types/base.types";
-import { IPagination } from "@/lib/types";
+import { IPagination, IPaginationMeta } from "@/lib/types";
+import type { ViewerDateContext } from "@/ee/base/hooks/use-viewer-date-context";
+import { IFileTask } from "@/features/file-task/types/file-task.types";
+import { BaseCsvImportSpec } from "@/ee/base/csv-import/csv-import.types";
+import { IMPORT_FILE_NAME } from "@/ee/base/csv-import/csv-import.constants";
 
 export type IBaseRowsPage = IPagination<IBaseRow> & {
   references?: RowReferences;
+  meta: IPaginationMeta & { timeZone?: string };
 };
 
 export async function createBase(data: CreateBaseInput): Promise<IBase> {
@@ -51,19 +61,29 @@ export async function deleteBase(pageId: string): Promise<void> {
 
 export async function convertPageToBase(
   pageId: string,
-  template?: "kanban",
+  template?: BaseTemplate,
 ): Promise<IBase> {
-  const req = await api.post<IBase>("/bases/convert", { pageId, template });
+  const req = await api.post<IBase>("/bases/convert", {
+    pageId,
+    template,
+  });
   return req.data;
 }
 
 export async function exportBaseToCsv(
   pageId: string,
-  filter?: FilterNode,
+  filter: FilterNode | undefined,
+  viewer: ViewerDateContext,
 ): Promise<void> {
   const req = await api.post(
     "/bases/export-csv",
-    { pageId, filter },
+    {
+      pageId,
+      filter,
+      timeZone: viewer.timeZone,
+      weekStart: viewer.weekStart,
+      today: viewer.today,
+    },
     { responseType: "blob" },
   );
 
@@ -78,6 +98,25 @@ export async function exportBaseToCsv(
   }
 
   saveAs(req.data, fileName);
+}
+
+export async function importBaseCsv(
+  data: { pageId: string; spec: BaseCsvImportSpec; rows: Blob },
+  options: { onUploadProgress?: (fraction: number) => void; signal?: AbortSignal } = {},
+): Promise<IFileTask> {
+  const formData = new FormData();
+  formData.append("pageId", data.pageId);
+  formData.append("spec", JSON.stringify(data.spec));
+  formData.append("file", data.rows, IMPORT_FILE_NAME);
+
+  const req = await api.post<IFileTask>("/bases/import-csv", formData, {
+    headers: { "Content-Type": "multipart/form-data" },
+    signal: options.signal,
+    onUploadProgress: (event) => {
+      if (event.total) options.onUploadProgress?.(event.loaded / event.total);
+    },
+  });
+  return req.data;
 }
 
 export async function listBases(
@@ -128,8 +167,40 @@ export async function getRowInfo(
   return req.data;
 }
 
+export async function expandRows(
+  pageId: string,
+  rowIds: string[],
+): Promise<Record<string, Pick<IBaseRow, "relations">>> {
+  const req = await api.post("/bases/rows/expand", { pageId, rowIds });
+  return req.data.items;
+}
+
 export async function updateRow(data: UpdateRowInput): Promise<IBaseRow> {
-  const req = await api.post<IBaseRow>("/bases/rows/update", data);
+  const req = await api.post<IBaseRow>("/bases/rows/update", data, {
+    timeout: 30_000,
+  });
+  return req.data;
+}
+
+export async function rescheduleRow(
+  data: RescheduleRowInput,
+): Promise<RescheduleRowResult> {
+  const req = await api.post<RescheduleRowResult>(
+    "/bases/rows/reschedule",
+    data,
+    { timeout: 30_000 },
+  );
+  return req.data;
+}
+
+export async function undoReschedule(
+  data: UndoRescheduleInput,
+): Promise<UndoRescheduleResult> {
+  const req = await api.post<UndoRescheduleResult>(
+    "/bases/rows/reschedule/undo",
+    data,
+    { timeout: 30_000 },
+  );
   return req.data;
 }
 
@@ -148,9 +219,35 @@ export async function listRows(
     limit?: number;
     filter?: FilterNode;
     sorts?: ViewSortConfig[];
-  },
+  } & Partial<ViewerDateContext>,
+  signal?: AbortSignal,
 ): Promise<IBaseRowsPage> {
-  const req = await api.post("/bases/rows", { pageId, ...params });
+  const req = await api.post(
+    "/bases/rows",
+    { pageId, ...params },
+    { signal },
+  );
+  return req.data;
+}
+
+export type ICalendarRowsPage = {
+  items: IBaseRow[];
+  references?: RowReferences;
+  meta: { total: number; truncated: boolean; timeZone: string };
+};
+
+export async function listCalendarRows(
+  params: {
+    pageId: string;
+    propertyId: string;
+    from: string;
+    to: string;
+    filter?: FilterNode;
+    limit?: number;
+  } & Partial<ViewerDateContext>,
+  signal?: AbortSignal,
+): Promise<ICalendarRowsPage> {
+  const req = await api.post("/bases/rows/calendar", params, { signal });
   return req.data;
 }
 

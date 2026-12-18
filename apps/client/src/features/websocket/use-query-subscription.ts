@@ -1,4 +1,9 @@
 import React from "react";
+import {
+  refreshChangedProperties,
+  refreshSystemPageProperties,
+} from "@/ee/page-properties/refresh-system-page-properties";
+import type { IPageVerificationInfo } from "@/ee/page-verification/types/page-verification.types";
 import { socketAtom } from "@/features/websocket/atoms/socket-atom.ts";
 import { useAtom } from "jotai";
 import { InfiniteData, useQueryClient } from "@tanstack/react-query";
@@ -8,33 +13,74 @@ import { IPagination } from "@/lib/types";
 import {
   invalidateOnCreatePage,
   invalidateOnDeletePage,
+  refreshPageTrashQueries,
   updateCacheOnMovePage,
   invalidateOnUpdatePage,
 } from "../page/queries/page-query";
 import { RQ_KEY } from "../comment/queries/comment-query";
-import { applySpaceArchiveChange } from "../space/queries/space-query";
+import { useNavigate } from "react-router-dom";
+import { useTranslation } from "react-i18next";
+import { notifications } from "@mantine/notifications";
+import APP_ROUTE from "@/lib/app-route";
+import { isInsideSpace } from "../space/space.utils";
+import { ISpace } from "../space/types/space.types";
+import {
+  applySpaceArchiveChange,
+  applySpaceRemoval,
+  DELETE_SPACE_MUTATION_KEY,
+} from "../space/queries/space-query";
 import { IComment } from "@/features/comment/types/comment.types";
 
 export const useQuerySubscription = () => {
   const queryClient = useQueryClient();
   const [socket] = useAtom(socketAtom);
+  const navigate = useNavigate();
+  const { t } = useTranslation();
+  const navigateRef = React.useRef(navigate);
+  const tRef = React.useRef(t);
+  navigateRef.current = navigate;
+  tRef.current = t;
 
   React.useEffect(() => {
-    socket?.on("message", (event) => {
-      const data: WebSocketEvent = event;
-
+    const refreshPageProperties = () => {
+      void queryClient.resetQueries({ queryKey: ["page-properties"] });
+      void queryClient.resetQueries({ queryKey: ["page-verification-revision"] });
+      void queryClient.resetQueries({
+        queryKey: ["page-verification-changes"],
+      });
+    };
+    const onMessage = (data: WebSocketEvent) => {
       let entity = null;
 
       switch (data.operation) {
+        case "pagePropertiesChanged": {
+          refreshChangedProperties(queryClient, data.pageId, data.propertyIds);
+          void queryClient.invalidateQueries({
+            queryKey: ["page-verification-changes", data.pageId],
+          });
+          break;
+        }
+        case "accessChanged":
+          refreshPageProperties();
+          // A change in space role can change who manages an existing review
+          // even if the user's document editing permissions stay the same.
+          void queryClient.invalidateQueries({
+            queryKey: ["page-verification-info"],
+            predicate: ({ state }) =>
+              !!(state.data as IPageVerificationInfo | undefined)?.permissions,
+          });
+          break;
         case "invalidate":
+          if (data.entity[0] === "page-labels")
+            void refreshSystemPageProperties(queryClient, "pageLabels", data.id);
           queryClient.invalidateQueries({
             queryKey: [...data.entity, data.id].filter(Boolean),
           });
           break;
         case "commentCreated": {
-          const createCache = queryClient.getQueryData(
-            RQ_KEY(data.pageId),
-          ) as InfiniteData<IPagination<IComment>> | undefined;
+          const createCache = queryClient.getQueryData(RQ_KEY(data.pageId)) as
+            | InfiniteData<IPagination<IComment>>
+            | undefined;
 
           if (createCache && createCache.pages.length > 0) {
             const alreadyExists = createCache.pages.some((page) =>
@@ -56,9 +102,9 @@ export const useQuerySubscription = () => {
         }
         case "commentUpdated":
         case "commentResolved": {
-          const updateCache = queryClient.getQueryData(
-            RQ_KEY(data.pageId),
-          ) as InfiniteData<IPagination<IComment>> | undefined;
+          const updateCache = queryClient.getQueryData(RQ_KEY(data.pageId)) as
+            | InfiniteData<IPagination<IComment>>
+            | undefined;
 
           if (updateCache) {
             queryClient.setQueryData(RQ_KEY(data.pageId), {
@@ -74,9 +120,9 @@ export const useQuerySubscription = () => {
           break;
         }
         case "commentDeleted": {
-          const deleteCache = queryClient.getQueryData(
-            RQ_KEY(data.pageId),
-          ) as InfiniteData<IPagination<IComment>> | undefined;
+          const deleteCache = queryClient.getQueryData(RQ_KEY(data.pageId)) as
+            | InfiniteData<IPagination<IComment>>
+            | undefined;
 
           if (deleteCache) {
             queryClient.setQueryData(RQ_KEY(data.pageId), {
@@ -92,7 +138,11 @@ export const useQuerySubscription = () => {
           break;
         }
         case "addTreeNode":
-          invalidateOnCreatePage(data.payload.data);
+          invalidateOnCreatePage({
+            ...data.payload.data,
+            title: data.payload.data.name,
+          });
+          if (data.payload.restored) refreshPageTrashQueries(data.spaceId);
           break;
         case "moveTreeNode":
           updateCacheOnMovePage(
@@ -104,7 +154,7 @@ export const useQuerySubscription = () => {
           );
           break;
         case "deleteTreeNode":
-          invalidateOnDeletePage(data.payload.node.id);
+          invalidateOnDeletePage(data.payload.node.id, data.spaceId);
           break;
         case "updateOne": {
           entity = data.entity[0];
@@ -132,6 +182,7 @@ export const useQuerySubscription = () => {
               data.id,
               data.payload.title,
               data.payload.icon,
+              data.payload.updatedAt,
             );
           }
           break;
@@ -148,6 +199,16 @@ export const useQuerySubscription = () => {
           break;
         }
         case "verificationUpdated":
+          // An open comparison supplies the revision it displays. A background
+          // event must not substitute a different revision under a reviewer.
+          void queryClient.invalidateQueries({
+            queryKey: ["page-verification-revision", data.pageId],
+            refetchType: "none",
+          });
+          void queryClient.invalidateQueries({
+            queryKey: ["page-verification-changes", data.pageId],
+          });
+          void refreshSystemPageProperties(queryClient, "verificationStatus", data.pageId);
           queryClient.invalidateQueries({
             queryKey: ["page-verification-info", data.pageId],
           });
@@ -160,7 +221,40 @@ export const useQuerySubscription = () => {
             data.archivedBy ?? null,
           );
           break;
+        case "spaceDeleted": {
+          const slug = queryClient
+            .getQueriesData<ISpace>({ queryKey: ["space"] })
+            .find(([, cached]) => cached?.id === data.spaceId)?.[1]?.slug;
+          // this tab's own delete navigates and shows its toast itself
+          const deletingHere =
+            queryClient.isMutating({
+              mutationKey: DELETE_SPACE_MUTATION_KEY,
+              predicate: (mutation) =>
+                (mutation.state.variables as Partial<ISpace>)?.id ===
+                data.spaceId,
+            }) > 0;
+          applySpaceRemoval(queryClient, data.spaceId);
+          if (
+            !deletingHere &&
+            slug &&
+            isInsideSpace(window.location.pathname, slug)
+          ) {
+            navigateRef.current(APP_ROUTE.HOME);
+            notifications.show({
+              // a notice, not a success, so no tick
+              color: "gray",
+              message: tRef.current("This space was deleted"),
+            });
+          }
+          break;
+        }
       }
-    });
+    };
+    socket?.on("message", onMessage);
+    socket?.on("connect", refreshPageProperties);
+    return () => {
+      socket?.off("message", onMessage);
+      socket?.off("connect", refreshPageProperties);
+    };
   }, [queryClient, socket]);
 };

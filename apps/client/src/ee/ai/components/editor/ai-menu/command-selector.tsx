@@ -1,8 +1,13 @@
 import { Loader, Menu, ScrollArea } from "@mantine/core";
 import { IconChevronRight } from "@tabler/icons-react";
 import { ReactNode } from "react";
-import { CommandItem } from "./command-items.ts";
-import classes from "./ai-menu.module.css";
+import {
+  CommandItem,
+  CommandSet,
+  getSubmenuItems,
+  OpenSubmenu,
+} from "./command-items.ts";
+import menuClasses from "@/features/editor/components/bubble-menu/bubble-menu.module.css";
 
 interface CommandSelectorProps {
   selectedIndex: number;
@@ -10,8 +15,11 @@ interface CommandSelectorProps {
   isLoading: boolean;
   output: string;
   currentItems: CommandItem[];
+  withSubmenus: boolean;
+  openSubmenu: OpenSubmenu | null;
   children: ReactNode;
   handleCommand(item: CommandItem): void;
+  onSubmenuChange(commandSet: CommandSet, opened: boolean): void;
 }
 
 const CommandSelector = ({
@@ -20,7 +28,10 @@ const CommandSelector = ({
   isLoading,
   output,
   currentItems,
+  withSubmenus,
+  openSubmenu,
   handleCommand,
+  onSubmenuChange,
 }: CommandSelectorProps) => {
   return (
     <Menu
@@ -30,32 +41,81 @@ const CommandSelector = ({
       offset={4}
       width={250}
       trapFocus={false}
-      shadow="lg"
+      classNames={{
+        dropdown: menuClasses.menuDropdown,
+        item: menuClasses.menuItem,
+      }}
     >
       <Menu.Target>{children}</Menu.Target>
       <Menu.Dropdown>
-        <ScrollArea.Autosize type="scroll" scrollbarSize={5} mah={300}>
+        <ScrollArea.Autosize
+          type="scroll"
+          scrollbarSize={5}
+          // fits the nine top-level items without scrolling
+          mah={320}
+        >
           {currentItems.map((item, index) => {
-            const isSelected = selectedIndex === index;
+            const selected = selectedIndex === index || undefined;
             const showLoader =
               isLoading && output === "" && !item.subCommandSet;
+            const leftSection = showLoader ? (
+              <Loader size={14} />
+            ) : item.icon ? (
+              <item.icon size={16} />
+            ) : undefined;
+            const rightSection = item.subCommandSet ? (
+              <IconChevronRight size={14} />
+            ) : undefined;
+            const submenuSet = withSubmenus ? item.subCommandSet : undefined;
+
+            if (submenuSet) {
+              const highlightedIndex =
+                openSubmenu?.commandSet === submenuSet
+                  ? openSubmenu.selectedIndex
+                  : -1;
+
+              return (
+                <Menu.Sub
+                  key={item.id}
+                  opened={openSubmenu?.commandSet === submenuSet}
+                  onChange={(opened) => onSubmenuChange(submenuSet, opened)}
+                  floatingStrategy="fixed"
+                >
+                  <Menu.Sub.Target>
+                    <Menu.Sub.Item
+                      data-selected={selected}
+                      leftSection={leftSection}
+                      rightSection={rightSection}
+                      onClick={() => onSubmenuChange(submenuSet, true)}
+                      disabled={isLoading}
+                    >
+                      {item.name}
+                    </Menu.Sub.Item>
+                  </Menu.Sub.Target>
+                  <Menu.Sub.Dropdown>
+                    {getSubmenuItems(submenuSet).map((subItem, subIndex) => (
+                      <Menu.Item
+                        key={subItem.id}
+                        data-selected={highlightedIndex === subIndex || undefined}
+                        leftSection={
+                          subItem.icon ? <subItem.icon size={16} /> : undefined
+                        }
+                        onClick={() => handleCommand(subItem)}
+                      >
+                        {subItem.name}
+                      </Menu.Item>
+                    ))}
+                  </Menu.Sub.Dropdown>
+                </Menu.Sub>
+              );
+            }
 
             return (
               <Menu.Item
                 key={item.id}
-                className={isSelected ? classes.menuItemSelected : undefined}
-                leftSection={
-                  showLoader ? (
-                    <Loader size={14} />
-                  ) : item.icon ? (
-                    <item.icon size={16} />
-                  ) : undefined
-                }
-                rightSection={
-                  item.subCommandSet ? (
-                    <IconChevronRight size={14} />
-                  ) : undefined
-                }
+                data-selected={selected}
+                leftSection={leftSection}
+                rightSection={rightSection}
                 onClick={() => handleCommand(item)}
                 disabled={isLoading}
               >

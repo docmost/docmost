@@ -1,0 +1,5 @@
+.trigger > button {
+  @mixin dark {
+    background-color: transparent;
+  }
+}

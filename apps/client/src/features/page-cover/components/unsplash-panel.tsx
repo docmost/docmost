@@ -3,16 +3,16 @@ import {
   ScrollArea,
   Skeleton,
   Text,
-  TextInput,
   UnstyledButton,
   VisuallyHidden,
 } from "@mantine/core";
 import { useDebouncedValue } from "@mantine/hooks";
-import { IconCheck, IconSearch } from "@tabler/icons-react";
+import { IconCheck } from "@tabler/icons-react";
 import { Trans, useTranslation } from "react-i18next";
 import classes from "./cover-picker.module.css";
 import { useUnsplashPhotosQuery } from "@/features/page-cover/queries/unsplash-query.ts";
 import { UnsplashPhoto } from "@/features/page-cover/page-cover.types.ts";
+import { SearchInput } from "@/components/ui/search-input";
 import {
   UNSPLASH_HOME_URL,
   UNSPLASH_LICENSE_URL,
@@ -64,12 +64,11 @@ export function UnsplashPanel({
   return (
     <>
       <div className={classes.searchRow}>
-        <TextInput
+        <SearchInput
           value={search}
           onChange={(event) => onSearchChange(event.currentTarget.value)}
           placeholder={t("Search photos")}
           aria-label={t("Search photos")}
-          leftSection={<IconSearch size={16} stroke={1.75} />}
           maxLength={100}
         />
         <VisuallyHidden role="status">

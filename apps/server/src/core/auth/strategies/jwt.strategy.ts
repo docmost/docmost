@@ -71,12 +71,17 @@ export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
       throw new UnauthorizedException();
     }
 
-    const workspace = await this.workspaceRepo.findById(payload.workspaceId);
+    const workspace =
+      req.raw.workspace?.id === payload.workspaceId
+        ? this.workspaceRepo.baseWorkspace(req.raw.workspace)
+        : await this.workspaceRepo.findById(payload.workspaceId);
 
     if (!workspace) {
       throw new UnauthorizedException();
     }
-    const user = await this.userRepo.findById(payload.sub, payload.workspaceId);
+    const user = await this.userRepo.findById(payload.sub, payload.workspaceId, {
+      includeTimezone: true,
+    });
 
     if (!user || isUserDisabled(user)) {
       throw new UnauthorizedException();

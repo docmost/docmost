@@ -2,12 +2,16 @@ import { Insertable, Selectable, Updateable } from 'kysely';
 import {
   AiChats,
   AiChatMessages,
+  Announcements,
   Attachments,
   BaseProperties,
+  BaseRowLinks,
   BaseRows,
+  BaseViewShares,
   BaseViews,
   Comments,
   Groups,
+  HtmlBlocks,
   Integrations as _Integrations,
   IntegrationConnections as _IntegrationConnections,
   Labels,
@@ -165,6 +169,10 @@ export type Favorite = Selectable<Favorites>;
 export type InsertableFavorite = Insertable<Favorites>;
 export type UpdatableFavorite = Updateable<Omit<Favorites, 'id'>>;
 
+// Html Block
+export type HtmlBlock = Selectable<HtmlBlocks>;
+export type InsertableHtmlBlock = Insertable<HtmlBlocks>;
+
 // Page Transclusion
 export type PageTransclusion = Selectable<PageTransclusions>;
 export type InsertablePageTransclusion = Insertable<PageTransclusions>;
@@ -290,7 +298,20 @@ export type BaseView = Selectable<BaseViews>;
 export type InsertableBaseView = Insertable<BaseViews>;
 export type UpdatableBaseView = Updateable<Omit<BaseViews, 'id'>>;
 
+// Base View Share
+export type BaseRowLink = Selectable<BaseRowLinks>;
+export type InsertableBaseRowLink = Insertable<BaseRowLinks>;
+
+export type BaseViewShare = Selectable<BaseViewShares>;
+export type InsertableBaseViewShare = Insertable<BaseViewShares>;
+export type UpdatableBaseViewShare = Updateable<Omit<BaseViewShares, 'id'>>;
+
 // SIEM destinations
 export type SiemDestination = Selectable<SiemDestinations>;
 export type InsertableSiemDestination = Insertable<SiemDestinations>;
 export type UpdatableSiemDestination = Updateable<Omit<SiemDestinations, 'id'>>;
+
+// Announcements
+export type Announcement = Selectable<Announcements>;
+export type InsertableAnnouncement = Insertable<Announcements>;
+export type UpdatableAnnouncement = Updateable<Omit<Announcements, 'id'>>;

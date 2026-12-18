@@ -6,11 +6,9 @@ import {
   Menu,
   ScrollArea,
   Text,
-  TextInput,
   getDefaultZIndex,
 } from "@mantine/core";
 import { useDebouncedValue } from "@mantine/hooks";
-import { IconCheck, IconSearch } from "@tabler/icons-react";
 import { useTranslation } from "react-i18next";
 import {
   useGetSpacesQuery,
@@ -18,6 +16,10 @@ import {
 } from "@/features/space/queries/space-query";
 import { includeSpace } from "@/features/space/space.utils";
 import { RadioMenuItem } from "@/components/ui/radio-menu-item";
+import { OptionCheck } from "@/components/ui/option-check";
+import { SearchInput } from "@/components/ui/search-input";
+import { SpaceAvatar } from "./space-avatar";
+import classes from "./space-filter-menu.module.css";
 
 type SpaceFilterMenuProps = {
   value: string | null;
@@ -78,20 +80,18 @@ export function SpaceFilterMenu({
     <Menu shadow="md" width={width} position={position} zIndex={zIndex}>
       <Menu.Target>{children}</Menu.Target>
       <Menu.Dropdown>
-        <TextInput
+        <SearchInput
           placeholder={t("Find a space")}
+          aria-label={t("Find a space")}
           data-autofocus
           autoFocus
-          leftSection={<IconSearch size={16} />}
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
-          size="sm"
           variant="filled"
-          radius="sm"
           styles={{ input: { marginBottom: 8 } }}
         />
 
-        <ScrollArea.Autosize mah={280}>
+        <ScrollArea.Autosize mah={280} scrollbars="y">
           <Menu.Item
             component={RadioMenuItem}
             aria-checked={!value}
@@ -103,6 +103,7 @@ export function SpaceFilterMenu({
                 variant="filled"
                 name={t("All spaces")}
                 size={20}
+                classNames={{ placeholder: classes.allSpacesAvatar }}
               />
               <div style={{ flex: 1 }}>
                 <Text size="sm" fw={500}>
@@ -112,7 +113,7 @@ export function SpaceFilterMenu({
                   {t("Search in all your spaces")}
                 </Text>
               </div>
-              {!value && <IconCheck size={20} aria-hidden />}
+              {!value && <OptionCheck />}
             </Group>
           </Menu.Item>
 
@@ -126,16 +127,11 @@ export function SpaceFilterMenu({
               onClick={() => onChange(space.id)}
             >
               <Group flex="1" gap="xs">
-                <Avatar
-                  color="initials"
-                  variant="filled"
-                  name={space.name}
-                  size={20}
-                />
+                <SpaceAvatar name={space.name} logo={space.logo} />
                 <Text size="sm" fw={500} style={{ flex: 1 }} truncate>
                   {space.name}
                 </Text>
-                {value === space.id && <IconCheck size={20} aria-hidden />}
+                {value === space.id && <OptionCheck />}
               </Group>
             </Menu.Item>
           ))}

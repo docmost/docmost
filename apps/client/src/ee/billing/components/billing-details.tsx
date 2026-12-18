@@ -24,7 +24,6 @@ export default function BillingDetails() {
             <div>
               <Text
                 c="dimmed"
-                tt="uppercase"
                 fw={700}
                 fz="xs"
                 className={classes.label}
@@ -47,7 +46,6 @@ export default function BillingDetails() {
             <div>
               <Text
                 c="dimmed"
-                tt="uppercase"
                 fw={700}
                 fz="xs"
                 className={classes.label}
@@ -66,7 +64,6 @@ export default function BillingDetails() {
             <div>
               <Text
                 c="dimmed"
-                tt="uppercase"
                 fw={700}
                 fz="xs"
                 className={classes.label}
@@ -94,7 +91,6 @@ export default function BillingDetails() {
             <div>
               <Text
                 c="dimmed"
-                tt="uppercase"
                 fw={700}
                 fz="xs"
                 className={classes.label}
@@ -113,7 +109,6 @@ export default function BillingDetails() {
             <div>
               <Text
                 c="dimmed"
-                tt="uppercase"
                 fw={700}
                 fz="xs"
                 className={classes.label}
@@ -153,7 +148,6 @@ export default function BillingDetails() {
               <div>
                 <Text
                   c="dimmed"
-                  tt="uppercase"
                   fw={700}
                   fz="xs"
                   className={classes.label}

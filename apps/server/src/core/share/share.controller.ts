@@ -22,6 +22,7 @@ import {
   UpdateShareDto,
 } from './dto/share.dto';
 import { ShareTransclusionLookupDto } from './dto/share-transclusion-lookup.dto';
+import { ShareHtmlBlockDto } from './dto/share-html-block.dto';
 import { PageRepo } from '@docmost/db/repos/page/page.repo';
 import { PagePermissionRepo } from '@docmost/db/repos/page/page-permission.repo';
 import { PageAccessService } from '../page/page-access/page-access.service';
@@ -35,6 +36,7 @@ import {
   AUDIT_SERVICE,
   IAuditService,
 } from '../../integrations/audit/audit.service';
+import { ApiKeyScope } from '../../common/decorators/api-key-scope.decorator';
 
 @UseGuards(JwtAuthGuard)
 @Controller('shares')
@@ -49,13 +51,14 @@ export class ShareController {
     @Inject(AUDIT_SERVICE) private readonly auditService: IAuditService,
   ) {}
 
+  @ApiKeyScope('read')
   @HttpCode(HttpStatus.OK)
   @Post('/')
   async getShares(
     @AuthUser() user: User,
     @Body() pagination: PaginationOptions,
   ) {
-    return this.shareRepo.getShares(user.id, pagination);
+    return this.shareService.getShares(user.id, pagination);
   }
 
   @Public()
@@ -81,7 +84,7 @@ export class ShareController {
 
     return {
       ...shareData,
-      features: this.licenseCheckService.resolveFeatures(
+      features: this.licenseCheckService.resolvePublicFeatures(
         workspace.licenseKey,
         workspace.plan,
       ),
@@ -91,20 +94,35 @@ export class ShareController {
   @Public()
   @HttpCode(HttpStatus.OK)
   @Post('/info')
-  async getShare(@Body() dto: ShareIdDto) {
+  async getShare(
+    @Body() dto: ShareIdDto,
+    @AuthWorkspace() workspace: Workspace,
+  ) {
     const share = await this.shareRepo.findById(dto.shareId, {
       includeSharedPage: true,
     });
 
-    if (!share) {
+    if (!share || share.workspaceId !== workspace.id) {
+      throw new NotFoundException('Share not found');
+    }
+
+    const page = await this.pageRepo.findById(share.pageId);
+    if (!page || page.deletedAt) {
       throw new NotFoundException('Share not found');
     }
 
     const sharingAllowed = await this.shareService.isSharingAllowed(
-      share.workspaceId,
+      workspace.id,
       share.spaceId,
     );
     if (!sharingAllowed) {
+      throw new NotFoundException('Share not found');
+    }
+
+    const isRestricted = await this.pagePermissionRepo.hasRestrictedAncestor(
+      share.pageId,
+    );
+    if (isRestricted) {
       throw new NotFoundException('Share not found');
     }
 
@@ -125,6 +143,21 @@ export class ShareController {
     );
   }
 
+  @Public()
+  @HttpCode(HttpStatus.OK)
+  @Post('/html-block/info')
+  async getHtmlBlock(
+    @Body() dto: ShareHtmlBlockDto,
+    @AuthWorkspace() workspace: Workspace,
+  ) {
+    return this.shareService.getHtmlBlockForShare(
+      dto.shareId,
+      dto.htmlBlockId,
+      workspace,
+    );
+  }
+
+  @ApiKeyScope('read')
   @HttpCode(HttpStatus.OK)
   @Post('/for-page')
   async getShareForPage(
@@ -272,7 +305,7 @@ export class ShareController {
 
     return {
       ...treeData,
-      features: this.licenseCheckService.resolveFeatures(
+      features: this.licenseCheckService.resolvePublicFeatures(
         workspace.licenseKey,
         workspace.plan,
       ),

@@ -15,6 +15,7 @@ import { SpaceRepo } from '@docmost/db/repos/space/space.repo';
 import { RemoveSpaceMemberDto } from '../dto/remove-space-member.dto';
 import { UpdateSpaceMemberRoleDto } from '../dto/update-space-member-role.dto';
 import { SpaceRole } from '../../../common/helpers/types/permission';
+import { SpaceListStatus } from '../space.constants';
 import { CursorPaginationResult } from '@docmost/db/pagination/cursor-pagination';
 import { WatcherRepo } from '@docmost/db/repos/watcher/watcher.repo';
 import { FavoriteRepo } from '@docmost/db/repos/favorite/favorite.repo';
@@ -86,6 +87,7 @@ export class SpaceMemberService {
     spaceId: string,
     workspaceId: string,
     pagination: PaginationOptions,
+    opts?: { adminView?: boolean },
   ): Promise<CursorPaginationResult<any>> {
     const space = await this.spaceRepo.findById(spaceId, workspaceId);
     if (!space) {
@@ -95,6 +97,7 @@ export class SpaceMemberService {
     return await this.spaceMemberRepo.getSpaceMembersPaginated(
       spaceId,
       pagination,
+      opts,
     );
   }
 
@@ -176,6 +179,7 @@ export class SpaceMemberService {
 
     if (membersToAdd.length > 0) {
       await this.spaceMemberRepo.insertSpaceMember(membersToAdd);
+      await this.spaceMemberRepo.invalidateMemberCounts([space.id]);
 
       // Audit log for each member added
       for (const user of validUsers) {
@@ -292,6 +296,7 @@ export class SpaceMemberService {
       dto.spaceId,
     ]);
 
+    await this.spaceMemberRepo.invalidateMemberCounts([space.id]);
     this.auditService.log({
       event: AuditEvent.SPACE_MEMBER_REMOVED,
       resourceType: AuditResource.SPACE_MEMBER,
@@ -346,7 +351,7 @@ export class SpaceMemberService {
       }
 
       if (spaceMember.role === dto.role) {
-        return { changed: false, space, spaceMember, demotedUserIds: [] };
+        return { changed: false, space, spaceMember, affectedUserIds: [] };
       }
 
       if (spaceMember.role === SpaceRole.ADMIN) {
@@ -360,25 +365,22 @@ export class SpaceMemberService {
         trx,
       );
 
-      let demotedUserIds: string[] = [];
-      if (dto.role === SpaceRole.READER) {
-        demotedUserIds = spaceMember.userId
-          ? [spaceMember.userId]
-          : await this.groupUserRepo.getUserIdsByGroupId(spaceMember.groupId, {
-              trx,
-            });
-      }
+      const affectedUserIds = spaceMember.userId
+        ? [spaceMember.userId]
+        : await this.groupUserRepo.getUserIdsByGroupId(spaceMember.groupId, {
+            trx,
+          });
 
-      return { changed: true, space, spaceMember, demotedUserIds };
+      return { changed: true, space, spaceMember, affectedUserIds };
     });
 
     if (!result.changed) {
       return;
     }
 
-    const { space, spaceMember, demotedUserIds } = result;
+    const { space, spaceMember, affectedUserIds } = result;
 
-    await this.collabAccessService.recheckAccess({ userIds: demotedUserIds });
+    await this.collabAccessService.recheckAccess({ userIds: affectedUserIds });
 
     this.auditService.log({
       event: AuditEvent.SPACE_MEMBER_ROLE_CHANGED,
@@ -415,10 +417,22 @@ export class SpaceMemberService {
     }
   }
 
+  async invalidateMemberCounts(spaceIds: string[], groupIds: string[]) {
+    const groupSpaces =
+      await this.spaceMemberRepo.getSpaceIdsByGroupIds(groupIds);
+    const ids = new Set([...spaceIds, ...groupSpaces]);
+    await this.spaceMemberRepo.invalidateMemberCounts([...ids]);
+  }
+
+  async getMemberCount(spaceId: string): Promise<number> {
+    const counts = await this.spaceMemberRepo.getMemberCounts([spaceId]);
+    return counts.get(spaceId) ?? 0;
+  }
+
   async getUserSpaces(
     userId: string,
     pagination: PaginationOptions,
-    opts?: { archived?: boolean },
+    opts?: { status?: SpaceListStatus; includeMemberCount?: boolean },
   ): Promise<CursorPaginationResult<Space>> {
     return this.spaceMemberRepo.getUserSpaces(userId, pagination, opts);
   }

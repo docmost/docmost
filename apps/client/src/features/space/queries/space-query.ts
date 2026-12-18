@@ -1,6 +1,7 @@
 import {
   keepPreviousData,
   QueryClient,
+  queryOptions,
   useInfiniteQuery,
   useMutation,
   useQuery,
@@ -19,32 +20,74 @@ import {
   getSpaceById,
   getSpaceMembers,
   getSpaces,
+  type SpaceListParams,
   removeSpaceMember,
   createSpace,
   updateSpace,
   deleteSpace,
   archiveSpace,
   unarchiveSpace,
+  getTrashedSpaces,
+  restoreSpace,
 } from "@/features/space/services/space-service.ts";
 import { notifications } from "@mantine/notifications";
 import { IPagination, QueryParams } from "@/lib/types.ts";
 import { useTranslation } from "react-i18next";
 import { queryClient } from "@/main.tsx";
-import { getRecentChanges } from "@/features/page/services/page-service.ts";
+import { prefetchRecentChanges } from "@/features/page/queries/page-query.ts";
 import { useEffect } from "react";
 import { getApiErrorMessage } from "@/lib/api-error.ts";
 import { validate as isValidUuid } from "uuid";
 
-const ARCHIVED_PROBE_PARAMS: QueryParams = { archived: true, limit: 1 };
+const ARCHIVED_PROBE_PARAMS: SpaceListParams = {
+  status: "archived",
+  limit: 1,
+  includeMemberCount: false,
+};
 
-export function useGetSpacesQuery(
-  params?: QueryParams,
-): UseQueryResult<IPagination<ISpace>, Error> {
-  return useQuery({
+const spacesQuery = (params: SpaceListParams) =>
+  queryOptions({
     queryKey: ["spaces", params],
     queryFn: () => getSpaces(params),
     placeholderData: keepPreviousData,
     refetchOnMount: true,
+  });
+
+export function useGetSpacesQuery(
+  params?: SpaceListParams,
+  enabled = true,
+): UseQueryResult<IPagination<ISpace>, Error> {
+  // Pickers need the space list only. Screens showing counts opt in.
+  return useQuery({
+    ...spacesQuery({ includeMemberCount: false, ...params }),
+    enabled,
+  });
+}
+
+export const SPACES_PAGE_SIZE = 30;
+
+// The spaces page opens on the first page of active spaces, unfiltered.
+export function prefetchSpacesPage() {
+  void queryClient.prefetchQuery(
+    spacesQuery({
+      limit: SPACES_PAGE_SIZE,
+      query: "",
+      status: "active",
+      includeMemberCount: true,
+    }),
+  );
+}
+
+export function useTrashedSpacesQuery(
+  params: QueryParams,
+  enabled: boolean,
+): UseQueryResult<IPagination<ISpace>, Error> {
+  return useQuery({
+    queryKey: ["trashed-spaces", params],
+    queryFn: () => getTrashedSpaces(params),
+    placeholderData: keepPreviousData,
+    refetchOnMount: true,
+    enabled,
   });
 }
 
@@ -93,11 +136,7 @@ export const prefetchSpace = (spaceSlug: string, spaceId?: string) => {
 
   if (spaceId) {
     // this endpoint only accepts uuid for now
-    queryClient.prefetchInfiniteQuery({
-      queryKey: ["recent-changes", spaceId],
-      queryFn: () => getRecentChanges({ spaceId }),
-      initialPageParam: undefined,
-    });
+    prefetchRecentChanges(spaceId);
   }
 };
 
@@ -153,6 +192,15 @@ export function useUpdateSpaceMutation() {
         queryClient.setQueryData(["space", variables.spaceId], updatedSpace);
         queryClient.setQueryData(["space", data.slug], updatedSpace);
       }
+      // a URL slug in another letter case caches the same space under its own key
+      queryClient.setQueriesData<ISpace>(
+        {
+          queryKey: ["space"],
+          predicate: (query) =>
+            (query.state.data as ISpace | undefined)?.id === data.id,
+        },
+        (cached) => ({ ...cached, ...data }),
+      );
 
       queryClient.invalidateQueries({
         queryKey: ["spaces"],
@@ -167,52 +215,61 @@ export function useUpdateSpaceMutation() {
   });
 }
 
+export const DELETE_SPACE_MUTATION_KEY = ["delete-space"];
+
 export function useDeleteSpaceMutation() {
   const queryClient = useQueryClient();
   const { t } = useTranslation();
 
   return useMutation({
+    mutationKey: DELETE_SPACE_MUTATION_KEY,
     mutationFn: (data: Partial<ISpace>) => deleteSpace(data.id),
     onSuccess: (data, variables) => {
-      notifications.show({ message: t("Space deleted successfully") });
-
-      if (variables.slug) {
-        queryClient.removeQueries({
-          queryKey: ["space", variables.slug],
-          exact: true,
-        });
-      }
-
-      // Remove space-specific queries
-      if (variables.id) {
-        queryClient.removeQueries({
-          queryKey: ["space", variables.id],
-          exact: true,
-        });
-
-        // Invalidate recent changes
-        queryClient.invalidateQueries({
-          queryKey: ["recent-changes"],
-        });
-
-        queryClient.invalidateQueries({
-          queryKey: ["recent-changes", variables.id],
-        });
-      }
-
-      // Update spaces list cache
-      /* const spaces = queryClient.getQueryData(["spaces"]) as any;
-      if (spaces) {
-        spaces.items = spaces.items?.filter(
-          (space: ISpace) => space.id !== variables.id,
-        );
-        queryClient.setQueryData(["spaces"], spaces);
-      }*/
-
-      // Invalidate all spaces queries to refresh lists
-      queryClient.invalidateQueries({
-        predicate: (item) => ["spaces"].includes(item.queryKey[0] as string),
+      notifications.show({ message: t("Space moved to trash") });
+      applySpaceRemoval(queryClient, variables.id);
+    },
+    onError: (error) => {
+      notifications.show({
+        message: getApiErrorMessage(error, t("Something went wrong")),
+        color: "red",
       });
+    },
+  });
+}
+
+export function useRestoreSpaceMutation() {
+  const queryClient = useQueryClient();
+  const { t } = useTranslation();
+
+  return useMutation<ISpace, Error, string>({
+    mutationFn: restoreSpace,
+    onSuccess: () => {
+      notifications.show({ message: t("Space restored") });
+      queryClient.invalidateQueries({
+        predicate: (item) =>
+          [...ARCHIVE_REFRESHED_QUERIES, "trashed-spaces"].includes(
+            item.queryKey[0] as string,
+          ),
+      });
+    },
+    onError: (error) => {
+      notifications.show({
+        message: getApiErrorMessage(error, t("Something went wrong")),
+        color: "red",
+      });
+    },
+  });
+}
+
+export function usePermanentlyDeleteSpaceMutation() {
+  const queryClient = useQueryClient();
+  const { t } = useTranslation();
+
+  return useMutation<void, Error, string>({
+    mutationFn: (spaceId) => deleteSpace(spaceId, { permanentlyDelete: true }),
+    onSuccess: () => {
+      notifications.show({ message: t("Space deleted successfully") });
+      queryClient.invalidateQueries({ queryKey: ["trashed-spaces"] });
     },
     onError: (error) => {
       notifications.show({
@@ -225,6 +282,7 @@ export function useDeleteSpaceMutation() {
 
 const ARCHIVE_REFRESHED_QUERIES = [
   "spaces",
+  "notifications",
   "recent-changes",
   "favorites",
   "unified-search",
@@ -251,6 +309,20 @@ export function applySpaceArchiveChange(
   // refetchOnMount is off app-wide, so inactive copies are dropped to load fresh
   const refreshed = (item: { queryKey: readonly unknown[] }) =>
     ARCHIVE_REFRESHED_QUERIES.includes(item.queryKey[0] as string);
+  queryClient.removeQueries({ predicate: refreshed, type: "inactive" });
+  queryClient.invalidateQueries({ predicate: refreshed });
+}
+
+export function applySpaceRemoval(queryClient: QueryClient, spaceId: string) {
+  queryClient.removeQueries({
+    queryKey: ["space"],
+    predicate: (item) => (item.state.data as ISpace | undefined)?.id === spaceId,
+  });
+
+  const refreshed = (item: { queryKey: readonly unknown[] }) =>
+    [...ARCHIVE_REFRESHED_QUERIES, "trashed-spaces"].includes(
+      item.queryKey[0] as string,
+    );
   queryClient.removeQueries({ predicate: refreshed, type: "inactive" });
   queryClient.invalidateQueries({ predicate: refreshed });
 }
@@ -318,6 +390,7 @@ export function useAddSpaceMemberMutation() {
     mutationFn: (data) => addSpaceMember(data),
     onSuccess: (data, variables) => {
       notifications.show({ message: t("Members added successfully") });
+      queryClient.invalidateQueries({ queryKey: ["spaces"] });
       queryClient.invalidateQueries({
         queryKey: ["spaceMembers", variables.spaceId],
       });
@@ -339,6 +412,7 @@ export function useRemoveSpaceMemberMutation() {
     mutationFn: (data) => removeSpaceMember(data),
     onSuccess: (data, variables) => {
       notifications.show({ message: t("Member removed successfully") });
+      queryClient.invalidateQueries({ queryKey: ["spaces"] });
       queryClient.invalidateQueries({
         queryKey: ["spaceMembers", variables.spaceId],
       });

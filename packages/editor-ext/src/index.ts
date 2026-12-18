@@ -1,5 +1,6 @@
 export * from "./lib/trailing-node";
 export * from "./lib/comment/comment";
+export * from "./lib/comment/comment-image";
 export * from "./lib/utils";
 export * from "./lib/math";
 export * from "./lib/details";
@@ -21,18 +22,26 @@ export * from "./lib/markdown";
 export * from "./lib/search-and-replace";
 export * from "./lib/embed-provider";
 export * from "./lib/subpages";
+export * from "./lib/recently-updated";
+export * from "./lib/items-by-label";
 export * from "./lib/transclusion";
 export * from "./lib/highlight";
+export * from "./lib/text-color";
 export * from "./lib/indent";
 export * from "./lib/list-item";
 export * from "./lib/heading/heading";
+export * from "./lib/section-anchor";
 export * from "./lib/unique-id";
 export * from "./lib/shared-storage";
 export * from "./lib/recreate-transform";
 export * from "./lib/integration-link";
+export * from "./lib/link-preview";
 export * from "./lib/microsoft";
 export * from "./lib/columns";
 export * from "./lib/status";
+export * from "./lib/date";
+export * from "./lib/template-variable";
+export * from "./lib/template-placeholder";
 export * from "./lib/tabs";
 export * from "./lib/pdf";
 export * from "./lib/page-break";
@@ -43,3 +52,7 @@ export {
   type DocxImageResolver,
 } from "./lib/prosemirror-docx";
 export * from "./lib/base-embed";
+
+export * from "./lib/cloud-storage";
+export { normalizeFolderView, type FolderView } from "./lib/folder-view";
+export * from "./lib/html-block";

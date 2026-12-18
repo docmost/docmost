@@ -24,6 +24,10 @@
 .titleArea {
     padding: 0 3rem;
     margin-bottom: 1.5em;
+
+    @media (max-width: $mantine-breakpoint-sm) {
+        padding: 0 1rem;
+    }
 }
 
 .emojiButton {
@@ -48,6 +52,10 @@
     padding: 0;
     background: transparent;
     color: inherit;
+
+    @media (max-width: $mantine-breakpoint-sm) {
+        font-size: 2rem;
+    }
 
     &::placeholder {
         color: light-dark(var(--mantine-color-gray-4), var(--mantine-color-dark-3));

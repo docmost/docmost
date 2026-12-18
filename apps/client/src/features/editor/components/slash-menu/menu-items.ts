@@ -1,3 +1,4 @@
+import { getEditorUploadTarget } from "@/features/editor/utils/upload-target";
 import {
   IconBlockquote,
   IconCaretRightFilled,
@@ -7,6 +8,7 @@ import {
   IconH2,
   IconH3,
   IconInfoCircle,
+  IconForms,
   IconLayoutKanban,
   IconLayoutNavbar,
   IconList,
@@ -20,15 +22,20 @@ import {
   IconPhoto,
   IconTable,
   IconTypography,
+  IconCursorText,
   IconMenu4,
   IconPageBreak,
   IconCalendar,
+  IconCalendarMonth,
   IconClock,
+  IconClockHour3,
   IconAppWindow,
   IconSitemap,
   IconColumns3,
   IconColumns2,
   IconTag,
+  IconTags,
+  IconVariable,
   IconMoodSmile,
   IconRotate2,
   IconSuperscript,
@@ -48,12 +55,17 @@ import IconMermaid from "@/components/icons/icon-mermaid";
 import IconDrawio from "@/components/icons/icon-drawio";
 import { IconColumns4 } from "@/components/icons/icon-columns-4";
 import { IconColumns5 } from "@/components/icons/icon-columns-5";
+import { IconChartGantt } from "@/components/icons/icon-chart-gantt";
 import i18n from "@/i18n.ts";
+import { isBetaBaseForms } from "@/lib/config.ts";
 import {
   AirtableIcon,
+  BoxIcon,
+  DropboxIcon,
   FigmaIcon,
   FramerIcon,
   GoogleDriveIcon,
+  Html5Icon,
   LoomIcon,
   Microsoft365Icon,
   MiroIcon,
@@ -64,8 +76,20 @@ import {
 import { insertBaseEmbedBlock } from "@/features/editor/components/base-embed/insert-base-embed";
 import { notifications } from "@mantine/notifications";
 import { isIntegrationInstalled } from "@/features/integration/utils/installed-integrations";
-import { requestMicrosoftPicker } from "@/features/microsoft/atoms/microsoft-atoms";
-import { isCloud } from "@/lib/config";
+import { requestFilePicker } from "@/features/integration/hooks/use-file-picker";
+import { canInsertStorage } from "@/features/cloud-storage/storage-availability";
+import { canEditHtmlBlocksNow } from "@/ee/html-block/utils/html-block-access";
+import { Feature } from "@/ee/features";
+
+export const TEMPLATE_EXCLUDED_SLASH_ITEMS = new Set([
+  "Synced block",
+  "Base (Inline)",
+  "Kanban",
+  "Calendar",
+  "Timeline",
+  "Form",
+  "SharePoint file"
+]);
 
 const CommandGroups: SlashMenuGroupedItemsType = {
   basic: [
@@ -81,6 +105,26 @@ const CommandGroups: SlashMenuGroupedItemsType = {
           .deleteRange(range)
           .toggleNode("paragraph", "paragraph")
           .run();
+      },
+    },
+    {
+      title: "Placeholder text",
+      description: "Show an instruction until someone types here.",
+      searchTerms: ["placeholder", "instruction", "hint"],
+      icon: IconCursorText,
+      disable: (editor) => !editor.can().editTemplatePlaceholder?.(),
+      command: ({ editor, range }) => {
+        editor.chain().deleteRange(range).editTemplatePlaceholder().run();
+      },
+    },
+    {
+      title: "Variable",
+      description: "Fill in a named field when using this template.",
+      searchTerms: ["variable", "field", "prefill"],
+      icon: IconVariable,
+      disable: (editor) => !editor.can().insertTemplateVariable?.(),
+      command: ({ editor, range }) => {
+        editor.chain().deleteRange(range).insertTemplateVariable().run();
       },
     },
     {
@@ -202,9 +246,8 @@ const CommandGroups: SlashMenuGroupedItemsType = {
       command: ({ editor, range }) => {
         editor.chain().focus().deleteRange(range).run();
 
-        // @ts-ignore
-        const pageId = editor.storage?.pageId;
-        if (!pageId) return;
+        const uploadTarget = getEditorUploadTarget(editor);
+        if (!uploadTarget) return;
 
         // upload image
         const input = document.createElement("input");
@@ -218,7 +261,7 @@ const CommandGroups: SlashMenuGroupedItemsType = {
             for (const file of input.files) {
               const pos = editor.view.state.selection.from;
 
-              uploadImageAction(file, editor, pos, pageId);
+              uploadImageAction(file, editor, pos, uploadTarget);
             }
           }
 
@@ -235,9 +278,8 @@ const CommandGroups: SlashMenuGroupedItemsType = {
       command: ({ editor, range }) => {
         editor.chain().focus().deleteRange(range).run();
 
-        // @ts-ignore
-        const pageId = editor.storage?.pageId;
-        if (!pageId) return;
+        const uploadTarget = getEditorUploadTarget(editor);
+        if (!uploadTarget) return;
 
         // upload video
         const input = document.createElement("input");
@@ -251,7 +293,7 @@ const CommandGroups: SlashMenuGroupedItemsType = {
             for (const file of input.files) {
               const pos = editor.view.state.selection.from;
 
-              uploadVideoAction(file, editor, pos, pageId);
+              uploadVideoAction(file, editor, pos, uploadTarget);
             }
           }
 
@@ -276,9 +318,8 @@ const CommandGroups: SlashMenuGroupedItemsType = {
       command: ({ editor, range }) => {
         editor.chain().focus().deleteRange(range).run();
 
-        // @ts-ignore
-        const pageId = editor.storage?.pageId;
-        if (!pageId) return;
+        const uploadTarget = getEditorUploadTarget(editor);
+        if (!uploadTarget) return;
 
         // upload audio
         const input = document.createElement("input");
@@ -292,7 +333,7 @@ const CommandGroups: SlashMenuGroupedItemsType = {
             for (const file of input.files) {
               const pos = editor.view.state.selection.from;
 
-              uploadAudioAction(file, editor, pos, pageId);
+              uploadAudioAction(file, editor, pos, uploadTarget);
             }
           }
 
@@ -309,9 +350,8 @@ const CommandGroups: SlashMenuGroupedItemsType = {
       command: ({ editor, range }) => {
         editor.chain().focus().deleteRange(range).run();
 
-        // @ts-ignore
-        const pageId = editor.storage?.pageId;
-        if (!pageId) return;
+        const uploadTarget = getEditorUploadTarget(editor);
+        if (!uploadTarget) return;
 
         const input = document.createElement("input");
         input.type = "file";
@@ -323,7 +363,7 @@ const CommandGroups: SlashMenuGroupedItemsType = {
             for (const file of input.files) {
               const pos = editor.view.state.selection.from;
 
-              uploadPdfAction(file, editor, pos, pageId);
+              uploadPdfAction(file, editor, pos, uploadTarget);
             }
           }
 
@@ -340,9 +380,8 @@ const CommandGroups: SlashMenuGroupedItemsType = {
       command: ({ editor, range }) => {
         editor.chain().focus().deleteRange(range).run();
 
-        // @ts-ignore
-        const pageId = editor.storage?.pageId;
-        if (!pageId) return;
+        const uploadTarget = getEditorUploadTarget(editor);
+        if (!uploadTarget) return;
 
         // upload file
         const input = document.createElement("input");
@@ -356,7 +395,7 @@ const CommandGroups: SlashMenuGroupedItemsType = {
             for (const file of input.files) {
               const pos = editor.view.state.selection.from;
 
-              uploadAttachmentAction(file, editor, pos, pageId, true);
+              uploadAttachmentAction(file, editor, pos, uploadTarget, true);
             }
           }
 
@@ -396,6 +435,38 @@ const CommandGroups: SlashMenuGroupedItemsType = {
       requiresBases: true,
       command: ({ editor, range }: CommandProps) => {
         insertBaseEmbedBlock(editor, { range, template: "kanban" });
+      },
+    },
+    {
+      title: "Calendar",
+      description: "Insert a calendar on this page",
+      searchTerms: ["calendar", "schedule", "events", "planner", "database"],
+      icon: IconCalendarMonth,
+      requiresBases: true,
+      command: ({ editor, range }: CommandProps) => {
+        insertBaseEmbedBlock(editor, { range, template: "calendar" });
+      },
+    },
+    {
+      title: "Timeline",
+      description: "Insert a timeline on this page",
+      searchTerms: ["timeline", "gantt", "roadmap", "schedule", "database"],
+      icon: IconChartGantt,
+      requiresFeature: Feature.BASE_TIMELINE,
+      requiresBases: true,
+      command: ({ editor, range }: CommandProps) => {
+        insertBaseEmbedBlock(editor, { range, template: "timeline" });
+      },
+    },
+    {
+      title: "Form",
+      description: "Insert a form that collects responses into a base",
+      searchTerms: ["form", "survey", "questionnaire", "responses", "database"],
+      icon: IconForms,
+      requiresBases: true,
+      disable: () => !isBetaBaseForms(),
+      command: ({ editor, range }: CommandProps) => {
+        insertBaseEmbedBlock(editor, { range, template: "form" });
       },
     },
     {
@@ -505,23 +576,11 @@ const CommandGroups: SlashMenuGroupedItemsType = {
     },
     {
       title: "Date",
-      description: "Insert current date",
-      searchTerms: ["date", "today"],
+      description: "Pick a date",
+      searchTerms: ["Today", "Calendar"],
       icon: IconCalendar,
-      command: ({ editor, range }: CommandProps) => {
-        const currentDate = new Date().toLocaleDateString(i18n.language, {
-          year: "numeric",
-          month: "long",
-          day: "numeric",
-        });
-
-        editor
-          .chain()
-          .focus()
-          .deleteRange(range)
-          .insertContent(currentDate)
-          .run();
-      },
+      command: ({ editor, range }: CommandProps) =>
+        editor.chain().focus().deleteRange(range).insertDate().run(),
     },
     {
       title: "Time",
@@ -579,6 +638,24 @@ const CommandGroups: SlashMenuGroupedItemsType = {
       icon: IconSitemap,
       command: ({ editor, range }: CommandProps) => {
         editor.chain().focus().deleteRange(range).insertSubpages().run();
+      },
+    },
+    {
+      title: "Recently updated",
+      description: "List recently updated pages",
+      searchTerms: ["recent pages", "updates", "activity", "recently-updated"],
+      icon: IconClockHour3,
+      command: ({ editor, range }: CommandProps) => {
+        editor.chain().focus().deleteRange(range).insertRecentlyUpdated().run();
+      },
+    },
+    {
+      title: "Pages by label",
+      description: "List pages that match selected labels.",
+      searchTerms: ["tags", "labels", "pages", "content by label"],
+      icon: IconTags,
+      command: ({ editor, range }) => {
+        editor.chain().focus().deleteRange(range).insertItemsByLabel().run();
       },
     },
     {
@@ -668,6 +745,22 @@ const CommandGroups: SlashMenuGroupedItemsType = {
           .setEmbed({ provider: "iframe" })
           .run();
       },
+    },
+    {
+      title: "HTML",
+      description: "Add custom HTML, CSS and JavaScript",
+      searchTerms: [
+        "html",
+        "css",
+        "javascript",
+        "script",
+        "widget",
+        "code embed",
+      ],
+      icon: Html5Icon,
+      disable: () => !canEditHtmlBlocksNow(),
+      command: ({ editor, range }: CommandProps) =>
+        editor.chain().focus().deleteRange(range).insertHtmlBlock().run(),
     },
     {
       title: "Airtable",
@@ -804,12 +897,27 @@ const CommandGroups: SlashMenuGroupedItemsType = {
           .run();
       },
     },
+    ...(["box", "dropbox"] as const).map((provider) => ({
+      title: provider === "box" ? "Box" : "Dropbox",
+      description: provider === "box" ? "Embed Box files and folders" : "Embed Dropbox files and folders",
+      icon: provider === "box" ? BoxIcon : DropboxIcon,
+      searchTerms: [provider, "file", "folder", "storage"],
+      disable: () => !canInsertStorage(provider),
+      command: ({ editor, range }: CommandProps) => {
+        if (!canInsertStorage(provider)) return;
+        editor
+          .chain()
+          .focus()
+          .deleteRange(range)
+          .setCloudFile({ provider, items: [], pendingKey: requestFilePicker(editor) })
+          .run();
+      },
+    })),
     {
       title: "SharePoint file",
       description: "Embed a SharePoint file",
       searchTerms: ["sharepoint", "onedrive", "microsoft", "office", "word", "excel", "powerpoint", "m365"],
       icon: Microsoft365Icon,
-      disable: () => isCloud(),
       command: ({ editor, range }: CommandProps) => {
         if (!isIntegrationInstalled("microsoft_365")) {
           notifications.show({
@@ -818,18 +926,20 @@ const CommandGroups: SlashMenuGroupedItemsType = {
           });
           return;
         }
-        const pendingKey = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
-        requestMicrosoftPicker(pendingKey);
         editor
           .chain()
           .focus()
           .deleteRange(range)
-          .setMicrosoftFile({ items: [], pendingKey })
+          .setMicrosoftFile({ items: [], pendingKey: requestFilePicker(editor) })
           .run();
       },
     },
   ],
 };
+
+// The editor can turn a typed apostrophe into a smart quote while searching.
+const normalizeSearchText = (value: string) =>
+  value.toLowerCase().replace(/[‘’]/g, "'");
 
 export const getSuggestionItems = ({
   query,
@@ -840,13 +950,25 @@ export const getSuggestionItems = ({
   editor?: Editor;
   excludeItems?: Set<string>;
 }): SlashMenuGroupedItemsType => {
-  const search = query.toLowerCase();
+  const search = normalizeSearchText(query);
+  const containsSearch = (value: string) =>
+    normalizeSearchText(value).includes(search);
   const filteredGroups: SlashMenuGroupedItemsType = {};
+
+  const titleMatchRank = (title: string) =>
+    Math.min(
+      ...[title, i18n.t(title)].map((value) => {
+        const normalized = normalizeSearchText(value);
+        if (normalized === search) return 0;
+        if (normalized.startsWith(search)) return 1;
+        if (normalized.includes(search)) return 2;
+        return 3;
+      }),
+    );
 
   const fuzzyMatch = (query: string, target: string) => {
     let queryIndex = 0;
-    target = target.toLowerCase();
-    for (const char of target) {
+    for (const char of normalizeSearchText(target)) {
       if (query[queryIndex] === char) queryIndex++;
       if (queryIndex === query.length) return true;
     }
@@ -862,31 +984,20 @@ export const getSuggestionItems = ({
       return (
         fuzzyMatch(search, item.title) ||
         fuzzyMatch(search, translatedTitle) ||
-        item.description.toLowerCase().includes(search) ||
-        translatedDescription.toLowerCase().includes(search) ||
+        containsSearch(item.description) ||
+        containsSearch(translatedDescription) ||
         (item.searchTerms &&
           item.searchTerms.some(
             (term: string) =>
-              term.includes(search) ||
-              i18n.t(term).toLowerCase().includes(search),
+              containsSearch(term) || containsSearch(i18n.t(term)),
           ))
       );
     });
 
     if (filteredItems.length) {
-      filteredGroups[group] = filteredItems.sort((a, b) => {
-        const aTitle =
-          a.title.toLowerCase().includes(search) ||
-          i18n.t(a.title).toLowerCase().includes(search)
-            ? 0
-            : 1;
-        const bTitle =
-          b.title.toLowerCase().includes(search) ||
-          i18n.t(b.title).toLowerCase().includes(search)
-            ? 0
-            : 1;
-        return aTitle - bTitle;
-      });
+      filteredGroups[group] = filteredItems.sort(
+        (a, b) => titleMatchRank(a.title) - titleMatchRank(b.title),
+      );
     }
   }
 

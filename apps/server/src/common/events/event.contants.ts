@@ -13,6 +13,7 @@ export enum EventName {
   SPACE_DELETED = 'space.deleted',
 
   USER_PASSWORD_RESET = 'user.password.reset',
+  USER_PROFILE_CHANGED = 'user.profile.changed',
 
   WORKSPACE_CREATED = 'workspace.created',
   WORKSPACE_UPDATED = 'workspace.updated',
@@ -20,7 +21,6 @@ export enum EventName {
   NOTIFICATION_CREATED = 'notification.created',
 
   BASE_CREATED = 'base.created',
-  BASE_UPDATED = 'base.updated',
   BASE_DELETED = 'base.deleted',
 
   BASE_ROW_CREATED = 'base.row.created',
@@ -38,9 +38,14 @@ export enum EventName {
   BASE_VIEW_CREATED = 'base.view.created',
   BASE_VIEW_UPDATED = 'base.view.updated',
   BASE_VIEW_DELETED = 'base.view.deleted',
+  BASE_VIEW_SHARE_UPDATED = 'base.view.share.updated',
 
   BASE_SCHEMA_BUMPED = 'base.schema.bumped',
   BASE_ROWS_UPDATED = 'base.rows.updated',
+  BASE_ROWS_RESCHEDULED = 'base.rows.rescheduled',
+  BASE_RELATIONS_UPDATED = 'base.relations.updated',
   BASE_FORMULA_RECOMPUTE_STARTED = 'base.formula.recompute.started',
   BASE_FORMULA_RECOMPUTE_COMPLETED = 'base.formula.recompute.completed',
+  BASE_IMPORT_PROGRESS = 'base.import.progress',
+  BASE_IMPORT_COMPLETED = 'base.import.completed',
 }

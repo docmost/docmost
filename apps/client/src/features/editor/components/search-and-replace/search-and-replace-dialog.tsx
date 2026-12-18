@@ -4,9 +4,11 @@ import {
   Dialog,
   Flex,
   Input,
+  rem,
   Stack,
   Text,
   Tooltip,
+  useMantineTheme,
 } from "@mantine/core";
 import {
   IconArrowNarrowDown,
@@ -16,9 +18,9 @@ import {
   IconSearch,
   IconX,
 } from "@tabler/icons-react";
-import { useEditor } from "@tiptap/react";
+import { useEditor, useEditorState } from "@tiptap/react";
 import { isEditorReady } from "@docmost/editor-ext";
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { searchAndReplaceStateAtom } from "@/features/editor/components/search-and-replace/atoms/search-and-replace-state-atom.ts";
 import { useAtom } from "jotai";
 import { useTranslation } from "react-i18next";
@@ -33,6 +35,7 @@ interface PageFindDialogDialogProps {
 
 function SearchAndReplaceDialog({ editor, editable = true }: PageFindDialogDialogProps) {
   const { t } = useTranslation();
+  const theme = useMantineTheme();
   const [searchText, setSearchText] = useState("");
   const [replaceText, setReplaceText] = useState("");
   const [pageFindState, setPageFindState] = useAtom(searchAndReplaceStateAtom);
@@ -40,12 +43,12 @@ function SearchAndReplaceDialog({ editor, editable = true }: PageFindDialogDialo
 
   const [replaceButton, replaceButtonToggle] = useToggle([
     { isReplaceShow: false, color: "gray" },
-    { isReplaceShow: true, color: "blue" },
+    { isReplaceShow: true, color: theme.primaryColor },
   ]);
 
   const [caseSensitive, caseSensitiveToggle] = useToggle([
     { isCaseSensitive: false, color: "gray" },
-    { isCaseSensitive: true, color: "blue" },
+    { isCaseSensitive: true, color: theme.primaryColor },
   ]);
 
   const searchInputEvent = (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -163,22 +166,21 @@ function SearchAndReplaceDialog({ editor, editable = true }: PageFindDialogDialo
     goToSelection();
   }, [caseSensitive]);
 
-  const resultsCount = useMemo(
-    () =>
-      searchText.trim() === ""
-        ? ""
-        : editor?.storage?.searchAndReplace?.results.length > 0
-        ? editor?.storage?.searchAndReplace?.resultIndex +
-          1 +
-          "/" +
-          editor?.storage?.searchAndReplace?.results.length
-        : t("Not found"),
-    [
-      searchText,
-      editor?.storage?.searchAndReplace?.resultIndex,
-      editor?.storage?.searchAndReplace?.results.length,
-    ],
-  );
+  // results land in editor storage after render, when the search commands dispatch
+  const searchResults = useEditorState({
+    editor,
+    selector: (ctx) => ({
+      index: ctx.editor?.storage.searchAndReplace?.resultIndex ?? 0,
+      total: ctx.editor?.storage.searchAndReplace?.results.length ?? 0,
+    }),
+  });
+
+  const resultsCount =
+    searchText.trim() === ""
+      ? ""
+      : searchResults.total > 0
+        ? `${searchResults.index + 1}/${searchResults.total}`
+        : t("Not found");
 
   const location = useLocation();
   useEffect(() => {
@@ -195,7 +197,10 @@ function SearchAndReplaceDialog({ editor, editable = true }: PageFindDialogDialo
       size="lg"
       radius="md"
       w={"auto"}
-      position={{ top: 90, right: 50 }}
+      position={{
+        top: `calc(${rem(90)} + var(--announcement-banners-height, 0px))`,
+        right: 50,
+      }}
       withBorder
       transitionProps={{ transition: "slide-down" }}
       aria-label={t("Find and replace")}

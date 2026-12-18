@@ -1,4 +1,4 @@
-import { Group, Text, Switch, Tooltip } from "@mantine/core";
+import { Switch, Tooltip } from "@mantine/core";
 import React, { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ISpace } from "@/features/space/types/space.types.ts";
@@ -6,6 +6,7 @@ import { useUpdateSpaceMutation } from "@/features/space/queries/space-query.ts"
 import { useHasFeature } from "@/ee/hooks/use-feature.ts";
 import { Feature } from "@/ee/features.ts";
 import { useUpgradeLabel } from "@/ee/hooks/use-upgrade-label.ts";
+import { SettingsRow } from "@/components/ui/settings-row";
 
 type SpaceViewerCommentsToggleProps = {
   space: ISpace;
@@ -37,13 +38,10 @@ export default function SpaceViewerCommentsToggle({
   };
 
   return (
-    <Group justify="space-between" wrap="nowrap" gap="xl">
-      <div>
-        <Text size="md">{t("Allow viewers to comment")}</Text>
-        <Text size="sm" c="dimmed">
-          {t("Allow viewers to add comments on pages in this space.")}
-        </Text>
-      </div>
+    <SettingsRow
+      label={t("Allow viewers to comment")}
+      description={t("Allow viewers to add comments on pages in this space.")}
+    >
       <Tooltip
         label={upgradeLabel}
         disabled={!isDisabled}
@@ -57,6 +55,6 @@ export default function SpaceViewerCommentsToggle({
           aria-label={t("Toggle viewer comments")}
         />
       </Tooltip>
-    </Group>
+    </SettingsRow>
   );
 }

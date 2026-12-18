@@ -10,11 +10,14 @@ import {
   Text,
   ScrollArea,
 } from "@mantine/core";
+import { notifications } from "@mantine/notifications";
 import { IconPlus, IconChevronRight } from "@tabler/icons-react";
 import { useTranslation } from "react-i18next";
+import { MAX_BASE_PROPERTIES } from "@/ee/base/constants/properties";
 import {
   BasePropertyType,
   IBaseProperty,
+  RelationCreateTypeOptions,
   TypeOptions,
 } from "@/ee/base/types/base.types";
 import { useCreatePropertyMutation } from "@/ee/base/queries/base-property-query";
@@ -26,6 +29,7 @@ import {
   propertyTypes,
 } from "@/ee/base/property-types/property-type.registry";
 import { FormulaEditor } from "../formula/formula-editor";
+import { getAvailablePropertyName } from "@/ee/base/utils/property-name";
 import classes from "@/ee/base/styles/grid.module.css";
 
 type CreatePropertyPopoverProps = {
@@ -34,14 +38,23 @@ type CreatePropertyPopoverProps = {
   onPropertyCreated?: (property: IBaseProperty) => void;
   /** Custom trigger; must return a ref-forwarding element for Popover.Target.
    *  Defaults to the grid's + column button. */
-  renderTarget?: (open: () => void) => React.ReactElement;
+  renderTarget?: (
+    open: (trigger?: React.SyntheticEvent | HTMLElement) => void,
+  ) => React.ReactElement;
+  excludeTypes?: Set<BasePropertyType>;
 };
 
 type Panel = "typePicker" | "configure" | "confirmDiscard";
 
+// Panels whose content would otherwise size the popover.
+const PANEL_WIDTHS: Partial<Record<BasePropertyType, number>> = {
+  formula: 460,
+  relation: 320,
+};
+
 const noop = () => {};
 
-export function CreatePropertyPopover({ pageId, properties, onPropertyCreated, renderTarget }: CreatePropertyPopoverProps) {
+export function CreatePropertyPopover({ pageId, properties, onPropertyCreated, renderTarget, excludeTypes }: CreatePropertyPopoverProps) {
   const { t } = useTranslation();
   const [opened, setOpened] = useState(false);
   const [panel, setPanel] = useState<Panel>("typePicker");
@@ -78,18 +91,14 @@ export function CreatePropertyPopover({ pageId, properties, onPropertyCreated, r
   }, [name, properties]);
 
   // Fall back to the type label when Name is blank, suffixing a counter if taken.
-  const fallbackName = useMemo(() => {
-    const base = selectedTypeLabel || "Property";
-    const existing = new Set(
-      (properties ?? []).map((p) => p.name.trim().toLowerCase()),
-    );
-    if (!existing.has(base.toLowerCase())) return base;
-    for (let i = 1; i < 1000; i++) {
-      const candidate = `${base} ${i}`;
-      if (!existing.has(candidate.toLowerCase())) return candidate;
-    }
-    return `${base} ${Date.now()}`;
-  }, [selectedTypeLabel, properties]);
+  const fallbackName = useMemo(
+    () => getAvailablePropertyName(selectedTypeLabel || "Property", properties),
+    [selectedTypeLabel, properties],
+  );
+
+  const needsRelatedBase =
+    selectedType === "relation" &&
+    !(typeOptions as Partial<RelationCreateTypeOptions>).targetBaseId;
 
   const resetState = useCallback(() => {
     setPanel("typePicker");
@@ -98,19 +107,31 @@ export function CreatePropertyPopover({ pageId, properties, onPropertyCreated, r
     setTypeOptions({});
   }, []);
 
+  const atLimit = (properties?.length ?? 0) >= MAX_BASE_PROPERTIES;
+
   const handleOpen = useCallback(
-    (event?: React.SyntheticEvent) => {
+    (trigger?: React.SyntheticEvent | HTMLElement) => {
+      if (atLimit) {
+        notifications.show({
+          message: t("A base can have up to {{max}} properties.", { max: MAX_BASE_PROPERTIES }),
+          color: "red",
+        });
+        return;
+      }
       resetState();
-      const trigger = event?.currentTarget as HTMLElement | undefined;
-      if (trigger) {
-        const rect = trigger.getBoundingClientRect();
+      const anchor =
+        trigger instanceof HTMLElement
+          ? trigger
+          : (trigger?.currentTarget as HTMLElement | undefined);
+      if (anchor) {
+        const rect = anchor.getBoundingClientRect();
         const spaceAbove = rect.top;
         const spaceBelow = window.innerHeight - rect.bottom;
         setPosition(spaceAbove > spaceBelow ? "top-start" : "bottom-start");
       }
       setOpened(true);
     },
-    [resetState],
+    [atLimit, resetState, t],
   );
 
   const handleClose = useCallback(() => {
@@ -148,7 +169,7 @@ export function CreatePropertyPopover({ pageId, properties, onPropertyCreated, r
   }, [panel]);
 
   const handleCreate = useCallback(() => {
-    if (!selectedType || nameTaken) return;
+    if (!selectedType || nameTaken || needsRelatedBase) return;
     const finalName = name.trim() || fallbackName;
     createPropertyMutation.mutate(
       {
@@ -166,7 +187,7 @@ export function CreatePropertyPopover({ pageId, properties, onPropertyCreated, r
       },
     );
     handleClose();
-  }, [selectedType, nameTaken, name, fallbackName, typeOptions, pageId, createPropertyMutation, handleClose, onPropertyCreated]);
+  }, [selectedType, nameTaken, needsRelatedBase, name, fallbackName, typeOptions, pageId, createPropertyMutation, handleClose, onPropertyCreated]);
 
   const handleBackToTypePicker = useCallback(() => {
     setPanel("typePicker");
@@ -269,7 +290,7 @@ export function CreatePropertyPopover({ pageId, properties, onPropertyCreated, r
           onKeyDown={handleKeyDown}
           style={{
             zIndex: 300,
-            width: selectedType === "formula" ? 460 : undefined,
+            width: selectedType ? PANEL_WIDTHS[selectedType] : undefined,
             minWidth: selectedType === "formula" ? undefined : 320,
             maxWidth: "calc(100vw - 32px)",
           }}
@@ -284,6 +305,7 @@ export function CreatePropertyPopover({ pageId, properties, onPropertyCreated, r
               >
                 <PropertyTypePicker
                   onSelect={handleTypeSelect}
+                  excludeTypes={excludeTypes}
                   showSearch
                 />
               </ScrollArea.Autosize>
@@ -377,7 +399,11 @@ export function CreatePropertyPopover({ pageId, properties, onPropertyCreated, r
                 <Button variant="default" size="xs" onClick={attemptClose}>
                   {t("Cancel")}
                 </Button>
-                <Button size="xs" onClick={handleCreate} disabled={nameTaken}>
+                <Button
+                  size="xs"
+                  onClick={handleCreate}
+                  disabled={nameTaken || needsRelatedBase}
+                >
                   {t("Create property")}
                 </Button>
               </Group>

@@ -1,6 +1,8 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { Hocuspocus, Document } from '@hocuspocus/server';
 import { TiptapTransformer } from '@hocuspocus/transformer';
+import type { JSONContent } from '@tiptap/core';
+import { readPageYDoc } from './yjs-page-content';
 import {
   prosemirrorNodeToYElement,
   tiptapExtensions,
@@ -8,6 +10,8 @@ import {
 import { setYjsMark, updateYjsMarkAttribute, YjsSelection } from './yjs.util';
 import * as Y from 'yjs';
 import { User } from '@docmost/db/types/entity.types';
+import { applyBlockEditsToYDoc } from './block-edit/block-edit-receipt';
+import { BlockEdit, BlockEditResult } from './block-edit/block-edits.types';
 
 export type CollabEventHandlers = ReturnType<
   CollaborationHandler['getHandlers']
@@ -125,6 +129,40 @@ export class CollaborationHandler {
             }
           },
         );
+      },
+      getPageContent: async (
+        documentName: string,
+      ): Promise<JSONContent | null> => {
+        if (!hocuspocus.documents.has(documentName)) return null;
+        return readPageYDoc(hocuspocus.documents.get(documentName));
+      },
+      applyBlockEdits: async (
+        documentName: string,
+        payload: { edits: BlockEdit[]; user: User; expectedRevision?: string },
+      ): Promise<BlockEditResult> => {
+        const { edits, user, expectedRevision } = payload;
+        if (!expectedRevision) {
+          return {
+            ok: false,
+            code: 'stale_revision',
+            error: 'Read the page to get its revision before editing it.',
+          };
+        }
+        let result: BlockEditResult;
+        await this.withYdocConnection(
+          hocuspocus,
+          documentName,
+          { user },
+          (doc) => {
+            result = applyBlockEditsToYDoc(doc, edits, expectedRevision);
+            if (result.ok === false && result.code === 'collab_conflict') {
+              this.logger.warn(
+                `Block edits on ${documentName}: ${result.error}`,
+              );
+            }
+          },
+        );
+        return result;
       },
     };
   }

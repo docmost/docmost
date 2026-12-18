@@ -1,64 +1,48 @@
-import { Editor } from "@tiptap/react";
-import { useCallback, useEffect, useState } from "react";
-import { showTabAtElement } from "@/features/editor/utils";
+import type { Editor } from "@tiptap/react";
+import { useEffect } from "react";
+import { useLocation } from "react-router-dom";
+import { scrollToPageAnchor } from "@/features/editor/utils/scroll-to-page-anchor";
 
-function waitForState(checkFn: () => boolean): Promise<void> {
-  return new Promise((resolve) => {
-    const interval = setInterval(() => {
-      if (checkFn()) {
-        clearInterval(interval);
-        resolve();
-      }
-    }, 800);
-  });
-}
+const USER_SCROLL_EVENTS = ["wheel", "touchstart", "keydown", "pointerdown"];
 
-export const useEditorScroll = ({
-  canScroll,
-  initialScrollTo,
-}: {
-  canScroll: () => boolean;
-  initialScrollTo?: string;
-}) => {
-  const [scrollTo, setScrollTo] = useState<string>(initialScrollTo || "");
+export function useEditorScroll(editor: Editor | null, visible = true) {
+  const { hash } = useLocation();
 
   useEffect(() => {
-    if (!initialScrollTo) {
-      setScrollTo(window.location.hash ? window.location.hash.slice(1) : "");
+    if (!editor || !visible || hash.length < 2) return;
+    const fragment = hash.slice(1);
+    let timer: ReturnType<typeof setTimeout>;
+    let resizeObserver: ResizeObserver | undefined;
+
+    function stopFollowing() {
+      clearTimeout(timer);
+      resizeObserver?.disconnect();
+      for (const type of USER_SCROLL_EVENTS) {
+        window.removeEventListener(type, stopFollowing);
+      }
     }
-  }, [initialScrollTo]);
 
-  const handleScrollTo = useCallback(async (editor: Editor, _scrollTo: string | null = null, tryCount: number = 0) => {
-    await waitForState(() => canScroll());
-    return new Promise((resolve) => {
-      const MAX_TRY_COUNT = 10;
-      if (tryCount >= MAX_TRY_COUNT) {
-        resolve(false);
-        return;
+    // Images without a stored size grow as they load and push the anchor down.
+    function followAnchor(root: HTMLElement) {
+      resizeObserver = new ResizeObserver(() => scrollToPageAnchor(root, fragment));
+      resizeObserver.observe(root);
+      for (const type of USER_SCROLL_EVENTS) {
+        window.addEventListener(type, stopFollowing, { passive: true });
       }
+      timer = setTimeout(stopFollowing, 10_000);
+    }
 
-      const targetId = _scrollTo || scrollTo;
-      if (!targetId) {
-        resolve(false);
-        return;
+    // A collaborative page can receive its content after the editor mounts.
+    function scrollToAnchor(attempt: number) {
+      if (editor.isDestroyed) return;
+      if (scrollToPageAnchor(editor.view.dom, fragment)) {
+        followAnchor(editor.view.dom);
+      } else if (attempt < 50) {
+        timer = setTimeout(() => scrollToAnchor(attempt + 1), 200);
       }
+    }
 
-      if (editor.isDestroyed) {
-        resolve(false);
-        return;
-      }
-      const dom = editor.view.dom.querySelector(`[id="${targetId}"], [data-id="${targetId}"]`);
-      if (dom) {
-        showTabAtElement(dom);
-        dom.scrollIntoView({ behavior: 'smooth', block: 'start' });
-        resolve(true);
-      } else {
-        setTimeout(async () => {
-          resolve(await handleScrollTo(editor, targetId, tryCount + 1));
-        }, 200);
-      }
-    });
-  }, [scrollTo, canScroll]);
-
-  return { scrollTo, handleScrollTo };
-};
+    scrollToAnchor(0);
+    return stopFollowing;
+  }, [editor, visible, hash]);
+}

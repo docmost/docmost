@@ -10,6 +10,7 @@ import { SkipThrottle, Throttle } from '@nestjs/throttler';
 import { JwtAuthGuard } from '../../../common/guards/jwt-auth.guard';
 import { AuthUser } from '../../../common/decorators/auth-user.decorator';
 import { AuthWorkspace } from '../../../common/decorators/auth-workspace.decorator';
+import { RequireSessionAuth } from '../../../common/decorators/require-session-auth.decorator';
 import { User, Workspace } from '@docmost/db/types/entity.types';
 import { UnfurlService } from './unfurl.service';
 import { UnfurlDto } from '../dto/integration.dto';
@@ -23,6 +24,7 @@ import {
 export class UnfurlController {
   constructor(private readonly unfurlService: UnfurlService) {}
 
+  @RequireSessionAuth()
   @UseGuards(JwtAuthGuard, UserThrottlerGuard)
   @SkipThrottle({ ...ALL_NAMED_THROTTLERS_SKIPPED, [UNFURL_THROTTLER]: false })
   @Throttle({ [UNFURL_THROTTLER]: { limit: 120, ttl: 60_000 } })

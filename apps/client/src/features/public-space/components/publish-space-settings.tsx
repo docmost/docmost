@@ -1,4 +1,4 @@
-import { ActionIcon, Group, Text, Switch, TextInput } from "@mantine/core";
+import { ActionIcon, Box, Divider, Group, Text, Switch, TextInput } from "@mantine/core";
 import { modals } from "@mantine/modals";
 import { useAtom } from "jotai";
 import React, { useEffect, useState } from "react";
@@ -15,6 +15,7 @@ import { getAppUrl } from "@/lib/config.ts";
 import CopyTextButton from "@/components/common/copy.tsx";
 import AppearanceSettings from "@/features/public-space/components/appearance-settings.tsx";
 import { isPublicSpacesAllowed } from "@/features/public-space/utils/public-space-access.ts";
+import { SettingsDependents, SettingsRow } from "@/components/ui/settings-row";
 
 type PublishSpaceSettingsProps = {
   space: ISpace;
@@ -161,85 +162,85 @@ export default function PublishSpaceSettings({
 
   return (
     <div>
-      <Group justify="space-between" wrap="nowrap" gap="xl" mt="md">
-        <div>
-          <Text size="md">{t("Publish space to the web")}</Text>
-          <Text size="sm" c="dimmed">
-            {t("Make this space publicly readable by anyone on the internet.")}
-          </Text>
-        </div>
-        <Switch
-          checked={published}
-          onChange={handlePublishChange}
-          size={"xs"}
-          aria-label={t("Toggle publish space to the web")}
-        />
-      </Group>
+      <Box mt="md">
+        <SettingsRow
+          label={t("Publish space to the web")}
+          description={t(
+            "Make this space publicly readable by anyone on the internet.",
+          )}
+        >
+          <Switch
+            checked={published}
+            onChange={handlePublishChange}
+            size={"xs"}
+            aria-label={t("Toggle publish space to the web")}
+          />
+        </SettingsRow>
+      </Box>
 
       {published && (
-        <>
-          <Group justify="space-between" wrap="nowrap" gap="xl" mt="md">
-            <div>
-              <Text size="md">{t("Allow search engines to index")}</Text>
-              <Text size="sm" c="dimmed">
-                {t(
-                  "Let public pages in this space appear in search engine results.",
-                )}
-              </Text>
-            </div>
+        <SettingsDependents>
+          <Divider my="lg" />
+
+          <SettingsRow
+            label={t("Allow search engines to index")}
+            description={t(
+              "Let public pages in this space appear in search engine results.",
+            )}
+          >
             <Switch
               checked={searchIndexing}
               onChange={handleIndexingChange}
               size={"xs"}
               aria-label={t("Toggle search engine indexing")}
             />
-          </Group>
+          </SettingsRow>
 
-          <Group justify="space-between" wrap="nowrap" gap="xl" mt="md">
-            <div>
-              <Text size="md">{t("Show page author")}</Text>
-              <Text size="sm" c="dimmed">
-                {t("Display the page creator's name on public pages.")}
-              </Text>
-            </div>
+          <Divider my="lg" />
+
+          <SettingsRow
+            label={t("Show page author")}
+            description={t("Display the page creator's name on public pages.")}
+          >
             <Switch
               checked={bylineAuthor}
               onChange={handleBylineAuthorChange}
               size={"xs"}
               aria-label={t("Toggle show page author")}
             />
-          </Group>
+          </SettingsRow>
 
-          <Group justify="space-between" wrap="nowrap" gap="xl" mt="md">
-            <div>
-              <Text size="md">{t("Show last updated")}</Text>
-              <Text size="sm" c="dimmed">
-                {t("Display when each page was last updated.")}
-              </Text>
-            </div>
+          <Divider my="lg" />
+
+          <SettingsRow
+            label={t("Show last updated")}
+            description={t("Display when each page was last updated.")}
+          >
             <Switch
               checked={bylineUpdatedAt}
               onChange={handleBylineUpdatedAtChange}
               size={"xs"}
               aria-label={t("Toggle show last updated")}
             />
-          </Group>
+          </SettingsRow>
 
           {workspaceDirectoryEnabled && (
-            <Group justify="space-between" wrap="nowrap" gap="xl" mt="md">
-              <div>
-                <Text size="md">{t("Show in public directory")}</Text>
-                <Text size="sm" c="dimmed">
-                  {t("List this space in the public directory at /docs.")}
-                </Text>
-              </div>
-              <Switch
-                checked={directoryListed}
-                onChange={handleDirectoryChange}
-                size={"xs"}
-                aria-label={t("Toggle show in public directory")}
-              />
-            </Group>
+            <>
+              <Divider my="lg" />
+              <SettingsRow
+                label={t("Show in public directory")}
+                description={t(
+                  "List this space in the public directory at /docs.",
+                )}
+              >
+                <Switch
+                  checked={directoryListed}
+                  onChange={handleDirectoryChange}
+                  size={"xs"}
+                  aria-label={t("Toggle show in public directory")}
+                />
+              </SettingsRow>
+            </>
           )}
 
           <Group mt="md" gap={4} wrap="nowrap">
@@ -276,7 +277,7 @@ export default function PublishSpaceSettings({
             spaceId={space.id}
             appearance={publicSpace?.settings?.appearance}
           />
-        </>
+        </SettingsDependents>
       )}
     </div>
   );

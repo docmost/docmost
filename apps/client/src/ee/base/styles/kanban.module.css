@@ -40,7 +40,7 @@
   flex-shrink: 0;
   width: 280px;
   min-height: 0;
-  background: light-dark(var(--mantine-color-gray-0), var(--mantine-color-dark-7));
+  background: light-dark(var(--mantine-color-gray-0), var(--dds-canvas));
   border-radius: 10px;
 }
 
@@ -124,7 +124,7 @@
 }
 
 .card:focus-visible {
-  outline: 2px solid var(--mantine-color-blue-5);
+  outline: 2px solid var(--mantine-primary-color-5);
   outline-offset: 1px;
 }
 
@@ -137,6 +137,17 @@
 
 .cardUntitled {
   color: var(--mantine-color-dimmed);
+}
+
+.cardField {
+  display: flex;
+  flex-direction: column;
+  margin-inline: -12px;
+  padding-inline: 12px;
+}
+
+.cardField:empty {
+  display: none;
 }
 
 .count {
@@ -161,7 +172,7 @@
 }
 
 .addCard:focus-visible {
-  outline: 2px solid var(--mantine-color-blue-5);
+  outline: 2px solid var(--mantine-primary-color-5);
   outline-offset: 1px;
 }
 

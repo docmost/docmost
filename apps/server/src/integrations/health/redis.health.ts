@@ -19,19 +19,23 @@ export class RedisHealthIndicator {
   async pingCheck(key: string): Promise<HealthIndicatorResult> {
     const indicator = this.healthIndicatorService.check(key);
 
+    let redis: Redis | undefined;
     try {
       const redisUrl = this.environmentService.getRedisUrl();
-      const redis = new Redis(redisUrl, {
+      redis = new Redis(redisUrl, {
         maxRetriesPerRequest: 15,
         tls: parseRedisUrl(redisUrl).tls,
       });
+      // a failed ping is logged below
+      redis.on('error', () => {});
 
       await redis.ping();
-      redis.disconnect();
       return indicator.up();
     } catch (e) {
       this.logger.error(e);
       return indicator.down(`${key} is not available`);
+    } finally {
+      redis?.disconnect();
     }
   }
 }

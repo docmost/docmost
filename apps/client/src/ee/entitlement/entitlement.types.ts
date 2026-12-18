@@ -1,4 +1,4 @@
-export type Tier = "free" | "standard" | "business" | "enterprise";
+export type Tier = "free" | "standard" | "starter" | "business" | "enterprise";
 
 export type Entitlements = {
   cloud: boolean;

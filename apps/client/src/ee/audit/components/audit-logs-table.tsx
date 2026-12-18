@@ -40,6 +40,8 @@ function getResourceUrl(entry: IAuditLog): string | null {
     case "space":
     case "space_member":
       return entry.resource.slug ? `/s/${entry.resource.slug}` : null;
+    case "announcement":
+      return "/settings/announcements";
     default:
       return null;
   }
@@ -156,6 +158,14 @@ function TableSkeleton() {
 
 function ResourceCell({ entry }: { entry: IAuditLog }) {
   if (!entry.resource?.name) {
+    if (entry.contextPage?.name) {
+      return (
+        <Text fz="sm" lineClamp={1}>
+          {entry.contextPage.name}
+        </Text>
+      );
+    }
+
     return (
       <Text fz="sm" c="dimmed">
         —
@@ -214,7 +224,7 @@ export default function AuditLogsTable({
 
   return (
     <Table.ScrollContainer minWidth={700}>
-      <Table highlightOnHover verticalSpacing="xs" className={classes.table}>
+      <Table highlightOnHover className={classes.table}>
         <Table.Thead>
           <Table.Tr>
             <Table.Th>{t("Actor")}</Table.Th>
@@ -277,7 +287,7 @@ export default function AuditLogsTable({
                           <Text fz="sm" c="dimmed" fs="italic">
                             {entry.actorType === "system"
                               ? t("System")
-                              : t("System")}
+                              : t("Unknown")}
                           </Text>
                         )}
                       </Group>
@@ -292,7 +302,7 @@ export default function AuditLogsTable({
                     </Table.Td>
 
                     <Table.Td>
-                      <Text fz="sm" style={{ whiteSpace: "nowrap" }}>
+                      <Text fz="sm" c="var(--dds-text-secondary)" style={{ whiteSpace: "nowrap" }}>
                         {formattedDate(new Date(entry.createdAt))}
                       </Text>
                     </Table.Td>

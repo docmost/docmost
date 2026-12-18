@@ -10,6 +10,7 @@ export const AuditEvent = {
   USER_CREATED: 'user.created',
   USER_DELETED: 'user.deleted',
   USER_LOGIN: 'user.login',
+  USER_LOGIN_FAILED: 'user.login_failed',
   USER_LOGOUT: 'user.logout',
   USER_ROLE_CHANGED: 'user.role_changed',
   USER_PASSWORD_CHANGED: 'user.password_changed',
@@ -43,6 +44,8 @@ export const AuditEvent = {
   // Space
   SPACE_CREATED: 'space.created',
   SPACE_UPDATED: 'space.updated',
+  SPACE_TRASHED: 'space.trashed',
+  SPACE_RESTORED: 'space.restored',
   SPACE_DELETED: 'space.deleted',
   SPACE_ARCHIVED: 'space.archived',
   SPACE_UNARCHIVED: 'space.unarchived',
@@ -126,7 +129,19 @@ export const AuditEvent = {
 
   // Template
   TEMPLATE_CREATED: 'template.created',
+  TEMPLATE_UPDATED: 'template.updated',
   TEMPLATE_DELETED: 'template.deleted',
+
+  // Announcement
+  ANNOUNCEMENT_CREATED: 'announcement.created',
+  ANNOUNCEMENT_UPDATED: 'announcement.updated',
+  ANNOUNCEMENT_ARCHIVED: 'announcement.archived',
+  ANNOUNCEMENT_UNARCHIVED: 'announcement.unarchived',
+  ANNOUNCEMENT_DELETED: 'announcement.deleted',
+
+  // Base
+  BASE_PROPERTY_UPDATED: 'base.property.updated',
+  BASE_FORM_SHARE_UPDATED: 'base.form_share.updated',
 } as const;
 
 export type AuditEventType = (typeof AuditEvent)[keyof typeof AuditEvent];
@@ -159,6 +174,7 @@ export const AuditResource = {
   LICENSE: 'license',
   SIEM_DESTINATION: 'siem_destination',
   TEMPLATE: 'template',
+  ANNOUNCEMENT: 'announcement',
 } as const;
 
 export type AuditResourceType =

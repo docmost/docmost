@@ -7,8 +7,15 @@ const authUser = { id: 'admin-1', role: UserRole.ADMIN } as any;
 
 function buildService() {
   const trx = {
-    deleteFrom: jest.fn(() => ({
-      where: jest.fn(() => ({ execute: jest.fn() })),
+    deleteFrom: jest.fn((table: string) => ({
+      where: jest.fn(() => ({
+        execute: jest.fn(),
+        returning: (column: string) => ({
+          execute: async () => [
+            { [column]: table === 'groupUsers' ? 'group' : 'space' },
+          ],
+        }),
+      })),
     })),
   };
   const db = {
@@ -31,11 +38,12 @@ function buildService() {
   });
   const userSessionRepo = { revokeByUserId: jest.fn() };
   const integrationConnectionRepo = { deleteUserConnections: jest.fn() };
+  const spaceMemberService = { invalidateMemberCounts: jest.fn() };
 
   const service = new WorkspaceService(
     workspaceRepo as any,
     {} as any,
-    {} as any,
+    spaceMemberService as any,
     {} as any,
     {} as any,
     userRepo as any,
@@ -53,9 +61,12 @@ function buildService() {
     { log: jest.fn() } as any,
     userSessionRepo as any,
     integrationConnectionRepo as any,
+    { disconnectUser: jest.fn() } as any,
+    { recheckAccess: jest.fn() } as any,
+    { refreshSeatUsage: jest.fn() } as any,
   );
 
-  return { service, trx, integrationConnectionRepo };
+  return { service, trx, integrationConnectionRepo, spaceMemberService };
 }
 
 describe('WorkspaceService user offboarding', () => {
@@ -71,9 +82,14 @@ describe('WorkspaceService user offboarding', () => {
   });
 
   it('deletes personal integration connections on deletion', async () => {
-    const { service, trx, integrationConnectionRepo } = buildService();
+    const { service, trx, integrationConnectionRepo, spaceMemberService } =
+      buildService();
 
     await service.deleteUser(authUser, userId, workspaceId);
+    expect(spaceMemberService.invalidateMemberCounts).toHaveBeenCalledWith(
+      ['space'],
+      ['group'],
+    );
 
     expect(integrationConnectionRepo.deleteUserConnections).toHaveBeenCalledWith(
       userId,

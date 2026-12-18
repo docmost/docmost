@@ -24,6 +24,7 @@ export interface IWorkspace {
   aiSearch?: boolean;
   generativeAi?: boolean;
   disablePublicSharing?: boolean;
+  disableExport?: boolean;
   allowPublicSpaces?: boolean;
   publicSpacesDirectory?: boolean;
   mcpEnabled?: boolean;
@@ -33,6 +34,7 @@ export interface IWorkspace {
   trashRetentionDays?: number;
   restrictApiToAdmins?: boolean;
   allowMemberTemplates?: boolean;
+  htmlBlocks?: boolean;
   allowPersonalSpaces?: boolean;
   defaultPageEditMode?: string;
   defaultLocale?: string;
@@ -42,8 +44,10 @@ export interface IWorkspace {
 export interface IWorkspaceSettings {
   ai?: IWorkspaceAiSettings;
   sharing?: IWorkspaceSharingSettings;
+  export?: IWorkspaceExportSettings;
   api?: IWorkspaceApiSettings;
   templates?: IWorkspaceTemplateSettings;
+  htmlBlocks?: IWorkspaceHtmlBlockSettings;
   spaces?: IWorkspaceSpaceSettings;
   publicSpaces?: IWorkspacePublicSpacesSettings;
   defaultPageEditMode?: string;
@@ -68,8 +72,16 @@ export interface IWorkspaceSharingSettings {
   disabled?: boolean;
 }
 
+export interface IWorkspaceExportSettings {
+  disabled?: boolean;
+}
+
 export interface IWorkspaceTemplateSettings {
   allowMemberTemplates?: boolean;
+}
+
+export interface IWorkspaceHtmlBlockSettings {
+  enabled?: boolean;
 }
 
 export interface IWorkspaceSpaceSettings {
@@ -80,6 +92,8 @@ export interface IWorkspacePublicSpacesSettings {
   enabled?: boolean;
   directory?: boolean;
 }
+
+export type MemberListStatus = "active" | "deactivated" | "deleted" | "all";
 
 export interface ICreateInvite {
   role: string;

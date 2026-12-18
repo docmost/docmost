@@ -29,12 +29,13 @@ export default function ShareList() {
   return (
     <>
       <Table.ScrollContainer minWidth={500}>
-        <Table verticalSpacing="xs">
+        <Table>
           <Table.Thead>
             <Table.Tr>
               <Table.Th>{t("Page")}</Table.Th>
               <Table.Th>{t("Shared by")}</Table.Th>
               <Table.Th>{t("Shared at")}</Table.Th>
+              <Table.Th aria-label={t("Action")} />
             </Table.Tr>
           </Table.Thead>
 
@@ -81,7 +82,7 @@ export default function ShareList() {
                   </Group>
                 </Table.Td>
                 <Table.Td>
-                  <Text fz="sm" style={{ whiteSpace: "nowrap" }}>
+                  <Text fz="sm" c="var(--dds-text-secondary)" style={{ whiteSpace: "nowrap" }}>
                     {formatLocalized(
                       share.createdAt,
                       "MMM dd, yyyy",

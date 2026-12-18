@@ -21,7 +21,8 @@ import {
   useDeleteTemplateMutation,
 } from "@/ee/template/queries/template-query";
 import TemplateCard from "@/ee/template/components/template-card";
-import { ITemplate } from "@/ee/template/types/template.types";
+import { ITemplate, type TemplateVariableValues } from "@/ee/template/types/template.types";
+import { useTemplateVariables } from "../components/template-variables-form";
 import { useGetSpacesQuery } from "@/features/space/queries/space-query";
 import UseTemplateModal from "@/ee/template/components/use-template-modal";
 import TemplatePreviewModal from "@/ee/template/components/template-preview-modal";
@@ -40,6 +41,7 @@ export default function TemplateList() {
     isWorkspaceAdmin ||
     workspace?.settings?.templates?.allowMemberTemplates === true;
   const [spaceFilter, setSpaceFilter] = useState<string | null>(null);
+  const [variableValues, setVariableValues] = useState<TemplateVariableValues>();
   const [selectedTemplate, setSelectedTemplate] = useState<ITemplate | null>(
     null,
   );
@@ -67,7 +69,7 @@ export default function TemplateList() {
 
   const { data: archivedSpaces } = useGetSpacesQuery({
     limit: 100,
-    archived: true,
+    status: "archived",
   });
 
   const toOption = (s: { id: string; name: string }) => ({
@@ -90,15 +92,17 @@ export default function TemplateList() {
   );
 
   const handlePreview = (template: ITemplate) => {
+    variables.cancel();
     setSelectedTemplate(template);
     openPreview();
   };
 
-  const handleUse = (template: ITemplate) => {
+  const variables = useTemplateVariables((template, values) => {
     setSelectedTemplate(template);
+    setVariableValues(values);
     closePreview();
     openUseModal();
-  };
+  }, t("Continue"));
 
   const handleEdit = (template: ITemplate) => {
     navigate(`/templates/${template.id}`);
@@ -137,6 +141,7 @@ export default function TemplateList() {
             value={spaceFilter || ""}
             onChange={(val) => setSpaceFilter(val || null)}
             placeholder={t("Filter by space")}
+            aria-label={t("Filter by space")}
             clearable={false}
             searchable
             size="sm"
@@ -148,19 +153,10 @@ export default function TemplateList() {
         {isLoading ? (
           <SimpleGrid cols={{ base: 1, xs: 2, sm: 3 }}>
             {Array.from({ length: 6 }).map((_, i) => (
-              <Card key={i} radius="md" padding="lg" style={{ boxShadow: "rgba(0, 0, 0, 0.07) 0px 2px 45px 4px" }}>
-                <Group justify="space-between" align="flex-start" mb="md">
-                  <Skeleton width={36} height={36} radius="md" />
-                </Group>
-                <Skeleton height={14} width="70%" mb={8} />
-                <Skeleton height={10} width="50%" mb="sm" />
-                <Group justify="space-between" pt="sm" style={{ borderTop: "1px solid var(--mantine-color-gray-2)", marginTop: "auto" }}>
-                  <Skeleton height={20} width={60} radius="xl" />
-                  <Group gap={6}>
-                    <Skeleton height={18} circle />
-                    <Skeleton height={10} width={80} />
-                  </Group>
-                </Group>
+              <Card key={i} withBorder padding="md">
+                <Skeleton width={32} height={32} radius="sm" />
+                <Skeleton height={14} width="70%" mt="sm" />
+                <Skeleton height="var(--dds-tag-height)" width={64} radius="xs" mt="sm" />
               </Card>
             ))}
           </SimpleGrid>
@@ -177,10 +173,11 @@ export default function TemplateList() {
                       : undefined
                   }
                   onPreview={handlePreview}
-                  onUse={handleUse}
+                  onUse={variables.choose}
+                  useLoading={variables.loadingId === template.id}
                   onEdit={handleEdit}
                   onDelete={handleDelete}
-                  canManage={isWorkspaceAdmin}
+                  canManage={template.permissions?.canEdit}
                 />
               ))}
             </SimpleGrid>
@@ -208,18 +205,25 @@ export default function TemplateList() {
         opened={createModalOpened}
         onClose={closeCreateModal}
       />
+      {variables.form}
 
       {selectedTemplate && (
         <>
           <TemplatePreviewModal
             templateId={selectedTemplate.id}
-            opened={previewOpened}
-            onClose={closePreview}
-            onUse={() => handleUse(selectedTemplate)}
-            onEdit={isWorkspaceAdmin ? () => handleEdit(selectedTemplate) : undefined}
+            opened={previewOpened && !variables.form}
+            onClose={() => { variables.cancel(); closePreview(); }}
+            onUse={() => variables.choose(selectedTemplate)}
+            useLoading={!!variables.loadingId}
+            onEdit={
+              selectedTemplate.permissions?.canEdit
+                ? () => handleEdit(selectedTemplate)
+                : undefined
+            }
           />
           <UseTemplateModal
             template={selectedTemplate}
+            variableValues={variableValues}
             opened={useModalOpened}
             onClose={closeUseModal}
           />

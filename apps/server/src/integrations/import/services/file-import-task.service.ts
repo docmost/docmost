@@ -22,6 +22,10 @@ import { markdownToHtml } from '@docmost/editor-ext';
 import { getProsemirrorContent } from '../../../common/helpers/prosemirror/utils';
 import { formatImportHtml } from '../utils/import-formatter';
 import {
+  indexHtmlBlockFiles,
+  readHtmlBlockFiles,
+} from '../utils/html-block-files';
+import {
   buildAttachmentCandidates,
   collectMarkdownAndHtmlFiles,
   encodeFilePath,
@@ -42,6 +46,8 @@ import {
   AUDIT_SERVICE,
   IAuditService,
 } from '../../../integrations/audit/audit.service';
+import { HtmlBlockRepo } from '@docmost/db/repos/html-block/html-block.repo';
+import { convertImportedHtmlBlocks } from '../../../common/helpers/prosemirror/html-block.utils';
 
 @Injectable()
 export class FileImportTaskService {
@@ -57,6 +63,7 @@ export class FileImportTaskService {
     private moduleRef: ModuleRef,
     private eventEmitter: EventEmitter2,
     @Inject(AUDIT_SERVICE) private readonly auditService: IAuditService,
+    private readonly htmlBlockRepo: HtmlBlockRepo,
   ) {}
 
   async processZIpImport(fileTaskId: string): Promise<void> {
@@ -161,10 +168,14 @@ export class FileImportTaskService {
     fileTask: FileTask;
   }): Promise<void> {
     const { extractDir, fileTask } = opts;
-    const isNotion = fileTask.source === FileImportSource.Notion;
     const allFiles = await collectMarkdownAndHtmlFiles(extractDir);
     const attachmentCandidates = await buildAttachmentCandidates(extractDir);
     const docmostMetadata = await readDocmostMetadata(extractDir);
+    const { blockPaths, blockFilesByPage } = indexHtmlBlockFiles(
+      extractDir,
+      allFiles,
+      docmostMetadata,
+    );
 
     const space = await this.db
       .selectFrom('spaces')
@@ -175,6 +186,7 @@ export class FileImportTaskService {
     const pagesMap = new Map<string, ImportPageNode>();
 
     for (const absPath of allFiles) {
+      if (blockPaths.has(absPath)) continue;
       const relPath = path
         .relative(extractDir, absPath)
         .split(path.sep)
@@ -234,13 +246,11 @@ export class FileImportTaskService {
     // For each folder with content, create a placeholder page if no corresponding .md or .html exists
     // Process folders with partial UUIDs first so they claim their specific files
     // before plain folders (without partial UUIDs) take whatever remains.
-    const sortedFolders = isNotion
-      ? [...foldersWithContent].sort((a, b) => {
-          const aHasPartial = extractNotionPartialId(path.basename(a)) ? 0 : 1;
-          const bHasPartial = extractNotionPartialId(path.basename(b)) ? 0 : 1;
-          return aHasPartial - bHasPartial;
-        })
-      : [...foldersWithContent];
+    const sortedFolders = [...foldersWithContent].sort((a, b) => {
+      const aHasPartial = extractNotionPartialId(path.basename(a)) ? 0 : 1;
+      const bHasPartial = extractNotionPartialId(path.basename(b)) ? 0 : 1;
+      return aHasPartial - bHasPartial;
+    });
 
     sortedFolders.forEach((folderPath) => {
       if (
@@ -260,33 +270,31 @@ export class FileImportTaskService {
         // Notion no longer adds UUIDs to folder names, but still adds them to files.
         // For duplicate names, Notion adds a partial UUID "{first4}-{last4}" to the folder.
         let matched = false;
-        if (isNotion) {
-          const partialId = extractNotionPartialId(folderName);
-          const strippedFolderName = stripNotionID(folderName);
-          const isSameDir = (fileDir: string) =>
-            fileDir === parentDir || (parentDir === '.' && !fileDir.includes('/'));
+        const partialId = extractNotionPartialId(folderName);
+        const strippedFolderName = stripNotionID(folderName);
+        const isSameDir = (fileDir: string) =>
+          fileDir === parentDir || (parentDir === '.' && !fileDir.includes('/'));
 
-          for (const [filePath, page] of pagesMap.entries()) {
-            if (!isSameDir(path.dirname(filePath))) continue;
-            if (page.name !== strippedFolderName) continue;
+        for (const [filePath, page] of pagesMap.entries()) {
+          if (!isSameDir(path.dirname(filePath))) continue;
+          if (page.name !== strippedFolderName) continue;
 
-            if (partialId) {
-              // Match partial UUID against the full UUID in the filename
-              const fileBase = path.basename(filePath, path.extname(filePath));
-              const fullIdMatch = fileBase.match(/[a-f0-9]{32}$/i);
-              if (!fullIdMatch) continue;
-              const fullId = fullIdMatch[0].toLowerCase();
-              if (!fullId.startsWith(partialId.prefix) || !fullId.endsWith(partialId.suffix)) {
-                continue;
-              }
+          if (partialId) {
+            // Match partial UUID against the full UUID in the filename
+            const fileBase = path.basename(filePath, path.extname(filePath));
+            const fullIdMatch = fileBase.match(/[a-f0-9]{32}$/i);
+            if (!fullIdMatch) continue;
+            const fullId = fullIdMatch[0].toLowerCase();
+            if (!fullId.startsWith(partialId.prefix) || !fullId.endsWith(partialId.suffix)) {
+              continue;
             }
-
-            pagesMap.delete(filePath);
-            page.filePath = mdPath;
-            pagesMap.set(mdPath, page);
-            matched = true;
-            break;
           }
+
+          // Move only the tree key; page.filePath stays the file to read.
+          pagesMap.delete(filePath);
+          pagesMap.set(mdPath, page);
+          matched = true;
+          break;
         }
 
         if (!matched) {
@@ -338,8 +346,8 @@ export class FileImportTaskService {
 
     const encodedPathsMap = new Map<string, string>();
     if (docmostMetadata) {
-      pagesMap.forEach((_, filePath) => {
-        encodedPathsMap.set(filePath, encodeFilePath(filePath));
+      pagesMap.forEach((page) => {
+        encodedPathsMap.set(page.filePath, encodeFilePath(page.filePath));
       });
     }
 
@@ -467,6 +475,10 @@ export class FileImportTaskService {
 
     // Sort levels to process in order
     const sortedLevels = Array.from(pagesByLevel.keys()).sort((a, b) => a - b);
+    const allowHtmlBlocks = await this.importService.canImportHtmlBlocks(
+      fileTask.creatorId,
+      fileTask.workspaceId,
+    );
 
     try {
       await executeTx(this.db, async (trx) => {
@@ -474,8 +486,8 @@ export class FileImportTaskService {
         for (const level of sortedLevels) {
           const levelPages = pagesByLevel.get(level)!;
 
-          for (const [filePath, page] of levelPages) {
-            const absPath = path.join(extractDir, filePath);
+          for (const [, page] of levelPages) {
+            const absPath = path.join(extractDir, page.filePath);
             let content = '';
 
             // Check if file exists (placeholder pages won't have physical files)
@@ -513,14 +525,21 @@ export class FileImportTaskService {
               sourcePageId: page.id,
               workspaceId: fileTask.workspaceId,
               spaceSlug: space?.slug,
+              spaceId: fileTask.spaceId,
             });
 
             const pmState = getProsemirrorContent(
               await this.importService.processHTML(html),
             );
 
-            const { title, prosemirrorJson } =
+            const { title, prosemirrorJson: extractedJson } =
               this.importService.extractTitleAndRemoveHeading(pmState);
+            const { json: prosemirrorJson, blocks: htmlBlocks } =
+              convertImportedHtmlBlocks(extractedJson, {
+                allowed: allowHtmlBlocks,
+                generateId: v7,
+                files: await readHtmlBlockFiles(blockFilesByPage.get(absPath)),
+              });
 
             const insertablePage: InsertablePage = {
               id: page.id,
@@ -539,6 +558,16 @@ export class FileImportTaskService {
             };
 
             await trx.insertInto('pages').values(insertablePage).execute();
+            await this.htmlBlockRepo.insertMany(
+              htmlBlocks.map((block) => ({
+                id: block.id,
+                workspaceId: fileTask.workspaceId,
+                pageId: page.id,
+                content: block.content,
+                creatorId: fileTask.creatorId,
+              })),
+              trx,
+            );
 
             // Track valid page IDs, titles, and collect backlinks
             validPageIds.add(insertablePage.id);

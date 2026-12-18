@@ -1,6 +1,4 @@
 .table {
-  --table-border-color: var(--mantine-color-gray-2);
-
   @mixin dark {
     --table-border-color: var(--mantine-color-dark-5);
   }
@@ -28,6 +26,6 @@
     background: var(--mantine-color-gray-0);
   }
   @mixin dark {
-    background: var(--mantine-color-dark-7);
+    background: var(--dds-canvas);
   }
 }

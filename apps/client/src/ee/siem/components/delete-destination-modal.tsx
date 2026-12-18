@@ -1,7 +1,8 @@
-import { Button, Group, Modal, Stack, Text } from "@mantine/core";
+import { Button, Modal, Stack, Text } from "@mantine/core";
 import { useTranslation } from "react-i18next";
 import { ISiemDestination } from "@/ee/siem/types/siem.types";
 import { useDeleteSiemDestinationMutation } from "@/ee/siem/queries/siem-query";
+import { ModalFooter } from "@/components/ui/modal-footer";
 
 interface DeleteDestinationModalProps {
   opened: boolean;
@@ -32,13 +33,13 @@ export function DeleteDestinationModal({ opened, onClose, destination }: DeleteD
           {t("Are you sure you want to delete the destination")}{" "}
           <strong>{destination?.name}</strong>?
         </Text>
-        <Group justify="flex-end" mt="md">
-          <Button variant="default" onClick={onClose}>{t("Cancel")}</Button>
-          <Button color="red" onClick={handleDelete} loading={deleteMutation.isPending}>
-            {t("Delete")}
-          </Button>
-        </Group>
       </Stack>
+      <ModalFooter>
+        <Button variant="default" onClick={onClose}>{t("Cancel")}</Button>
+        <Button color="red" onClick={handleDelete} loading={deleteMutation.isPending}>
+          {t("Delete")}
+        </Button>
+      </ModalFooter>
     </Modal>
   );
 }
