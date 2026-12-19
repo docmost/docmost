@@ -185,7 +185,7 @@
       "^.+\\.(t|j)sx?$": "ts-jest"
     },
     "transformIgnorePatterns": [
-      "/node_modules/(?!(\\.pnpm/)?(nanoid|uuid|image-dimensions|marked|happy-dom|path-to-regexp|parse5|entities|content-disposition)(@|/))"
+      "/node_modules/(?!(\\.pnpm/)?(nanoid|uuid|image-dimensions|marked|happy-dom|path-to-regexp|parse5|entities|content-disposition|css-what)(@|/))"
     ],
     "collectCoverageFrom": [
       "**/*.(t|j)s"

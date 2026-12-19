@@ -67,7 +67,7 @@
     "react-helmet-async": "3.0.0",
     "react-i18next": "16.5.8",
     "react-router-dom": "7.18.7",
-    "semver": "7.7.4",
+    "semver": "7.8.6",
     "socket.io-client": "4.8.3",
     "y-protocols": "1.0.6",
     "yet-another-react-lightbox": "^3.32.2",
