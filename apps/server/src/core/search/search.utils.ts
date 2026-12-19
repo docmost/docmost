@@ -1,22 +1,14 @@
 import { RawBuilder, sql } from 'kysely';
 
-// each word becomes a quoted operand, so typed text never reaches tsquery syntax
-export function buildSearchTsquery(query: string): RawBuilder<string> | null {
-  // unaccent can empty a word without letters or digits, and '' is a tsquery syntax error
-  const words = query
-    .split(/\s+/u)
-    .filter((word) => /[\p{L}\p{N}]/u.test(word));
+// closing quote of each lexeme at the end of a tsquery joined by <-> or <N>, like all parts of docker-comp
+export const TRAILING_LEXEME_ENDS = "'(?=(?: <(?:-|[0-9]+)> '(?:[^']|'')*')*$)";
 
-  if (words.length === 0) {
+// web search syntax ("phrase", or, -word); websearch_to_tsquery never raises a syntax error
+export function buildSearchTsquery(query: string): RawBuilder<string> | null {
+  if (!/[\p{L}\p{N}]/u.test(query)) {
     return null;
   }
 
-  const operands = words.map((word, index) => {
-    // the last word may still be half typed
-    const prefix = index === words.length - 1 ? sql` || ':*'` : sql``;
-    // quote after unaccent, which can output quotes; a backslash (chr(92)) makes quote_literal write E'...'
-    return sql`to_tsquery('english', quote_literal(replace(f_unaccent(${word}), chr(92), ' '))${prefix})`;
-  });
-
-  return sql<string>`(${sql.join(operands, sql` && `)})`;
+  // the last word may still be half typed; the subquery builds the tsquery once, where generic plans would rebuild it per row
+  return sql<string>`(SELECT regexp_replace(websearch_to_tsquery('english', f_unaccent(${query}))::text, ${sql.lit(TRAILING_LEXEME_ENDS)}, ${sql.lit("':*")}, 'g')::tsquery)`;
 }
