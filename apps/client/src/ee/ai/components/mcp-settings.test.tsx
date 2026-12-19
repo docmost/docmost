@@ -256,6 +256,52 @@ it("disables every tool in both the workspace and the cached current user", asyn
   expect(checkbox("All tools").checked).toBe(false);
 });
 
+it("keeps the latest tool selection when an OAuth save is still pending", async () => {
+  let finishOAuth: () => void;
+  const pending = new Promise<void>((resolve) => {
+    finishOAuth = resolve;
+  });
+  const oauth = { mcp: true, enforceMcpOauth: true };
+  const mcpTools = ["get_page", "create_page"];
+  const post = vi
+    .spyOn(api, "post")
+    .mockResolvedValueOnce({ data: tools })
+    .mockImplementationOnce(async () => {
+      await pending;
+      return { data: { settings: { ai: oauth } } };
+    })
+    .mockResolvedValueOnce({
+      data: { settings: { ai: { ...oauth, mcpTools } } },
+    });
+  const { store, client } = renderSettings();
+  client.setQueryData(["currentUser"], store.get(currentUserAtom));
+
+  fireEvent.click(await screen.findByRole("checkbox", { name: "Spaces" }));
+  fireEvent.click(
+    screen.getByRole("switch", { name: "Toggle enforce OAuth for MCP" }),
+  );
+  await waitFor(() =>
+    expect(post).toHaveBeenCalledWith("/workspace/update", {
+      enforceMcpOauth: true,
+    }),
+  );
+  clickButton("Save");
+  await act(async () => {
+    clickButton("Confirm");
+  });
+  finishOAuth();
+  await waitFor(() => expect(client.isMutating()).toBe(0));
+
+  expect(post).toHaveBeenLastCalledWith("/workspace/update", {
+    mcpToolChanges: { get_space: false },
+  });
+  expect(checkbox("Spaces").checked).toBe(false);
+  expect(store.get(workspaceAtom).settings.ai).toEqual({ ...oauth, mcpTools });
+  expect(client.getQueryData(["currentUser"])).toEqual(
+    store.get(currentUserAtom),
+  );
+});
+
 it.each([
   ["Toggle enforce OAuth for MCP", { mcp: true, enforceMcpOauth: true }],
   ["Model Context Protocol (MCP)", { mcp: false }],

@@ -6,7 +6,7 @@ import {
   UseQueryResult,
 } from "@tanstack/react-query";
 import { notifications } from "@mantine/notifications";
-import { useSetAtom } from "jotai";
+import { useAtom } from "jotai";
 import { useTranslation } from "react-i18next";
 import { workspaceAtom } from "@/features/user/atoms/current-user-atom";
 import type { ICurrentUser } from "@/features/user/types/user.types";
@@ -27,9 +27,10 @@ import {
 export function useUpdateMcpSettingsMutation() {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
-  const setWorkspace = useSetAtom(workspaceAtom);
+  const [currentWorkspace, setWorkspace] = useAtom(workspaceAtom);
 
   return useMutation({
+    scope: { id: `mcp-settings:${currentWorkspace?.id}` },
     mutationFn: updateWorkspace,
     onSuccess: (workspace) => {
       setWorkspace(workspace);
