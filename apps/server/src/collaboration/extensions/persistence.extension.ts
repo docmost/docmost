@@ -3,14 +3,17 @@ import {
   afterUnloadDocumentPayload,
   beforeHandleAwarenessPayload,
   Extension,
+  isTransactionOrigin,
   onChangePayload,
   onLoadDocumentPayload,
   onStoreDocumentPayload,
+  type TransactionOrigin,
 } from '@hocuspocus/server';
 import * as Y from 'yjs';
 import { Injectable, Logger } from '@nestjs/common';
 import type { JSONContent } from '@tiptap/core';
 import { loadStoredPageYDoc, readPageYDoc } from '../yjs-page-content';
+import { isNonEditingTransaction } from '../yjs-history.util';
 import {
   getPageId,
   isRenderableObject,
@@ -29,23 +32,24 @@ import {
   extractUserMentions,
 } from '../../common/helpers/prosemirror/utils';
 import { isDeepStrictEqual } from 'node:util';
-import {
-  IPageHistoryJob,
-  IPageMentionNotificationJob,
-} from '../../integrations/queue/constants/queue.interface';
+import { IPageMentionNotificationJob } from '../../integrations/queue/constants/queue.interface';
 import { Page } from '@docmost/db/types/entity.types';
 import { CollabHistoryService } from '../services/collab-history.service';
-import { HISTORY_FAST_INTERVAL, HISTORY_FAST_THRESHOLD } from '../constants';
+import {
+  attributionKey,
+  contributorIds,
+  PageAttribution,
+} from '../page-edit-source';
 import { TransclusionService } from '../../core/page/transclusion/transclusion.service';
 import { PageVerificationInvalidationService } from '../../core/page/verification/page-verification-invalidation.service';
 import { PageVerificationInvalidation } from '../../core/page/verification/page-verification-invalidation.types';
 import { isSameDocumentContent } from '../content-comparison.util';
-import { EnvironmentService } from '../../integrations/environment/environment.service';
 
 @Injectable()
 export class PersistenceExtension implements Extension {
   private readonly logger = new Logger(PersistenceExtension.name);
-  private contributors: Map<string, Set<string>> = new Map();
+  private readonly nonEditingUpdates = new WeakSet<TransactionOrigin>();
+  private readonly contributors = new Map<string, Map<string, PageAttribution>>();
   private readonly lastChanges = new Map<
     string,
     { at: Date; context: onChangePayload['context'] }
@@ -55,12 +59,10 @@ export class PersistenceExtension implements Extension {
     private readonly pageRepo: PageRepo,
     @InjectKysely() private readonly db: KyselyDB,
     @InjectQueue(QueueName.AI_QUEUE) private aiQueue: Queue,
-    @InjectQueue(QueueName.HISTORY_QUEUE) private historyQueue: Queue,
     @InjectQueue(QueueName.NOTIFICATION_QUEUE) private notificationQueue: Queue,
     private readonly collabHistory: CollabHistoryService,
     private readonly transclusionService: TransclusionService,
     private readonly pageVerificationInvalidationService: PageVerificationInvalidationService,
-    private readonly environmentService: EnvironmentService,
   ) {}
 
   async onLoadDocument(data: onLoadDocumentPayload) {
@@ -95,6 +97,14 @@ export class PersistenceExtension implements Extension {
     // The loaded state is still queued for broadcast; flush it before the first
     // connection attaches, or every client receives the whole document again.
     data.document.flush();
+
+    // Each incoming update has its own origin, also passed to onChange.
+    data.document.on('afterTransaction', (transaction) => {
+      const { origin } = transaction;
+      if (isTransactionOrigin(origin) && isNonEditingTransaction(transaction)) {
+        this.nonEditingUpdates.add(origin);
+      }
+    });
   }
 
   async onStoreDocument(data: onStoreDocumentPayload) {
@@ -107,7 +117,7 @@ export class PersistenceExtension implements Extension {
 
     const ydocState = Buffer.from(Y.encodeStateAsUpdate(document));
     let tiptapJson: JSONContent;
-    let editingUserIds: string[] = [];
+    let edits: PageAttribution[] = [];
     let page: Page = null;
     let edited = false;
     let invalidation: PageVerificationInvalidation | null = null;
@@ -131,7 +141,7 @@ export class PersistenceExtension implements Extension {
         this.logger.warn('jsonToText' + err?.['message']);
       }
 
-      editingUserIds = this.consumeContributors(documentName);
+      edits = this.consumeContributors(documentName);
       await executeTx(this.db, async (trx) => {
         page = await this.pageRepo.findById(pageId, {
           withLock: true,
@@ -154,27 +164,21 @@ export class PersistenceExtension implements Extension {
         // block ids, defaults and comments are saved too, but only visible changes count as an edit
         edited = !isSameDocumentContent(page.content, tiptapJson);
 
-        let contributorIds = undefined;
-        try {
-          const existingContributors = page.contributorIds || [];
-          contributorIds = Array.from(
-            new Set([
-              ...existingContributors,
-              ...editingUserIds,
-              page.creatorId,
-            ]),
-          );
-        } catch (err) {
-          //this.logger.debug('Contributors error:' + err?.['message']);
-        }
-
         await this.pageRepo.updatePage(
           {
             content: tiptapJson,
             textContent: textContent,
             ydoc: ydocState,
             ...(edited
-              ? { lastUpdatedById: lastContext?.user?.id ?? null, contributorIds }
+              ? {
+                  lastUpdatedById: lastContext?.user?.id ?? null,
+                  contributorIds: Array.from(new Set([
+                    ...(page.contributorIds ?? []),
+                    ...contributorIds(edits),
+                    page.creatorId,
+                  ])),
+                  pendingHistoryAttributions: edits,
+                }
               : { updatedAt: page.updatedAt }),
           },
           pageId,
@@ -197,9 +201,7 @@ export class PersistenceExtension implements Extension {
       });
     } catch (err) {
       this.logger.error(`Failed to update page ${pageId}`, err);
-      editingUserIds.forEach((userId) =>
-        this.trackContributor(documentName, userId),
-      );
+      edits.forEach((edit) => this.trackContributor(documentName, edit));
       // A rejected store has no timer left. Keep the live document pending so
       // disconnect and shutdown can flush it, preserving any newer editor's save.
       if (
@@ -220,14 +222,7 @@ export class PersistenceExtension implements Extension {
     }
 
     if (page && edited) {
-      try {
-        await this.collabHistory.addContributors(pageId, editingUserIds);
-      } catch (err) {
-        this.logger.error(
-          { err, pageId },
-          'Failed to add history contributors for page',
-        );
-      }
+      await this.collabHistory.enqueuePageHistory(page);
 
       document.broadcastStateless(
         JSON.stringify({
@@ -272,8 +267,6 @@ export class PersistenceExtension implements Extension {
         pageIds: [pageId],
         workspaceId: page.workspaceId,
       });
-
-      if (edited) await this.enqueuePageHistory(page);
     }
   }
 
@@ -310,21 +303,32 @@ export class PersistenceExtension implements Extension {
   }
 
   async onChange(data: onChangePayload) {
+    if (
+      isTransactionOrigin(data.transactionOrigin) &&
+      this.nonEditingUpdates.delete(data.transactionOrigin)
+    ) return;
+
     this.lastChanges.set(data.documentName, {
       at: new Date(),
       context: data.context,
     });
     const userId = data.context?.user?.id;
     if (!userId) return;
-    this.trackContributor(data.documentName, userId);
+    // Only the server's direct connections carry a tool identity.
+    const editSource =
+      !data.connection && data.context.editSource
+        ? data.context.editSource
+        : { source: 'editor' };
+    this.trackContributor(data.documentName, { ...editSource, userId });
   }
 
-  private trackContributor(documentName: string, userId: string) {
-    if (!this.contributors.has(documentName)) {
-      this.contributors.set(documentName, new Set());
+  private trackContributor(documentName: string, edit: PageAttribution) {
+    let contributors = this.contributors.get(documentName);
+    if (!contributors) {
+      contributors = new Map();
+      this.contributors.set(documentName, contributors);
     }
-
-    this.contributors.get(documentName).add(userId);
+    contributors.set(attributionKey(edit), edit);
   }
 
   async afterUnloadDocument(data: afterUnloadDocumentPayload) {
@@ -333,26 +337,11 @@ export class PersistenceExtension implements Extension {
     this.lastChanges.delete(documentName);
   }
 
-  private consumeContributors(documentName: string): string[] {
-    const contributorSet = this.contributors.get(documentName);
-    if (!contributorSet) return [];
-    const userIds = [...contributorSet];
+  private consumeContributors(documentName: string): PageAttribution[] {
+    const edits = this.contributors.get(documentName);
+    if (!edits) return [];
     this.contributors.delete(documentName);
-    return userIds;
-  }
-
-  private async enqueuePageHistory(page: Page): Promise<void> {
-    const pageAge = Date.now() - new Date(page.createdAt).getTime();
-    const delay =
-      pageAge < HISTORY_FAST_THRESHOLD
-        ? HISTORY_FAST_INTERVAL
-        : this.environmentService.getPageHistoryInterval();
-
-    await this.historyQueue.add(
-      QueueJob.PAGE_HISTORY,
-      { pageId: page.id } as IPageHistoryJob,
-      { jobId: page.id, delay },
-    );
+    return [...edits.values()];
   }
 
   /**

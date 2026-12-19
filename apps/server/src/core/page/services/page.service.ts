@@ -63,6 +63,8 @@ import { QueueJob, QueueName } from '../../../integrations/queue/constants';
 import { EventName } from '../../../common/events/event.contants';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { CollaborationGateway } from '../../../collaboration/collaboration.gateway';
+import { CollabHistoryService } from '../../../collaboration/services/collab-history.service';
+import type { PageEditSource } from '../../../collaboration/page-edit-source';
 import { LIVE_READ_TIMEOUT_MS } from '../../../collaboration/constants';
 import {
   INTERNAL_LINK_REGEX,
@@ -121,6 +123,7 @@ export class PageService {
     private readonly shareService: ShareService,
     private readonly unsplashService: UnsplashService,
     private readonly pageVerificationInvalidationService: PageVerificationInvalidationService,
+    private readonly collabHistory: CollabHistoryService,
     private readonly htmlBlockRepo: HtmlBlockRepo,
     private readonly licenseCheckService: LicenseCheckService,
     @Optional() private readonly propertyReader?: PagePropertyReader,
@@ -166,9 +169,14 @@ export class PageService {
     userId: string,
     workspaceId: string,
     createPageDto: CreatePageDto,
-    trx?: KyselyTransaction,
-    isBase: boolean = false,
+    options: {
+      trx?: KyselyTransaction;
+      isBase?: boolean;
+      editSource?: PageEditSource;
+    } = {},
   ): Promise<Page> {
+    const { trx, isBase = false } = options;
+    const editSource = isBase ? undefined : options.editSource;
     let parentPageId = undefined;
 
     // check if parent page exists
@@ -216,11 +224,16 @@ export class PageService {
       creatorId: userId,
       workspaceId: workspaceId,
       lastUpdatedById: userId,
+      ...(editSource && {
+        pendingHistoryAttributions: [{ ...editSource, userId }],
+      }),
       isBase,
       content,
       textContent,
       ydoc,
     }, trx);
+
+    if (editSource) await this.collabHistory.enqueuePageHistory(page);
 
     if (trx) {
       // Add the watcher inside the caller's transaction so the async worker
@@ -297,6 +310,7 @@ export class PageService {
     page: Page,
     updatePageDto: UpdatePageDto,
     user: User,
+    editSource?: PageEditSource,
   ): Promise<Page> {
     const { title, icon, content, operation, format } = updatePageDto;
     const hasContentUpdate = Boolean(content && operation && format);
@@ -316,6 +330,7 @@ export class PageService {
 
       const titleChanged =
         title !== undefined && !isSameTitle(current.title, title);
+      const recordTitle = titleChanged && !current.isBase;
       const otherFieldsChanged = Object.entries(otherFields).some(
         ([key, value]) =>
           value !== undefined && !isDeepStrictEqual(current[key], value),
@@ -340,12 +355,17 @@ export class PageService {
           ...otherFields,
           lastUpdatedById: user.id,
           contributorIds: Array.from(contributors),
+          ...(recordTitle && {
+            pendingHistoryAttributions: [
+              { ...(editSource ?? { source: 'editor' }), userId: user.id },
+            ],
+          }),
         },
         page.id,
         trx,
       );
 
-      if (!titleChanged) return { invalidation: null };
+      if (!titleChanged) return { invalidation: null, recordTitle };
 
       const invalidation =
         await this.pageVerificationInvalidationService.invalidateForEdit(
@@ -364,16 +384,8 @@ export class PageService {
           },
           trx,
         );
-      return { invalidation };
+      return { invalidation, recordTitle };
     });
-
-    if (edit?.invalidation) {
-      await this.pageVerificationInvalidationService.notifyInvalidated(
-        edit.invalidation,
-        user.id,
-        'title',
-      );
-    }
 
     if (edit || hasContentUpdate) {
       this.scheduleCoverCleanup(page, coverFields);
@@ -389,8 +401,21 @@ export class PageService {
         );
     }
 
-    if (hasContentUpdate) {
-      await this.updatePageContent(page.id, content, operation, format, user);
+    try {
+      if (hasContentUpdate) {
+        await this.updatePageContent(page.id, content, operation, format, user);
+      }
+    } finally {
+      // A Redis wait before a replacement can let it overwrite a later edit.
+      // The title already committed, so queue its work even if the body failed.
+      if (edit?.recordTitle) await this.collabHistory.enqueuePageHistory(page);
+      if (edit?.invalidation) {
+        await this.pageVerificationInvalidationService.notifyInvalidated(
+          edit.invalidation,
+          user.id,
+          'title',
+        );
+      }
     }
 
     return await this.pageRepo.findById(page.id, {
@@ -542,6 +567,7 @@ export class PageService {
     edits: BlockEdit[],
     user: User,
     expectedRevision?: string,
+    editSource?: PageEditSource,
   ): Promise<BlockEditResult> {
     const unavailable: BlockEditResult = {
       ok: false,
@@ -552,7 +578,7 @@ export class PageService {
       const result = await this.collaborationGateway.handleYjsEvent(
         'applyBlockEdits',
         `page.${pageId}`,
-        { edits, user, expectedRevision },
+        { edits, user, expectedRevision, editSource },
       );
       return result ?? unavailable;
     } catch (err) {
@@ -896,6 +922,7 @@ export class PageService {
     spaceId: string,
     authUser: User,
     trx: KyselyTransaction,
+    editSource?: PageEditSource,
   ) {
     const isDuplicateInSameSpace = spaceId === rootPage.spaceId;
 
@@ -1104,7 +1131,11 @@ export class PageService {
       }),
     );
 
-    await trx.insertInto('pages').values(insertablePages).execute();
+    await this.pageRepo.insertPageCopies(
+      insertablePages,
+      editSource && { ...editSource, userId: authUser.id },
+      trx,
+    );
     const copiedPageIds = new Map(
       [...pageMap].map(([oldId, entry]) => [oldId, entry.newPageId]),
     );
@@ -1162,6 +1193,7 @@ export class PageService {
     rootPage: Page,
     targetSpaceId: string | undefined,
     authUser: User,
+    editSource?: PageEditSource,
   ) {
     const spaceId = targetSpaceId || rootPage.spaceId;
     // The source tree, its property values and the copied access lists share a snapshot.
@@ -1174,7 +1206,15 @@ export class PageService {
     } = await this.db
       .transaction()
       .setIsolationLevel('repeatable read')
-      .execute((trx) => this.copyPageTree(rootPage, spaceId, authUser, trx));
+      .execute((trx) =>
+        this.copyPageTree(rootPage, spaceId, authUser, trx, editSource),
+      );
+
+    if (editSource) {
+      await this.collabHistory.enqueueNewPages(
+        insertablePages.map(({ id }) => id),
+      );
+    }
 
     if (copiedRestrictions > 0) {
       await this.wsService.invalidateSpaceRestrictionCache(spaceId);
@@ -1643,7 +1683,7 @@ export class PageService {
     const accessibleSet = new Set(accessibleIds);
 
     // Prune: include a page only if it's accessible AND its parent chain to root is included
-    const includedIds = new Set<string>();
+    const includedPages = new Map<string, T>();
 
     // Process pages in a way that ensures parents are processed before children
     // We do this by iterating until no more pages can be added
@@ -1651,24 +1691,25 @@ export class PageService {
     while (changed) {
       changed = false;
       for (const page of pages) {
-        if (includedIds.has(page.id)) continue;
+        if (includedPages.has(page.id)) continue;
         if (!accessibleSet.has(page.id)) continue;
 
         // Root page: include if accessible
         if (page.id === rootPageId) {
-          includedIds.add(page.id);
+          includedPages.set(page.id, page);
           changed = true;
           continue;
         }
 
         // Non-root: include if parent is already included
-        if (page.parentPageId && includedIds.has(page.parentPageId)) {
-          includedIds.add(page.id);
+        if (page.parentPageId && includedPages.has(page.parentPageId)) {
+          includedPages.set(page.id, page);
           changed = true;
         }
       }
     }
 
-    return pages.filter((p) => includedIds.has(p.id));
+    // Earlier insert batches must contain parents referenced by later ones.
+    return Array.from(includedPages.values());
   }
 }

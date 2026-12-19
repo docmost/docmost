@@ -46,6 +46,8 @@
     }
 
     .ProseMirror :global(.ProseMirror){
+        /* The editor paints the page color, which would band the raised comment card in dark */
+        background-color: transparent;
         border-radius: var(--mantine-radius-sm);
         max-width: 100%;
         white-space: pre-wrap;
