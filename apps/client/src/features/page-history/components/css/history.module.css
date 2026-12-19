@@ -37,6 +37,8 @@
 .historyEditor {
   :global(.ProseMirror) {
     padding: 0 !important;
+    /* The editor paints the page color, which would band the dialog surface in dark */
+    background-color: transparent;
   }
 
   & :global(.history-diff-added) {

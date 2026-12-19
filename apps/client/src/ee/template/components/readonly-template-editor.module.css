@@ -1,7 +1,17 @@
 .titleArea {
-    padding: 0 3rem;
+    padding: var(--mantine-spacing-xl) 3rem 0;
+    margin-bottom: var(--mantine-spacing-lg);
 
     @media (max-width: $mantine-breakpoint-sm) {
-        padding: 0 1rem;
+        padding-inline: 1rem;
     }
+}
+
+/* The editor paints the page color, which would band the dialog surface in dark */
+.content :global(.ProseMirror) {
+    background-color: transparent;
+}
+
+.content > :global(.ProseMirror) {
+    padding-bottom: var(--mantine-spacing-xl);
 }

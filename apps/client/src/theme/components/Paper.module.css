@@ -8,4 +8,7 @@
      A shadow prop still overrides it. */
   --paper-border-color: transparent;
   --paper-shadow: var(--dds-shadow-card);
+
+  /* Raised in dark, as Mantine already does for Card */
+  background-color: var(--dds-panel);
 }

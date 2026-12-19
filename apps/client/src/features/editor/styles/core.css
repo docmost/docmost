@@ -15,10 +15,8 @@
 }
 
 .ProseMirror {
-  background-color: light-dark(
-    var(--mantine-color-white),
-    var(--mantine-color-dark-7)
-  );
+  /* not light-dark(): its compiled dark rule is as specific as embedded editors' overrides */
+  background-color: var(--mantine-color-body);
   color: var(--editor-text-color);
   font-size: var(--mantine-font-size-md);
   line-height: var(--mantine-line-height-xl);

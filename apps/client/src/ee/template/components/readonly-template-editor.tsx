@@ -64,6 +64,7 @@ export default function ReadonlyTemplateEditor({
             immediatelyRender={true}
             textDirection="auto"
             editorProps={editorProps}
+            editorContainerProps={{ className: classes.content }}
             extensions={extensions}
             content={template.content}
           />
