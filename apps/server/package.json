@@ -103,7 +103,6 @@
     "parse5": "8.1.1",
     "passport-google-oauth20": "2.0.0",
     "passport-jwt": "4.0.1",
-    "pg-tsquery": "8.4.2",
     "pgvector": "0.2.1",
     "pino-http": "11.0.0",
     "pino-pretty": "13.2.0",
