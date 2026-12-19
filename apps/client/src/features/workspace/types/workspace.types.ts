@@ -28,7 +28,7 @@ export interface IWorkspace {
   allowPublicSpaces?: boolean;
   publicSpacesDirectory?: boolean;
   mcpEnabled?: boolean;
-  mcpTools?: string[];
+  mcpToolChanges?: Record<string, boolean>;
   aiChatReadOnly?: boolean;
   aiChatWorkspaceKnowledgeOnly?: boolean;
   enforceMcpOauth?: boolean;

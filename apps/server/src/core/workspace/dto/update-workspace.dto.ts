@@ -1,15 +1,15 @@
 import { PartialType } from '@nestjs/mapped-types';
 import { CreateWorkspaceDto } from './create-workspace.dto';
 import {
-  ArrayMaxSize,
-  ArrayUnique,
   IsArray,
   IsBoolean,
   IsIn,
   IsInt,
+  isObject,
   IsOptional,
   IsString,
   Min,
+  ValidateBy,
   ValidateIf,
 } from 'class-validator';
 import { SUPPORTED_LOCALES } from '../workspace.constants';
@@ -62,11 +62,24 @@ export class UpdateWorkspaceDto extends PartialType(CreateWorkspaceDto) {
   mcpEnabled: boolean;
 
   @ValidateIf((_, value) => value !== undefined)
-  @IsArray()
-  @ArrayMaxSize(MCP_TOOL_NAMES.length)
-  @ArrayUnique()
-  @IsIn(MCP_TOOL_NAMES, { each: true })
-  mcpTools?: string[];
+  @ValidateBy({
+    name: 'isMcpToolChanges',
+    validator: {
+      validate: (value) => {
+        if (!isObject(value)) return false;
+        const entries = Object.entries(value);
+        return (
+          entries.length > 0 &&
+          entries.every(
+            ([name, enabled]) =>
+              MCP_TOOL_NAMES.includes(name) && typeof enabled === 'boolean',
+          )
+        );
+      },
+      defaultMessage: () => 'MCP tool changes must map known tools to booleans',
+    },
+  })
+  mcpToolChanges?: Record<string, boolean>;
 
   @IsOptional()
   @IsBoolean()

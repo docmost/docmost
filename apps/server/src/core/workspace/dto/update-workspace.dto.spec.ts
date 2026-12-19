@@ -8,21 +8,26 @@ function validateSettings(body: object) {
 }
 
 describe('MCP tool selection', () => {
-  it('accepts known tools, including an explicit empty list', async () => {
-    for (const mcpTools of [['get_page', 'edit_page'], []]) {
-      await expect(validateSettings({ mcpTools })).resolves.toMatchObject({
-        mcpTools,
-      });
-    }
+  it('accepts only the supplied tool changes', async () => {
+    const mcpToolChanges = { get_page: true, edit_page: false };
+    const dto = await validateSettings({ mcpToolChanges, mcpTools: [] });
+    expect(dto.mcpToolChanges).toEqual(mcpToolChanges);
+    expect(dto).not.toHaveProperty('mcpTools');
   });
 
   it.each([
-    { mcpTools: null },
-    { mcpTools: 'get_page' },
-    { mcpTools: ['get_page', 'get_page'] },
-    { mcpTools: ['unsupported_tool'] },
-    { mcpTools: [false] },
-  ])('rejects an invalid selection $mcpTools', async (body) => {
-    await expect(validateSettings(body)).rejects.toMatchObject({ status: 400 });
+    null,
+    'get_page',
+    [],
+    ['get_page'],
+    {},
+    { get_page: true, unsupported_tool: false },
+    { get_page: 'false' },
+    { get_page: 1 },
+    { get_page: null },
+  ])('rejects invalid changes %j', async (mcpToolChanges) => {
+    await expect(validateSettings({ mcpToolChanges })).rejects.toMatchObject({
+      status: 400,
+    });
   });
 });

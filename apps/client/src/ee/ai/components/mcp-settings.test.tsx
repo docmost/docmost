@@ -131,7 +131,9 @@ it("shows opt-in tools unchecked until an admin enables them", async () => {
   await waitFor(() =>
     expect(screen.queryByRole("button", { name: "Save" })).toBeNull(),
   );
-  expect(post).toHaveBeenLastCalledWith("/workspace/update", { mcpTools });
+  expect(post).toHaveBeenLastCalledWith("/workspace/update", {
+    mcpToolChanges: { create_page: true },
+  });
   expect(optIn.checked).toBe(true);
   expect(checkbox("All tools").checked).toBe(true);
 });
@@ -164,7 +166,7 @@ it("discards edits to groups and individual tools", async () => {
   expect(post.mock.calls).toEqual([["/mcp/tools"]]);
 });
 
-it("saves just the selected tools on confirmation and uses the saved selection after discard", async () => {
+it("saves only changed tools on confirmation and uses the saved selection after discard", async () => {
   const mcpTools = ["get_page", "get_space"];
   const post = vi
     .spyOn(api, "post")
@@ -177,9 +179,9 @@ it("saves just the selected tools on confirmation and uses the saved selection a
     name: "All tools",
   });
   expect(all.checked).toBe(false);
-  fireEvent.click(checkbox("Spaces"));
+  fireEvent.click(all);
   clickButton("Expand Pages");
-  fireEvent.click(await screen.findByRole("checkbox", { name: "get_page" }));
+  fireEvent.click(await screen.findByRole("checkbox", { name: "create_page" }));
   clickButton("Save");
   clickButton("Cancel");
   expect(post).toHaveBeenCalledTimes(1);
@@ -188,13 +190,46 @@ it("saves just the selected tools on confirmation and uses the saved selection a
   await waitFor(() =>
     expect(store.get(workspaceAtom).settings.ai.mcpTools).toEqual(mcpTools),
   );
-  expect(post).toHaveBeenLastCalledWith("/workspace/update", { mcpTools });
+  expect(post).toHaveBeenLastCalledWith("/workspace/update", {
+    mcpToolChanges: { get_page: true, get_space: true },
+  });
   expect(client.getQueryData(["currentUser"])).toBeUndefined();
   expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
   fireEvent.click(all);
   expect(checkbox("create_page").checked).toBe(true);
   clickButton("Discard");
   expect(checkbox("create_page").checked).toBe(false);
+});
+
+it("keeps another admin's changes to untouched tools while editing", async () => {
+  const post = vi
+    .spyOn(api, "post")
+    .mockResolvedValueOnce({ data: tools })
+    .mockResolvedValueOnce({
+      data: { settings: { ai: { mcp: true, mcpTools: ["create_page"] } } },
+    });
+  const { store } = renderSettings({ mcpTools: ["get_page", "get_space"] });
+  await screen.findByRole("checkbox", { name: "Pages" });
+  clickButton("Expand Pages");
+  fireEvent.click(await screen.findByRole("checkbox", { name: "get_page" }));
+  fireEvent.click(checkbox("create_page"));
+
+  act(() => {
+    store.set(workspaceAtom, {
+      ...store.get(workspaceAtom),
+      settings: { ai: { mcp: true, mcpTools: ["get_page"] } },
+    });
+  });
+  expect(checkbox("Spaces").checked).toBe(false);
+  expect(checkbox("get_page").checked).toBe(false);
+  expect(checkbox("create_page").checked).toBe(true);
+  clickButton("Save");
+  clickButton("Confirm");
+  await waitFor(() =>
+    expect(post).toHaveBeenLastCalledWith("/workspace/update", {
+      mcpToolChanges: { get_page: false, create_page: true },
+    }),
+  );
 });
 
 it("disables every tool in both the workspace and the cached current user", async () => {
@@ -212,7 +247,9 @@ it("disables every tool in both the workspace and the cached current user", asyn
   await waitFor(() =>
     expect(store.get(workspaceAtom).settings.ai.mcpTools).toEqual([]),
   );
-  expect(post).toHaveBeenLastCalledWith("/workspace/update", { mcpTools: [] });
+  expect(post).toHaveBeenLastCalledWith("/workspace/update", {
+    mcpToolChanges: { get_page: false, create_page: false, get_space: false },
+  });
   expect(client.getQueryData(["currentUser"])).toEqual(
     store.get(currentUserAtom),
   );

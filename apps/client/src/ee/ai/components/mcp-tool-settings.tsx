@@ -40,34 +40,30 @@ export default function McpToolSettings() {
     queryKey: ["mcp-tools"],
     queryFn: getMcpTools,
   });
-  const [draft, setDraft] = useState<Set<string> | null>(null);
-  const names = tools.map((tool) => tool.name);
+  const [changes, setChanges] = useState<Record<string, boolean>>({});
   const saved = new Set(
     workspace?.settings?.ai?.mcpTools ??
       tools.filter((tool) => tool.defaultEnabled).map((tool) => tool.name),
   );
-  const selected = canEdit && draft ? draft : saved;
+  const selected = new Set<string>();
   const groups: Record<string, McpTool[]> = {};
   for (const tool of tools) {
+    const enabled = canEdit ? changes[tool.name] : undefined;
+    if (enabled ?? saved.has(tool.name)) selected.add(tool.name);
     (groups[tool.group] ??= []).push(tool);
   }
 
   const handleChange = (items: McpTool[], checked: boolean) => {
-    const next = new Set(selected);
+    const next = { ...changes };
     for (const { name } of items) {
-      if (checked) next.add(name);
-      else next.delete(name);
+      if (checked === saved.has(name)) delete next[name];
+      else next[name] = checked;
     }
-    const changed = tools.some(
-      ({ name }) => next.has(name) !== saved.has(name),
-    );
-    setDraft(changed ? next : null);
+    setChanges(next);
   };
 
   const confirmSave = () => {
-    const restricting = names.some(
-      (name) => saved.has(name) && !selected.has(name),
-    );
+    const restricting = Object.values(changes).includes(false);
     modals.openConfirmModal({
       title: t("Update MCP tools"),
       children: (
@@ -82,8 +78,8 @@ export default function McpToolSettings() {
       confirmProps: restricting ? { color: "red" } : {},
       onConfirm: () =>
         save.mutate(
-          { mcpTools: names.filter((name) => selected.has(name)) },
-          { onSuccess: () => setDraft(null) },
+          { mcpToolChanges: changes },
+          { onSuccess: () => setChanges({}) },
         ),
     });
   };
@@ -140,11 +136,11 @@ export default function McpToolSettings() {
       {Object.entries(groups).map(([group, items]) => (
         <ToolGroup key={group} group={group} tools={items} {...selection} />
       ))}
-      {canEdit && draft && (
+      {canEdit && Object.keys(changes).length > 0 && (
         <Group justify="flex-end" className={classes.actions}>
           <Button
             variant="default"
-            onClick={() => setDraft(null)}
+            onClick={() => setChanges({})}
             disabled={save.isPending}
           >
             {t("Discard")}

@@ -93,31 +93,36 @@ function buildService(mcpTools?: string[]) {
 }
 
 describe('WorkspaceService MCP controls', () => {
-  it('requires the controls entitlement even when disabling every tool', async () => {
+  function toolChanges(changes: Record<string, boolean>) {
+    const dto = new UpdateWorkspaceDto();
+    dto.mcpToolChanges = changes;
+    return dto;
+  }
+
+  it('requires the controls entitlement to change a tool', async () => {
     const { service, licenseCheckService, workspaceRepo } = buildService();
     licenseCheckService.hasFeature.mockImplementation(
       (_, feature) => feature !== Feature.MCP_CONTROLS,
     );
     await expect(
-      service.update(workspaceId, { mcpTools: [] } as UpdateWorkspaceDto),
+      service.update(workspaceId, toolChanges({ get_page: false })),
     ).rejects.toMatchObject({ status: 403 });
     expect(workspaceRepo.updateAiSettings).not.toHaveBeenCalled();
   });
 
-  it('saves an empty selection and audits the previous and new tools', async () => {
+  it('locks the workspace before disabling the last tool and audits the change', async () => {
     const { service, workspaceRepo, auditService, trx } = buildService([
       'get_page',
     ]);
-    await service.update(workspaceId, { mcpTools: [] } as UpdateWorkspaceDto);
+    await service.update(workspaceId, toolChanges({ get_page: false }));
+    expect(workspaceRepo.findById).toHaveBeenNthCalledWith(1, workspaceId, {
+      trx,
+      withLock: true,
+    });
     expect(workspaceRepo.updateAiSettings).toHaveBeenCalledWith(
       workspaceId,
       'mcpTools',
       [],
-      trx,
-    );
-    expect(workspaceRepo.updateWorkspace).toHaveBeenCalledWith(
-      {},
-      workspaceId,
       trx,
     );
     expect(auditService.log).toHaveBeenCalledWith(
@@ -131,32 +136,44 @@ describe('WorkspaceService MCP controls', () => {
     );
   });
 
-  it('persists a first selection matching the defaults without auditing unchanged access', async () => {
-    const { service, workspaceRepo, auditService, trx } = buildService();
-    const mcpTools = [...DEFAULT_MCP_TOOL_NAMES];
-    await service.update(workspaceId, { mcpTools } as UpdateWorkspaceDto);
+  it('applies the first change to the default selection', async () => {
+    const { service, workspaceRepo, trx } = buildService();
+    await service.update(workspaceId, toolChanges({ edit_page: false }));
     expect(workspaceRepo.updateAiSettings).toHaveBeenCalledWith(
       workspaceId,
       'mcpTools',
-      mcpTools,
+      DEFAULT_MCP_TOOL_NAMES.filter((name) => name !== 'edit_page'),
       trx,
     );
-    expect(auditService.log).not.toHaveBeenCalled();
   });
 
-  it('ignores selection order when auditing changes', async () => {
-    const { service, auditService, workspaceRepo } = buildService([
+  it('changes only the named tools alongside other workspace settings', async () => {
+    const { service, workspaceRepo, trx } = buildService([
       'get_page',
       'create_page',
     ]);
-    await service.update(workspaceId, {
-      mcpTools: ['create_page', 'get_page'],
-    } as UpdateWorkspaceDto);
+    const dto = toolChanges({ create_page: false, edit_page: true });
+    dto.name = 'New name';
+    await service.update(workspaceId, dto);
+    expect(workspaceRepo.updateAiSettings).toHaveBeenCalledWith(
+      workspaceId,
+      'mcpTools',
+      ['get_page', 'edit_page'],
+      trx,
+    );
+    expect(workspaceRepo.updateWorkspace).toHaveBeenCalledWith(
+      { name: 'New name' },
+      workspaceId,
+      trx,
+    );
+  });
+
+  it('skips saving and auditing changes already applied by another admin', async () => {
+    const { service, auditService, workspaceRepo } = buildService([]);
+    await service.update(workspaceId, toolChanges({ create_page: false }));
     expect(auditService.log).not.toHaveBeenCalled();
     expect(workspaceRepo.updateAiSettings).not.toHaveBeenCalled();
-    expect(workspaceRepo.updateWorkspace.mock.calls[0][0]).not.toHaveProperty(
-      'mcpTools',
-    );
+    expect(workspaceRepo.updateWorkspace).not.toHaveBeenCalled();
   });
 });
 
