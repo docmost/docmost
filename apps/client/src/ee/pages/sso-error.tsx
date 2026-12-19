@@ -2,7 +2,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import { Container, Title, Text, Button, Box } from "@mantine/core";
 import { useTranslation } from "react-i18next";
 import classes from "../../features/auth/components/auth.module.css";
-import APP_ROUTE from "@/lib/app-route.ts";
+import APP_ROUTE, { safeRedirectPath } from "@/lib/app-route.ts";
 import { getAppUrl, getServerAppUrl, isCloud } from "@/lib/config.ts";
 import { AuthLayout } from "@/features/auth/components/auth-layout.tsx";
 import { DocumentTitle } from "@/components/ui/document-title.tsx";
@@ -51,10 +51,14 @@ export default function SsoError() {
       ? requested
       : "sso_failed";
 
+  const redirect = safeRedirectPath(searchParams.get("redirect"));
+  const loginPath = redirect
+    ? `${APP_ROUTE.AUTH.LOGIN}?redirect=${encodeURIComponent(redirect)}`
+    : APP_ROUTE.AUTH.LOGIN;
   const backTo =
     isCloud() && getAppUrl() === getServerAppUrl()
       ? APP_ROUTE.AUTH.SELECT_WORKSPACE
-      : APP_ROUTE.AUTH.LOGIN;
+      : loginPath;
 
   return (
     <>
