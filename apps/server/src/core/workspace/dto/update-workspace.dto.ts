@@ -1,6 +1,8 @@
 import { PartialType } from '@nestjs/mapped-types';
 import { CreateWorkspaceDto } from './create-workspace.dto';
 import {
+  ArrayMaxSize,
+  ArrayUnique,
   IsArray,
   IsBoolean,
   IsIn,
@@ -8,8 +10,10 @@ import {
   IsOptional,
   IsString,
   Min,
+  ValidateIf,
 } from 'class-validator';
 import { SUPPORTED_LOCALES } from '../workspace.constants';
+import { MCP_TOOL_NAMES } from '../mcp-tools.constants';
 
 export class UpdateWorkspaceDto extends PartialType(CreateWorkspaceDto) {
   @IsOptional()
@@ -56,6 +60,13 @@ export class UpdateWorkspaceDto extends PartialType(CreateWorkspaceDto) {
   @IsOptional()
   @IsBoolean()
   mcpEnabled: boolean;
+
+  @ValidateIf((_, value) => value !== undefined)
+  @IsArray()
+  @ArrayMaxSize(MCP_TOOL_NAMES.length)
+  @ArrayUnique()
+  @IsIn(MCP_TOOL_NAMES, { each: true })
+  mcpTools?: string[];
 
   @IsOptional()
   @IsBoolean()
