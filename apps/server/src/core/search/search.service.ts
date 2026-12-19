@@ -13,9 +13,7 @@ import {
   VerificationStatus,
 } from '../page/verification/page-verification-status.utils';
 import { verifiedPageFilter } from '@docmost/db/repos/page/verified-page-filter';
-
-// eslint-disable-next-line @typescript-eslint/no-require-imports
-const tsquery = require('pg-tsquery')();
+import { buildSearchTsquery } from './search.utils';
 
 @Injectable()
 export class SearchService {
@@ -47,8 +45,12 @@ export class SearchService {
     if (query.length < 1 && !browseByFilters) {
       return { items: [] };
     }
-    const searchQuery = tsquery(query + '*');
+    const searchQuery = buildSearchTsquery(query);
     const titleOnly = searchParams.titleOnly === true;
+    // no words left to match, e.g. only punctuation
+    if (!browseByFilters && !titleOnly && !searchQuery) {
+      return { items: [] };
+    }
     const titleQuery = query;
     // escape LIKE wildcards; ranking keeps the raw query
     const titleLikeQuery = query.replace(/[\\%_]/g, '\\$&');
@@ -59,9 +61,7 @@ export class SearchService {
         ? sql<number>`word_similarity(lower(${titleQuery}), lower(pages.title))`.as(
             'rank',
           )
-        : sql<number>`ts_rank(tsv, to_tsquery('english', f_unaccent(${searchQuery})))`.as(
-            'rank',
-          );
+        : sql<number>`ts_rank(tsv, ${searchQuery})`.as('rank');
 
     let queryResults = this.db
       .selectFrom('pages')
@@ -77,11 +77,7 @@ export class SearchService {
         rankColumn,
       ])
       .$if(!browseByFilters && !titleOnly, (qb) =>
-        qb.where(
-          'tsv',
-          '@@',
-          sql<string>`to_tsquery('english', f_unaccent(${searchQuery}))`,
-        ),
+        qb.where('tsv', '@@', searchQuery),
       )
       .$if(!browseByFilters && titleOnly, (qb) =>
         qb.where((eb) =>
@@ -202,7 +198,7 @@ export class SearchService {
         .selectFrom('pages')
         .select([
           'id',
-          sql<string>`ts_headline('english', substring(text_content, 1, 100000), to_tsquery('english', f_unaccent(${searchQuery})),'MinWords=9, MaxWords=10, MaxFragments=3')`.as(
+          sql<string>`ts_headline('english', substring(text_content, 1, 100000), ${searchQuery},'MinWords=9, MaxWords=10, MaxFragments=3')`.as(
             'highlight',
           ),
         ])
