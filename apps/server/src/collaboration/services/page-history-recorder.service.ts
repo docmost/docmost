@@ -104,7 +104,6 @@ export class PageHistoryRecorderService {
     return executeTx(this.db, async (trx) => {
       const locked = await this.pageRepo.findById(pageId, {
         includeRevision: true,
-        includePendingAttributions: true,
         withLock: true,
         trx,
       });
@@ -124,12 +123,8 @@ export class PageHistoryRecorderService {
       if (!snapshot) return { historyId: null };
 
       const page = { ...locked, content: snapshot.content };
-      const attributions =
-        (page.pendingHistoryAttributions as PageAttribution[]) ?? [];
+      const attributions = await this.pageRepo.takePendingAttributions(pageId, trx);
       const actorIds = contributorIds(attributions, opts.legacyContributorIds);
-      if (page.pendingHistoryAttributions) {
-        await this.pageRepo.clearPendingAttributions(pageId, trx);
-      }
 
       if (
         !lastHistory &&

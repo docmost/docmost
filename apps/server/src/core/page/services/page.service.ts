@@ -57,10 +57,7 @@ import { EventName } from '../../../common/events/event.contants';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { CollaborationGateway } from '../../../collaboration/collaboration.gateway';
 import { CollabHistoryService } from '../../../collaboration/services/collab-history.service';
-import {
-  mergeAttributions,
-  PageEditSource,
-} from '../../../collaboration/page-edit-source';
+import type { PageEditSource } from '../../../collaboration/page-edit-source';
 import { LIVE_READ_TIMEOUT_MS } from '../../../collaboration/constants';
 import {
   INTERNAL_LINK_REGEX,
@@ -291,7 +288,6 @@ export class PageService {
     const edit = await executeTx(this.db, async (trx) => {
       const current = await this.pageRepo.findById(page.id, {
         withLock: true,
-        includePendingAttributions: title !== undefined,
         trx,
       });
       if (!current) throw new NotFoundException('Page not found');
@@ -324,10 +320,9 @@ export class PageService {
           lastUpdatedById: user.id,
           contributorIds: Array.from(contributors),
           ...(recordTitle && {
-            pendingHistoryAttributions: mergeAttributions(
-              current.pendingHistoryAttributions,
-              [{ ...(editSource ?? { source: 'editor' }), userId: user.id }],
-            ),
+            pendingHistoryAttributions: [
+              { ...(editSource ?? { source: 'editor' }), userId: user.id },
+            ],
           }),
         },
         page.id,
@@ -1060,9 +1055,6 @@ export class PageService {
           workspaceId: page.workspaceId,
           creatorId: authUser.id,
           lastUpdatedById: authUser.id,
-          ...(editSource && {
-            pendingHistoryAttributions: [{ ...editSource, userId: authUser.id }],
-          }),
           parentPageId:
             page.id === rootPage.id
               ? isDuplicateInSameSpace
@@ -1076,7 +1068,11 @@ export class PageService {
     );
 
     const copiedRestrictions = await executeTx(this.db, async (trx) => {
-      await trx.insertInto('pages').values(insertablePages).execute();
+      await this.pageRepo.insertPageCopies(
+        insertablePages,
+        editSource && { ...editSource, userId: authUser.id },
+        trx,
+      );
       await this.labelRepo.copyLabelsToPages(
         new Map([...pageMap].map(([oldId, entry]) => [oldId, entry.newPageId])),
         trx,
@@ -1557,7 +1553,7 @@ export class PageService {
     const accessibleSet = new Set(accessibleIds);
 
     // Prune: include a page only if it's accessible AND its parent chain to root is included
-    const includedIds = new Set<string>();
+    const includedPages = new Map<string, T>();
 
     // Process pages in a way that ensures parents are processed before children
     // We do this by iterating until no more pages can be added
@@ -1565,24 +1561,25 @@ export class PageService {
     while (changed) {
       changed = false;
       for (const page of pages) {
-        if (includedIds.has(page.id)) continue;
+        if (includedPages.has(page.id)) continue;
         if (!accessibleSet.has(page.id)) continue;
 
         // Root page: include if accessible
         if (page.id === rootPageId) {
-          includedIds.add(page.id);
+          includedPages.set(page.id, page);
           changed = true;
           continue;
         }
 
         // Non-root: include if parent is already included
-        if (page.parentPageId && includedIds.has(page.parentPageId)) {
-          includedIds.add(page.id);
+        if (page.parentPageId && includedPages.has(page.parentPageId)) {
+          includedPages.set(page.id, page);
           changed = true;
         }
       }
     }
 
-    return pages.filter((p) => includedIds.has(p.id));
+    // Earlier insert batches must contain parents referenced by later ones.
+    return Array.from(includedPages.values());
   }
 }

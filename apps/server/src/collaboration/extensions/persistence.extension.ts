@@ -38,7 +38,6 @@ import { CollabHistoryService } from '../services/collab-history.service';
 import {
   attributionKey,
   contributorIds,
-  mergeAttributions,
   PageAttribution,
 } from '../page-edit-source';
 import { TransclusionService } from '../../core/page/transclusion/transclusion.service';
@@ -146,7 +145,6 @@ export class PersistenceExtension implements Extension {
       await executeTx(this.db, async (trx) => {
         page = await this.pageRepo.findById(pageId, {
           withLock: true,
-          includePendingAttributions: true,
           includeContent: true,
           trx,
         });
@@ -179,10 +177,7 @@ export class PersistenceExtension implements Extension {
                     ...contributorIds(edits),
                     page.creatorId,
                   ])),
-                  pendingHistoryAttributions: mergeAttributions(
-                    page.pendingHistoryAttributions,
-                    edits,
-                  ),
+                  pendingHistoryAttributions: edits,
                 }
               : { updatedAt: page.updatedAt }),
           },

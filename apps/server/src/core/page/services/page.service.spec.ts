@@ -72,12 +72,7 @@ describe('PageService', () => {
     expect(history.enqueuePageHistory).toHaveBeenCalledWith(stored);
   });
 
-  it('merges a tool rename with recent body edits from the same person', async () => {
-    const manual = { userId: writer.id, source: 'editor' };
-    pageRepo.findById.mockResolvedValueOnce({
-      ...stored,
-      pendingHistoryAttributions: [manual],
-    });
+  it('passes only the new tool rename credit to the repository', async () => {
     await service.update(
       stored,
       { pageId: stored.id, title: 'Plan' },
@@ -86,7 +81,6 @@ describe('PageService', () => {
     );
     expect(pageRepo.updatePage.mock.calls[0][0]).toMatchObject({
       pendingHistoryAttributions: [
-        manual,
         { userId: writer.id, source: 'mcp', client: 'claude' },
       ],
       contributorIds: ['previous-writer', writer.id],
@@ -115,7 +109,6 @@ describe('PageService', () => {
 
     expect(pageRepo.findById).toHaveBeenCalledWith(stored.id, {
       withLock: true,
-      includePendingAttributions: true,
       trx,
     });
     expect(pageRepo.updatePage).not.toHaveBeenCalled();

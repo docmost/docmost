@@ -10,7 +10,12 @@ import {
 import { PaginationOptions } from '@docmost/db/pagination/pagination-options';
 import { executeWithCursorPagination } from '@docmost/db/pagination/cursor-pagination';
 import { validate as isValidUUID } from 'uuid';
-import { ExpressionBuilder, sql } from 'kysely';
+import {
+  ExpressionBuilder,
+  OperationNodeSource,
+  sql,
+  UpdateResult,
+} from 'kysely';
 import { DB } from '@docmost/db/types/db';
 import { jsonArrayFrom, jsonObjectFrom } from 'kysely/helpers/postgres';
 import { SpaceMemberRepo } from '@docmost/db/repos/space/space-member.repo';
@@ -20,6 +25,13 @@ import type { RecentlyUpdatedDto } from '../../../core/page/dto/recently-updated
 import { recentlyUpdatedFilter } from './recently-updated-filter';
 import { PagePermissionRepo } from './page-permission.repo';
 import { UserRecentPageActivity } from '../../../core/user/user.types';
+import {
+  mergeAttributions,
+  type PageAttribution,
+} from '../../../collaboration/page-edit-source';
+
+// Only this write's credits. The database merges them with earlier saves.
+type HistoryEdit = { pendingHistoryAttributions?: PageAttribution[] };
 
 @Injectable()
 export class PageRepo {
@@ -57,7 +69,6 @@ export class PageRepo {
     opts?: {
       includeContent?: boolean;
       includeRevision?: boolean;
-      includePendingAttributions?: boolean;
       includeContentForEditCheck?: boolean;
       includeTextContent?: boolean;
       includeYdoc?: boolean;
@@ -80,9 +91,6 @@ export class PageRepo {
       // Short-lived comparison token. Even writes that preserve updatedAt change xmin.
       .$if(opts?.includeRevision, (qb) =>
         qb.select(sql<string>`pages.xmin::text`.as('revision')),
-      )
-      .$if(opts?.includePendingAttributions, (qb) =>
-        qb.select('pendingHistoryAttributions'),
       )
       .$if(opts?.includeContentForEditCheck, (qb) =>
         qb.select(sql<boolean>`ydoc is not null`.as('hasStoredYdoc'))
@@ -157,7 +165,7 @@ export class PageRepo {
   }
 
   async updatePage(
-    updatablePage: UpdatablePage,
+    updatablePage: UpdatablePage & HistoryEdit,
     pageId: string,
     trx?: KyselyTransaction,
   ) {
@@ -168,30 +176,75 @@ export class PageRepo {
     fastCutoff: Date;
     cutoff: Date;
     fastThreshold: number;
-    afterId?: string;
+    after?: { id: string; updatedAt: Date };
     limit: number;
   }) {
+    const { after } = opts;
     return this.db
-      .selectFrom('pages')
-      .select('id')
-      .where('pendingHistoryAttributions', 'is not', null)
+      .selectFrom('pageHistoryPending')
+      .select(['pageId as id', 'updatedAt'])
       .where('updatedAt', '<=', opts.fastCutoff)
-      .where((eb) => eb.or([
-        eb('updatedAt', '<=', opts.cutoff),
-        sql<boolean>`updated_at - created_at < ${opts.fastThreshold} * interval '1 millisecond'`,
-      ]))
-      .$if(!!opts.afterId, (qb) => qb.where('id', '>', opts.afterId))
-      .orderBy('id')
+      .where((eb) =>
+        eb.or([
+          eb('updatedAt', '<=', opts.cutoff),
+          sql<boolean>`updated_at - page_created_at < ${opts.fastThreshold} * interval '1 millisecond'`,
+        ]),
+      )
+      .$if(!!after, (qb) =>
+        qb.where(
+          sql<boolean>`(updated_at, page_id) > (${after.updatedAt}, ${after.id})`,
+        ),
+      )
+      .orderBy('updatedAt')
+      .orderBy('pageId')
       .limit(opts.limit)
       .execute();
   }
 
-  async clearPendingAttributions(pageId: string, trx: KyselyTransaction) {
-    await trx
-      .updateTable('pages')
-      .set({ pendingHistoryAttributions: null })
-      .where('id', '=', pageId)
-      .execute();
+  // The recorder holds the page lock until the snapshot and this delete commit.
+  async takePendingAttributions(
+    pageId: string,
+    trx: KyselyTransaction,
+  ): Promise<PageAttribution[]> {
+    const pending = await trx
+      .deleteFrom('pageHistoryPending')
+      .where('pageId', '=', pageId)
+      .returning('attributions')
+      .executeTakeFirst();
+    return (pending?.attributions as PageAttribution[]) ?? [];
+  }
+
+  // Both writers and recorders lock the page before its pending row. Use the
+  // actual saved timestamps and merge distinct credits in first-seen order.
+  private writeWithAttributions(
+    write: OperationNodeSource,
+    edits: PageAttribution[],
+    db: KyselyDB,
+    returnPage = false,
+  ) {
+    const credits = edits.length > 1 ? mergeAttributions(null, edits) : edits;
+    const pending = sql`
+      insert into page_history_pending (page_id, attributions, page_created_at, updated_at)
+      select id, ${JSON.stringify(credits)}::text::jsonb, created_at, updated_at from saved
+      on conflict (page_id) do update set
+        updated_at = excluded.updated_at,
+        attributions = case
+          when page_history_pending.attributions = excluded.attributions then excluded.attributions
+          else (
+            select jsonb_agg(entry order by first_seen) from (
+              select entry, min(pos) as first_seen
+              from jsonb_array_elements(page_history_pending.attributions || excluded.attributions)
+                with ordinality as edits(entry, pos)
+              group by entry
+            ) unique_edits
+          )
+        end
+    `;
+    return returnPage
+      ? sql<Page>`with saved as (${write}), pending as (${pending}) select * from saved`.execute(
+          db,
+        )
+      : sql<Page>`with saved as (${write}) ${pending}`.execute(db);
   }
 
   async saveYdocState(pageId: string, ydoc: Buffer, trx?: KyselyTransaction) {
@@ -204,11 +257,13 @@ export class PageRepo {
   }
 
   async updatePages(
-    updatePageData: UpdatablePage,
+    data: UpdatablePage & HistoryEdit,
     pageIds: string[],
     trx?: KyselyTransaction,
   ) {
-    const result = await dbOrTx(this.db, trx)
+    const db = dbOrTx(this.db, trx);
+    const { pendingHistoryAttributions, ...updatePageData } = data;
+    const update = db
       .updateTable('pages')
       // a caller's updatedAt wins, so saves that aren't edits can keep it
       .set({ updatedAt: new Date(), ...updatePageData })
@@ -216,8 +271,19 @@ export class PageRepo {
         pageIds.some((pageId) => !isValidUUID(pageId)) ? 'slugId' : 'id',
         'in',
         pageIds,
-      )
-      .executeTakeFirst();
+      );
+
+    let result: UpdateResult;
+    if (pendingHistoryAttributions) {
+      const saved = await this.writeWithAttributions(
+        update.returning(['id', 'createdAt', 'updatedAt']),
+        pendingHistoryAttributions,
+        db,
+      );
+      result = new UpdateResult(saved.numAffectedRows, undefined);
+    } else {
+      result = await update.executeTakeFirst();
+    }
 
     this.eventEmitter.emit(EventName.PAGE_UPDATED, {
       pageIds: pageIds,
@@ -244,15 +310,27 @@ export class PageRepo {
   }
 
   async insertPage(
-    insertablePage: InsertablePage,
+    data: InsertablePage & HistoryEdit,
     trx?: KyselyTransaction,
   ): Promise<Page> {
     const db = dbOrTx(this.db, trx);
-    const result = await db
+    const { pendingHistoryAttributions, ...insertablePage } = data;
+    const insert = db
       .insertInto('pages')
       .values(insertablePage)
-      .returning(this.baseFields)
-      .executeTakeFirst();
+      .returning(this.baseFields);
+    let result: Page;
+    if (pendingHistoryAttributions) {
+      const saved = await this.writeWithAttributions(
+        insert,
+        pendingHistoryAttributions,
+        db,
+        true,
+      );
+      result = saved.rows[0];
+    } else {
+      result = await insert.executeTakeFirstOrThrow();
+    }
 
     this.eventEmitter.emit(EventName.PAGE_CREATED, {
       pageIds: [result.id],
@@ -260,6 +338,29 @@ export class PageRepo {
     });
 
     return result;
+  }
+
+  async insertPageCopies(
+    pages: InsertablePage[],
+    edit: PageAttribution | undefined,
+    trx: KyselyTransaction,
+  ) {
+    // Keep each statement below PostgreSQL's parameter limit, even for large trees.
+    const batchSize = 1000;
+    for (let i = 0; i < pages.length; i += batchSize) {
+      const insert = trx
+        .insertInto('pages')
+        .values(pages.slice(i, i + batchSize));
+      if (edit) {
+        await this.writeWithAttributions(
+          insert.returning(['id', 'createdAt', 'updatedAt']),
+          [edit],
+          trx,
+        );
+      } else {
+        await insert.execute();
+      }
+    }
   }
 
   async deletePage(pageId: string): Promise<void> {

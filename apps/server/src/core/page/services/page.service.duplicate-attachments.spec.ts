@@ -66,15 +66,7 @@ function makeService(pageContent: any = content, extraRows: any[] = []) {
   } as any;
 
   const inserted: any[] = [];
-  const trx = {
-    insertInto: () => ({
-      values: (values: any) => ({
-        execute: async () => {
-          inserted.push(values);
-        },
-      }),
-    }),
-  };
+  const trx = {};
   const selectQuery: any = {
     selectAll: () => selectQuery,
     where: () => selectQuery,
@@ -94,6 +86,9 @@ function makeService(pageContent: any = content, extraRows: any[] = []) {
     }),
   };
   const pageRepo = {
+    insertPageCopies: jest.fn(async (copies) => {
+      inserted.push(copies);
+    }),
     getPageAndDescendants: jest.fn(async () => [page]),
     findById: jest.fn(async () => page),
   };
@@ -134,18 +129,21 @@ function makeService(pageContent: any = content, extraRows: any[] = []) {
     .spyOn(service as any, 'filterAccessibleTreePages')
     .mockResolvedValue([page]);
 
-  return { service, page, inserted, storageService, history };
+  return { service, page, inserted, storageService, history, pageRepo, trx };
 }
 
 it('records the source of a copied page without inheriting prior edits', async () => {
-  const { service, page, inserted, history } = makeService();
+  const { service, page, inserted, history, pageRepo, trx } = makeService();
   page.pendingHistoryAttributions = [{ userId: 'prior', source: 'editor' }];
   await service.duplicatePage(page, undefined, user, { source: 'mcp' });
 
   const [copy] = inserted[0];
-  expect(copy.pendingHistoryAttributions).toEqual([
+  expect(copy).not.toHaveProperty('pendingHistoryAttributions');
+  expect(pageRepo.insertPageCopies).toHaveBeenCalledWith(
+    [copy],
     { source: 'mcp', userId: USER_ID },
-  ]);
+    trx,
+  );
   expect(history.enqueueNewPages).toHaveBeenCalledWith([copy.id]);
 });
 

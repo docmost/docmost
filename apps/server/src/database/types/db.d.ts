@@ -365,6 +365,13 @@ export interface PageHistory {
   workspaceId: string;
 }
 
+export interface PageHistoryPending {
+  attributions: Json;
+  pageCreatedAt: Timestamp;
+  pageId: string;
+  updatedAt: Timestamp;
+}
+
 export interface Pages {
   content: Json | null;
   contributorIds: Generated<string[] | null>;
@@ -382,7 +389,6 @@ export interface Pages {
   isLocked: Generated<boolean>;
   lastUpdatedById: string | null;
   parentPageId: string | null;
-  pendingHistoryAttributions: Json | null;
   position: string | null;
   slugId: string;
   spaceId: string;
@@ -882,6 +888,7 @@ export interface DB {
   pageTransclusions: PageTransclusions;
   pagePermissions: PagePermissions;
   pageHistory: PageHistory;
+  pageHistoryPending: PageHistoryPending;
   pageLabels: PageLabels;
   pageVerifications: PageVerifications;
   pageVerifiers: PageVerifiers;

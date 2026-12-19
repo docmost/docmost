@@ -1,4 +1,8 @@
-import { Logger, OnModuleDestroy } from '@nestjs/common';
+import {
+  Logger,
+  OnApplicationBootstrap,
+  OnModuleDestroy,
+} from '@nestjs/common';
 import { OnWorkerEvent, Processor, WorkerHost } from '@nestjs/bullmq';
 import { Job } from 'bullmq';
 import { RedisService } from '@nestjs-labs/nestjs-ioredis';
@@ -6,8 +10,11 @@ import { QueueJob, QueueName } from '../../integrations/queue/constants';
 import { IPageHistoryJob } from '../../integrations/queue/constants/queue.interface';
 import { PageHistoryRecorderService } from '../services/page-history-recorder.service';
 
-@Processor(QueueName.HISTORY_QUEUE)
-export class HistoryProcessor extends WorkerHost implements OnModuleDestroy {
+@Processor(QueueName.HISTORY_QUEUE, { autorun: false })
+export class HistoryProcessor
+  extends WorkerHost
+  implements OnApplicationBootstrap, OnModuleDestroy
+{
   private readonly logger = new Logger(HistoryProcessor.name);
 
   constructor(
@@ -15,6 +22,13 @@ export class HistoryProcessor extends WorkerHost implements OnModuleDestroy {
     private readonly redisService: RedisService,
   ) {
     super();
+  }
+
+  onApplicationBootstrap(): void {
+    // The global DatabaseModule finishes API migrations before this hook.
+    void this.worker.run().catch((err) => {
+      this.logger.error('History worker stopped unexpectedly', err);
+    });
   }
 
   async process(job: Job<IPageHistoryJob, void>): Promise<void> {
@@ -26,8 +40,11 @@ export class HistoryProcessor extends WorkerHost implements OnModuleDestroy {
       const redis = this.redisService.getOrThrow();
       const key = 'history:contributors:' + pageId;
       const legacyContributorIds = await redis.smembers(key);
-      await this.pageHistoryRecorder.recordPageHistory(pageId, { legacyContributorIds });
-      if (legacyContributorIds.length) await redis.srem(key, ...legacyContributorIds);
+      await this.pageHistoryRecorder.recordPageHistory(pageId, {
+        legacyContributorIds,
+      });
+      if (legacyContributorIds.length)
+        await redis.srem(key, ...legacyContributorIds);
     }
   }
 

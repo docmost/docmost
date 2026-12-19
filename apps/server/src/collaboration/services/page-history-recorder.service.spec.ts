@@ -1,5 +1,6 @@
 import { PageHistoryRecorderService } from './page-history-recorder.service';
 import { QueueJob } from '../../integrations/queue/constants';
+import { WORKER_METADATA } from '@nestjs/bullmq/dist/bull.constants';
 import { HistoryProcessor } from '../processors/history.processor';
 import * as comparison from '../content-comparison.util';
 import type { Page, PageHistory } from '@docmost/db/types/entity.types';
@@ -27,10 +28,10 @@ describe('PageHistoryRecorderService', () => {
     workspaceId: 'ws-1',
     title: 'Title',
     content: textDoc('hello'),
-    pendingHistoryAttributions: [{ userId: 'u1', source: 'editor' }],
     ...over,
   });
 
+  let pending: PageHistory['attributions'];
   let storedPage: ReturnType<typeof page>;
   let storedVersion: Partial<PageHistory>;
 
@@ -49,6 +50,7 @@ describe('PageHistoryRecorderService', () => {
 
   beforeEach(() => {
     storedPage = page();
+    pending = [{ userId: 'u1', source: 'editor' }];
     storedVersion = undefined;
     historyRepo = {
       findHistoryComparison: jest.fn(() =>
@@ -60,7 +62,7 @@ describe('PageHistoryRecorderService', () => {
     };
     pageRepo = {
       findById: jest.fn(() => storedPage),
-      clearPendingAttributions: jest.fn(),
+      takePendingAttributions: jest.fn(() => pending),
     };
     const db = {
       transaction: () => ({ execute: (callback) => callback(trx) }),
@@ -80,6 +82,17 @@ describe('PageHistoryRecorderService', () => {
     );
   });
 
+  it('starts the history worker only at application bootstrap', () => {
+    expect(Reflect.getMetadata(WORKER_METADATA, HistoryProcessor)).toMatchObject({
+      autorun: false,
+    });
+    const processor = new HistoryProcessor(service, null);
+    const run = jest.fn().mockResolvedValue(undefined);
+    jest.spyOn(processor, 'worker', 'get').mockReturnValue({ run } as any);
+    processor.onApplicationBootstrap();
+    expect(run).toHaveBeenCalledTimes(1);
+  });
+
   it('drains a pre-upgrade job after commit, keeping both old and new contributors', async () => {
     const redis = {
       smembers: jest.fn().mockResolvedValue(['u1', 'u2']),
@@ -88,7 +101,7 @@ describe('PageHistoryRecorderService', () => {
     const processor = new HistoryProcessor(service, { getOrThrow: () => redis } as any);
     const job = { name: 'page-history', data: { pageId: 'page-1' } } as Job;
     const ai = { userId: 'u1', source: 'docmost_ai' };
-    storedPage = page({ pendingHistoryAttributions: [ai] });
+    pending = [ai];
     storedVersion = { id: 'last', content: textDoc('old') };
     historyRepo.saveHistory.mockRejectedValueOnce(new Error('rollback'));
 
@@ -111,10 +124,8 @@ describe('PageHistoryRecorderService', () => {
     async (first) => {
       const ai = [{ userId: 'u1', source: 'docmost_ai' }];
       const oldFirst = first === 'old worker';
-      storedPage = page({
-        updatedAt: new Date(100),
-        pendingHistoryAttributions: oldFirst ? ai : null,
-      });
+      storedPage = page({ updatedAt: new Date(100) });
+      pending = oldFirst ? ai : [];
       storedVersion = {
         id: 'last',
         title: 'Title',
@@ -149,7 +160,7 @@ describe('PageHistoryRecorderService', () => {
     };
     await service.recordPageHistory('page-1');
     expect(historyRepo.updateAttributions).not.toHaveBeenCalled();
-    expect(pageRepo.clearPendingAttributions).toHaveBeenCalledWith('page-1', trx);
+    expect(pageRepo.takePendingAttributions).toHaveBeenCalledWith('page-1', trx);
   });
 
   it('reuses the latest version when content and title are equal', async () => {
@@ -161,7 +172,7 @@ describe('PageHistoryRecorderService', () => {
 
     await expect(service.recordPageHistory('page-1')).resolves.toBe('last');
     expect(historyRepo.saveHistory).not.toHaveBeenCalled();
-    expect(pageRepo.clearPendingAttributions).toHaveBeenCalledWith('page-1', trx);
+    expect(pageRepo.takePendingAttributions).toHaveBeenCalledWith('page-1', trx);
   });
 
   it('reuses the latest version when only block ids and defaults changed', async () => {
@@ -185,7 +196,7 @@ describe('PageHistoryRecorderService', () => {
 
     await expect(service.recordPageHistory('page-1')).resolves.toBe('last');
     expect(historyRepo.saveHistory).not.toHaveBeenCalled();
-    expect(pageRepo.clearPendingAttributions).toHaveBeenCalledWith('page-1', trx);
+    expect(pageRepo.takePendingAttributions).toHaveBeenCalledWith('page-1', trx);
   });
 
   it('reuses the latest version when only a comment changed', async () => {
@@ -270,8 +281,8 @@ describe('PageHistoryRecorderService', () => {
       updatedAt,
       revision: '102',
       content: textDoc('changed'),
-      pendingHistoryAttributions: edits,
     });
+    pending = edits;
     storedPage = newer;
     storedVersion = {
       id: 'last',
@@ -297,7 +308,7 @@ describe('PageHistoryRecorderService', () => {
         trx,
       }),
     );
-    expect(pageRepo.clearPendingAttributions).toHaveBeenCalledTimes(1);
+    expect(pageRepo.takePendingAttributions).toHaveBeenCalledTimes(1);
     expect(notificationQueue.add).toHaveBeenCalledTimes(1);
   });
 
@@ -309,8 +320,8 @@ describe('PageHistoryRecorderService', () => {
     storedPage = page({
       revision: '103',
       content: textDoc('final'),
-      pendingHistoryAttributions: edits,
     });
+    pending = edits;
     historyRepo.findHistoryComparison
       .mockResolvedValueOnce(comparisonRow(page()))
       .mockResolvedValueOnce(comparisonRow(page({ revision: '102' })));
@@ -319,7 +330,7 @@ describe('PageHistoryRecorderService', () => {
     await expect(service.recordPageHistory('page-1')).resolves.toBe('new-history');
     expect(pageRepo.findById).toHaveBeenCalledTimes(2);
     expect(historyRepo.findHistoryComparison).toHaveBeenLastCalledWith('page-1', trx);
-    expect(pageRepo.clearPendingAttributions).toHaveBeenCalledTimes(1);
+    expect(pageRepo.takePendingAttributions).toHaveBeenCalledTimes(1);
     expect(historyRepo.saveHistory).toHaveBeenCalledTimes(1);
     expect(historyRepo.saveHistory).toHaveBeenCalledWith(
       expect.objectContaining({ content: textDoc('final') }),
@@ -329,7 +340,8 @@ describe('PageHistoryRecorderService', () => {
   });
 
   it('reuses a version another worker inserted without changing the page', async () => {
-    const current = page({ pendingHistoryAttributions: null });
+    pending = [];
+    const current = page();
     storedPage = current;
     storedVersion = { id: 'winner', title: current.title, content: current.content };
     historyRepo.findHistoryComparison.mockResolvedValueOnce(comparisonRow(current));
@@ -344,7 +356,7 @@ describe('PageHistoryRecorderService', () => {
   it('does not consume credits or notify if the page disappeared before locking', async () => {
     pageRepo.findById.mockResolvedValueOnce(undefined);
     await expect(service.recordPageHistory('page-1')).resolves.toBeNull();
-    expect(pageRepo.clearPendingAttributions).not.toHaveBeenCalled();
+    expect(pageRepo.takePendingAttributions).not.toHaveBeenCalled();
     expect(historyRepo.saveHistory).not.toHaveBeenCalled();
     expect(generalQueue.add).not.toHaveBeenCalled();
   });
@@ -384,7 +396,7 @@ describe('PageHistoryRecorderService', () => {
       { userId: 'u1', source: 'docmost_ai' },
       { userId: 'u2', source: 'mcp', client: 'claude' },
     ];
-    storedPage = page({ pendingHistoryAttributions: attributions });
+    pending = attributions;
     storedVersion = { id: 'last', content: textDoc('old') };
 
     await service.recordPageHistory('page-1');
@@ -416,10 +428,8 @@ describe('PageHistoryRecorderService', () => {
     'includes a first title-only edit from %s',
     async (source) => {
       const attributions = [{ userId: 'u1', source }];
-      storedPage = page({
-        content: emptyDoc,
-        pendingHistoryAttributions: attributions,
-      });
+      storedPage = page({ content: emptyDoc });
+      pending = attributions;
       await service.recordPageHistory('page-1');
       expect(historyRepo.saveHistory).toHaveBeenCalledWith(expect.anything(), {
         contributorIds: ['u1'],
@@ -434,7 +444,7 @@ describe('PageHistoryRecorderService', () => {
     storedPage = page({ title: '', content: emptyDoc });
 
     await expect(service.recordPageHistory('page-1')).resolves.toBeNull();
-    expect(pageRepo.clearPendingAttributions).toHaveBeenCalledWith('page-1', trx);
+    expect(pageRepo.takePendingAttributions).toHaveBeenCalledWith('page-1', trx);
     expect(historyRepo.saveHistory).not.toHaveBeenCalled();
   });
 
@@ -461,9 +471,9 @@ describe('PageHistoryRecorderService', () => {
 
     await expect(service.recordPageHistory('page-1')).rejects.toThrow('boom');
     expect(pageRepo.findById).toHaveBeenCalledWith('page-1', expect.objectContaining({
-      includePendingAttributions: true, withLock: true, trx,
+      withLock: true, trx,
     }));
-    expect(pageRepo.clearPendingAttributions).toHaveBeenCalledWith('page-1', trx);
+    expect(pageRepo.takePendingAttributions).toHaveBeenCalledWith('page-1', trx);
     expect(historyRepo.saveHistory).toHaveBeenCalledWith(
       expect.anything(), expect.objectContaining({ trx }),
     );
@@ -473,7 +483,7 @@ describe('PageHistoryRecorderService', () => {
     storedPage = undefined;
 
     await expect(service.recordPageHistory('page-1')).resolves.toBeNull();
-    expect(pageRepo.clearPendingAttributions).not.toHaveBeenCalled();
+    expect(pageRepo.takePendingAttributions).not.toHaveBeenCalled();
     expect(historyRepo.saveHistory).not.toHaveBeenCalled();
   });
 
@@ -498,11 +508,11 @@ describe('PageHistoryRecorderService', () => {
       title: 'Title',
       content: textDoc('old'),
     };
-    storedPage = page({ pendingHistoryAttributions: null });
+    pending = [];
     await service.recordPageHistory('page-1');
     expect(notificationQueue.add).not.toHaveBeenCalled();
 
-    storedPage = page();
+    pending = [{ userId: 'u1', source: 'editor' }];
     await service.recordPageHistory('page-1');
     expect(notificationQueue.add).toHaveBeenCalledWith(
       QueueJob.PAGE_UPDATED,

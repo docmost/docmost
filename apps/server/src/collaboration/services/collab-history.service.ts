@@ -11,7 +11,7 @@ import { HISTORY_FAST_INTERVAL, HISTORY_FAST_THRESHOLD } from '../constants';
 @Injectable()
 export class CollabHistoryService {
   private readonly logger = new Logger(CollabHistoryService.name);
-  private recoveryCursor?: string;
+  private recoveryCursor?: { id: string; updatedAt: Date };
 
   constructor(
     @InjectQueue(QueueName.HISTORY_QUEUE) private readonly historyQueue: Queue,
@@ -55,10 +55,10 @@ export class CollabHistoryService {
       fastCutoff: new Date(now - HISTORY_FAST_INTERVAL),
       cutoff: new Date(now - this.environmentService.getPageHistoryInterval()),
       fastThreshold: HISTORY_FAST_THRESHOLD,
-      afterId: this.recoveryCursor,
+      after: this.recoveryCursor,
       limit,
     });
-    this.recoveryCursor = pages.length === limit ? pages[limit - 1].id : undefined;
+    this.recoveryCursor = pages.length === limit ? pages[limit - 1] : undefined;
     if (pages.length) await this.enqueuePages(pages.map((page) => page.id), 0);
   }
 
