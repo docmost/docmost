@@ -124,6 +124,9 @@ function makeService(pageContent: any = content, extraRows: any[] = []) {
     }),
   };
   const pageRepo = {
+    insertPageCopies: jest.fn(async (copies) => {
+      inserted.push(copies);
+    }),
     getPageAndDescendants: jest.fn(async () => [page]),
     copyPageProperties: jest.fn(async () => undefined),
     findById: jest.fn(async () => page),
@@ -143,6 +146,7 @@ function makeService(pageContent: any = content, extraRows: any[] = []) {
     findByIds: jest.fn().mockResolvedValue([]),
     insertMany: jest.fn().mockResolvedValue(undefined),
   };
+  const history = { enqueueNewPages: jest.fn() };
 
   const service = new PageService(
     pageRepo as any,
@@ -163,6 +167,7 @@ function makeService(pageContent: any = content, extraRows: any[] = []) {
     {} as any,
     {} as any,
     {} as any,
+    history as any,
     htmlBlockRepo as any,
     { hasFeature: () => true } as any,
   );
@@ -174,6 +179,7 @@ function makeService(pageContent: any = content, extraRows: any[] = []) {
     pageRepo,
     pagePermissionRepo,
     htmlBlockRepo,
+    history,
     trx,
     setIsolationLevel,
   };
@@ -199,6 +205,21 @@ describe('PageService.duplicatePage', () => {
     expect(pageRepo.copyPageProperties).toHaveBeenCalledWith(
       new Map([[page.id, inserted[0][0].id]]), SPACE_ID, user, trx,
     );
+  });
+
+  it('records the source of a copied page without inheriting prior edits', async () => {
+    const { service, page, inserted, history, pageRepo, trx } = makeService();
+    page.pendingHistoryAttributions = [{ userId: 'prior', source: 'editor' }];
+    await service.duplicatePage(page, undefined, user, { source: 'mcp' });
+
+    const [copy] = inserted[0];
+    expect(copy).not.toHaveProperty('pendingHistoryAttributions');
+    expect(pageRepo.insertPageCopies).toHaveBeenCalledWith(
+      [copy],
+      { source: 'mcp', userId: USER_ID },
+      trx,
+    );
+    expect(history.enqueueNewPages).toHaveBeenCalledWith([copy.id]);
   });
 
   it('points file and image nodes at the copied attachments', async () => {

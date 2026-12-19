@@ -237,7 +237,7 @@ export class PageNotificationService {
     const actorId = actorIds[0];
 
     const context = await this.getPageContext(actorId, pageId, spaceId, appUrl);
-    if (!context) return;
+    if (!context || context.deletedAt) return;
 
     const { actor, pageTitle, basePageUrl, spaceName } = context;
 
@@ -356,6 +356,7 @@ export class PageNotificationService {
         'spaces.slug as spaceSlug',
       ])
       .where('pages.id', 'in', pageIds)
+      .where('pages.deletedAt', 'is', null)
       .execute();
 
     if (allPages.length === 0) return;
@@ -413,7 +414,7 @@ export class PageNotificationService {
 
     await this.notificationService.queueEmail(
       userId,
-      notificationIds[0],
+      notifications.find((n) => accessiblePageIds.has(n.pageId)).id,
       `Your digest: ${pageUpdates.length} page ${pageUpdates.length === 1 ? 'update' : 'updates'}`,
       PageUpdateDigestEmail({
         userName: user.name,
@@ -438,7 +439,7 @@ export class PageNotificationService {
         .executeTakeFirst(),
       this.db
         .selectFrom('pages')
-        .select(['id', 'title', 'slugId'])
+        .select(['id', 'title', 'slugId', 'deletedAt'])
         .where('id', '=', pageId)
         .executeTakeFirst(),
       this.db
@@ -456,6 +457,7 @@ export class PageNotificationService {
 
     return {
       actor,
+      deletedAt: page.deletedAt,
       pageTitle: getPageTitle(page.title),
       basePageUrl,
       spaceName: space.name,

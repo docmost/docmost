@@ -9,11 +9,7 @@ import {
 import { InjectKysely } from 'nestjs-kysely';
 import { KyselyDB } from '@docmost/db/types/kysely.types';
 import { BacklinkRepo } from '@docmost/db/repos/backlink/backlink.repo';
-import {
-  WatcherRepo,
-  WatcherType,
-} from '@docmost/db/repos/watcher/watcher.repo';
-import { InsertableWatcher } from '@docmost/db/types/entity.types';
+import { WatcherRepo } from '@docmost/db/repos/watcher/watcher.repo';
 import { processBacklinks } from '../tasks/backlinks.task';
 
 @Processor(QueueName.GENERAL_QUEUE)
@@ -36,15 +32,12 @@ export class GeneralQueueProcessor
         case QueueJob.ADD_PAGE_WATCHERS: {
           const { userIds, pageId, spaceId, workspaceId } =
             job.data as IAddPageWatchersJob;
-          const watchers: InsertableWatcher[] = userIds.map((userId) => ({
-            userId,
+          await this.watcherRepo.insertPageWatchers(
+            userIds,
             pageId,
             spaceId,
             workspaceId,
-            type: WatcherType.PAGE,
-            addedById: userId,
-          }));
-          await this.watcherRepo.insertMany(watchers);
+          );
           break;
         }
 

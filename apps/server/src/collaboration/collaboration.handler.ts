@@ -1,3 +1,4 @@
+import type { PageEditSource } from './page-edit-source';
 import { Injectable, Logger } from '@nestjs/common';
 import { Hocuspocus, Document } from '@hocuspocus/server';
 import { TiptapTransformer } from '@hocuspocus/transformer';
@@ -138,9 +139,14 @@ export class CollaborationHandler {
       },
       applyBlockEdits: async (
         documentName: string,
-        payload: { edits: BlockEdit[]; user: User; expectedRevision?: string },
+        payload: {
+          edits: BlockEdit[];
+          user: User;
+          expectedRevision?: string;
+          editSource?: PageEditSource;
+        },
       ): Promise<BlockEditResult> => {
-        const { edits, user, expectedRevision } = payload;
+        const { edits, user, expectedRevision, editSource } = payload;
         if (!expectedRevision) {
           return {
             ok: false,
@@ -152,7 +158,7 @@ export class CollaborationHandler {
         await this.withYdocConnection(
           hocuspocus,
           documentName,
-          { user },
+          { user, editSource },
           (doc) => {
             result = applyBlockEditsToYDoc(doc, edits, expectedRevision);
             if (result.ok === false && result.code === 'collab_conflict') {
