@@ -80,6 +80,8 @@ export default defineConfig(({ mode }) => {
           target: APP_URL,
           changeOrigin: false,
         },
+        "/mcp": { target: APP_URL, changeOrigin: false },
+        "/.well-known/oauth-": { target: APP_URL, changeOrigin: false },
         "/socket.io": {
           target: APP_URL,
           ws: true,

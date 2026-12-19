@@ -28,6 +28,7 @@ export interface IWorkspace {
   allowPublicSpaces?: boolean;
   publicSpacesDirectory?: boolean;
   mcpEnabled?: boolean;
+  mcpTools?: string[];
   aiChatReadOnly?: boolean;
   aiChatWorkspaceKnowledgeOnly?: boolean;
   enforceMcpOauth?: boolean;
@@ -62,6 +63,7 @@ export interface IWorkspaceAiSettings {
   search?: boolean;
   generative?: boolean;
   mcp?: boolean;
+  mcpTools?: string[];
   enforceMcpOauth?: boolean;
   chat?: boolean;
   chatReadOnly?: boolean;

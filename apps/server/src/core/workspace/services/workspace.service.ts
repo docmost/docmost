@@ -10,6 +10,7 @@ import { LicenseCheckService } from '../../../integrations/environment/license-c
 import { UserSessionRepo } from '@docmost/db/repos/session/user-session.repo';
 import { CreateWorkspaceDto } from '../dto/create-workspace.dto';
 import { UpdateWorkspaceDto } from '../dto/update-workspace.dto';
+import { DEFAULT_MCP_TOOL_NAMES } from '../mcp-tools.constants';
 import { SpaceService } from '../../space/services/space.service';
 import { CreateSpaceDto } from '../../space/dto/create-space.dto';
 import { SpaceRole, UserRole } from '../../../common/helpers/types/permission';
@@ -368,6 +369,7 @@ export class WorkspaceService {
       typeof updateWorkspaceDto.disableExport === 'boolean' ||
       typeof updateWorkspaceDto.trashRetentionDays !== 'undefined' ||
       typeof updateWorkspaceDto.mcpEnabled !== 'undefined' ||
+      typeof updateWorkspaceDto.mcpTools !== 'undefined' ||
       typeof updateWorkspaceDto.restrictApiToAdmins !== 'undefined' ||
       typeof updateWorkspaceDto.allowMemberTemplates !== 'undefined' ||
       typeof updateWorkspaceDto.htmlBlocks !== 'undefined' ||
@@ -430,7 +432,10 @@ export class WorkspaceService {
         }
       }
 
-      if (typeof updateWorkspaceDto.enforceMcpOauth !== 'undefined') {
+      if (
+        typeof updateWorkspaceDto.enforceMcpOauth !== 'undefined' ||
+        typeof updateWorkspaceDto.mcpTools !== 'undefined'
+      ) {
         if (
           !this.licenseCheckService.hasFeature(
             ws.licenseKey,
@@ -651,6 +656,27 @@ export class WorkspaceService {
         );
       }
 
+      if (typeof updateWorkspaceDto.mcpTools !== 'undefined') {
+        const configured: string[] | undefined = settingsBefore.ai?.mcpTools;
+        const prev = configured ?? DEFAULT_MCP_TOOL_NAMES;
+        const next = updateWorkspaceDto.mcpTools;
+        const changed =
+          prev.length !== next.length ||
+          next.some((name) => !prev.includes(name));
+        if (changed) {
+          before.mcpTools = prev;
+          after.mcpTools = next;
+        }
+        if (!configured || changed) {
+          await this.workspaceRepo.updateAiSettings(
+            workspaceId,
+            'mcpTools',
+            next,
+            trx,
+          );
+        }
+      }
+
       if (typeof updateWorkspaceDto.allowMemberTemplates !== 'undefined') {
         const prev = settingsBefore?.templates?.allowMemberTemplates ?? false;
         if (prev !== updateWorkspaceDto.allowMemberTemplates) {
@@ -784,6 +810,7 @@ export class WorkspaceService {
       delete updateWorkspaceDto.allowPublicSpaces;
       delete updateWorkspaceDto.publicSpacesDirectory;
       delete updateWorkspaceDto.mcpEnabled;
+      delete updateWorkspaceDto.mcpTools;
       delete updateWorkspaceDto.allowMemberTemplates;
       delete updateWorkspaceDto.htmlBlocks;
       delete updateWorkspaceDto.aiChat;
