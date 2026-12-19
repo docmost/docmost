@@ -17,7 +17,7 @@ export default function TemplateMeta({ template }: TemplateMetaProps) {
     <Group gap={8} mt="xs" wrap="nowrap" style={{ cursor: "default" }}>
       {template.creator?.name && (
         <UserHoverCard userId={template.creator.id}>
-          <Group gap={8} wrap="nowrap">
+          <Group gap={8} wrap="nowrap" style={{ cursor: "pointer" }}>
             <CustomAvatar
               size={24}
               radius="xl"
