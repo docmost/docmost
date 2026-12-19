@@ -4,6 +4,7 @@ import {
   Group,
   ScrollArea,
   Select,
+  Stack,
   Text,
 } from "@mantine/core";
 import { useAtom, useSetAtom } from "jotai";
@@ -13,6 +14,7 @@ import {
   historyAtoms,
 } from "@/features/page-history/atoms/history-atoms";
 import HistoryView from "@/features/page-history/components/history-view";
+import HistoryContributors from "./history-contributors";
 import { useCallback, useEffect, useMemo, useRef } from "react";
 import HistoryDiffBar from "@/features/page-history/components/history-diff-bar";
 import { OptionCheck } from "@/components/ui/option-check";
@@ -56,18 +58,11 @@ export default function HistoryModalMobile({ pageId, pageTitle }: Props) {
 
   const selectData = useMemo(
     () =>
-      historyItems.map((item) => {
-        const contributors = item.contributors;
-        const hasContributors = contributors && contributors.length > 0;
-        const names = hasContributors
-          ? contributors.map((c) => c.name).join(", ")
-          : item.lastUpdatedBy?.name;
-        return {
-          value: item.id,
-          label: formattedDate(new Date(item.createdAt)),
-          userName: names,
-        };
-      }),
+      historyItems.map((item) => ({
+        value: item.id,
+        label: formattedDate(new Date(item.createdAt)),
+        history: item,
+      })),
     [historyItems],
   );
 
@@ -128,20 +123,21 @@ export default function HistoryModalMobile({ pageId, pageTitle }: Props) {
           checkIconPosition="right"
           maxDropdownHeight={300}
           renderOption={({ option, checked }) => (
-            <Group justify="space-between" wrap="nowrap" w="100%">
-              <div>
+            <Stack w="100%" miw={0} py={4} gap={9}>
+              <Group justify="space-between" wrap="nowrap">
                 <Text size="sm" fw={checked ? 500 : undefined}>
                   {option.label}
                 </Text>
-                <Text size="xs" c="dimmed">
-                  {(option as { userName?: string }).userName}
-                </Text>
-              </div>
-              {checked && <OptionCheck />}
-            </Group>
+                {checked && <OptionCheck />}
+              </Group>
+              <HistoryContributors
+                history={(option as (typeof selectData)[number]).history}
+              />
+            </Stack>
           )}
           comboboxProps={{ withinPortal: false }}
           scrollAreaProps={{
+            scrollbars: "y",
             viewportRef: dropdownViewportRef,
             onScrollPositionChange: handleDropdownScroll,
           }}

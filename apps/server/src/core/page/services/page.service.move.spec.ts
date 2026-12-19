@@ -82,6 +82,7 @@ describe('PageService movePage', () => {
       {} as any,
       {} as any,
       {} as any,
+      { enqueuePageHistory: jest.fn() } as any,
       {} as any,
       undefined,
     );
@@ -242,6 +243,7 @@ describe('PageService movePageToSpace', () => {
       shareService as any,
       {} as any,
       {} as any,
+      { enqueuePageHistory: jest.fn() } as any,
       {} as any,
       undefined,
     );
