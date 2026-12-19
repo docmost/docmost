@@ -14,6 +14,7 @@ import { PersistenceExtension } from './persistence.extension';
 import { tiptapExtensions } from '../collaboration.util';
 import { QueueJob } from '../../integrations/queue/constants';
 import { CollabHistoryService } from '../services/collab-history.service';
+import type { PageEditSource } from '../page-edit-source';
 
 const textDoc = (text: string, marks?: object[]) => ({
   type: 'doc',
@@ -93,32 +94,29 @@ describe('PersistenceExtension.onStoreDocument', () => {
     return document;
   }
 
-  it('limits an inline AI edit to one change from the accepting connection', async () => {
-    const first = {};
-    const second = {};
-    const mark = (connection: object, payload: string) =>
-      extension.onStateless({ connection, payload } as any);
-    const change = (connection: object, id: string) =>
+  it('takes AI Chat and MCP attribution only from server connections', async () => {
+    const change = (
+      id: string,
+      editSource: PageEditSource,
+      connection?: Connection,
+    ) =>
       extension.onChange({
         documentName: 'page.page-1',
-        context: { user: { id } },
+        context: { user: { id }, editSource },
         connection,
-      } as any);
+      } as onChangePayload);
 
-    await mark(first, 'page.ai-edit.start');
-    await change(second, 'beta');
-    await change(first, 'alpha');
-    await change(first, 'alpha');
-    await mark(first, 'page.ai-edit.end');
-    await mark(second, 'page.ai-edit.start');
-    await mark(second, 'page.ai-edit.end');
-    await change(second, 'beta');
-    await store(textDoc('accepted'));
+    const browser = {} as Connection;
+    await change('alice', { source: 'docmost_ai' }, browser);
+    await change('alice', { source: 'mcp', client: 'claude' }, browser);
+    await change('user-1', { source: 'docmost_ai' });
+    await change('user-1', { source: 'mcp', client: 'claude' });
+    await store(textDoc('combined edits'));
 
     expect(pageRepo.updatePage.mock.calls[0][0].pendingHistoryAttributions).toEqual([
-      { userId: 'beta', source: 'editor' },
-      { userId: 'alpha', source: 'docmost_ai' },
-      { userId: 'alpha', source: 'editor' },
+      { userId: 'alice', source: 'editor' },
+      { userId: 'user-1', source: 'docmost_ai' },
+      { userId: 'user-1', source: 'mcp', client: 'claude' },
       { userId: 'user-1', source: 'editor' },
     ]);
   });
@@ -251,7 +249,7 @@ describe('PersistenceExtension document storage', () => {
     { change: 'trailing paragraph', trailing: true },
     { change: 'trailing paragraph with defaults', trailing: true, defaults: true },
   ])(
-    'credits only visible edits when an inline AI edit shares a save with $change',
+    'credits only visible edits when typing shares a save with $change',
     async ({ typed, assignId, trailing, defaults }) => {
       const { extension, repo } = setup();
       const server = new Hocuspocus({ debounce: 10_000, extensions: [extension] });
@@ -268,17 +266,12 @@ describe('PersistenceExtension document storage', () => {
         const update = Y.encodeStateAsUpdate(client, Y.encodeStateVector(document));
         Y.applyUpdate(document, update, { source: 'connection', connection });
       };
-      const mark = (payload: string) => server.hooks('onStateless', {
-        connection: editor, document, documentName, payload,
-      });
       try {
         body.format(0, 4, { comment: { commentId: 'c1', resolved: false } });
         if (typed) body.insert(body.length, ' typed');
+        send(commenter);
+        body.insert(body.length, ' revision');
         send(editor);
-        await mark('page.ai-edit.start');
-        body.insert(body.length, ' AI');
-        send(editor);
-        await mark('page.ai-edit.end');
         body.format(0, 4, { comment: { commentId: 'c1', resolved: true } });
         send(commenter);
         if (assignId) {
@@ -304,15 +297,15 @@ describe('PersistenceExtension document storage', () => {
       expect(update.content.content[0].content[0].marks).toEqual([
         { type: 'comment', attrs: { commentId: 'c1', resolved: true } },
       ]);
-      const expected = typed ? 'Published typed AI' : 'Published AI';
+      const expected = typed ? 'Published typed revision' : 'Published revision';
       expect(update.textContent).toBe(trailing ? expected + '\n\n' : expected);
       if (assignId) expect(update.content.content[0].attrs.id).toBe('block-1');
       expect(update).toMatchObject({
         lastUpdatedById: 'alice',
-        contributorIds: ['alice', 'creator'],
+        contributorIds: typed ? ['bob', 'alice', 'creator'] : ['alice', 'creator'],
         pendingHistoryAttributions: [
-          ...(typed ? [{ userId: 'alice', source: 'editor' }] : []),
-          { userId: 'alice', source: 'docmost_ai' },
+          ...(typed ? [{ userId: 'bob', source: 'editor' }] : []),
+          { userId: 'alice', source: 'editor' },
         ],
       });
     },

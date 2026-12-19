@@ -33,13 +33,9 @@ import { useTranslation } from "react-i18next";
 
 interface EditorAiMenuProps {
   editor: Editor | null;
-  applyEdit?: (apply: () => void) => void;
 }
 
-const EditorAiMenu = ({
-  editor,
-  applyEdit = (apply) => apply(),
-}: EditorAiMenuProps): JSX.Element | null => {
+const EditorAiMenu = ({ editor }: EditorAiMenuProps): JSX.Element | null => {
   const { t } = useTranslation();
   const aiGenerateStreamMutation = useAiGenerateStreamMutation();
   const location = useLocation();
@@ -216,20 +212,18 @@ const EditorAiMenu = ({
               .body.innerHTML
           : html;
 
-        applyEdit(() => chain.insertContent(content).run());
+        chain.insertContent(content).run();
 
         return setShowAiMenu(false);
       }
       if (item.id === "result-insert-below") {
         if (!isEditorReady(editor)) return setShowAiMenu(false);
-        applyEdit(() => {
-          editor
-            .chain()
-            .focus()
-            .setTextSelection(editor.state.selection.to)
-            .insertContent(marked.parse(output))
-            .run();
-        });
+        editor
+          .chain()
+          .focus()
+          .setTextSelection(editor.state.selection.to)
+          .insertContent(marked.parse(output))
+          .run();
 
         return setShowAiMenu(false);
       }
@@ -252,7 +246,7 @@ const EditorAiMenu = ({
 
       return handleGenerate(item);
     },
-    [editor, output, lastAction, handleGenerate, resetMenu, applyEdit],
+    [editor, output, lastAction, handleGenerate, resetMenu],
   );
   const handleKeyDown = useCallback(
     (event: React.KeyboardEvent<HTMLInputElement>) => {

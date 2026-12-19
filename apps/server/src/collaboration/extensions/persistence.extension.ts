@@ -6,7 +6,6 @@ import {
   isTransactionOrigin,
   onChangePayload,
   onLoadDocumentPayload,
-  onStatelessPayload,
   onStoreDocumentPayload,
   type TransactionOrigin,
 } from '@hocuspocus/server';
@@ -50,7 +49,6 @@ import { isSameDocumentContent } from '../content-comparison.util';
 @Injectable()
 export class PersistenceExtension implements Extension {
   private readonly logger = new Logger(PersistenceExtension.name);
-  private readonly inlineAi = new WeakSet<onStatelessPayload['connection']>();
   private readonly nonEditingUpdates = new WeakSet<TransactionOrigin>();
   private readonly contributors = new Map<string, Map<string, PageAttribution>>();
   private readonly lastChanges = new Map<
@@ -309,13 +307,7 @@ export class PersistenceExtension implements Extension {
     }
   }
 
-  async onStateless({ connection, payload }: onStatelessPayload) {
-    if (payload === 'page.ai-edit.start') this.inlineAi.add(connection);
-    if (payload === 'page.ai-edit.end') this.inlineAi.delete(connection);
-  }
-
   async onChange(data: onChangePayload) {
-    const inlineAi = data.connection && this.inlineAi.delete(data.connection);
     if (
       isTransactionOrigin(data.transactionOrigin) &&
       this.nonEditingUpdates.delete(data.transactionOrigin)
@@ -328,9 +320,10 @@ export class PersistenceExtension implements Extension {
     const userId = data.context?.user?.id;
     if (!userId) return;
     // Only the server's direct connections carry a tool identity.
-    const editSource = data.connection
-      ? { source: inlineAi ? 'docmost_ai' : 'editor' }
-      : data.context.editSource ?? { source: 'editor' };
+    const editSource =
+      !data.connection && data.context.editSource
+        ? data.context.editSource
+        : { source: 'editor' };
     this.trackContributor(data.documentName, { ...editSource, userId });
   }
 
