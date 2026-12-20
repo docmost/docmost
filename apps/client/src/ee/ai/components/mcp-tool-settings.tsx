@@ -18,9 +18,6 @@ import { SettingsRow } from "@/components/ui/settings-row";
 import { useUpdateMcpSettingsMutation } from "@/ee/ai/queries/ai-query";
 import { getMcpTools } from "@/ee/ai/services/ai-service";
 import type { McpTool } from "@/ee/ai/types/ai.types";
-import { UpgradeBadge } from "@/ee/components/upgrade-badge";
-import { Feature } from "@/ee/features";
-import { useHasFeature } from "@/ee/hooks/use-feature";
 import { workspaceAtom } from "@/features/user/atoms/current-user-atom";
 import { getApiErrorMessage } from "@/lib/api-error";
 import classes from "./mcp-tool-settings.module.css";
@@ -29,7 +26,6 @@ export default function McpToolSettings() {
   const { t } = useTranslation();
   const workspace = useAtomValue(workspaceAtom);
   const save = useUpdateMcpSettingsMutation();
-  const canEdit = useHasFeature(Feature.MCP_CONTROLS);
   const {
     data: tools = [],
     isFetched,
@@ -48,8 +44,7 @@ export default function McpToolSettings() {
   const selected = new Set<string>();
   const groups: Record<string, McpTool[]> = {};
   for (const tool of tools) {
-    const enabled = canEdit ? changes[tool.name] : undefined;
-    if (enabled ?? saved.has(tool.name)) selected.add(tool.name);
+    if (changes[tool.name] ?? saved.has(tool.name)) selected.add(tool.name);
     (groups[tool.group] ??= []).push(tool);
   }
 
@@ -87,19 +82,16 @@ export default function McpToolSettings() {
   const selection = {
     selected,
     onChange: handleChange,
-    disabled: !canEdit || save.isPending,
+    disabled: save.isPending,
   };
 
   return (
     <Stack gap="xs">
       <SettingsRow
         label={
-          <>
-            <Text component="h2" size="sm" fw={500}>
-              {t("Tools")}
-            </Text>
-            {!canEdit && <UpgradeBadge />}
-          </>
+          <Text component="h2" size="sm" fw={500}>
+            {t("Tools")}
+          </Text>
         }
         description={t(
           "Choose which tools AI assistants can use in this workspace.",
@@ -136,7 +128,7 @@ export default function McpToolSettings() {
       {Object.entries(groups).map(([group, items]) => (
         <ToolGroup key={group} group={group} tools={items} {...selection} />
       ))}
-      {canEdit && Object.keys(changes).length > 0 && (
+      {Object.keys(changes).length > 0 && (
         <Group justify="flex-end" className={classes.actions}>
           <Button
             variant="default"

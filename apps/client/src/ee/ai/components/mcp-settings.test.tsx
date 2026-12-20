@@ -15,6 +15,7 @@ import { createStore, Provider } from "jotai";
 import { I18nextProvider } from "react-i18next";
 import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import { entitlementAtom } from "@/ee/entitlement/entitlement-atom";
+import type { Entitlements } from "@/ee/entitlement/entitlement.types";
 import { Feature } from "@/ee/features";
 import {
   currentUserAtom,
@@ -62,8 +63,12 @@ afterEach(() => {
 function renderSettings({
   mcp = true,
   mcpTools,
-  features = [Feature.MCP, Feature.MCP_CONTROLS],
-}: { mcp?: boolean; mcpTools?: string[]; features?: string[] } = {}) {
+  entitlements = {
+    cloud: false,
+    tier: "enterprise",
+    features: [Feature.MCP, Feature.MCP_CONTROLS],
+  },
+}: { mcp?: boolean; mcpTools?: string[]; entitlements?: Entitlements } = {}) {
   vi.stubGlobal("matchMedia", () => ({
     matches: false,
     addEventListener() {},
@@ -74,11 +79,7 @@ function renderSettings({
     user: { role: "admin" },
     workspace: { settings: { ai: { mcp, mcpTools } } },
   } as ICurrentUser);
-  store.set(entitlementAtom, {
-    cloud: false,
-    tier: "enterprise",
-    features,
-  });
+  store.set(entitlementAtom, entitlements);
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
@@ -346,20 +347,40 @@ it("requests tools only when MCP is enabled and licensed", async () => {
   expect(post).toHaveBeenCalledWith("/mcp/tools");
 });
 
-it("shows the saved selection as read-only without MCP controls", async () => {
-  vi.spyOn(api, "post").mockResolvedValue({ data: tools });
-  renderSettings({ features: [Feature.MCP], mcpTools: ["get_page"] });
-  await screen.findByRole("checkbox", { name: "All tools" });
-  clickButton("Expand Pages");
-  await screen.findByRole("checkbox", { name: "get_page" });
-  expect(checkbox("get_page").checked).toBe(true);
-  expect(checkbox("create_page").checked).toBe(false);
-  expect(
-    screen
-      .getAllByRole<HTMLInputElement>("checkbox")
-      .every((input) => input.disabled),
-  ).toBe(true);
-});
+it.each([
+  { cloud: false, tier: "business" },
+  { cloud: true, tier: "standard" },
+] as const)(
+  "allows tool changes on $tier while OAuth enforcement stays locked",
+  async ({ cloud, tier }) => {
+    const mcpTools = ["get_page", "create_page"];
+    vi.spyOn(api, "post")
+      .mockResolvedValueOnce({ data: tools })
+      .mockResolvedValueOnce({
+        data: { settings: { ai: { mcp: true, mcpTools } } },
+      });
+    const { store } = renderSettings({
+      entitlements: { cloud, tier, features: [Feature.MCP] },
+      mcpTools: ["get_page"],
+    });
+    await screen.findByRole("checkbox", { name: "All tools" });
+    const oauth = screen.getByRole<HTMLInputElement>("switch", {
+      name: "Toggle enforce OAuth for MCP",
+    });
+    expect(oauth.disabled).toBe(true);
+    clickButton("Expand Pages");
+    const create = await screen.findByRole<HTMLInputElement>("checkbox", {
+      name: "create_page",
+    });
+    expect(create.disabled).toBe(false);
+    fireEvent.click(create);
+    clickButton("Save");
+    clickButton("Confirm");
+    await waitFor(() =>
+      expect(store.get(workspaceAtom).settings.ai.mcpTools).toEqual(mcpTools),
+    );
+  },
+);
 
 it("keeps selection unavailable until a failed catalog load is retried", async () => {
   let finishRetry: () => void;
