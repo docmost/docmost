@@ -5,11 +5,15 @@ import {
   IsBoolean,
   IsIn,
   IsInt,
+  isObject,
   IsOptional,
   IsString,
   Min,
+  ValidateBy,
+  ValidateIf,
 } from 'class-validator';
 import { SUPPORTED_LOCALES } from '../workspace.constants';
+import { MCP_TOOL_NAMES } from '../mcp-tools.constants';
 
 export class UpdateWorkspaceDto extends PartialType(CreateWorkspaceDto) {
   @IsOptional()
@@ -56,6 +60,26 @@ export class UpdateWorkspaceDto extends PartialType(CreateWorkspaceDto) {
   @IsOptional()
   @IsBoolean()
   mcpEnabled: boolean;
+
+  @ValidateIf((_, value) => value !== undefined)
+  @ValidateBy({
+    name: 'isMcpToolChanges',
+    validator: {
+      validate: (value) => {
+        if (!isObject(value)) return false;
+        const entries = Object.entries(value);
+        return (
+          entries.length > 0 &&
+          entries.every(
+            ([name, enabled]) =>
+              MCP_TOOL_NAMES.includes(name) && typeof enabled === 'boolean',
+          )
+        );
+      },
+      defaultMessage: () => 'MCP tool changes must map known tools to booleans',
+    },
+  })
+  mcpToolChanges?: Record<string, boolean>;
 
   @IsOptional()
   @IsBoolean()

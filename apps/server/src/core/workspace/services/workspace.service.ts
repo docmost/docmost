@@ -10,6 +10,7 @@ import { LicenseCheckService } from '../../../integrations/environment/license-c
 import { UserSessionRepo } from '@docmost/db/repos/session/user-session.repo';
 import { CreateWorkspaceDto } from '../dto/create-workspace.dto';
 import { UpdateWorkspaceDto } from '../dto/update-workspace.dto';
+import { DEFAULT_MCP_TOOL_NAMES } from '../mcp-tools.constants';
 import { SpaceService } from '../../space/services/space.service';
 import { CreateSpaceDto } from '../../space/dto/create-space.dto';
 import { SpaceRole, UserRole } from '../../../common/helpers/types/permission';
@@ -362,12 +363,14 @@ export class WorkspaceService {
 
     const before: Record<string, any> = {};
     const after: Record<string, any> = {};
+    const { mcpToolChanges } = updateWorkspaceDto;
 
     if (
       typeof updateWorkspaceDto.disablePublicSharing !== 'undefined' ||
       typeof updateWorkspaceDto.disableExport === 'boolean' ||
       typeof updateWorkspaceDto.trashRetentionDays !== 'undefined' ||
       typeof updateWorkspaceDto.mcpEnabled !== 'undefined' ||
+      mcpToolChanges !== undefined ||
       typeof updateWorkspaceDto.restrictApiToAdmins !== 'undefined' ||
       typeof updateWorkspaceDto.allowMemberTemplates !== 'undefined' ||
       typeof updateWorkspaceDto.htmlBlocks !== 'undefined' ||
@@ -430,7 +433,10 @@ export class WorkspaceService {
         }
       }
 
-      if (typeof updateWorkspaceDto.enforceMcpOauth !== 'undefined') {
+      if (
+        typeof updateWorkspaceDto.enforceMcpOauth !== 'undefined' ||
+        mcpToolChanges !== undefined
+      ) {
         if (
           !this.licenseCheckService.hasFeature(
             ws.licenseKey,
@@ -516,13 +522,14 @@ export class WorkspaceService {
       }
     }
 
-    const workspaceBefore = await this.workspaceRepo.findById(workspaceId);
-    const settingsBefore = (workspaceBefore?.settings ?? {}) as Record<
-      string,
-      any
-    >;
+    const workspaceBefore = await executeTx(this.db, async (trx) => {
+      // Tool changes must be merged with the latest selection under the same lock.
+      const current = await this.workspaceRepo.findById(workspaceId, {
+        trx,
+        withLock: mcpToolChanges !== undefined,
+      });
+      const settingsBefore = (current?.settings ?? {}) as Record<string, any>;
 
-    await executeTx(this.db, async (trx) => {
       if (typeof updateWorkspaceDto.restrictApiToAdmins !== 'undefined') {
         const prev = settingsBefore?.api?.restrictToAdmins ?? false;
         if (prev !== updateWorkspaceDto.restrictApiToAdmins) {
@@ -651,6 +658,30 @@ export class WorkspaceService {
         );
       }
 
+      if (mcpToolChanges !== undefined) {
+        const prev: string[] =
+          settingsBefore.ai?.mcpTools ?? DEFAULT_MCP_TOOL_NAMES;
+        const enabled = new Set(prev);
+        const changes = Object.entries(mcpToolChanges).filter(
+          ([name, value]) => enabled.has(name) !== value,
+        );
+        if (changes.length > 0) {
+          for (const [name, value] of changes) {
+            if (value) enabled.add(name);
+            else enabled.delete(name);
+          }
+          const next = [...enabled];
+          before.mcpTools = prev;
+          after.mcpTools = next;
+          await this.workspaceRepo.updateAiSettings(
+            workspaceId,
+            'mcpTools',
+            next,
+            trx,
+          );
+        }
+      }
+
       if (typeof updateWorkspaceDto.allowMemberTemplates !== 'undefined') {
         const prev = settingsBefore?.templates?.allowMemberTemplates ?? false;
         if (prev !== updateWorkspaceDto.allowMemberTemplates) {
@@ -764,7 +795,7 @@ export class WorkspaceService {
       }
 
       if (typeof updateWorkspaceDto.defaultLocale !== 'undefined') {
-        const prev = getWorkspaceDefaultLocale(workspaceBefore) ?? DEFAULT_LOCALE;
+        const prev = getWorkspaceDefaultLocale(current) ?? DEFAULT_LOCALE;
         if (prev !== updateWorkspaceDto.defaultLocale) {
           before.defaultLocale = prev;
           after.defaultLocale = updateWorkspaceDto.defaultLocale;
@@ -784,6 +815,7 @@ export class WorkspaceService {
       delete updateWorkspaceDto.allowPublicSpaces;
       delete updateWorkspaceDto.publicSpacesDirectory;
       delete updateWorkspaceDto.mcpEnabled;
+      delete updateWorkspaceDto.mcpToolChanges;
       delete updateWorkspaceDto.allowMemberTemplates;
       delete updateWorkspaceDto.htmlBlocks;
       delete updateWorkspaceDto.aiChat;
@@ -794,11 +826,14 @@ export class WorkspaceService {
       delete updateWorkspaceDto.aiChatWorkspaceKnowledgeOnly;
       delete updateWorkspaceDto.enforceMcpOauth;
 
-      await this.workspaceRepo.updateWorkspace(
-        updateWorkspaceDto,
-        workspaceId,
-        trx,
-      );
+      if (Object.keys(updateWorkspaceDto).length > 0) {
+        await this.workspaceRepo.updateWorkspace(
+          updateWorkspaceDto,
+          workspaceId,
+          trx,
+        );
+      }
+      return current;
     });
 
     if (after.aiSearch === true) {

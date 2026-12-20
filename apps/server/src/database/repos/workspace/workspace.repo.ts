@@ -211,7 +211,7 @@ export class WorkspaceRepo {
   async updateAiSettings(
     workspaceId: string,
     prefKey: string,
-    prefValue: string | boolean,
+    prefValue: string | boolean | string[],
     trx?: KyselyTransaction,
   ) {
     const db = dbOrTx(this.db, trx);
@@ -220,7 +220,7 @@ export class WorkspaceRepo {
       .set({
         settings: sql`COALESCE(settings, '{}'::jsonb)
                 || jsonb_build_object('ai', COALESCE(settings->'ai', '{}'::jsonb)
-                || jsonb_build_object('${sql.raw(prefKey)}', ${sql.lit(prefValue)}))`,
+                || jsonb_build_object(${prefKey}::text, ${JSON.stringify(prefValue)}::text::jsonb))`,
         updatedAt: new Date(),
       })
       .where('id', '=', workspaceId)
