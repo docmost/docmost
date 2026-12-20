@@ -99,14 +99,41 @@ describe('WorkspaceService MCP controls', () => {
     return dto;
   }
 
-  it('requires the controls entitlement to change a tool', async () => {
-    const { service, licenseCheckService, workspaceRepo } = buildService();
-    licenseCheckService.hasFeature.mockImplementation(
-      (_, feature) => feature !== Feature.MCP_CONTROLS,
+  it('allows tool changes with just the MCP entitlement', async () => {
+    const { service, licenseCheckService, workspaceRepo, trx } = buildService(
+      [],
     );
+    licenseCheckService.hasFeature.mockImplementation(
+      (_, feature) => feature === Feature.MCP,
+    );
+    await service.update(workspaceId, toolChanges({ get_page: true }));
+    expect(workspaceRepo.updateAiSettings).toHaveBeenCalledWith(
+      workspaceId,
+      'mcpTools',
+      ['get_page'],
+      trx,
+    );
+  });
+
+  it('rejects tool changes without MCP', async () => {
+    const { service, licenseCheckService, workspaceRepo } = buildService();
+    licenseCheckService.hasFeature.mockReturnValue(false);
     await expect(
       service.update(workspaceId, toolChanges({ get_page: false })),
     ).rejects.toMatchObject({ status: 403 });
+    expect(workspaceRepo.updateAiSettings).not.toHaveBeenCalled();
+  });
+
+  it('still requires MCP controls to enforce OAuth alongside a tool change', async () => {
+    const { service, licenseCheckService, workspaceRepo } = buildService();
+    licenseCheckService.hasFeature.mockImplementation(
+      (_, feature) => feature === Feature.MCP,
+    );
+    const dto = toolChanges({ get_page: false });
+    dto.enforceMcpOauth = true;
+    await expect(service.update(workspaceId, dto)).rejects.toMatchObject({
+      status: 403,
+    });
     expect(workspaceRepo.updateAiSettings).not.toHaveBeenCalled();
   });
 
