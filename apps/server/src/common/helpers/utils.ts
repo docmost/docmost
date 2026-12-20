@@ -197,6 +197,7 @@ const SENSITIVE_URL_PREFIXES = [
   '/api/auth/exchange',
   '/api/files/public/',
   '/api/pdf-export/download/',
+  '/api/mcp/attachments/',
 ];
 
 export function redactSensitiveUrl(url: string): string {

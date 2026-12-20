@@ -3,6 +3,7 @@ export enum JwtType {
   COLLAB = 'collab',
   EXCHANGE = 'exchange',
   ATTACHMENT = 'attachment',
+  ATTACHMENT_UPLOAD = 'attachment_upload',
   MFA_TOKEN = 'mfa_token',
   API_KEY = 'api_key',
   PDF_RENDER = 'pdf_render',
@@ -35,6 +36,14 @@ export type JwtAttachmentPayload = {
   pageId: string;
   workspaceId: string;
   type: 'attachment';
+};
+
+export type JwtAttachmentUploadPayload = {
+  sub: string;
+  workspaceId: string;
+  pageId: string;
+  jti: string;
+  type: 'attachment_upload';
 };
 
 export interface JwtMfaTokenPayload {
