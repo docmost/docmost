@@ -33,6 +33,8 @@ export const docmostColors = {
   decorative: "#9aa0aa",
   // 1px ring around the search field's key hint.
   keyHintRing: "rgba(17, 19, 24, 0.08)",
+  // 1px ring around a search field at rest. Dark only: there the canvas fill alone is 1.05:1 on the page.
+  searchRing: "transparent",
   // Modal overlay: #111318 at 36%.
   overlay: "rgba(17, 19, 24, 0.36)",
 } as const;
@@ -112,6 +114,7 @@ export const docmostDarkColors: Record<keyof typeof docmostColors, string> = {
   switchOff: "#3a3d44",
   decorative: "#5d626b",
   keyHintRing: "rgba(255, 255, 255, 0.12)",
+  searchRing: "rgba(255, 255, 255, 0.08)",
   overlay: "rgba(0, 0, 0, 0.6)",
 };
 

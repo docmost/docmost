@@ -19,7 +19,7 @@
   border-radius: var(--dds-radius-control);
 
   --input-placeholder-color: var(--dds-text-secondary);
-  border-color: transparent;
+  border-color: var(--dds-search-ring);
   background-color: var(--dds-canvas);
 }
 
