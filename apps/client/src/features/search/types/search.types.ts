@@ -4,6 +4,13 @@ import { ISpace } from "@/features/space/types/space.types.ts";
 import { IPage } from "@/features/page/types/page.types.ts";
 import { VerificationStatus } from "@/ee/page-verification/types/page-verification.types";
 
+export interface IPageBreadcrumb {
+  id: string;
+  slugId: string;
+  title: string;
+  icon: string;
+}
+
 export interface IPageSearch {
   id: string;
   title: string;
@@ -19,6 +26,7 @@ export interface IPageSearch {
   wholeWord: boolean;
   space: Partial<ISpace>;
   verificationStatus?: VerificationStatus;
+  breadcrumbs?: IPageBreadcrumb[];
 }
 
 export interface SearchSuggestionParams {
@@ -47,6 +55,9 @@ export interface IPageSearchParams {
   titleOnly?: boolean;
   includeArchived?: boolean;
   verifiedOnly?: boolean;
+  limit?: number;
+  offset?: number;
+  includeBreadcrumbs?: boolean;
 }
 
 export interface IAttachmentSearch {

@@ -1,6 +1,9 @@
 import { Injectable } from '@nestjs/common';
 import { SearchDTO, SearchSuggestionDTO } from './dto/search.dto';
-import { SearchResponseDto } from './dto/search-response.dto';
+import {
+  BreadcrumbItemDto,
+  SearchResponseDto,
+} from './dto/search-response.dto';
 import { InjectKysely } from 'nestjs-kysely';
 import { KyselyDB } from '@docmost/db/types/kysely.types';
 import { sql } from 'kysely';
@@ -214,9 +217,25 @@ export class SearchService {
       }
     }
 
+    // members only: ancestors above a share root or in a public space search
+    // were never shared, so anonymous searches must not see them
+    const withBreadcrumbs =
+      searchParams.includeBreadcrumbs === true && Boolean(opts.userId);
+    const pageIdsWithParent = withBreadcrumbs
+      ? results.filter((r: any) => r.parentPageId).map((r: any) => r.id)
+      : [];
+
+    const breadcrumbMap =
+      pageIdsWithParent.length > 0
+        ? await this.getBreadcrumbsForPages(pageIdsWithParent)
+        : new Map<string, BreadcrumbItemDto[]>();
+
     //@ts-ignore
     const searchResults = results.map((result: SearchResponseDto) => {
       result.wholeWord = true
+      if (withBreadcrumbs) {
+        result.breadcrumbs = breadcrumbMap.get(result.id) ?? [];
+      }
       if (!result.highlight) {
         result.highlight = '';
         result.matchedText = [];
@@ -368,5 +387,65 @@ export class SearchService {
       const verificationStatus = statusByPageId.get(item.id);
       return verificationStatus ? { ...item, verificationStatus } : item;
     });
+  }
+
+  private async getBreadcrumbsForPages(
+    pageIds: string[],
+  ): Promise<Map<string, BreadcrumbItemDto[]>> {
+    // Single recursive CTE to fetch all ancestors for all given page IDs at once.
+    // Each row carries originId (the result page it belongs to) for grouping.
+    const rows = await this.db
+      .withRecursive(
+        'pageAncestors(id, slugId, title, icon, parentPageId, originId, depth)',
+        (db) =>
+          db
+            .selectFrom('pages')
+            .select((eb) => [
+              'id',
+              'slugId',
+              'title',
+              'icon',
+              'parentPageId',
+              'id as originId',
+              eb.lit(0).as('depth'),
+            ])
+            .where('id', 'in', pageIds)
+            .where('deletedAt', 'is', null)
+            .unionAll((exp) =>
+              exp
+                .selectFrom('pages as p')
+                .innerJoin('pageAncestors as pa', 'pa.parentPageId', 'p.id')
+                .select((eb) => [
+                  'p.id',
+                  'p.slugId',
+                  'p.title',
+                  'p.icon',
+                  'p.parentPageId',
+                  'pa.originId',
+                  eb('pa.depth', '+', 1).as('depth'),
+                ])
+                .where('p.deletedAt', 'is', null),
+            ),
+      )
+      .selectFrom('pageAncestors')
+      .select(['id', 'slugId', 'title', 'icon', 'originId'])
+      // Exclude the page itself — only keep its ancestors
+      .whereRef('id', '!=', 'originId')
+      // root first: the farthest ancestor has the greatest depth
+      .orderBy('depth', 'desc')
+      .execute();
+
+    const map = new Map<string, BreadcrumbItemDto[]>();
+    for (const row of rows) {
+      const list = map.get(row.originId) ?? [];
+      list.push({
+        id: row.id,
+        slugId: row.slugId,
+        title: row.title,
+        icon: row.icon,
+      });
+      map.set(row.originId, list);
+    }
+    return map;
   }
 }
