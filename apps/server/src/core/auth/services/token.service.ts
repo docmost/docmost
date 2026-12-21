@@ -9,6 +9,7 @@ import { EnvironmentService } from '../../../integrations/environment/environmen
 import {
   JwtApiKeyPayload,
   JwtAttachmentPayload,
+  JwtAttachmentUploadPayload,
   JwtCollabPayload,
   JwtExchangePayload,
   JwtMfaTokenPayload,
@@ -19,6 +20,8 @@ import {
 } from '../dto/jwt-payload';
 import { User } from '@docmost/db/types/entity.types';
 import { isUserDisabled } from '../../../common/helpers';
+import { v7 as uuid7 } from 'uuid';
+import { ATTACHMENT_UPLOAD_TOKEN_TTL_SECONDS } from '../auth.constants';
 
 @Injectable()
 export class TokenService {
@@ -73,19 +76,34 @@ export class TokenService {
     return this.jwtService.sign(payload, { expiresIn: '10s' });
   }
 
-  async generateAttachmentToken(opts: {
-    attachmentId: string;
-    pageId: string;
-    workspaceId: string;
-  }): Promise<string> {
-    const { attachmentId, pageId, workspaceId } = opts;
+  async generateAttachmentToken(
+    opts: Omit<JwtAttachmentPayload, 'type'>,
+  ): Promise<string> {
     const payload: JwtAttachmentPayload = {
-      attachmentId: attachmentId,
-      pageId: pageId,
-      workspaceId: workspaceId,
+      attachmentId: opts.attachmentId,
+      pageId: opts.pageId,
+      workspaceId: opts.workspaceId,
+      source: opts.source,
       type: JwtType.ATTACHMENT,
     };
     return this.jwtService.sign(payload, { expiresIn: '1h' });
+  }
+
+  async generateAttachmentUploadToken(opts: {
+    userId: string;
+    workspaceId: string;
+    pageId: string;
+  }): Promise<string> {
+    const payload: JwtAttachmentUploadPayload = {
+      sub: opts.userId,
+      workspaceId: opts.workspaceId,
+      pageId: opts.pageId,
+      jti: uuid7(),
+      type: JwtType.ATTACHMENT_UPLOAD,
+    };
+    return this.jwtService.sign(payload, {
+      expiresIn: ATTACHMENT_UPLOAD_TOKEN_TTL_SECONDS,
+    });
   }
 
   async generateMfaToken(

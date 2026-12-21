@@ -1,6 +1,8 @@
 import { NotFoundException, ForbiddenException } from '@nestjs/common';
 import { PublicSpaceService } from './public-space.service';
 import { ShareService } from '../share/share.service';
+import { JwtService } from '@nestjs/jwt';
+import { TokenService } from '../auth/services/token.service';
 import { Feature } from '../../common/features';
 
 const WORKSPACE_ID = '018f0000-0000-7000-8000-000000000001';
@@ -284,8 +286,8 @@ describe('PublicSpaceService', () => {
           }),
         },
         shareService: {
-          updatePublicAttachments: jest.fn((page) =>
-            share.updatePublicAttachments(page),
+          updatePublicAttachments: jest.fn((page, source) =>
+            share.updatePublicAttachments(page, source),
           ),
         },
       });
@@ -305,6 +307,60 @@ describe('PublicSpaceService', () => {
           { type: 'paragraph', content: [{ type: 'text', text: 'Welcome' }] },
         ],
       });
+    });
+
+    it('binds file and cover links to the published space when sharing is off', async () => {
+      const jwt = new JwtService({ secret: 'test-secret' });
+      const share = new ShareService(
+        null,
+        null,
+        null,
+        null,
+        new TokenService(jwt, null),
+        null,
+        null,
+        null,
+      );
+      const attachmentId = '019a1f00-0000-7000-8000-0000000000aa';
+      const src = `/api/files/${attachmentId}/image.png`;
+      const { service } = makeService({
+        pageRepo: {
+          findById: jest.fn().mockResolvedValue({
+            id: 'page1',
+            spaceId: SPACE_ID,
+            workspaceId: WORKSPACE_ID,
+            coverPhoto: src,
+            content: {
+              type: 'doc',
+              content: [{ type: 'image', attrs: { src, attachmentId } }],
+            },
+          }),
+        },
+        shareService: {
+          updatePublicAttachments: share.updatePublicAttachments.bind(share),
+          updatePublicCoverPhoto: share.updatePublicCoverPhoto.bind(share),
+        },
+      });
+      const { page } = await service.getPublicPage(
+        'handbook',
+        'page1',
+        makeWorkspace({ ...optInSettings, sharing: { disabled: true } }),
+      );
+
+      for (const path of [
+        page.coverPhoto,
+        (page.content as any).content[0].attrs.src,
+      ]) {
+        const token = new URL(
+          path,
+          'https://docs.example.com',
+        ).searchParams.get('jwt');
+        expect(jwt.verify(token)).toMatchObject({
+          attachmentId,
+          pageId: 'page1',
+          source: { type: 'public-space', spaceId: SPACE_ID },
+        });
+      }
     });
 
     it('serves an uploaded cover through its public link', async () => {
@@ -443,9 +499,14 @@ describe('PublicSpaceService', () => {
         makeWorkspace(optInSettings),
       );
 
-      expect(
-        shareService.sanitizeTransclusionItemsForPublic,
-      ).toHaveBeenCalledWith(rawItems, WORKSPACE_ID);
+      const [items, workspaceId, sourceForPage] =
+        shareService.sanitizeTransclusionItemsForPublic.mock.calls[0];
+      expect(items).toBe(rawItems);
+      expect(workspaceId).toBe(WORKSPACE_ID);
+      expect(sourceForPage('page1')).toEqual({
+        type: 'public-space',
+        spaceId: SPACE_ID,
+      });
       expect(result.items).toBe(sanitizedItems);
     });
   });

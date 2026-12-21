@@ -62,6 +62,21 @@ export const MCP_TOOLS: readonly {
     description: 'Search the contents of attached files.',
   },
   {
+    name: 'list_page_attachments',
+    scope: 'read',
+    defaultEnabled: true,
+    group: 'Read content',
+    description: 'List the files attached to a page.',
+  },
+  {
+    name: 'get_attachment',
+    scope: 'read',
+    defaultEnabled: true,
+    group: 'Read content',
+    description:
+      'Read a file’s details and get a download link when public sharing is allowed.',
+  },
+  {
     name: 'update_page',
     scope: 'write',
     defaultEnabled: true,
@@ -88,6 +103,13 @@ export const MCP_TOOLS: readonly {
     defaultEnabled: true,
     group: 'Update content',
     description: 'Move a page and its subpages to another space.',
+  },
+  {
+    name: 'upload_attachment',
+    scope: 'write',
+    defaultEnabled: true,
+    group: 'Update content',
+    description: 'Upload a file to a page.',
   },
   {
     name: 'create_page',
