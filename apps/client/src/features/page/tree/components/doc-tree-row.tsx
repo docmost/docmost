@@ -8,6 +8,7 @@ import {
 } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
+import { useDirection } from '@mantine/core';
 import { combine } from '@atlaskit/pragmatic-drag-and-drop/combine';
 import {
   draggable,
@@ -81,6 +82,7 @@ function DocTreeRowInner<T extends object>(props: Props<T>) {
     getRootData,
   } = props;
 
+  const { dir } = useDirection();
   const isOpen = openIds.has(node.id);
   // "Has children" includes both already-loaded children AND the consumer's
   // own server-side flag (`hasChildren` is a docmost convention on
@@ -192,8 +194,13 @@ function DocTreeRowInner<T extends object>(props: Props<T>) {
               source.data.id as string,
               node.id,
             ),
-          getData: ({ input, element }) =>
-            attachInstruction(
+          getData: ({ input, element }) => {
+            // The tree hitbox measures indentation from the left.
+            if (dir === 'rtl' && mode === 'last-in-group') {
+              const { left, right } = element.getBoundingClientRect();
+              input = { ...input, clientX: left + right - input.clientX };
+            }
+            return attachInstruction(
               { id: node.id, type: DRAG_TYPE },
               {
                 input,
@@ -203,7 +210,8 @@ function DocTreeRowInner<T extends object>(props: Props<T>) {
                 mode,
                 block,
               },
-            ),
+            );
+          },
           onDrag: ({ self }) => {
             const inst = extractInstruction(self.data);
             setInstruction(inst);
@@ -274,6 +282,7 @@ function DocTreeRowInner<T extends object>(props: Props<T>) {
     return combine(...cleanups);
   }, [
     node,
+    dir,
     level,
     isOpen,
     hasChildren,
@@ -322,7 +331,7 @@ function DocTreeRowInner<T extends object>(props: Props<T>) {
   return (
     <div
       className={styles.rowWrapper}
-      style={{ paddingLeft: level * indentPerLevel }}
+      style={{ paddingInlineStart: level * indentPerLevel }}
     >
       <div
         className={rowClassName ? `${styles.node} ${rowClassName}` : styles.node}

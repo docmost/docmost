@@ -17,7 +17,7 @@ export const INVITATION_EXPIRY_DAYS = 7;
 
 export const DEFAULT_LOCALE = 'en-US';
 
-// keep in sync with the languages in apps/client/public/locales
+// keep in sync with LANGUAGE_OPTIONS in apps/client/src/lib/constants.ts
 export const SUPPORTED_LOCALES = [
   'en-US',
   'es-ES',
@@ -34,6 +34,7 @@ export const SUPPORTED_LOCALES = [
   'fi-FI',
   'sv-SE',
   'da-DK',
+  'ar-SA',
 ];
 
 export const DISALLOWED_HOSTNAMES = [

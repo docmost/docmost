@@ -176,7 +176,7 @@
 
 .searchLabel {
   flex: 1;
-  text-align: left;
+  text-align: start;
 }
 
 .searchKbd {
@@ -206,13 +206,13 @@
   }
 }
 
-/* Page actions pinned to the article's top-right corner; on small viewports
+/* Page actions pinned to the end of the article header; on small viewports
  * they drop into flow above the content so breadcrumbs never run under them. */
 .articleActions {
   position: absolute;
   z-index: 1;
   top: rem(30px);
-  right: rem(32px);
+  inset-inline-end: rem(32px);
   display: inline-flex;
   align-items: center;
   gap: rem(6px);
@@ -260,7 +260,8 @@
   );
   display: flex;
   flex-direction: column;
-  padding: rem(20px) rem(10px) rem(16px) rem(20px);
+  padding-block: rem(20px) rem(16px);
+  padding-inline: rem(20px) rem(10px);
   opacity: 1;
   transform: translateX(0);
   transition:
@@ -333,7 +334,8 @@
   );
   overflow-y: auto;
   scrollbar-width: thin;
-  padding: rem(36px) rem(16px) rem(24px) rem(4px);
+  padding-block: rem(36px) rem(24px);
+  padding-inline: rem(4px) rem(16px);
 }
 
 @media (max-width: 75em) {
@@ -400,7 +402,8 @@
   width: 100%;
   min-width: 0;
   min-height: rem(32px);
-  padding: rem(6px) rem(4px) rem(6px) rem(8px);
+  padding-block: rem(6px);
+  padding-inline: rem(8px) rem(4px);
   text-decoration: none;
   color: inherit;
   font-size: rem(14px);
@@ -461,6 +464,12 @@
   transition: transform 140ms ease;
 }
 
+.treeChevron:not([data-open]) {
+  @mixin rtl {
+    transform: rotate(180deg);
+  }
+}
+
 .treeChevron[data-open="true"] {
   transform: rotate(90deg);
 }
@@ -484,18 +493,18 @@
 }
 
 .tocList {
-  border-left: 1px solid var(--docs-border);
+  border-inline-start: 1px solid var(--docs-border);
 }
 
 .tocLink {
   display: block;
   width: 100%;
-  text-align: left;
+  text-align: start;
   background: none;
   border: 0;
-  border-left: 2px solid transparent;
-  margin-left: -1px;
-  padding: rem(4px) rem(8px) rem(4px) rem(11px);
+  border-inline-start: 2px solid transparent;
+  margin-inline-start: -1px;
+  padding: rem(4px) rem(8px);
   font-size: rem(13px);
   line-height: 1.45;
   color: var(--docs-muted);
@@ -517,7 +526,7 @@
 
 .tocLink[data-active="true"] {
   color: var(--docs-accent);
-  border-left-color: var(--docs-accent);
+  border-inline-start-color: var(--docs-accent);
   font-weight: 500;
 }
 
@@ -584,10 +593,10 @@
   color: var(--docs-muted);
   margin-bottom: rem(6px);
   /* keep long trails clear of the pinned page actions */
-  padding-right: rem(160px);
+  padding-inline-end: rem(160px);
 
   @media (max-width: $mantine-breakpoint-sm) {
-    padding-right: 0;
+    padding-inline-end: 0;
   }
 }
 
@@ -716,7 +725,7 @@
 .pageNavCard[data-direction="next"] {
   grid-column: 2;
   align-items: flex-end;
-  text-align: right;
+  text-align: end;
 }
 
 .pageNavLabel {
@@ -725,6 +734,12 @@
   gap: rem(4px);
   font-size: rem(12px);
   color: var(--docs-muted);
+}
+
+.pageNavLabel svg {
+  @mixin rtl {
+    transform: rotate(180deg);
+  }
 }
 
 .pageNavTitle {

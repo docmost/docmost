@@ -1,4 +1,4 @@
-import { AppShell, Box, Container, rem } from "@mantine/core";
+import { AppShell, Box, Container, rem, useDirection } from "@mantine/core";
 import React, { useEffect, useRef, useState } from "react";
 import { useLocation } from "react-router-dom";
 import { useTranslation } from "react-i18next";
@@ -35,6 +35,7 @@ export default function GlobalAppShell({
   sessionPending?: boolean;
 }) {
   const { t } = useTranslation();
+  const { dir } = useDirection();
   useTrialEndAction(!sessionPending);
   const [mobileOpened, setMobileOpened] = useAtom(mobileSidebarAtom);
   const [desktopOpened] = useAtom(desktopSidebarAtom);
@@ -58,9 +59,10 @@ export default function GlobalAppShell({
   const resize = React.useCallback(
     (mouseMoveEvent) => {
       if (isResizing) {
-        const newWidth =
-          mouseMoveEvent.clientX -
-          sidebarRef.current.getBoundingClientRect().left;
+        const { left, right } = sidebarRef.current.getBoundingClientRect();
+        const newWidth = dir === "rtl"
+          ? right - mouseMoveEvent.clientX
+          : mouseMoveEvent.clientX - left;
         if (newWidth < 220) {
           setSidebarWidth(220);
           return;
@@ -72,7 +74,7 @@ export default function GlobalAppShell({
         setSidebarWidth(newWidth);
       }
     },
-    [isResizing],
+    [isResizing, dir],
   );
 
   useEffect(() => {

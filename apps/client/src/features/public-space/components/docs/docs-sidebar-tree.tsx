@@ -161,7 +161,7 @@ function DocsTreeRow({
         <span
           key={ancestor}
           className={styles.treeGuide}
-          style={{ left: -((level - ancestor) * INDENT_PER_LEVEL - 6) }}
+          style={{ insetInlineStart: -((level - ancestor) * INDENT_PER_LEVEL - 6) }}
           aria-hidden
         />
       ))}

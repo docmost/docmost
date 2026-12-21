@@ -103,7 +103,7 @@ export function AppHeader() {
             </Text>
           </Link>
 
-          <Group ml={50} gap={5} className={classes.links} visibleFrom="sm">
+          <Group ms={50} gap={5} className={classes.links} visibleFrom="sm">
             {items}
           </Group>
         </Group>

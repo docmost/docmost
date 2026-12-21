@@ -1,5 +1,7 @@
 .drag-handle {
   width: max-content;
+  /* Anchor to Tiptap's zero-width wrapper until Floating UI sets the position. */
+  left: 0;
 
   &[data-dragging="true"] {
     opacity: 0;
@@ -7,7 +9,7 @@
 
   .block-controls {
     display: flex;
-    padding-right: 2px;
+    padding-inline-end: 2px;
   }
 
   .mantine-ActionIcon-root {
@@ -35,7 +37,7 @@
 
   .block-controls[data-compact] {
     flex-direction: column-reverse;
-    padding-right: 0;
+    padding-inline-end: 0;
 
     .mantine-ActionIcon-root {
       --ai-size: rem(32px);

@@ -56,6 +56,12 @@
   line-height: var(--dds-description-line-height);
 
   color: var(--dds-text-tertiary);
+
+  @mixin rtl {
+    /* Keep punctuation with the sentence when a translation falls back to English. */
+    unicode-bidi: plaintext;
+    text-align: right;
+  }
 }
 
 .dependents {

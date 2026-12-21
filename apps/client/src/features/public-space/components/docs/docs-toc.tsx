@@ -108,7 +108,7 @@ export default function DocsToc({ bannersHeight }: DocsTocProps) {
             className={styles.tocLink}
             data-active={item.element === effectiveActive || undefined}
             style={{
-              paddingLeft: `${(item.level - minLevel) * 12 + 11}px`,
+              paddingInlineStart: `${(item.level - minLevel) * 12 + 11}px`,
             }}
             onClick={() => handleScrollToHeading(item.position)}
           >

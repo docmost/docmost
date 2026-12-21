@@ -210,7 +210,7 @@
   height: rem(56px);
   display: flex;
   align-items: center;
-  padding: 0 rem(6px) 0 rem(22px);
+  padding-inline: rem(22px) rem(6px);
   border-radius: 999px;
   background-color: var(--docs-hub-search-bg);
   box-shadow: var(--docs-hub-search-shadow);
@@ -224,7 +224,7 @@
     margin-top: rem(10px);
     width: 100%;
     height: rem(48px);
-    padding: 0 rem(5px) 0 rem(18px);
+    padding-inline: rem(18px) rem(5px);
     box-shadow: none;
   }
 }
@@ -238,7 +238,7 @@
   font: inherit;
   font-size: rem(16px);
   color: var(--docs-hub-search-fg);
-  text-align: left;
+  text-align: start;
   outline: none;
 
   &::placeholder {

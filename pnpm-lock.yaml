@@ -680,6 +680,9 @@ importers:
       jsdom:
         specifier: 25.0.0
         version: 25.0.0(supports-color@10.2.2)
+      lightningcss:
+        specifier: 1.33.0
+        version: 1.33.0
       optics-ts:
         specifier: 2.4.1
         version: 2.4.1

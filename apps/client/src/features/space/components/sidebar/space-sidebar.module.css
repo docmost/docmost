@@ -58,7 +58,7 @@
 }
 
 .menuItemIcon {
-    margin-right: var(--mantine-spacing-sm);
+    margin-inline-end: var(--mantine-spacing-sm);
     color: light-dark(var(--mantine-color-gray-6), var(--mantine-color-dark-2));
 }
 
@@ -69,8 +69,8 @@
 }
 
 .pagesHeader {
-    padding-left: calc(var(--mantine-spacing-md) + rem(2px));
-    padding-right: var(--mantine-spacing-md);
+    padding-inline-start: calc(var(--mantine-spacing-md) + rem(2px));
+    padding-inline-end: var(--mantine-spacing-md);
     margin-bottom: rem(5px);
 }
 

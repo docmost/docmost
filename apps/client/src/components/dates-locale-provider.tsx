@@ -20,6 +20,7 @@ const DEFAULT_LANGUAGE = "en-US";
 
 const DAYJS_LOCALES: Record<string, DayjsLocale> = {
   "en-US": { id: "en", weekStart: 0, load: () => Promise.resolve() },
+  "ar-SA": { id: "ar-sa", weekStart: 0, load: () => import("dayjs/locale/ar-sa") },
   "da-DK": { id: "da", weekStart: 1, load: () => import("dayjs/locale/da") },
   "de-DE": { id: "de", weekStart: 1, load: () => import("dayjs/locale/de") },
   "es-ES": { id: "es", weekStart: 1, load: () => import("dayjs/locale/es") },

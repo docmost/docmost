@@ -10,6 +10,7 @@ import {
   type Ref,
 } from 'react';
 import { useVirtualizer } from '@tanstack/react-virtual';
+import { useDirection } from '@mantine/core';
 import { autoScrollForElements } from '@atlaskit/pragmatic-drag-and-drop-auto-scroll/element';
 import type { TreeNode, DropOp } from '../model/tree-model.types';
 import { treeModel } from '../model/tree-model';
@@ -159,6 +160,7 @@ function DocTreeInner<T extends object>(
     'aria-label': ariaLabel,
   } = props;
 
+  const { dir } = useDirection();
   const scrollRef = useRef<HTMLDivElement>(null);
   const rowElementsRef = useRef<RowElementMap>(new Map());
   // Set by the keyboard handler when the navigation target hasn't been
@@ -439,7 +441,7 @@ function DocTreeInner<T extends object>(
           e.preventDefault();
           focusByIndex(idx - 1);
           break;
-        case 'ArrowRight':
+        case dir === 'rtl' ? 'ArrowLeft' : 'ArrowRight':
           e.preventDefault();
           if (hasChildren && !isOpen) {
             onToggle(row.node.id, true);
@@ -451,7 +453,7 @@ function DocTreeInner<T extends object>(
             focusByIndex(idx + 1);
           }
           break;
-        case 'ArrowLeft': {
+        case dir === 'rtl' ? 'ArrowRight' : 'ArrowLeft': {
           e.preventDefault();
           if (isOpen && hasChildren) {
             onToggle(row.node.id, false);
@@ -479,7 +481,7 @@ function DocTreeInner<T extends object>(
           break;
       }
     },
-    [flat, openIds, onToggle, virtualizer, getDragLabel],
+    [flat, openIds, onToggle, virtualizer, getDragLabel, dir],
   );
 
   // Clear the typeahead timer if the component unmounts mid-buffer.

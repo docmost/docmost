@@ -19,4 +19,5 @@ export const LANGUAGE_OPTIONS = [
   { value: "fi-FI", label: "Suomi (Finnish)" },
   { value: "sv-SE", label: "Svenska (Swedish)" },
   { value: "da-DK", label: "Dansk (Danish)" },
+  { value: "ar-SA", label: "العربية (Arabic)" },
 ];

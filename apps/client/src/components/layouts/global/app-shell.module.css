@@ -40,7 +40,7 @@
   width: 3px;
   cursor: col-resize;
   position: absolute;
-  right: 0;
+  inset-inline-end: 0;
   top: 0;
   bottom: 0;
 

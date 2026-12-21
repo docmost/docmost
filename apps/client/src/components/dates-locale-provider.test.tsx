@@ -35,6 +35,7 @@ function renderWith(lang: string) {
 
 const LANGUAGES: [string, string][] = [
   ["en-US", "en"],
+  ["ar-SA", "ar-sa"],
   ["da-DK", "da"],
   ["de-DE", "de"],
   ["es-ES", "es"],
@@ -61,7 +62,7 @@ describe("DatesLocaleProvider", () => {
     expect(records.map((r) => r.firstDayOfWeek)).toEqual(records.map(() => 1));
   });
 
-  it.each(["en-US", "ja-JP", "ko-KR", "pt-BR"])("starts the week on Sunday for %s", async (lang) => {
+  it.each(["en-US", "ar-SA", "ja-JP", "ko-KR", "pt-BR"])("starts the week on Sunday for %s", async (lang) => {
     const { records } = renderWith(lang);
     await waitFor(() => expect(records.at(-1)?.locale).toBe(DAYJS_IDS[lang]));
     expect(records.every((r) => r.firstDayOfWeek === 0)).toBe(true);

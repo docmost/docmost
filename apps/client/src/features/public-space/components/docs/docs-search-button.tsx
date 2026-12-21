@@ -14,7 +14,7 @@ export default function DocsSearchButton({ onClick }: DocsSearchButtonProps) {
     <button type="button" className={styles.searchButton} onClick={onClick}>
       <IconSearch size={15} stroke={2} aria-hidden />
       <span className={styles.searchLabel}>{t("Search")}</span>
-      <span className={styles.searchKbd} aria-hidden>
+      <span className={styles.searchKbd} dir="ltr" aria-hidden>
         {platformModifierLabel} K
       </span>
     </button>

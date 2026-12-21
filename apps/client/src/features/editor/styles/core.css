@@ -67,6 +67,11 @@
     margin-bottom: 0;
   }
 
+  /* Keep list markers on the same side as the first paragraph. */
+  li[dir="auto"]:has(> p:first-child:dir(rtl), > div > p:first-child:dir(rtl)) {
+    direction: rtl;
+  }
+
   h1,
   h2,
   h3 {

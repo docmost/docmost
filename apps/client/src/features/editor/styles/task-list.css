@@ -12,7 +12,7 @@ ul[data-type="taskList"] {
         > label {
             padding-top: 0.2rem;
             flex: 0 0 auto;
-            margin-right: 0.5rem;
+            margin-inline-end: 0.5rem;
             user-select: none;
         }
 

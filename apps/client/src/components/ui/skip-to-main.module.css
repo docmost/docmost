@@ -1,7 +1,7 @@
 .skipLink {
   position: absolute;
   top: 8px;
-  left: 8px;
+  inset-inline-start: 8px;
   z-index: 9999;
   padding: 8px 16px;
   background: var(--mantine-color-body);

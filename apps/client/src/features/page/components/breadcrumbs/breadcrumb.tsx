@@ -10,8 +10,9 @@ import {
   ActionIcon,
   Text,
   Tooltip,
+  useDirection,
 } from "@mantine/core";
-import { IconCornerDownRightDouble, IconDots } from "@tabler/icons-react";
+import { IconCornerDownLeftDouble, IconCornerDownRightDouble, IconDots } from "@tabler/icons-react";
 import { Link, useParams } from "react-router-dom";
 import classes from "./breadcrumb.module.css";
 import { SpaceTreeNode } from "@/features/page/tree/types.ts";
@@ -32,6 +33,8 @@ function getTitle(node: SpaceTreeNode, t: TFunction) {
 
 export default function Breadcrumb() {
   const { t } = useTranslation();
+  const { dir } = useDirection();
+  const BreadcrumbIcon = dir === "rtl" ? IconCornerDownLeftDouble : IconCornerDownRightDouble;
   const treeData = useAtomValue(treeDataAtom);
   const [breadcrumbNodes, setBreadcrumbNodes] = useState<
     SpaceTreeNode[] | null
@@ -161,7 +164,7 @@ export default function Breadcrumb() {
                 variant="transparent"
                 aria-label={t("Breadcrumbs")}
               >
-                <IconCornerDownRightDouble size={20} stroke={2} />
+                <BreadcrumbIcon size={20} stroke={2} />
               </ActionIcon>
             </Tooltip>
           </Popover.Target>

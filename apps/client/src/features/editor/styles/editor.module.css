@@ -22,10 +22,10 @@
     align-items: center;
     height: 28px;
     margin-bottom: 4px;
-    padding-left: calc(3rem - 8px);
+    padding-inline-start: calc(3rem - 8px);
 
     @media (max-width: $mantine-breakpoint-sm) {
-        padding-left: calc(1rem - 8px);
+        padding-inline-start: calc(1rem - 8px);
     }
 }
 
@@ -153,14 +153,14 @@
 .byline {
     min-height: var(--ai-size-md, 1.75rem);
     margin-block: -0.5em var(--mantine-spacing-md);
-    padding-left: 3rem;
+    padding-inline-start: 3rem;
 
     @media (max-width: $mantine-breakpoint-sm) {
-        padding-left: 1rem;
+        padding-inline-start: 1rem;
     }
 
     @media print {
-        padding-left: 0;
+        padding-inline-start: 0;
     }
 }
 

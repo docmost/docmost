@@ -101,6 +101,7 @@
     "fake-indexeddb": "6.2.2",
     "globals": "15.13.0",
     "jsdom": "25.0.0",
+    "lightningcss": "1.33.0",
     "optics-ts": "2.4.1",
     "postcss": "8.5.25",
     "postcss-preset-mantine": "1.18.0",

@@ -334,7 +334,7 @@ export default function SettingsSidebar() {
           c="gray"
           aria-label={t("Back")}
         >
-          <IconArrowLeft stroke={2} />
+          <IconArrowLeft className="mantine-rotate-rtl" stroke={2} />
         </ActionIcon>
         <Text fw={500}>{t("Settings")}</Text>
       </Group>

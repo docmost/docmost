@@ -1,5 +1,6 @@
 import { defineConfig, loadEnv } from "vite";
 import react from "@vitejs/plugin-react";
+import { Features } from "lightningcss";
 import * as path from "path";
 
 const envPath = path.resolve(process.cwd(), "..", "..");
@@ -53,6 +54,10 @@ export default defineConfig(({ mode }) => {
       APP_VERSION: JSON.stringify(process.env.npm_package_version),
     },
     plugins: [react()],
+    css: {
+      // Rewriting :dir() to :lang() breaks mixed-language lists with dir="auto".
+      lightningcss: { exclude: Features.DirSelector },
+    },
     build: {
       rolldownOptions: {
         output: {

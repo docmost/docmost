@@ -23,9 +23,9 @@ const SidebarToggle = React.forwardRef<HTMLButtonElement, SidebarToggleProps>(
         ref={ref}
       >
         {opened ? (
-          <IconLayoutSidebarRightExpand />
+          <IconLayoutSidebarRightExpand className="mantine-rotate-rtl" />
         ) : (
-          <IconLayoutSidebarRightCollapse />
+          <IconLayoutSidebarRightCollapse className="mantine-rotate-rtl" />
         )}
       </ActionIcon>
     );

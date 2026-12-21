@@ -1,5 +1,6 @@
 import { format as dateFnsFormat, type Locale } from "date-fns";
 import {
+  arSA,
   da,
   de,
   enUS,
@@ -20,6 +21,7 @@ import { useTranslation } from "react-i18next";
 import i18n from "@/i18n.ts";
 
 const LOCALE_MAP: Record<string, Locale> = {
+  "ar-SA": arSA,
   "da-DK": da,
   "de-DE": de,
   "en-US": enUS,

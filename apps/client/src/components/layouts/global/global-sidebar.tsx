@@ -127,7 +127,7 @@ export default function GlobalSidebar() {
         <div className={classes.section}>
           <Text component="h2" className={classes.sectionHeader}>{t("Favorite spaces")}</Text>
           {!isFavoritesPending && sortedFavoriteSpaces.length === 0 ? (
-            <Text size="xs" c="dimmed" pl="xs" py={4}>
+            <Text size="xs" c="dimmed" ps="xs" py={4}>
               {t("Favorite spaces appear here")}
             </Text>
           ) : (

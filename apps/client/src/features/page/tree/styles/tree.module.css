@@ -40,7 +40,7 @@
         display: inline-flex;
         flex-shrink: 0;
         align-items: center;
-        margin-left: 4px;
+        margin-inline-start: 4px;
         opacity: 0;
         pointer-events: none;
     }
@@ -108,7 +108,7 @@ button[aria-expanded="false"] .chevron {
 
 /* Strip the browser's default <ul> bullet + indent from the DocTree
    <ul role="tree"> and nested <ul role="group"> nodes. The tree's own indent
-   is driven by paddingLeft on .rowWrapper. */
+   is driven by paddingInlineStart on .rowWrapper. */
 [role="tree"],
 [role="tree"] [role="group"] {
     list-style: none;
@@ -176,8 +176,8 @@ button[aria-expanded="false"] .chevron {
 
 .dropLine {
     position: absolute;
-    left: var(--drop-line-indent, 0);
-    right: 8px;
+    inset-inline-start: var(--drop-line-indent, 0);
+    inset-inline-end: 8px;
     height: 2px;
     background: light-dark(
         var(--mantine-primary-color-5),
@@ -190,7 +190,7 @@ button[aria-expanded="false"] .chevron {
 .dropLine::before {
     content: "";
     position: absolute;
-    left: -4px;
+    inset-inline-start: -4px;
     top: -3px;
     width: 8px;
     height: 8px;

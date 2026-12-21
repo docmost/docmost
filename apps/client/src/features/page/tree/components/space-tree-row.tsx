@@ -144,7 +144,7 @@ export function SpaceTreeRow({
         onToggle={toggleOpen}
       />
 
-      <div data-page-action onClick={handleEmojiIconClick} style={{ marginRight: "4px" }}>
+      <div data-page-action onClick={handleEmojiIconClick} style={{ marginInlineEnd: "4px" }}>
         <EmojiPicker
           onEmojiSelect={(emoji) => updateIcon(emoji.native)}
           icon={node.icon || <DefaultPageIcon isBase={node.isBase} />}

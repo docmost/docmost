@@ -85,7 +85,7 @@ export function startBlockDrag(editor: Editor, block: Block | null, event: DragE
   }
 }
 
-export function blockRect(editor: Editor, block: Block, compact: boolean) {
+export function blockRect(editor: Editor, block: Block, compact: boolean, dir: "ltr" | "rtl") {
   if (editor.isDestroyed) return new DOMRect();
   const element = editor.view.nodeDOM(block.pos);
   if (!(element instanceof HTMLElement)) return new DOMRect();
@@ -97,10 +97,13 @@ export function blockRect(editor: Editor, block: Block, compact: boolean) {
   const style = getComputedStyle(line);
   const lineHeight = parseFloat(style.lineHeight) || 24;
   const height = compact ? 32 : 24;
-  let left = rect.left;
-  if (block.node.type.name === "listItem") left = element.parentElement.getBoundingClientRect().left;
-  if (block.node.type.name === "table" && !compact) left -= 18;
+  const anchor = block.node.type.name === "listItem" ? element.parentElement.getBoundingClientRect() : rect;
+  const offset = block.node.type.name === "table" && !compact ? 18 : 0;
+  const gutter = compact ? 32 : 48;
+  const edge = dir === "rtl"
+    ? Math.min(anchor.right + offset, document.documentElement.clientWidth - gutter)
+    : Math.max(anchor.left - offset, gutter);
   const lineTop = line === element ? rect.top : line.getBoundingClientRect().top;
   const top = lineTop + parseFloat(style.paddingTop || "0") + (lineHeight - height) / 2;
-  return new DOMRect(Math.max(left, compact ? 32 : 48), top, rect.width, rect.height);
+  return new DOMRect(edge, top, 0, rect.height);
 }
