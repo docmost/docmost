@@ -56,6 +56,9 @@ function buildService(
     assertSeatsAvailable: jest.fn().mockResolvedValue(undefined),
     assertSeatForNewMember: jest.fn().mockResolvedValue(undefined),
   };
+  const environmentService = {
+    isDisableInvitationMessages: jest.fn().mockReturnValue(false),
+  };
   const service = new WorkspaceInvitationService(
     userRepo as any,
     {} as any,
@@ -65,11 +68,18 @@ function buildService(
     {} as any,
     db as any,
     {} as any,
-    {} as any,
+    environmentService as any,
     auditService as any,
     workspaceSeatService as any,
   );
-  return { service, queries, auditService, mailService, workspaceSeatService };
+  return {
+    service,
+    queries,
+    auditService,
+    mailService,
+    workspaceSeatService,
+    environmentService,
+  };
 }
 
 function collectText(node: any): string {
@@ -276,6 +286,40 @@ describe('WorkspaceInvitationService expiry', () => {
       'acme',
       'Welcome aboard',
     );
+  });
+
+  it('stores no message when invitation messages are disabled', async () => {
+    const { service, queries, environmentService } = buildService();
+    environmentService.isDisableInvitationMessages.mockReturnValue(true);
+
+    await service.createInvitation(
+      {
+        emails: ['ada@example.com'],
+        role: 'member',
+        groupIds: [],
+        message: 'Call 555 0100 about invoice 4471',
+      },
+      WORKSPACE,
+      { id: 'user_1', role: 'admin', name: 'Grace' } as any,
+    );
+
+    const [insert] = queries.filter((q) => q.sql.startsWith('insert'));
+    expect(insert.parameters[7]).toBeNull();
+  });
+
+  it('leaves a stored message out of a resent invitation when messages are disabled', async () => {
+    const { service, mailService, environmentService } = buildService({
+      ...liveInvitation(),
+      message: 'Welcome aboard',
+    });
+    environmentService.isDisableInvitationMessages.mockReturnValue(true);
+
+    await service.resendInvitation('inv_1', WORKSPACE);
+
+    const [mail] = mailService.sendToQueue.mock.calls[0];
+    const text = collectText(mail.template);
+    expect(text).not.toContain('Welcome aboard');
+    expect(text).not.toContain('Message from');
   });
 
   it('sends and audits the sanitized message on create', async () => {
