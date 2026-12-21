@@ -184,13 +184,13 @@ export class ShareService {
 
   async getShareForPage(pageId: string, workspaceId: string) {
     const share = await pageShareQuery(this.db, pageId, workspaceId)
-      .innerJoin('pages as p', 'p.id', 'ph.id')
+      .innerJoin('pages as p', 'p.id', 's.pageId')
       .select([
         'p.id',
         'p.slugId',
         'p.title',
         'p.icon',
-        'ph.level',
+        's.level',
         's.id as shareId',
         's.key as shareKey',
         's.includeSubPages',
@@ -200,6 +200,9 @@ export class ShareService {
         's.workspaceId',
         's.createdAt',
       ])
+      // Show the restrictive setting when duplicate shares disagree.
+      .orderBy((eb) => eb('s.includeSubPages', 'is', true))
+      .orderBy('s.id')
       .limit(1)
       .executeTakeFirst();
 

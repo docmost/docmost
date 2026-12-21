@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { CamelCasePlugin, Kysely } from 'kysely';
 import { PostgresJSDialect } from 'kysely-postgres-js';
 import * as postgres from 'postgres';
+import { ShareService } from '../../../core/share/share.service';
 import type { DbInterface } from '../../types/db.interface';
 import { AttachmentRepo } from './attachment.repo';
 import { ShareRepo } from '../share/share.repo';
@@ -56,6 +57,16 @@ const databaseUrl = process.env.SHARE_TEST_DATABASE_URL;
         ])
         .execute();
       const shares = new ShareRepo(trx, null);
+      const service = new ShareService(
+        shares,
+        null,
+        null,
+        trx,
+        null,
+        null,
+        null,
+        null,
+      );
       const attachments = new AttachmentRepo(trx);
       const file = await attachments.insertAttachment({
         ...scope,
@@ -95,6 +106,44 @@ const databaseUrl = process.env.SHARE_TEST_DATABASE_URL;
       expect(await canRead(inherited.id)).toBe(false);
       await shares.updateShare({ includeSubPages: true }, inherited.id);
       expect(await canRead(inherited.id)).toBe(true);
+
+      // The nearest parent has conflicting shares and the root allows subpages.
+      for (const firstAllows of [true, false]) {
+        const first = await issue(parent, firstAllows);
+        const second = await issue(parent, !firstAllows);
+        const allowed = firstAllows ? first : second;
+        const denied = firstAllows ? second : first;
+
+        expect(
+          await service.getShareForPage(pageId, workspaceId),
+        ).toBeUndefined();
+        expect(
+          await service.getShareForPage(parent, workspaceId),
+        ).toMatchObject({
+          id: denied.id,
+          level: 0,
+          includeSubPages: false,
+        });
+        expect(await canRead(allowed.id)).toBe(false);
+        expect(await canRead(denied.id)).toBe(false);
+        expect(await canRead(inherited.id)).toBe(false);
+
+        await shares.updateShare({ includeSubPages: null }, denied.id);
+        expect(await canRead(allowed.id)).toBe(false);
+        await shares.updateShare({ includeSubPages: true }, denied.id);
+        expect(await canRead(allowed.id)).toBe(true);
+        expect(await canRead(denied.id)).toBe(true);
+
+        await shares.deleteShare(denied.id);
+        expect(
+          await service.getShareForPage(pageId, workspaceId),
+        ).toMatchObject({
+          id: allowed.id,
+          level: 1,
+        });
+        expect(await canRead(allowed.id)).toBe(true);
+        await shares.deleteShare(allowed.id);
+      }
 
       await trx
         .updateTable('pages')
