@@ -1,8 +1,10 @@
 import { format as dateFnsFormat, type Locale } from "date-fns";
 import {
+  da,
   de,
   enUS,
   es,
+  fi,
   fr,
   it,
   ja,
@@ -10,6 +12,7 @@ import {
   nl,
   ptBR,
   ru,
+  sv,
   uk,
   zhCN,
 } from "date-fns/locale";
@@ -17,9 +20,11 @@ import { useTranslation } from "react-i18next";
 import i18n from "@/i18n.ts";
 
 const LOCALE_MAP: Record<string, Locale> = {
+  "da-DK": da,
   "de-DE": de,
   "en-US": enUS,
   "es-ES": es,
+  "fi-FI": fi,
   "fr-FR": fr,
   "it-IT": it,
   "ja-JP": ja,
@@ -27,6 +32,7 @@ const LOCALE_MAP: Record<string, Locale> = {
   "nl-NL": nl,
   "pt-BR": ptBR,
   "ru-RU": ru,
+  "sv-SE": sv,
   "uk-UA": uk,
   "zh-CN": zhCN,
 };
