@@ -104,21 +104,43 @@ export class ShareService {
     const { authUserId, workspaceId, page, createShareDto } = opts;
 
     try {
-      const shares = await this.shareRepo.findByPageId(page.id);
-      if (shares) {
-        return shares;
-      }
+      return await this.db
+        .transaction()
+        .setIsolationLevel('read committed')
+        .execute(async (trx) => {
+          // The first share has no row to lock. Lock the page, then read the
+          // share in a fresh snapshot after any concurrent creator commits.
+          const current = await this.pageRepo.findById(page.id, {
+            withLock: true,
+            trx,
+          });
+          if (
+            !current ||
+            current.deletedAt ||
+            current.workspaceId !== workspaceId ||
+            current.spaceId !== page.spaceId
+          ) {
+            throw new NotFoundException('Page not found');
+          }
 
-      return await this.shareRepo.insertShare({
-        key: nanoIdGen().toLowerCase(),
-        pageId: page.id,
-        includeSubPages: createShareDto.includeSubPages ?? false,
-        searchIndexing: createShareDto.searchIndexing ?? false,
-        creatorId: authUserId,
-        spaceId: page.spaceId,
-        workspaceId,
-      });
+          const existing = await this.shareRepo.findByPageId(page.id, { trx });
+          if (existing) return existing;
+
+          return this.shareRepo.insertShare(
+            {
+              key: nanoIdGen().toLowerCase(),
+              pageId: page.id,
+              includeSubPages: createShareDto.includeSubPages ?? false,
+              searchIndexing: createShareDto.searchIndexing ?? false,
+              creatorId: authUserId,
+              spaceId: page.spaceId,
+              workspaceId,
+            },
+            trx,
+          );
+        });
     } catch (err) {
+      if (err instanceof NotFoundException) throw err;
       this.logger.error(err);
       throw new BadRequestException('Failed to share page');
     }
