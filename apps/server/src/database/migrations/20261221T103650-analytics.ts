@@ -1,9 +1,8 @@
-import { Kysely, sql } from 'kysely';
+import { type Kysely, sql } from 'kysely';
 
 export async function up(db: Kysely<any>): Promise<void> {
   await db.schema
     .createTable('page_views')
-    .ifNotExists()
     .addColumn('id', 'uuid', (col) =>
       col.primaryKey().defaultTo(sql`gen_uuid_v7()`),
     )
@@ -12,9 +11,7 @@ export async function up(db: Kysely<any>): Promise<void> {
     )
     .addColumn('space_id', 'uuid', (col) => col.notNull())
     .addColumn('page_id', 'uuid', (col) => col.notNull())
-    .addColumn('user_id', 'uuid')
-    .addColumn('visitor_id', 'uuid', (col) => col.notNull())
-    .addColumn('source', 'varchar', (col) => col.notNull().defaultTo('app'))
+    .addColumn('user_id', 'uuid', (col) => col.notNull())
     .addColumn('created_at', 'timestamptz', (col) =>
       col.notNull().defaultTo(sql`now()`),
     )
@@ -22,35 +19,31 @@ export async function up(db: Kysely<any>): Promise<void> {
 
   await db.schema
     .createIndex('idx_page_views_workspace_created')
-    .ifNotExists()
     .on('page_views')
     .columns(['workspace_id', 'created_at'])
     .execute();
 
   await db.schema
     .createIndex('idx_page_views_space_created')
-    .ifNotExists()
     .on('page_views')
     .columns(['space_id', 'created_at'])
     .execute();
 
   await db.schema
     .createIndex('idx_page_views_page_created')
-    .ifNotExists()
     .on('page_views')
     .columns(['page_id', 'created_at'])
     .execute();
 
   await db.schema
     .createTable('search_queries')
-    .ifNotExists()
     .addColumn('id', 'uuid', (col) =>
       col.primaryKey().defaultTo(sql`gen_uuid_v7()`),
     )
     .addColumn('workspace_id', 'uuid', (col) =>
       col.notNull().references('workspaces.id').onDelete('cascade'),
     )
-    .addColumn('user_id', 'uuid')
+    .addColumn('user_id', 'uuid', (col) => col.notNull())
     .addColumn('space_id', 'uuid')
     .addColumn('query', 'varchar', (col) => col.notNull())
     .addColumn('result_count', 'integer', (col) => col.notNull().defaultTo(0))
@@ -62,13 +55,19 @@ export async function up(db: Kysely<any>): Promise<void> {
 
   await db.schema
     .createIndex('idx_search_queries_workspace_created')
-    .ifNotExists()
     .on('search_queries')
     .columns(['workspace_id', 'created_at'])
     .execute();
+
+  await sql`
+    CREATE INDEX idx_spaces_analytics_disabled
+    ON spaces (workspace_id, id)
+    WHERE settings @> '{"analytics":{"disabled":true}}'::jsonb
+  `.execute(db);
 }
 
 export async function down(db: Kysely<any>): Promise<void> {
-  await db.schema.dropTable('search_queries').ifExists().execute();
-  await db.schema.dropTable('page_views').ifExists().execute();
+  await db.schema.dropIndex('idx_spaces_analytics_disabled').execute();
+  await db.schema.dropTable('search_queries').execute();
+  await db.schema.dropTable('page_views').execute();
 }

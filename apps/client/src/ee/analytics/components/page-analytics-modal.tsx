@@ -199,7 +199,7 @@ function PageAnalyticsBody({
         pageId={pageId}
         period={period}
         firstPage={data.viewers}
-        total={totals.memberViewers}
+        total={totals.viewers}
       />
     </Stack>
   );

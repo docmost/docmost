@@ -43,7 +43,6 @@ export interface IAnalyticsSpace {
 export interface IViewTotals {
   views: number;
   viewers: number;
-  memberViewers: number;
   pages: number;
 }
 

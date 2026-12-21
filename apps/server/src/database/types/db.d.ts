@@ -430,7 +430,7 @@ export interface SearchQueries {
   query: string;
   resultCount: Generated<number>;
   spaceId: string | null;
-  userId: string | null;
+  userId: string;
   workspaceId: string;
 }
 
@@ -749,10 +749,8 @@ export interface PageViews {
   createdAt: Generated<Timestamp>;
   id: Generated<string>;
   pageId: string;
-  source: Generated<string>;
   spaceId: string;
-  userId: string | null;
-  visitorId: string;
+  userId: string;
   workspaceId: string;
 }
 
