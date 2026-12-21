@@ -283,6 +283,14 @@ export class EnvironmentService {
     return disable === 'true';
   }
 
+  isDisableInvitationMessages(): boolean {
+    const disable = this.getConfigValue(
+      'DISABLE_INVITATION_MESSAGES',
+      'false',
+    ).toLowerCase();
+    return disable === 'true';
+  }
+
   isBetaPublicSpaces(): boolean {
     const enabled = this.getConfigValue(
       'BETA_PUBLIC_SPACES',
