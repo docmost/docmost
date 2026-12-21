@@ -15,10 +15,8 @@
 }
 
 .ProseMirror {
-  background-color: light-dark(
-    var(--mantine-color-white),
-    var(--mantine-color-dark-7)
-  );
+  /* not light-dark(): its compiled dark rule is as specific as embedded editors' overrides */
+  background-color: var(--mantine-color-body);
   color: var(--editor-text-color);
   font-size: var(--mantine-font-size-md);
   line-height: var(--mantine-line-height-xl);
@@ -86,17 +84,29 @@
 
   h1 {
     font-size: 1.875rem;
-    margin-top: 1.875rem;
+    margin-top: 1em;
+
+    @media (max-width: $mantine-breakpoint-sm) {
+      font-size: 1.625rem;
+    }
   }
 
   h2 {
     font-size: 1.5rem;
-    margin-top: 1.5rem;
+    margin-top: 1em;
+
+    @media (max-width: $mantine-breakpoint-sm) {
+      font-size: 1.375rem;
+    }
   }
 
   h3 {
     font-size: 1.25rem;
-    margin-top: 1.25rem;
+    margin-top: 1em;
+
+    @media (max-width: $mantine-breakpoint-sm) {
+      font-size: 1.125rem;
+    }
   }
 
   h4,
@@ -196,7 +206,7 @@
 
   .selection,
   *::selection {
-    background-color: light-dark(Highlight, var(--mantine-color-gray-7));
+    background-color: light-dark(Highlight, color-mix(in srgb, var(--dds-text) 25%, transparent));
   }
 
   .comment-mark {
@@ -284,16 +294,24 @@
     z-index: 10;
     padding: 4px 8px;
     border-radius: var(--mantine-radius-sm);
-    background: light-dark(var(--mantine-color-gray-9), var(--mantine-color-gray-2));
-    color: light-dark(var(--mantine-color-white), var(--mantine-color-black));
+    background: light-dark(var(--mantine-color-gray-9), var(--mantine-color-dark-4));
+    color: light-dark(var(--mantine-color-white), var(--dds-text));
     font: 400 var(--mantine-font-size-xs)/1.4 var(--mantine-font-family);
     white-space: nowrap;
     pointer-events: none;
+
+    @mixin dark {
+      box-shadow: var(--dds-shadow-popover);
+    }
   }
 }
 
-.ProseMirror > :is(h1, h2, h3, h4, h5, h6) {
-  scroll-margin-top: calc(80px + var(--announcement-banners-height, 0px)); /* match your header height */
+/* Link targets land below the fixed app header, page header and formatting toolbar. */
+.ProseMirror :is(h1, h2, h3, h4, h5, h6, [id], [data-id]) {
+  scroll-margin-top: calc(
+    var(--app-shell-header-offset, 0rem) + var(--page-header-height) +
+      var(--editor-toolbar-offset, 0px) + 16px
+  );
 }
 
 .ProseMirror-icon {
@@ -323,6 +341,10 @@
   font-weight: 700;
   margin-top: 0;
   margin-bottom: 0.75em;
+
+  @media (max-width: $mantine-breakpoint-sm) {
+    font-size: 2rem;
+  }
 }
 
 /* The full-page base view positions its title with its own outer

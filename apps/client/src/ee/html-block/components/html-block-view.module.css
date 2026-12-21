@@ -1,0 +1,139 @@
+:global(.ProseMirror .node-htmlBlock.ProseMirror-selectednode) {
+  outline: none;
+}
+
+.frame {
+  position: relative;
+  margin-inline: auto;
+  max-width: 100%;
+}
+
+/* Keep drag events in the editor even when crossing a neighboring iframe. */
+.frame[data-resizing="true"]::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  cursor: inherit;
+}
+
+.controls {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  right: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 120ms ease;
+}
+
+.controls::after {
+  content: "";
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  height: 8px;
+}
+
+.frame:hover .controls,
+.frame[data-menu-open="true"] .controls,
+.frame[data-selected="true"] .controls,
+.controls:focus-within {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.content {
+  position: relative;
+  height: 100%;
+}
+
+/* clear of any border the block's own HTML draws at its edge */
+.content:global(.ProseMirror-selectednode) {
+  outline-offset: 4px;
+  border-radius: var(--mantine-radius-md);
+}
+
+.emptyCard {
+  cursor: pointer;
+}
+
+.placeholderIcon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  flex-shrink: 0;
+  color: var(--mantine-color-dimmed);
+}
+
+.resizeSide {
+  position: absolute;
+  top: 20px;
+  bottom: 20px;
+  width: 16px;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: ew-resize;
+  opacity: 0;
+  transition: opacity 0.2s ease;
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.resizeSide[data-resize-handle="left"] {
+  left: -8px;
+}
+
+.resizeSide[data-resize-handle="right"] {
+  right: -8px;
+}
+
+.resizeSide::before {
+  content: "";
+  width: 3px;
+  height: min(50px, 100%);
+  border-radius: 2px;
+  transition: background-color 0.15s ease;
+  background-color: light-dark(
+    var(--mantine-primary-color-4),
+    var(--mantine-primary-color-5)
+  );
+}
+
+.resizeSide:hover::before,
+.resizeSide:active::before {
+  background-color: light-dark(
+    var(--mantine-primary-color-6),
+    var(--mantine-primary-color-4)
+  );
+}
+
+.frame:hover .resizeSide,
+.frame[data-resizing="true"] .resizeSide,
+.frame[data-selected="true"] [data-resize-handle],
+.resizeSide:active {
+  opacity: 1;
+}
+
+/* read mode is switched without an editor event, so the root attribute is the reliable signal */
+:global(.ProseMirror[contenteditable="false"]) .controls,
+:global(.ProseMirror[contenteditable="false"]) .frame [data-resize-handle],
+:global(.ProseMirror[contenteditable="false"]) .emptyCard {
+  display: none !important;
+}
+
+@media print {
+  .controls,
+  .frame [data-resize-handle] {
+    display: none !important;
+  }
+}

@@ -1,0 +1,4 @@
+/* Single-color brand marks: black in light, white in dark. */
+.monochrome {
+  fill: light-dark(var(--mantine-color-black), var(--mantine-color-white));
+}

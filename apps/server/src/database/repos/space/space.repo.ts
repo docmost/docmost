@@ -7,7 +7,7 @@ import {
   Space,
   UpdatableSpace,
 } from '@docmost/db/types/entity.types';
-import { ExpressionBuilder, sql } from 'kysely';
+import { ExpressionBuilder, sql, SqlBool } from 'kysely';
 import { jsonObjectFrom } from 'kysely/helpers/postgres';
 import { PaginationOptions } from '../../pagination/pagination-options';
 import { executeWithCursorPagination } from '@docmost/db/pagination/cursor-pagination';
@@ -33,7 +33,7 @@ export class SpaceRepo {
       withLock?: boolean;
       trx?: KyselyTransaction;
     },
-  ): Promise<Space> {
+  ): Promise<Space & { isPublished: SqlBool }> {
     const db = dbOrTx(this.db, opts?.trx);
 
     let query = db

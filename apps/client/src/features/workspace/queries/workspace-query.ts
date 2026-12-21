@@ -67,6 +67,7 @@ const MEMBER_QUERY_KEYS = [
   "groups",
   "group",
   "spaceMembers",
+  "spaces",
   "page-permissions",
   "search-suggestion",
   "user-profile",

@@ -1,6 +1,8 @@
 import { NotFoundException, ForbiddenException } from '@nestjs/common';
 import { PublicSpaceService } from './public-space.service';
 import { ShareService } from '../share/share.service';
+import { JwtService } from '@nestjs/jwt';
+import { TokenService } from '../auth/services/token.service';
 import { Feature } from '../../common/features';
 
 const WORKSPACE_ID = '018f0000-0000-7000-8000-000000000001';
@@ -74,7 +76,22 @@ function makeService(overrides: any = {}) {
 
   const environmentService = {
     isBetaPublicSpaces: jest.fn().mockReturnValue(true),
+    isDisableHtmlBlocks: jest.fn().mockReturnValue(false),
     ...overrides.environmentService,
+  };
+
+  const htmlBlockRepo = {
+    findById: jest.fn().mockResolvedValue({
+      id: 'html-block-1',
+      workspaceId: WORKSPACE_ID,
+      pageId: 'page1',
+      templateId: null,
+      content: '<p>Opening hours</p>',
+      revision: 2,
+      creatorId: 'user-1',
+      createdAt: new Date('2026-11-21T10:00:00.000Z'),
+    }),
+    ...overrides.htmlBlockRepo,
   };
 
   const service = new PublicSpaceService(
@@ -86,6 +103,7 @@ function makeService(overrides: any = {}) {
     transclusionService as any,
     licenseCheckService as any,
     environmentService as any,
+    htmlBlockRepo as any,
   );
   return {
     service,
@@ -97,6 +115,7 @@ function makeService(overrides: any = {}) {
     transclusionService,
     licenseCheckService,
     environmentService,
+    htmlBlockRepo,
   };
 }
 
@@ -236,7 +255,16 @@ describe('PublicSpaceService', () => {
     });
 
     it('omits the recently updated block from the published space homepage', async () => {
-      const share = new ShareService(null, null, null, null, null, null);
+      const share = new ShareService(
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+      );
       const { service, shareService } = makeService({
         pageRepo: {
           findById: jest.fn().mockResolvedValue({
@@ -258,8 +286,8 @@ describe('PublicSpaceService', () => {
           }),
         },
         shareService: {
-          updatePublicAttachments: jest.fn((page) =>
-            share.updatePublicAttachments(page),
+          updatePublicAttachments: jest.fn((page, source) =>
+            share.updatePublicAttachments(page, source),
           ),
         },
       });
@@ -279,6 +307,60 @@ describe('PublicSpaceService', () => {
           { type: 'paragraph', content: [{ type: 'text', text: 'Welcome' }] },
         ],
       });
+    });
+
+    it('binds file and cover links to the published space when sharing is off', async () => {
+      const jwt = new JwtService({ secret: 'test-secret' });
+      const share = new ShareService(
+        null,
+        null,
+        null,
+        null,
+        new TokenService(jwt, null),
+        null,
+        null,
+        null,
+      );
+      const attachmentId = '019a1f00-0000-7000-8000-0000000000aa';
+      const src = `/api/files/${attachmentId}/image.png`;
+      const { service } = makeService({
+        pageRepo: {
+          findById: jest.fn().mockResolvedValue({
+            id: 'page1',
+            spaceId: SPACE_ID,
+            workspaceId: WORKSPACE_ID,
+            coverPhoto: src,
+            content: {
+              type: 'doc',
+              content: [{ type: 'image', attrs: { src, attachmentId } }],
+            },
+          }),
+        },
+        shareService: {
+          updatePublicAttachments: share.updatePublicAttachments.bind(share),
+          updatePublicCoverPhoto: share.updatePublicCoverPhoto.bind(share),
+        },
+      });
+      const { page } = await service.getPublicPage(
+        'handbook',
+        'page1',
+        makeWorkspace({ ...optInSettings, sharing: { disabled: true } }),
+      );
+
+      for (const path of [
+        page.coverPhoto,
+        (page.content as any).content[0].attrs.src,
+      ]) {
+        const token = new URL(
+          path,
+          'https://docs.example.com',
+        ).searchParams.get('jwt');
+        expect(jwt.verify(token)).toMatchObject({
+          attachmentId,
+          pageId: 'page1',
+          source: { type: 'public-space', spaceId: SPACE_ID },
+        });
+      }
     });
 
     it('serves an uploaded cover through its public link', async () => {
@@ -417,10 +499,130 @@ describe('PublicSpaceService', () => {
         makeWorkspace(optInSettings),
       );
 
-      expect(
-        shareService.sanitizeTransclusionItemsForPublic,
-      ).toHaveBeenCalledWith(rawItems, WORKSPACE_ID);
+      const [items, workspaceId, sourceForPage] =
+        shareService.sanitizeTransclusionItemsForPublic.mock.calls[0];
+      expect(items).toBe(rawItems);
+      expect(workspaceId).toBe(WORKSPACE_ID);
+      expect(sourceForPage('page1')).toEqual({
+        type: 'public-space',
+        spaceId: SPACE_ID,
+      });
       expect(result.items).toBe(sanitizedItems);
+    });
+  });
+
+  describe('getHtmlBlockForPublicSpace', () => {
+    const htmlBlocksOn = { ...optInSettings, htmlBlocks: { enabled: true } };
+
+    it('returns content for a page in the public space', async () => {
+      const { service, htmlBlockRepo } = makeService();
+
+      await expect(
+        service.getHtmlBlockForPublicSpace(
+          'handbook',
+          'html-block-1',
+          makeWorkspace(htmlBlocksOn),
+        ),
+      ).resolves.toEqual({
+        id: 'html-block-1',
+        pageId: 'page1',
+        templateId: null,
+        content: '<p>Opening hours</p>',
+        revision: 2,
+        createdAt: new Date('2026-11-21T10:00:00.000Z'),
+      });
+      expect(htmlBlockRepo.findById).toHaveBeenCalledWith(
+        'html-block-1',
+        WORKSPACE_ID,
+      );
+    });
+
+    it('refuses when disabled', async () => {
+      const { service, htmlBlockRepo } = makeService();
+
+      const result = service.getHtmlBlockForPublicSpace(
+        'handbook',
+        'html-block-1',
+        makeWorkspace(optInSettings),
+      );
+
+      await expect(result).rejects.toBeInstanceOf(ForbiddenException);
+      await expect(result).rejects.toThrow(
+        'HTML blocks are disabled in this workspace',
+      );
+      expect(htmlBlockRepo.findById).not.toHaveBeenCalled();
+    });
+
+    it('refuses when disabled on the server', async () => {
+      const { service, htmlBlockRepo } = makeService({
+        environmentService: {
+          isDisableHtmlBlocks: jest.fn().mockReturnValue(true),
+        },
+      });
+
+      const result = service.getHtmlBlockForPublicSpace(
+        'handbook',
+        'html-block-1',
+        makeWorkspace(htmlBlocksOn),
+      );
+
+      await expect(result).rejects.toBeInstanceOf(ForbiddenException);
+      await expect(result).rejects.toThrow(
+        'HTML blocks are disabled in this workspace',
+      );
+      expect(htmlBlockRepo.findById).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      [
+        'the space is not public',
+        { spaceRepo: { findBySlug: jest.fn().mockResolvedValue(undefined) } },
+      ],
+      [
+        'the page is in another space',
+        {
+          pageRepo: {
+            findById: jest.fn().mockResolvedValue({
+              id: 'page1',
+              spaceId: 'other-space',
+              deletedAt: null,
+            }),
+          },
+        },
+      ],
+      [
+        'the row belongs to a template',
+        {
+          htmlBlockRepo: {
+            findById: jest.fn().mockResolvedValue({
+              id: 'html-block-1',
+              workspaceId: WORKSPACE_ID,
+              pageId: null,
+              templateId: 'template-1',
+              content: '<p>Opening hours</p>',
+            }),
+          },
+        },
+      ],
+      [
+        'the page has a restricted ancestor',
+        {
+          pagePermissionRepo: {
+            hasRestrictedAncestor: jest.fn().mockResolvedValue(true),
+          },
+        },
+      ],
+    ])('not found when %s', async (_case, overrides) => {
+      const { service } = makeService(overrides);
+
+      const result = service.getHtmlBlockForPublicSpace(
+        'handbook',
+        'html-block-1',
+        makeWorkspace(htmlBlocksOn),
+      );
+
+      await expect(result).rejects.toBeInstanceOf(NotFoundException);
+      await expect(result).rejects.toThrow('HTML block not found');
     });
   });
 

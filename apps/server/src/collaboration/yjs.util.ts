@@ -4,7 +4,7 @@ import {
 } from '@tiptap/y-tiptap';
 import * as Y from 'yjs';
 import { Document } from '@hocuspocus/server';
-import { getSchema } from '@tiptap/core';
+import { getDocumentSchema } from '../common/helpers/prosemirror/schema';
 import type { Schema } from '@tiptap/pm/model';
 import { getPageChildOrder, installPageChildOrder } from '@docmost/editor-ext';
 import { tiptapExtensions } from './collaboration.util';
@@ -21,7 +21,7 @@ export function setYjsMark(
   markName: string,
   markAttributes: Record<string, any>,
 ) {
-  const schema = getSchema(tiptapExtensions);
+  const schema = getDocumentSchema(tiptapExtensions);
   installPageChildOrder(doc);
   const { mapping } = initProseMirrorDoc(fragment, schema);
 

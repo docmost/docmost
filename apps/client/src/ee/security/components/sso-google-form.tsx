@@ -2,12 +2,12 @@ import React from "react";
 import { z } from "zod/v4";
 import { useForm } from "@mantine/form";
 import { zod4Resolver } from "mantine-form-zod-resolver";
-import { Box, Button, Group, Stack, Switch, TextInput } from "@mantine/core";
-import classes from "@/ee/security/components/sso.module.css";
+import { Box, Button, Stack, TextInput } from "@mantine/core";
 import { IAuthProvider } from "@/ee/security/types/security.types.ts";
 import { useTranslation } from "react-i18next";
 import { useUpdateSsoProviderMutation } from "@/ee/security/queries/security-query.ts";
 import { ModalFooter } from "@/components/ui/modal-footer";
+import { SettingsSwitchRow } from "@/components/ui/settings-switch-row";
 
 const ssoSchema = z.object({
   name: z.string().min(1, "Provider name is required"),
@@ -63,25 +63,17 @@ export function SsoGoogleForm({ provider, onClose }: SsoFormProps) {
             readOnly
             {...form.getInputProps("name")}
           />
-          <Group justify="space-between">
-            <div>{t("Allow signup")}</div>
-            <Switch
-              aria-label={t("Allow signup")}
-              className={classes.switch}
-              checked={form.values.allowSignup}
-              {...form.getInputProps("allowSignup")}
-            />
-          </Group>
+          <SettingsSwitchRow
+            label={t("Allow signup")}
+            checked={form.values.allowSignup}
+            {...form.getInputProps("allowSignup")}
+          />
 
-          <Group justify="space-between">
-            <div>{t("Enabled")}</div>
-            <Switch
-              aria-label={t("Enabled")}
-              className={classes.switch}
-              checked={form.values.isEnabled}
-              {...form.getInputProps("isEnabled")}
-            />
-          </Group>
+          <SettingsSwitchRow
+            label={t("Enabled")}
+            checked={form.values.isEnabled}
+            {...form.getInputProps("isEnabled")}
+          />
         </Stack>
         <ModalFooter>
           <Button type="submit" disabled={!form.isDirty()}>

@@ -140,6 +140,15 @@ function fileNameKey(title: string): string {
   return getSafePageTitle(title).normalize('NFC').toLowerCase();
 }
 
+export function getHtmlBlockFolder(pages: Page[]): string {
+  const names = new Set(pages.map((page) => fileNameKey(page.title)));
+  let folder = 'HTML blocks';
+  for (let n = 2; names.has(folder.toLowerCase()); n++) {
+    folder = `HTML blocks ${n}`;
+  }
+  return folder;
+}
+
 function truncateUtf8Bytes(text: string, maxBytes: number): string {
   let out = '';
   for (const char of text) {

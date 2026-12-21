@@ -14,6 +14,33 @@ function findInternal<T extends object>(
   return null;
 }
 
+// Copy only the path to the changed node so other branches keep their cached order.
+function updateNode<T extends object>(
+  tree: TreeNode<T>[],
+  id: string,
+  update: (node: TreeNode<T>) => TreeNode<T> | null,
+): TreeNode<T>[] {
+  for (let i = 0; i < tree.length; i++) {
+    const node = tree[i];
+    if (node.id === id) {
+      const updated = update(node);
+      if (updated === node) return tree;
+      const next = tree.slice();
+      if (updated === null) next.splice(i, 1);
+      else next[i] = updated;
+      return next;
+    }
+    if (!node.children?.length) continue;
+    const children = updateNode(node.children, id, update);
+    if (children !== node.children) {
+      const next = tree.slice();
+      next[i] = { ...node, children };
+      return next;
+    }
+  }
+  return tree;
+}
+
 export const treeModel = {
   find<T extends object>(tree: TreeNode<T>[], id: string): TreeNode<T> | null {
     return findInternal(tree, id)?.node ?? null;
@@ -76,48 +103,15 @@ export const treeModel = {
       const idx = index ?? tree.length;
       return [...tree.slice(0, idx), node, ...tree.slice(idx)];
     }
-    let touched = false;
-    const walk = (nodes: TreeNode<T>[]): TreeNode<T>[] =>
-      nodes.map((n) => {
-        if (n.id === parentId) {
-          touched = true;
-          const kids = n.children ?? [];
-          const idx = index ?? kids.length;
-          return {
-            ...n,
-            children: [...kids.slice(0, idx), node, ...kids.slice(idx)],
-          };
-        }
-        if (n.children) {
-          const next = walk(n.children);
-          if (next !== n.children) return { ...n, children: next };
-        }
-        return n;
-      });
-    const out = walk(tree);
-    return touched ? out : tree;
+    return updateNode(tree, parentId, (parent) => {
+      const children = parent.children?.slice() ?? [];
+      children.splice(index ?? children.length, 0, node);
+      return { ...parent, children };
+    });
   },
 
   remove<T extends object>(tree: TreeNode<T>[], id: string): TreeNode<T>[] {
-    let touched = false;
-    const walk = (nodes: TreeNode<T>[]): TreeNode<T>[] => {
-      const filtered = nodes.filter((n) => {
-        if (n.id === id) {
-          touched = true;
-          return false;
-        }
-        return true;
-      });
-      return filtered.map((n) => {
-        if (n.children) {
-          const next = walk(n.children);
-          if (next !== n.children) return { ...n, children: next };
-        }
-        return n;
-      });
-    };
-    const out = walk(tree);
-    return touched ? out : tree;
+    return updateNode(tree, id, () => null);
   },
 
   // `patch` excludes `id` (immutable) and `children` (use insert / remove /
@@ -128,21 +122,7 @@ export const treeModel = {
     id: string,
     patch: Omit<Partial<T>, "id" | "children">,
   ): TreeNode<T>[] {
-    let touched = false;
-    const walk = (nodes: TreeNode<T>[]): TreeNode<T>[] =>
-      nodes.map((n) => {
-        if (n.id === id) {
-          touched = true;
-          return { ...n, ...patch };
-        }
-        if (n.children) {
-          const next = walk(n.children);
-          if (next !== n.children) return { ...n, children: next };
-        }
-        return n;
-      });
-    const out = walk(tree);
-    return touched ? out : tree;
+    return updateNode(tree, id, (node) => ({ ...node, ...patch }));
   },
 
   appendChildren<T extends object>(
@@ -150,28 +130,14 @@ export const treeModel = {
     parentId: string,
     children: TreeNode<T>[],
   ): TreeNode<T>[] {
-    let touched = false;
-    const walk = (nodes: TreeNode<T>[]): TreeNode<T>[] =>
-      nodes.map((n) => {
-        if (n.id === parentId) {
-          const existing = n.children ?? [];
-          // Dedup against existing ids — auto-expand + manual toggle can race
-          // and produce overlapping fetches; we don't want React to see two
-          // children with the same key.
-          const existingIds = new Set(existing.map((c) => c.id));
-          const fresh = children.filter((c) => !existingIds.has(c.id));
-          if (fresh.length === 0) return n;
-          touched = true;
-          return { ...n, children: [...existing, ...fresh] };
-        }
-        if (n.children) {
-          const next = walk(n.children);
-          if (next !== n.children) return { ...n, children: next };
-        }
-        return n;
-      });
-    const out = walk(tree);
-    return touched ? out : tree;
+    return updateNode(tree, parentId, (parent) => {
+      const existing = parent.children ?? [];
+      // Auto-expand and manual toggle can load the same children.
+      const existingIds = new Set(existing.map((child) => child.id));
+      const fresh = children.filter((child) => !existingIds.has(child.id));
+      if (fresh.length === 0) return parent;
+      return { ...parent, children: [...existing, ...fresh] };
+    });
   },
 
   place<T extends object>(

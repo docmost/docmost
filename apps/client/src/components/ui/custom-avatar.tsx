@@ -2,6 +2,7 @@ import React from "react";
 import { Avatar, MantineColor } from "@mantine/core";
 import { getAvatarUrl } from "@/lib/config.ts";
 import { AvatarIconType } from "@/features/attachments/types/attachment.types.ts";
+import classes from "./custom-avatar.module.css";
 
 interface CustomAvatarProps {
   avatarUrl?: string;
@@ -18,8 +19,9 @@ interface CustomAvatarProps {
 
 // color.shade picks whose FILLED variant (white text on the shade) meets WCAG AA 4.5:1.
 // Avoids lime/yellow/green/orange, too light even at dark shades.
-// For non-filled variants, initials text is forced to the .9 shade at render time:
+// For non-filled variants in the light scheme, initials text is forced to the .9 shade:
 // Mantine otherwise caps light-variant placeholder text at .6, dropping contrast to ~3:1.
+// The dark scheme keeps Mantine's light-variant text, which stays readable on the dark tint.
 const SAFE_INITIALS_COLORS: MantineColor[] = [
   "blue.8",
   "cyan.9",
@@ -60,14 +62,7 @@ export const CustomAvatar = React.forwardRef<
 
   const resolvedColor = variant === "filled" ? pickedColor : hue;
 
-  const placeholderStyles =
-    isInitials && variant !== "filled"
-      ? {
-          placeholder: {
-            color: `var(--mantine-color-${hue}-9)`,
-          },
-        }
-      : undefined;
+  const forceInitialsShade = isInitials && variant !== "filled";
 
   return (
     <Avatar
@@ -77,7 +72,18 @@ export const CustomAvatar = React.forwardRef<
       alt={name}
       color={resolvedColor}
       variant={variant}
-      styles={placeholderStyles}
+      classNames={
+        forceInitialsShade ? { placeholder: classes.initials } : undefined
+      }
+      styles={
+        forceInitialsShade
+          ? {
+              placeholder: {
+                "--avatar-initials-color": `var(--mantine-color-${hue}-9)`,
+              },
+            }
+          : undefined
+      }
       {...props}
     />
   );

@@ -87,18 +87,31 @@ export class PageController {
       includeDeletedBy: true,
     });
 
-    if (!page) {
+    if (
+      !page ||
+      page.workspaceId !== workspace.id ||
+      user.workspaceId !== workspace.id
+    ) {
       throw new NotFoundException('Page not found');
     }
 
-    const { canEdit, hasRestriction, canViewAnalytics } =
-      await this.pageAccessService.validateCanViewWithPermissions(
-        page,
-        user,
-        workspace,
-      );
-
-    const permissions = { canEdit, hasRestriction, canViewAnalytics };
+    const fieldRead =
+      dto.includeProperties === false
+        ? undefined
+        : await this.pageService.getPageProperties(page, user, workspace);
+    // The field read already checked current page permissions in its transaction.
+    const access =
+      fieldRead?.permissions ??
+      (await this.pageAccessService.validateCanViewWithPermissions(page, user, {
+        skipCache: true,
+      }));
+    const permissions = await this.pageAccessService.getPagePermissions(
+      page,
+      user,
+      workspace,
+      access,
+    );
+    const properties = fieldRead?.properties;
 
     if (dto.format && dto.format !== 'json' && page.content) {
       const contentOutput =
@@ -108,11 +121,12 @@ export class PageController {
       return {
         ...page,
         content: contentOutput,
+        properties,
         permissions,
       };
     }
 
-    return { ...page, permissions };
+    return { ...page, properties, permissions };
   }
 
   @ApiKeyScope('read')
@@ -138,20 +152,15 @@ export class PageController {
   async addPageLabels(
     @Body() dto: AddLabelsDto,
     @AuthUser() user: User,
-    @AuthWorkspace() workspace: Workspace,
   ) {
     const page = await this.pageRepo.findById(dto.pageId);
-    if (!page || page.deletedAt) {
+    if (!page || page.deletedAt || page.workspaceId !== user.workspaceId) {
       throw new NotFoundException('Page not found');
     }
 
     await this.pageAccessService.validateCanEdit(page, user);
 
-    return this.labelService.addLabelsToPage(
-      page.id,
-      dto.names,
-      workspace.id,
-    );
+    return this.labelService.addLabelsToPage(page, dto.names);
   }
 
   @HttpCode(HttpStatus.OK)
@@ -161,17 +170,13 @@ export class PageController {
     @AuthUser() user: User,
   ) {
     const page = await this.pageRepo.findById(dto.pageId);
-    if (!page || page.deletedAt) {
+    if (!page || page.deletedAt || page.workspaceId !== user.workspaceId) {
       throw new NotFoundException('Page not found');
     }
 
     await this.pageAccessService.validateCanEdit(page, user);
 
-    await this.labelService.removeLabelFromPage(
-      page.id,
-      dto.labelId,
-      page.workspaceId,
-    );
+    await this.labelService.removeLabelFromPage(page, dto.labelId);
   }
 
   @ApiKeyScope('read')
@@ -250,14 +255,16 @@ export class PageController {
       createPageDto,
     );
 
-    const { canEdit, hasRestriction, canViewAnalytics } =
-      await this.pageAccessService.validateCanViewWithPermissions(
-        page,
-        user,
-        workspace,
-      );
-
-    const permissions = { canEdit, hasRestriction, canViewAnalytics };
+    const access = await this.pageAccessService.validateCanViewWithPermissions(
+      page,
+      user,
+    );
+    const permissions = await this.pageAccessService.getPagePermissions(
+      page,
+      user,
+      workspace,
+      access,
+    );
 
     this.auditService.log({
       event: AuditEvent.PAGE_CREATED,
@@ -303,8 +310,7 @@ export class PageController {
       throw new NotFoundException('Page not found');
     }
 
-    const { hasRestriction, canViewAnalytics } =
-      await this.pageAccessService.validateCanEdit(page, user, workspace);
+    const access = await this.pageAccessService.validateCanEdit(page, user);
 
     const updatedPage = await this.pageService.update(
       page,
@@ -312,7 +318,12 @@ export class PageController {
       user,
     );
 
-    const permissions = { canEdit: true, hasRestriction, canViewAnalytics };
+    const permissions = await this.pageAccessService.getPagePermissions(
+      page,
+      user,
+      workspace,
+      access,
+    );
 
     if (
       updatePageDto.format &&
@@ -351,7 +362,7 @@ export class PageController {
           'Only space admins can permanently delete pages',
         );
       }
-      await this.pageService.forceDelete(deletePageDto.pageId, workspace.id);
+      await this.pageService.forceDelete(page, workspace.id);
 
       this.auditService.log({
         event: AuditEvent.PAGE_DELETED,
@@ -371,11 +382,7 @@ export class PageController {
       // User with edit permission can delete
       await this.pageAccessService.validateCanEdit(page, user);
 
-      await this.pageService.removePage(
-        deletePageDto.pageId,
-        user.id,
-        workspace.id,
-      );
+      await this.pageService.removePage(page, user.id, workspace.id);
 
       this.auditService.log({
         event: AuditEvent.PAGE_TRASHED,
@@ -677,9 +684,12 @@ export class PageController {
   @HttpCode(HttpStatus.OK)
   @Post('duplicate')
   @OAuthScope('write')
-  async duplicatePage(@Body() dto: DuplicatePageDto, @AuthUser() user: User) {
+  async duplicatePage(
+    @Body() dto: DuplicatePageDto,
+    @AuthUser() user: User,
+  ) {
     const copiedPage = await this.pageRepo.findById(dto.pageId);
-    if (!copiedPage) {
+    if (!copiedPage || copiedPage.workspaceId !== user.workspaceId) {
       throw new NotFoundException('Page to copy not found');
     }
 

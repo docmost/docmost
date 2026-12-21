@@ -7,6 +7,10 @@ import {
   screen,
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  FakeIntersectionObserver,
+  mockFileControls,
+} from "@/features/integration/components/file-controls.test-utils";
 import { FilePreviewFrame } from "./file-preview-frame";
 
 const mocks = vi.hoisted(() => ({
@@ -30,32 +34,11 @@ vi.mock("./file-state-card", () => ({
   FileStateCard: ({ description }: { description: string }) => description,
 }));
 
-class FakeIntersectionObserver {
-  static instances: FakeIntersectionObserver[] = [];
-  observe = vi.fn();
-  disconnect = vi.fn();
-
-  constructor(private callback: IntersectionObserverCallback) {
-    FakeIntersectionObserver.instances.push(this);
-  }
-
-  report(entry: Partial<IntersectionObserverEntry>) {
-    this.callback([entry as IntersectionObserverEntry], this as never);
-  }
-}
-
 const item = {
   driveId: "drive-1",
   itemId: "item-1",
   webUrl: "https://contoso.sharepoint.com/sites/M/Shared%20Documents/Plan.docx",
   name: "Plan.docx",
-};
-
-const fullyVisible = {
-  isIntersecting: true,
-  intersectionRect: { height: 600 } as DOMRectReadOnly,
-  boundingClientRect: { height: 600 } as DOMRectReadOnly,
-  rootBounds: { height: 800 } as DOMRectReadOnly,
 };
 
 function renderFrame(fill = false, onClose?: () => void, frameItem = item) {
@@ -64,20 +47,6 @@ function renderFrame(fill = false, onClose?: () => void, frameItem = item) {
       <FilePreviewFrame item={frameItem} fill={fill} onClose={onClose} />
     </MantineProvider>,
   );
-}
-
-function stubBrowser() {
-  FakeIntersectionObserver.instances = [];
-  vi.stubGlobal("IntersectionObserver", FakeIntersectionObserver);
-  Object.defineProperty(window, "matchMedia", {
-    configurable: true,
-    value: vi.fn().mockImplementation((query: string) => ({
-      matches: false,
-      media: query,
-      addEventListener: vi.fn(),
-      removeEventListener: vi.fn(),
-    })),
-  });
 }
 
 function stubLoadedPreview(
@@ -100,7 +69,7 @@ const focusViewer = () => {
 
 describe("FilePreviewFrame visibility observer", () => {
   beforeEach(() => {
-    stubBrowser();
+    mockFileControls();
     mocks.useM365Preview.mockReturnValue({ state: "loading" });
     mocks.useM365Item.mockReturnValue({ state: "loading" });
   });
@@ -123,7 +92,7 @@ describe("FilePreviewFrame visibility observer", () => {
       false,
     );
 
-    act(() => observer.report(fullyVisible));
+    act(() => observer.report(600));
 
     expect(mocks.useM365Preview).toHaveBeenLastCalledWith(
       "drive-1",
@@ -149,7 +118,7 @@ describe("FilePreviewFrame visibility observer", () => {
 describe("FilePreviewFrame in a modal", () => {
   beforeEach(() => {
     vi.useFakeTimers();
-    stubBrowser();
+    mockFileControls();
     stubLoadedPreview();
     mocks.useM365Item.mockReturnValue({ state: "loading" });
   });
@@ -224,7 +193,7 @@ describe("FilePreviewFrame in a modal", () => {
 describe("FilePreviewFrame on the page", () => {
   beforeEach(() => {
     vi.useFakeTimers();
-    stubBrowser();
+    mockFileControls();
     stubLoadedPreview();
     mocks.useM365Item.mockReturnValue({ state: "loading" });
   });

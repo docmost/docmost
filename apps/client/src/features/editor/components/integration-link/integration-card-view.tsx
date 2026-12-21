@@ -10,19 +10,22 @@ import {
   Stack,
   Button,
 } from "@mantine/core";
-import { useCallback, useState, memo } from "react";
+import { useCallback, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { notifications } from "@mantine/notifications";
-import { describeIntegrationLink, isHttpUrl } from "@docmost/editor-ext";
+import { describeIntegrationLink, isHttpUrl, isCloudStorageProvider, sanitizeCloudStorageUrl } from "@docmost/editor-ext";
+import { withStorageLinkAccess } from "@/features/cloud-storage/storage-link-access";
+import { storageLinkReferenceUrl } from "@/features/cloud-storage/storage-service";
 import { getIntegrationIcon } from "@/features/integration/components/integration-icons";
 import { getOAuthAuthorizeUrl } from "@/features/integration/services/integration-service";
-import { fileTypeIcon } from "@/features/microsoft/utils/file-type-icon";
+import { fileTypeIcon } from "@/features/integration/utils/file-type-icon";
 import { microsoftApp, microsoftAppIcon } from "@/features/microsoft/utils/microsoft-app";
 import {
   convertCardToMicrosoftEmbed,
   isEmbeddableMicrosoftKind,
 } from "@/features/microsoft/utils/convert-card";
 import { timeAgo } from "@/lib/time";
+import { convertStorageCard } from "@/features/cloud-storage/storage-editor";
 import { useUnfurl } from "./use-unfurl";
 import { badgeTextColor, toBadgeColor } from "./badge-color";
 import classes from "./integration-card-view.module.css";
@@ -309,12 +312,14 @@ function FigmaFileCard({
   );
 }
 
-function MicrosoftFileCard({
+function StorageFileCard({
+  provider,
   url,
   unfurlData,
   onSelect,
   onEmbed,
 }: {
+  provider: string;
   url: string;
   unfurlData: Record<string, any>;
   onSelect: React.MouseEventHandler<HTMLElement>;
@@ -326,7 +331,7 @@ function MicrosoftFileCard({
   const subtitle = [
     unfurlData.description,
     unfurlData.author ? t("Last modified by {{name}}", { name: unfurlData.author }) : null,
-    meta.lastModifiedDateTime ? timeAgo(new Date(meta.lastModifiedDateTime)) : null,
+    meta.lastModifiedDateTime || meta.modifiedAt ? timeAgo(new Date(meta.lastModifiedDateTime ?? meta.modifiedAt)) : null,
   ]
     .filter(Boolean)
     .join(" • ");
@@ -337,7 +342,6 @@ function MicrosoftFileCard({
         className={classes.card}
         withBorder
         padding="sm"
-        radius="sm"
         component="a"
         href={url}
         target="_blank"
@@ -350,7 +354,7 @@ function MicrosoftFileCard({
           </div>
 
           <Stack gap={2} style={{ flex: 1, minWidth: 0 }}>
-            <Text size="sm" fw={600} truncate>
+            <Text size="sm" fw={500} truncate>
               {unfurlData.title}
             </Text>
             {subtitle && (
@@ -362,8 +366,8 @@ function MicrosoftFileCard({
 
           {onEmbed && isEmbeddableMicrosoftKind(meta) && (
             <Button
-              size="compact-xs"
-              variant="light"
+              size="xs"
+              variant="default"
               style={{ flexShrink: 0 }}
               onClick={(event) => {
                 event.preventDefault();
@@ -376,7 +380,7 @@ function MicrosoftFileCard({
           )}
 
           <div style={{ flexShrink: 0, alignSelf: "center" }}>
-            {microsoftAppIcon(microsoftApp(url), 18)}
+            {provider === "microsoft_365" ? microsoftAppIcon(microsoftApp(url), 18) : getIntegrationIcon(provider, 18)}
           </div>
         </Group>
       </Card>
@@ -387,10 +391,10 @@ function MicrosoftFileCard({
 function IntegrationCardView(props: any) {
   const { editor, getPos, node } = props;
   const { url, provider } = node.attrs;
-  const safeUrl = isHttpUrl(url) ? url : "";
+  const safeUrl = isCloudStorageProvider(provider) ? storageLinkReferenceUrl(url,provider) : isHttpUrl(url) ? url : "";
   const { t } = useTranslation();
 
-  const unfurl = useUnfurl(safeUrl);
+  const unfurl = useUnfurl(safeUrl, props.storageAccess, provider);
   const [connecting, setConnecting] = useState(false);
 
   const needsConnection =
@@ -600,17 +604,20 @@ function IntegrationCardView(props: any) {
     );
   }
 
-  if (provider === "microsoft_365") {
+  if (provider === "microsoft_365" || isCloudStorageProvider(provider)) {
     return (
-      <MicrosoftFileCard
-        url={safeUrl}
+      <StorageFileCard
+        provider={provider}
+        url={isCloudStorageProvider(provider) ? sanitizeCloudStorageUrl(unfurlData.url,provider) || safeUrl : safeUrl}
         unfurlData={unfurlData}
         onSelect={selectForEditing}
         onEmbed={
           editor.isEditable
             ? () => {
                 const pos = getPos();
-                if (typeof pos === "number") void convertCardToMicrosoftEmbed(editor, pos);
+                if (typeof pos !== "number") return;
+                if (isCloudStorageProvider(provider)) void convertStorageCard(editor,pos);
+                else void convertCardToMicrosoftEmbed(editor, pos);
               }
             : undefined
         }
@@ -681,4 +688,5 @@ function IntegrationCardView(props: any) {
   );
 }
 
-export default memo(IntegrationCardView);
+const IntegrationCard = withStorageLinkAccess(IntegrationCardView);
+export default IntegrationCard;

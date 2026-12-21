@@ -7,7 +7,10 @@ import { PublicSpaceRepo } from '@docmost/db/repos/public-space/public-space.rep
 import { SpaceRepo } from '@docmost/db/repos/space/space.repo';
 import { PageRepo } from '@docmost/db/repos/page/page.repo';
 import { PagePermissionRepo } from '@docmost/db/repos/page/page-permission.repo';
+import { HtmlBlockRepo } from '@docmost/db/repos/html-block/html-block.repo';
+import { isHtmlBlocksEnabled } from '../../common/helpers/prosemirror/html-block.utils';
 import { ShareService } from '../share/share.service';
+import { isPublicSpacePublishingEnabled } from '../share/share.util';
 import { TransclusionService } from '../page/transclusion/transclusion.service';
 import { TransclusionLookup } from '../page/transclusion/transclusion.types';
 import {
@@ -32,6 +35,7 @@ export class PublicSpaceService {
     private readonly transclusionService: TransclusionService,
     private readonly licenseCheckService: LicenseCheckService,
     private readonly environmentService: EnvironmentService,
+    private readonly htmlBlockRepo: HtmlBlockRepo,
   ) {}
 
   hasFeature(workspace: Workspace, feature: FeatureKey): boolean {
@@ -41,10 +45,9 @@ export class PublicSpaceService {
   }
 
   isPublicSpacesAllowed(workspace: Workspace): boolean {
-    const settings = workspace.settings as any;
-    return (
-      this.environmentService.isBetaPublicSpaces() &&
-      settings?.publicSpaces?.enabled === true
+    return isPublicSpacePublishingEnabled(
+      workspace,
+      this.environmentService.isBetaPublicSpaces(),
     );
   }
 
@@ -160,8 +163,15 @@ export class PublicSpaceService {
     }
 
     if (includeContent) {
-      page.content = await this.shareService.updatePublicAttachments(page);
-      page.coverPhoto = await this.shareService.updatePublicCoverPhoto(page);
+      const source = { type: 'public-space', spaceId: space.id } as const;
+      page.content = await this.shareService.updatePublicAttachments(
+        page,
+        source,
+      );
+      page.coverPhoto = await this.shareService.updatePublicCoverPhoto(
+        page,
+        source,
+      );
     }
 
     return {
@@ -237,7 +247,57 @@ export class PublicSpaceService {
       items: await this.shareService.sanitizeTransclusionItemsForPublic(
         items,
         workspace.id,
+        () => ({ type: 'public-space', spaceId: space.id }),
       ),
+    };
+  }
+
+  /** Same page rule as lookupTransclusionForPublicSpace; template-owned rows are never public. */
+  async getHtmlBlockForPublicSpace(
+    spaceSlug: string,
+    htmlBlockId: string,
+    workspace: Workspace,
+  ) {
+    let space: Space;
+    try {
+      ({ space } = await this.getPublicSpace(spaceSlug, workspace));
+    } catch (err) {
+      if (err instanceof NotFoundException) {
+        throw new NotFoundException('HTML block not found');
+      }
+      throw err;
+    }
+
+    if (
+      !isHtmlBlocksEnabled({
+        settings: workspace.settings,
+        disabledOnServer: this.environmentService.isDisableHtmlBlocks(),
+      })
+    ) {
+      throw new ForbiddenException('HTML blocks are disabled in this workspace');
+    }
+
+    const block = await this.htmlBlockRepo.findById(htmlBlockId, workspace.id);
+    if (!block?.pageId) {
+      throw new NotFoundException('HTML block not found');
+    }
+
+    const page = await this.pageRepo.findById(block.pageId);
+    if (!page || page.deletedAt || page.spaceId !== space.id) {
+      throw new NotFoundException('HTML block not found');
+    }
+
+    if (await this.pagePermissionRepo.hasRestrictedAncestor(page.id)) {
+      throw new NotFoundException('HTML block not found');
+    }
+
+    return {
+      id: block.id,
+      pageId: block.pageId,
+      templateId: null,
+      content: block.content,
+      revision: block.revision,
+      createdAt: block.createdAt,
     };
   }
 

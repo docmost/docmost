@@ -7,22 +7,16 @@
 }
 
 :where(.primary) {
-  @mixin where-light {
-    box-shadow: var(--dds-shadow-button-primary);
-  }
+  box-shadow: var(--dds-shadow-button-primary);
 }
 
 :where(.secondary) {
-  @mixin where-light {
-    box-shadow: var(--dds-shadow-button-secondary);
-  }
+  box-shadow: var(--dds-shadow-button-secondary);
 }
 
 /* Disabled buttons of any variant. Loading keeps the variant's look. */
 :where(.root:disabled:not([data-loading]), .root[data-disabled]:not([data-loading])) {
-  @mixin where-light {
-    background: var(--dds-disabled-bg);
-    color: var(--dds-disabled-text);
-    box-shadow: none;
-  }
+  background: var(--dds-disabled-bg);
+  color: var(--dds-disabled-text);
+  box-shadow: none;
 }

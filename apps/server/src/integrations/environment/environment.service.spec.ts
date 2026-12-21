@@ -54,4 +54,22 @@ describe('EnvironmentService', () => {
   it('treats a blank value without a default as unset', () => {
     expect(createService({ DRAWIO_URL: '' }).getDrawioUrl()).toBeUndefined();
   });
+
+  describe('isDisableHtmlBlocks', () => {
+    it('keeps HTML blocks off until the beta flag is set', () => {
+      expect(createService({}).isDisableHtmlBlocks()).toBe(true);
+      expect(
+        createService({ BETA_HTML_BLOCKS: 'true' }).isDisableHtmlBlocks(),
+      ).toBe(false);
+    });
+
+    it('lets DISABLE_HTML_BLOCKS turn them off during the beta', () => {
+      expect(
+        createService({
+          BETA_HTML_BLOCKS: 'true',
+          DISABLE_HTML_BLOCKS: 'true',
+        }).isDisableHtmlBlocks(),
+      ).toBe(true);
+    });
+  });
 });

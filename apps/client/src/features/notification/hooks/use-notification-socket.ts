@@ -11,8 +11,12 @@ export function useNotificationSocket() {
   useEffect(() => {
     if (!socket) return;
 
-    const handler = () => {
-      queryClient.invalidateQueries({ queryKey: NOTIFICATION_KEY });
+    const handler = (event?: { refresh?: boolean }) => {
+      if (event?.refresh) {
+        void queryClient.resetQueries({ queryKey: NOTIFICATION_KEY });
+      } else {
+        void queryClient.invalidateQueries({ queryKey: NOTIFICATION_KEY });
+      }
     };
 
     socket.on("notification", handler);

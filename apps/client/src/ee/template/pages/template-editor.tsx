@@ -32,6 +32,7 @@ import { useDisclosure, useWindowEvent } from "@mantine/hooks";
 import { notifications } from "@mantine/notifications";
 import { Link, useParams } from "react-router-dom";
 import { useEditor, EditorContent, Editor } from "@tiptap/react";
+import { HtmlBlockEditorProvider } from "@/ee/html-block/components/html-block-editor-provider";
 import { EditorSpaceContext } from "@/features/editor/components/recently-updated/editor-space-context";
 import { getTemplateExtensions } from "@/features/editor/extensions/extensions";
 import { PagesByLabelContext } from "@/features/editor/components/pages-by-label/pages-by-label-context";
@@ -50,6 +51,7 @@ import { useAtom, useAtomValue } from "jotai";
 import { userAtom } from "@/features/user/atoms/current-user-atom";
 import { FixedToolbar } from "@/features/editor/components/fixed-toolbar/fixed-toolbar";
 import { EditorLinkMenu } from "@/features/editor/components/link/link-menu";
+import { BlockHandle } from "@/features/editor/components/block-handle/block-handle";
 import { EditorBubbleMenu } from "@/features/editor/components/bubble-menu/bubble-menu";
 import { EditorAiMenu } from "@/ee/ai/components/editor/ai-menu/ai-menu";
 import TableMenu from "@/features/editor/components/table/table-menu.tsx";
@@ -87,6 +89,7 @@ export default function TemplateEditor() {
   const user = useAtomValue(userAtom);
   const editorToolbarEnabled =
     user?.settings?.preferences?.editorToolbar ?? false;
+  const fullPageWidth = user?.settings?.preferences?.fullPageWidth;
 
   const { data: existingTemplate } = useGetTemplateByIdQuery(templateId || "");
   const { exportDisabledLabel } = useExportDisabled(existingTemplate?.spaceId);
@@ -357,7 +360,12 @@ export default function TemplateEditor() {
       )}
 
       <div className={classes.header}>
-        <Container size={900} h="100%" px={0}>
+        <Container
+          fluid={fullPageWidth}
+          size={!fullPageWidth && 900}
+          h="100%"
+          px={0}
+        >
         <Group justify="space-between" h="100%" wrap="nowrap">
           <Link to="/templates" className={classes.backLink}>
             <IconArrowLeft size={16} />
@@ -456,7 +464,11 @@ export default function TemplateEditor() {
         </Container>
       </div>
 
-      <Container size={900} className={classes.editor}>
+      <Container
+        fluid={fullPageWidth}
+        size={!fullPageWidth && 900}
+        className={classes.editor}
+      >
         <div className={classes.titleArea}>
           <div className={classes.emojiButton}>
             <EmojiPicker
@@ -502,10 +514,12 @@ export default function TemplateEditor() {
         </div>
         <PagesByLabelContext.Provider value={{ spaceId }}>
           <EditorSpaceContext.Provider value={spaceId ?? undefined}>
-            <EditorContent
-              editor={editor}
-              data-editing-placeholder={placeholderOpened || undefined}
-            />
+            <HtmlBlockEditorProvider editor={editor}>
+              <EditorContent
+                editor={editor}
+                data-editing-placeholder={placeholderOpened || undefined}
+              />
+            </HtmlBlockEditorProvider>
           </EditorSpaceContext.Provider>
         </PagesByLabelContext.Provider>
         {editor && (
@@ -519,6 +533,7 @@ export default function TemplateEditor() {
             ) : (
               <EditorBubbleMenu editor={editor} templateMode />
             )}
+            <BlockHandle editor={editor} templateMode />
             <EditorAiMenu editor={editor} />
             <EditorLinkMenu editor={editor} />
             <TableMenu editor={editor} />

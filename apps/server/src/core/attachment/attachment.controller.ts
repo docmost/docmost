@@ -81,6 +81,10 @@ import {
 import { PaginationOptions } from '@docmost/db/pagination/pagination-options';
 import { PageAccessService } from '../page/page-access/page-access.service';
 import { DomainService } from '../../integrations/environment/domain.service';
+import {
+  isPublicSharingAllowed,
+  isPublicSpacePublishingEnabled,
+} from '../share/share.util';
 import { AuditEvent, AuditResource } from '../../common/events/audit-events';
 import {
   AUDIT_SERVICE,
@@ -380,7 +384,7 @@ export class AttachmentController {
     }
 
     try {
-      return await this.sendFileResponse(req, res, attachment, 'private');
+      return await this.sendFileResponse(req, res, attachment);
     } catch (err) {
       this.logger.error(err);
       throw new NotFoundException('File not found');
@@ -416,7 +420,19 @@ export class AttachmentController {
       throw new NotFoundException('File not found');
     }
 
-    const attachment = await this.attachmentRepo.findById(fileId);
+    const { source } = jwtPayload;
+    if (
+      !source ||
+      (source.type === 'page-share'
+        ? !isValidUUID(source.shareId)
+        : !['mcp', 'public-space', 'pdf-render'].includes(source.type))
+    ) {
+      throw new NotFoundException('File not found');
+    }
+
+    const attachment = await this.attachmentRepo.findById(fileId, {
+      pageShareId: source.type === 'page-share' ? source.shareId : undefined,
+    });
     if (
       !attachment ||
       attachment.workspaceId !== workspace.id ||
@@ -435,8 +451,26 @@ export class AttachmentController {
       throw new NotFoundException('File not found');
     }
 
+    if (source.type === 'public-space') {
+      if (
+        source.spaceId !== space.id ||
+        !space.isPublished ||
+        !isPublicSpacePublishingEnabled(
+          workspace,
+          this.environmentService.isBetaPublicSpaces(),
+        )
+      ) {
+        throw new NotFoundException('File not found');
+      }
+    } else if (
+      source.type !== 'pdf-render' &&
+      !isPublicSharingAllowed(workspace.settings, space.settings)
+    ) {
+      throw new NotFoundException('File not found');
+    }
+
     try {
-      return await this.sendFileResponse(req, res, attachment, 'public');
+      return await this.sendFileResponse(req, res, attachment);
     } catch (err) {
       this.logger.error(err);
       throw new NotFoundException('File not found');
@@ -935,10 +969,13 @@ export class AttachmentController {
     req: FastifyRequest,
     res: FastifyReply,
     attachment: Attachment,
-    cacheScope: 'private' | 'public',
   ) {
     const fileSize = Number(attachment.fileSize);
     const rangeHeader = req.headers.range;
+    const headers = {
+      'Content-Type': attachment.mimeType,
+      'Cache-Control': 'private, max-age=3600',
+    };
 
     res.header('Accept-Ranges', 'bytes');
     res.header(
@@ -974,10 +1011,9 @@ export class AttachmentController {
 
         res.status(206);
         res.headers({
-          'Content-Type': attachment.mimeType,
+          ...headers,
           'Content-Range': `bytes ${start}-${end}/${fileSize}`,
           'Content-Length': end - start + 1,
-          'Cache-Control': `${cacheScope}, max-age=3600`,
         });
 
         return res.send(fileStream);
@@ -988,10 +1024,7 @@ export class AttachmentController {
       attachment.filePath,
     );
 
-    res.headers({
-      'Content-Type': attachment.mimeType,
-      'Cache-Control': `${cacheScope}, max-age=3600`,
-    });
+    res.headers(headers);
 
     const isSvg = attachment.fileExt === '.svg';
     if (fileSize && !isSvg) {

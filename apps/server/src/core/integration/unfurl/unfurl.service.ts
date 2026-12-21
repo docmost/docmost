@@ -1,4 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
+import { WorkspaceRepo } from '../../../database/repos/workspace/workspace.repo';
+import { LicenseCheckService } from '../../../integrations/environment/license-check.service';
 import { IntegrationRegistry } from '../registry/integration-registry';
 import { IntegrationConnectionRepo } from '../repos/integration-connection.repo';
 import { IntegrationRepo } from '../repos/integration.repo';
@@ -23,6 +25,13 @@ const UNFURL_CACHE_TTL = 300; // 5 minutes
 const UNFURL_ERROR_CACHE_TTL = 60;
 const UNFURL_CACHE_PREFIX = 'unfurl:';
 
+// Share links and upstream error messages can both contain credentials.
+function failureReason(error: unknown): string {
+  if (error instanceof ProviderApiError) return `HTTP ${error.status}`;
+  if (error instanceof TokenInvalidError) return 'invalid token';
+  return 'unexpected error';
+}
+
 @Injectable()
 export class UnfurlService {
   private readonly logger = new Logger(UnfurlService.name);
@@ -34,6 +43,8 @@ export class UnfurlService {
     private readonly connectionRepo: IntegrationConnectionRepo,
     private readonly oauthService: OAuthService,
     private readonly redisService: RedisService,
+    private readonly workspaceRepo: WorkspaceRepo,
+    private readonly licenseCheckService: LicenseCheckService,
   ) {
     this.redis = this.redisService.getOrThrow();
   }
@@ -53,6 +64,14 @@ export class UnfurlService {
 
     if (!provider.unfurl) {
       return null;
+    }
+
+    const requiredFeature = provider.definition.requiresFeature;
+    if (requiredFeature) {
+      const workspace = await this.workspaceRepo.findById(workspaceId, { withLicenseKey: true });
+      if (!workspace || !this.licenseCheckService.hasFeature(workspace.licenseKey, requiredFeature, workspace.plan)) {
+        return null;
+      }
     }
 
     // Workspace-scoped providers (Slack) unfurl through one shared bot connection.
@@ -90,15 +109,13 @@ export class UnfurlService {
       );
     }
 
-    const cacheKey = this.buildCacheKey(workspaceId, userId, connection, url);
-    const cached = await this.redis.get(cacheKey);
-    if (cached) {
-      return JSON.parse(cached);
-    }
-
+    let cacheKey: string | undefined;
     try {
-      const accessToken =
-        await this.oauthService.getValidAccessToken(connection);
+      // A cached card must not outlive a revoked or unrefreshable connection.
+      const accessToken = await this.oauthService.getValidAccessToken(connection);
+      cacheKey = this.buildCacheKey(workspaceId, userId, connection, url, accessToken);
+      const cached = await this.redis.get(cacheKey);
+      if (cached) return JSON.parse(cached);
 
       const unfurlResult = await provider.unfurl({
         url,
@@ -131,9 +148,9 @@ export class UnfurlService {
       }
       if (err instanceof UnfurlForbiddenError) {
         this.logger.debug(
-          `Unfurl not authorized for ${url}: ${(err as Error).message}`,
+          `Unfurl denied for ${provider.definition.type} connection ${connection.id}`,
         );
-        await this.cacheNull(cacheKey, UNFURL_ERROR_CACHE_TTL);
+        if (cacheKey) await this.cacheNull(cacheKey, UNFURL_ERROR_CACHE_TTL);
         return null;
       }
       // Not cached, so the card loads once the refresh job renews the token.
@@ -142,7 +159,7 @@ export class UnfurlService {
       }
       if (err instanceof TokenInvalidError) {
         this.logger.warn(
-          `Retiring connection ${connection.id}: ${(err as Error).message}`,
+          `Retiring ${provider.definition.type} connection ${connection.id}: invalid token`,
         );
         // Spares a connection whose token the refresh job replaced after it was read.
         await this.connectionRepo
@@ -160,8 +177,10 @@ export class UnfurlService {
           url,
         );
       }
-      this.logger.error(`Unfurl failed for ${url}: ${(err as Error).message}`);
-      await this.cacheNull(cacheKey, UNFURL_ERROR_CACHE_TTL);
+      this.logger.error(
+        `Unfurl failed for ${provider.definition.type} connection ${connection.id}: ${failureReason(err)}`,
+      );
+      if (cacheKey) await this.cacheNull(cacheKey, UNFURL_ERROR_CACHE_TTL);
       return null;
     }
   }
@@ -206,7 +225,7 @@ export class UnfurlService {
       const notFound = err instanceof ProviderApiError && err.status === 404;
       if (!notFound) {
         this.logger.warn(
-          `Public unfurl failed for ${url}: ${(err as Error).message}`,
+          `Public unfurl failed for ${provider.definition.type}: ${failureReason(err)}`,
         );
       }
       await this.cacheNull(cacheKey, UNFURL_ERROR_CACHE_TTL);
@@ -287,14 +306,15 @@ export class UnfurlService {
     return null;
   }
 
-  // updatedAt moves on reconnect and token refresh, so another account's cards never match.
+  // Bind to the returned credential too: refresh may return a newer token than this row snapshot.
   private buildCacheKey(
     workspaceId: string,
     userId: string,
     connection: Pick<IntegrationConnection, 'id' | 'updatedAt'>,
     url: string,
+    accessToken: string,
   ): string {
-    const hash = crypto.createHash('sha256').update(url).digest('hex');
+    const hash = crypto.createHash('sha256').update(url).update('\0').update(accessToken).digest('hex');
     return `${UNFURL_CACHE_PREFIX}${workspaceId}:${userId}:${connection.id}:${connection.updatedAt.getTime()}:${hash}`;
   }
 }

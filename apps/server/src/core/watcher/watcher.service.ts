@@ -40,18 +40,13 @@ export class WatcherService {
     workspaceId: string,
     trx?: KyselyTransaction,
   ) {
-    if (userIds.length === 0) return;
-
-    const watchers: InsertableWatcher[] = userIds.map((userId) => ({
-      userId,
+    return this.watcherRepo.insertPageWatchers(
+      userIds,
       pageId,
       spaceId,
       workspaceId,
-      type: WatcherType.PAGE,
-      addedById: userId,
-    }));
-
-    return this.watcherRepo.insertMany(watchers, trx);
+      trx,
+    );
   }
 
   async unwatchPage(

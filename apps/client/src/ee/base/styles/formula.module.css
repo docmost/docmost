@@ -9,8 +9,8 @@
   border-radius: 5px;
   display: grid;
   place-items: center;
-  background: var(--mantine-primary-color-0);
-  color: var(--mantine-primary-color-6);
+  background: light-dark(var(--mantine-primary-color-0), var(--dds-status-blue-bg));
+  color: var(--dds-accent-text);
 }
 
 .fnChip {
@@ -21,14 +21,14 @@
   border-radius: 5px;
   font-family: ui-monospace, SFMono-Regular, Menlo, 'JetBrains Mono', monospace;
   font-size: 12.5px;
-  color: var(--mantine-primary-color-7);
-  background: var(--mantine-color-white);
-  border: 1px solid var(--mantine-color-gray-3);
+  color: light-dark(var(--mantine-primary-color-7), var(--dds-accent-text));
+  background: light-dark(var(--mantine-color-white), var(--mantine-color-dark-6));
+  border: 1px solid light-dark(var(--mantine-color-gray-3), var(--dds-field-border));
   cursor: pointer;
 }
 
 .fnChipParens {
-  color: var(--mantine-color-gray-5);
+  color: light-dark(var(--mantine-color-gray-5), var(--dds-text-tertiary));
 }
 
 .propChip {
@@ -39,8 +39,36 @@
   font-size: 12.5px;
   font-weight: 500;
   line-height: 1.4;
-  background: var(--mantine-primary-color-0);
-  border: 1px solid var(--mantine-primary-color-2);
-  color: var(--mantine-primary-color-7);
+  background: light-dark(var(--mantine-primary-color-0), var(--dds-status-blue-bg));
+  border: 1px solid light-dark(var(--mantine-primary-color-2), var(--dds-accent-ring));
+  color: light-dark(var(--mantine-primary-color-7), var(--dds-accent-text));
   cursor: pointer;
+}
+
+.sectionLabel {
+  color: light-dark(var(--mantine-color-gray-7), var(--dds-text-secondary));
+}
+
+.parseError {
+  color: light-dark(var(--mantine-color-red-7), var(--dds-error));
+}
+
+.formulaInput {
+  background-color: light-dark(var(--mantine-color-gray-0), var(--mantine-color-dark-7));
+  border-color: var(--dds-accent-text);
+  border-width: 1.5px;
+  box-shadow: 0 0 0 3px light-dark(var(--mantine-primary-color-1), var(--dds-accent-ring));
+}
+
+.formulaInputError {
+  border-color: light-dark(var(--mantine-color-red-6), var(--dds-error));
+  box-shadow: 0 0 0 3px light-dark(var(--mantine-color-red-1), var(--dds-destructive-hover));
+}
+
+.fnGroupItem {
+  border-color: light-dark(var(--mantine-color-gray-2), var(--dds-line-section));
+}
+
+.fnGroupPanel {
+  background: light-dark(var(--mantine-color-gray-0), var(--dds-surface-subtle));
 }

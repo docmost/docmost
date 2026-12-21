@@ -34,6 +34,7 @@ export class WsTreeService {
           name: page.title ?? '',
           title: page.title,
           icon: page.icon,
+          updatedAt: page.updatedAt,
           position: page.position,
           spaceId: page.spaceId,
           parentPageId: page.parentPageId,

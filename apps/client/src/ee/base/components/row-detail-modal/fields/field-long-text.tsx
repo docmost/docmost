@@ -17,10 +17,12 @@ export function FieldLongText({
   readOnly,
   onChange,
   onEditingChange,
+  initialDraft,
+  onDraftChange,
 }: FieldProps) {
   const text = toText(value);
-  const [draft, setDraft] = useState(text);
-  const [focused, setFocused] = useState(false);
+  const [draft, setDraft] = useState(initialDraft ?? text);
+  const [focused, setFocused] = useState(initialDraft !== undefined);
 
   useEffect(() => {
     if (!focused) setDraft(text);
@@ -63,6 +65,7 @@ export function FieldLongText({
         }}
         onChange={(e) => {
           setDraft(e.currentTarget.value);
+          onDraftChange?.(e.currentTarget.value);
           autosave();
         }}
         onBlur={commit}

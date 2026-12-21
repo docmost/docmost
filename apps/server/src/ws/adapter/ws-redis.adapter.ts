@@ -5,6 +5,7 @@ import Redis, { RedisOptions } from 'ioredis';
 import {
   createRetryStrategy,
   parseRedisUrl,
+  REDIS_KEEPALIVE_MS,
   RedisConfig,
 } from '../../common/helpers';
 
@@ -19,6 +20,7 @@ export class WsRedisIoAdapter extends IoAdapter {
       family: this.redisConfig.family,
       tls: this.redisConfig.tls,
       retryStrategy: createRetryStrategy(),
+      keepAlive: REDIS_KEEPALIVE_MS,
     };
 
     const pubClient = new Redis(process.env.REDIS_URL, options);

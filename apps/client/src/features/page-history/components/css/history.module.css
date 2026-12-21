@@ -1,13 +1,20 @@
 .history {
+  --history-bg: var(--mantine-color-body);
+  position: relative;
   display: flex;
-  align-items: center;
   width: 100%;
-  color: light-dark(var(--mantine-color-black), var(--mantine-color-dark-0));
+  margin-bottom: rem(4px);
+  border-radius: var(--mantine-radius-sm);
+  background-color: var(--history-bg);
 
   @mixin hover {
-    background-color: light-dark(
+    --history-bg: var(--dds-hover-ghost, var(--mantine-color-dark-6));
+  }
+
+  &.active {
+    --history-bg: light-dark(
       var(--mantine-color-gray-2),
-      var(--mantine-color-dark-8)
+      var(--mantine-color-dark-5)
     );
   }
 }
@@ -15,16 +22,66 @@
 .historyButton {
   flex: 1;
   min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: rem(9px);
+  padding: rem(12px) rem(14px) rem(14px);
+  border-radius: inherit;
   color: inherit;
 }
 
-.compareCheckbox {
-  padding-left: var(--mantine-spacing-xs);
+.contributor {
+  display: flex;
+  align-items: center;
+  gap: rem(11px);
+  font-size: var(--mantine-font-size-sm);
+  font-weight: 400;
+  color: light-dark(var(--mantine-color-dimmed), var(--mantine-color-dark-1));
+
+  :global(.mantine-Avatar-root) {
+    background-color: var(--mantine-color-white);
+  }
 }
 
-.itemMenu {
+.contributorName {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.source {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 rem(24px);
+  height: rem(24px);
+  margin-bottom: rem(2px);
+  border-radius: 50%;
+  color: white;
+
+  svg {
+    color: inherit;
+  }
+
+  :global(.mantine-Avatar-root) {
+    position: absolute;
+    bottom: rem(-3px);
+    inset-inline-end: rem(-4px);
+    box-shadow: 0 0 0 rem(1.5px) var(--history-bg, var(--mantine-color-body));
+    --avatar-placeholder-fz: rem(7px);
+  }
+}
+
+.compareCheckbox {
+  padding-inline-start: var(--mantine-spacing-xs);
+  padding-top: rem(14px);
+}
+
+.history .itemMenu {
+  position: absolute;
+  top: rem(7px);
+  inset-inline-end: rem(8px);
   opacity: 0;
-  margin-right: var(--mantine-spacing-xs);
 }
 
 .history:hover .itemMenu,
@@ -37,6 +94,8 @@
 .historyEditor {
   :global(.ProseMirror) {
     padding: 0 !important;
+    /* The editor paints the page color, which would band the dialog surface in dark */
+    background-color: transparent;
   }
 
   & :global(.history-diff-added) {
@@ -48,7 +107,7 @@
 
   & :global(.history-diff-deleted) {
     text-decoration: line-through;
-    color: light-dark(var(--mantine-color-red-7), var(--mantine-color-red-4));
+    color: light-dark(var(--mantine-color-red-7), var(--mantine-color-red-3));
     background: light-dark(var(--mantine-color-red-0), rgba(255, 0, 0, 0.1));
     border-radius: rem(2px);
     padding: 0 rem(2px);
@@ -67,6 +126,22 @@
       light-dark(var(--mantine-color-red-4), var(--mantine-color-red-6));
     outline-offset: rem(4px);
     border-radius: rem(4px);
+  }
+
+  & :global(.history-diff-html-block) {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: rem(6px);
+    padding: var(--mantine-spacing-xs);
+    border: rem(1px) solid var(--mantine-color-default-border);
+    border-radius: var(--mantine-radius-md);
+    color: var(--mantine-color-dimmed);
+    font-size: var(--mantine-font-size-sm);
+
+    & svg {
+      flex-shrink: 0;
+    }
   }
 
   /* a removed item must not renumber the items that are still there */
@@ -113,16 +188,9 @@
   }
 }
 
-.active {
-  background-color: light-dark(
-    var(--mantine-color-gray-2),
-    var(--mantine-color-dark-8)
-  );
-}
-
 .sidebar {
   max-height: rem(700px);
-  width: rem(250px);
+  width: rem(286px);
   padding: var(--mantine-spacing-sm);
   display: flex;
   flex-direction: column;

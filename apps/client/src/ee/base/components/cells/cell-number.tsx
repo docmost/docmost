@@ -25,9 +25,9 @@ const SEPARATOR_CHARS: Record<string, { group: string; decimal: string }> = {
 };
 
 function separatorChars(style: string): { group: string; decimal: string } {
-  if (style === "local") {
+  if (style === "local" && !SEPARATOR_CHARS.local) {
     const parts = new Intl.NumberFormat().formatToParts(11111.1);
-    return {
+    SEPARATOR_CHARS.local = {
       group: parts.find((p) => p.type === "group")?.value ?? ",",
       decimal: parts.find((p) => p.type === "decimal")?.value ?? ".",
     };
@@ -79,6 +79,8 @@ const toDraft = (value: unknown) =>
   typeof value === "number" ? String(value) : "";
 
 export function sanitizeNumberInput(text: string): string {
+  const trimmed = text.trim();
+  if (/^[+-]?(?:\d+\.?\d*|\.\d+)[eE][+-]?\d+$/.test(trimmed)) return trimmed;
   return text.replace(/[^0-9.-]/g, "");
 }
 

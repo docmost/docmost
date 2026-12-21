@@ -1,5 +1,3 @@
-import { Modal } from "@mantine/core";
-import clsx from "clsx";
 import { useAtom, useSetAtom, type PrimitiveAtom } from "jotai";
 import { useEffect } from "react";
 import type { MicrosoftFileItem } from "@docmost/editor-ext";
@@ -9,44 +7,6 @@ import {
   microsoftPreviewDialogAtom,
 } from "@/features/microsoft/atoms/microsoft-atoms";
 import { FilePreviewFrame } from "./file-preview-frame";
-import classes from "./microsoft-file.module.css";
-
-type PreviewModalProps = {
-  item: MicrosoftFileItem | null;
-  fullScreen?: boolean;
-  onClose: () => void;
-};
-
-function PreviewModal({ item, fullScreen = false, onClose }: PreviewModalProps) {
-  return (
-    <Modal.Root
-      opened={Boolean(item)}
-      onClose={onClose}
-      fullScreen={fullScreen}
-      size={1200}
-      padding={0}
-      centered
-      classNames={{
-        content: clsx(classes.previewModal, !fullScreen && classes.previewDialog),
-        body: classes.previewModalBody,
-      }}
-    >
-      <Modal.Overlay />
-      <Modal.Content aria-label={item?.name || item?.webUrl}>
-        <Modal.Body>
-          {item && (
-            <FilePreviewFrame
-              key={`${item.driveId}:${item.itemId}`}
-              item={item}
-              fill
-              onClose={onClose}
-            />
-          )}
-        </Modal.Body>
-      </Modal.Content>
-    </Modal.Root>
-  );
-}
 
 export function MicrosoftFullscreenModal() {
   const [fullscreenItem, setFullscreenItem] = useAtom(
@@ -64,8 +24,23 @@ export function MicrosoftFullscreenModal() {
 
   return (
     <>
-      <PreviewModal item={fullscreenItem} fullScreen onClose={() => setFullscreenItem(null)} />
-      <PreviewModal item={dialogItem} onClose={() => setDialogItem(null)} />
+      {dialogItem && (
+        <FilePreviewFrame
+          key={`preview:${dialogItem.driveId}:${dialogItem.itemId}`}
+          item={dialogItem}
+          fill
+          onClose={() => setDialogItem(null)}
+        />
+      )}
+      {fullscreenItem && (
+        <FilePreviewFrame
+          key={`fullscreen:${fullscreenItem.driveId}:${fullscreenItem.itemId}`}
+          item={fullscreenItem}
+          fill
+          fullScreen
+          onClose={() => setFullscreenItem(null)}
+        />
+      )}
     </>
   );
 }

@@ -18,7 +18,10 @@ import { useFavoriteIds } from "@/features/favorite/queries/favorite-query";
 
 export default function SpaceGrid() {
   const { t } = useTranslation();
-  const { data, isLoading } = useGetSpacesQuery({ limit: 10 });
+  const { data, isLoading } = useGetSpacesQuery({
+    limit: 10,
+    includeMemberCount: true,
+  });
   const spaceFavoriteIds = useFavoriteIds("space");
 
   const cards = data?.items.slice(0, 6).map((space, index) => (

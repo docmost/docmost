@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ForbiddenException,
   Injectable,
   Logger,
   NotFoundException,
@@ -10,6 +11,7 @@ import { KyselyDB } from '@docmost/db/types/kysely.types';
 import { nanoIdGen } from '../../common/helpers';
 import { PageRepo } from '@docmost/db/repos/page/page.repo';
 import { TokenService } from '../auth/services/token.service';
+import type { SharedAttachmentSource } from '../auth/dto/jwt-payload';
 import { withoutTemplatePlaceholders } from '@docmost/editor-ext';
 import { jsonToNode } from '../../collaboration/collaboration.util';
 import {
@@ -21,12 +23,19 @@ import {
 import { Node } from '@tiptap/pm/model';
 import { Transform } from '@tiptap/pm/transform';
 import { ShareRepo } from '@docmost/db/repos/share/share.repo';
+import { pageShareQuery } from '@docmost/db/repos/share/page-share-query';
 import { PagePermissionRepo } from '@docmost/db/repos/page/page-permission.repo';
-import { updateAttachmentAttr, updateAttachmentUrl } from './share.util';
-import { Page } from '@docmost/db/types/entity.types';
+import {
+  isPublicSharingAllowed,
+  updateAttachmentAttr,
+  updateAttachmentUrl,
+} from './share.util';
+import { Page, Workspace } from '@docmost/db/types/entity.types';
+import { HtmlBlockRepo } from '@docmost/db/repos/html-block/html-block.repo';
+import { isHtmlBlocksEnabled } from '../../common/helpers/prosemirror/html-block.utils';
+import { EnvironmentService } from '../../integrations/environment/environment.service';
 import { getCoverAttachmentId } from '../page/page-cover.utils';
 import { validate as isValidUUID } from 'uuid';
-import { sql } from 'kysely';
 import { TransclusionService } from '../page/transclusion/transclusion.service';
 import { TransclusionLookup } from '../page/transclusion/transclusion.types';
 import { PaginationOptions } from '@docmost/db/pagination/pagination-options';
@@ -42,6 +51,8 @@ export class ShareService {
     @InjectKysely() private readonly db: KyselyDB,
     private readonly tokenService: TokenService,
     private readonly transclusionService: TransclusionService,
+    private readonly htmlBlockRepo: HtmlBlockRepo,
+    private readonly environmentService: EnvironmentService,
   ) {}
 
   async getShares(userId: string, pagination: PaginationOptions) {
@@ -93,21 +104,43 @@ export class ShareService {
     const { authUserId, workspaceId, page, createShareDto } = opts;
 
     try {
-      const shares = await this.shareRepo.findByPageId(page.id);
-      if (shares) {
-        return shares;
-      }
+      return await this.db
+        .transaction()
+        .setIsolationLevel('read committed')
+        .execute(async (trx) => {
+          // The first share has no row to lock. Lock the page, then read the
+          // share in a fresh snapshot after any concurrent creator commits.
+          const current = await this.pageRepo.findById(page.id, {
+            withLock: true,
+            trx,
+          });
+          if (
+            !current ||
+            current.deletedAt ||
+            current.workspaceId !== workspaceId ||
+            current.spaceId !== page.spaceId
+          ) {
+            throw new NotFoundException('Page not found');
+          }
 
-      return await this.shareRepo.insertShare({
-        key: nanoIdGen().toLowerCase(),
-        pageId: page.id,
-        includeSubPages: createShareDto.includeSubPages ?? false,
-        searchIndexing: createShareDto.searchIndexing ?? false,
-        creatorId: authUserId,
-        spaceId: page.spaceId,
-        workspaceId,
-      });
+          const existing = await this.shareRepo.findByPageId(page.id, { trx });
+          if (existing) return existing;
+
+          return this.shareRepo.insertShare(
+            {
+              key: nanoIdGen().toLowerCase(),
+              pageId: page.id,
+              includeSubPages: createShareDto.includeSubPages ?? false,
+              searchIndexing: createShareDto.searchIndexing ?? false,
+              creatorId: authUserId,
+              spaceId: page.spaceId,
+              workspaceId,
+            },
+            trx,
+          );
+        });
     } catch (err) {
+      if (err instanceof NotFoundException) throw err;
       this.logger.error(err);
       throw new BadRequestException('Failed to share page');
     }
@@ -163,81 +196,39 @@ export class ShareService {
     }
 
     if (includeContent) {
-      page.content = await this.updatePublicAttachments(page);
-      page.coverPhoto = await this.updatePublicCoverPhoto(page);
+      const source = { type: 'page-share', shareId: share.id } as const;
+      page.content = await this.updatePublicAttachments(page, source);
+      page.coverPhoto = await this.updatePublicCoverPhoto(page, source);
     }
 
     return { page, share };
   }
 
   async getShareForPage(pageId: string, workspaceId: string) {
-    // here we try to check if a page was shared directly or if it inherits the share from its closest shared ancestor
-    const share = await this.db
-      .withRecursive('page_hierarchy', (cte) =>
-        cte
-          .selectFrom('pages')
-          .leftJoin('shares', 'shares.pageId', 'pages.id')
-          .select([
-            'pages.id',
-            'pages.slugId',
-            'pages.title',
-            'pages.icon',
-            'pages.parentPageId',
-            'pages.spaceId as pageSpaceId',
-            sql`0`.as('level'),
-            'shares.id as shareId',
-            'shares.key as shareKey',
-            'shares.includeSubPages',
-            'shares.searchIndexing',
-            'shares.creatorId',
-            'shares.spaceId',
-            'shares.workspaceId',
-            'shares.createdAt',
-          ])
-          .where(isValidUUID(pageId) ? 'pages.id' : 'pages.slugId', '=', pageId)
-          .where('pages.deletedAt', 'is', null)
-          .unionAll(
-            (union) =>
-              union
-                .selectFrom('pages as p')
-                .innerJoin('page_hierarchy as ph', 'ph.parentPageId', 'p.id')
-                .leftJoin('shares as s', 's.pageId', 'p.id')
-                .select([
-                  'p.id',
-                  'p.slugId',
-                  'p.title',
-                  'p.icon',
-                  'p.parentPageId',
-                  'p.spaceId as pageSpaceId',
-                  sql`ph.level + 1`.as('level'),
-                  's.id as shareId',
-                  's.key as shareKey',
-                  's.includeSubPages',
-                  's.searchIndexing',
-                  's.creatorId',
-                  's.spaceId',
-                  's.workspaceId',
-                  's.createdAt',
-                ])
-                .where('p.deletedAt', 'is', null)
-                .whereRef('p.spaceId', '=', 'ph.pageSpaceId')
-                .where(sql`ph.share_id`, 'is', null) // stop if share found
-                .where(sql`ph.level`, '<', sql`25`), // prevent loop
-          ),
-      )
-      .selectFrom('page_hierarchy')
-      .selectAll()
-      .where('shareId', 'is not', null)
+    const share = await pageShareQuery(this.db, pageId, workspaceId)
+      .innerJoin('pages as p', 'p.id', 's.pageId')
+      .select([
+        'p.id',
+        'p.slugId',
+        'p.title',
+        'p.icon',
+        's.level',
+        's.id as shareId',
+        's.key as shareKey',
+        's.includeSubPages',
+        's.searchIndexing',
+        's.creatorId',
+        's.spaceId',
+        's.workspaceId',
+        's.createdAt',
+      ])
+      // Show the restrictive setting when duplicate shares disagree.
+      .orderBy((eb) => eb('s.includeSubPages', 'is', true))
+      .orderBy('s.id')
       .limit(1)
       .executeTakeFirst();
 
-    if (!share || share.workspaceId !== workspaceId) {
-      return undefined;
-    }
-
-    if ((share.level as number) > 0 && !share.includeSubPages) {
-      return undefined;
-    }
+    if (!share) return undefined;
 
     return {
       id: share.shareId,
@@ -375,29 +366,85 @@ export class ShareService {
     // Per-page chains run in parallel; wall time is the slowest chain, not
     // the sum. Each chain still does its 2–3 queries sequentially because
     // each step gates the next.
-    const accessibleResults = await Promise.all(
+    const sourceShares = new Map<string, string>();
+    await Promise.all(
       candidatePageIds.map(async (pageId) => {
         const sourceShare = await this.getShareForPage(pageId, workspaceId);
-        if (!sourceShare) return null;
-        if (!(await isSharingAllowedFor(sourceShare.spaceId))) return null;
+        if (!sourceShare) return;
+        if (!(await isSharingAllowedFor(sourceShare.spaceId))) return;
         const restricted =
           await this.pagePermissionRepo.hasRestrictedAncestor(pageId);
-        if (restricted) return null;
-        return pageId;
+        if (!restricted) sourceShares.set(pageId, sourceShare.id);
       }),
-    );
-    const accessibleSet = new Set<string>(
-      accessibleResults.filter((id): id is string => id !== null),
     );
 
     const { items } = await this.transclusionService.lookupWithAccessSet(
       references,
-      accessibleSet,
+      new Set(sourceShares.keys()),
       workspaceId,
     );
 
     return {
-      items: await this.sanitizeTransclusionItemsForPublic(items, workspaceId),
+      items: await this.sanitizeTransclusionItemsForPublic(
+        items,
+        workspaceId,
+        (pageId) => ({ type: 'page-share', shareId: sourceShares.get(pageId) }),
+      ),
+    };
+  }
+
+  /** Same share-graph rule as lookupTransclusionForShare; template-owned rows are never public. */
+  async getHtmlBlockForShare(
+    shareId: string,
+    htmlBlockId: string,
+    workspace: Workspace,
+  ) {
+    const share = await this.shareRepo.findById(shareId);
+    if (!share || share.workspaceId !== workspace.id) {
+      throw new NotFoundException('HTML block not found');
+    }
+
+    if (
+      !isHtmlBlocksEnabled({
+        settings: workspace.settings,
+        disabledOnServer: this.environmentService.isDisableHtmlBlocks(),
+      })
+    ) {
+      throw new ForbiddenException('HTML blocks are disabled in this workspace');
+    }
+
+    if (!(await this.isSharingAllowed(workspace.id, share.spaceId))) {
+      throw new NotFoundException('HTML block not found');
+    }
+
+    const block = await this.htmlBlockRepo.findById(htmlBlockId, workspace.id);
+    if (!block?.pageId) {
+      throw new NotFoundException('HTML block not found');
+    }
+
+    const pageShare = await this.getShareForPage(block.pageId, workspace.id);
+    if (!pageShare) {
+      throw new NotFoundException('HTML block not found');
+    }
+
+    if (
+      pageShare.spaceId !== share.spaceId &&
+      !(await this.isSharingAllowed(workspace.id, pageShare.spaceId))
+    ) {
+      throw new NotFoundException('HTML block not found');
+    }
+
+    if (await this.pagePermissionRepo.hasRestrictedAncestor(block.pageId)) {
+      throw new NotFoundException('HTML block not found');
+    }
+
+    return {
+      id: block.id,
+      pageId: block.pageId,
+      templateId: null,
+      content: block.content,
+      revision: block.revision,
+      createdAt: block.createdAt,
     };
   }
 
@@ -419,24 +466,29 @@ export class ShareService {
 
     if (!result) return false;
 
-    const workspaceDisabled =
-      (result.workspaceSettings as any)?.sharing?.disabled === true;
-    const spaceDisabled =
-      (result.spaceSettings as any)?.sharing?.disabled === true;
-
-    return !workspaceDisabled && !spaceDisabled;
+    return isPublicSharingAllowed(
+      result.workspaceSettings,
+      result.spaceSettings,
+    );
   }
 
-  async updatePublicAttachments(page: Page): Promise<any> {
+  async updatePublicAttachments(
+    page: Page,
+    source: SharedAttachmentSource,
+  ): Promise<any> {
     const doc = await this.prepareContentForShare(
       page.content,
       page.id,
       page.workspaceId,
+      source,
     );
     return doc.toJSON();
   }
 
-  async updatePublicCoverPhoto(page: Page): Promise<string | null> {
+  async updatePublicCoverPhoto(
+    page: Page,
+    source: SharedAttachmentSource,
+  ): Promise<string | null> {
     const attachmentId = getCoverAttachmentId(page.coverPhoto);
     if (!attachmentId) return page.coverPhoto;
 
@@ -444,6 +496,7 @@ export class ShareService {
       attachmentId,
       pageId: page.id,
       workspaceId: page.workspaceId,
+      source,
     });
     return updateAttachmentUrl(page.coverPhoto, token);
   }
@@ -455,6 +508,7 @@ export class ShareService {
   async sanitizeTransclusionItemsForPublic(
     items: TransclusionLookup[],
     workspaceId: string,
+    sourceForPage: (pageId: string) => SharedAttachmentSource,
   ): Promise<TransclusionLookup[]> {
     const tokenized = await Promise.all(
       items.map(async (item) => {
@@ -463,6 +517,7 @@ export class ShareService {
           item.content,
           item.sourcePageId,
           workspaceId,
+          sourceForPage(item.sourcePageId),
         );
         return { ...item, content: doc.toJSON() };
       }),
@@ -504,6 +559,7 @@ export class ShareService {
     content: unknown,
     attachmentOwnerPageId: string,
     workspaceId: string,
+    source: SharedAttachmentSource,
   ): Promise<Node> {
     const pmJson = getProsemirrorContent(content);
     const attachmentIds = getAttachmentIds(pmJson);
@@ -515,6 +571,7 @@ export class ShareService {
           attachmentId,
           pageId: attachmentOwnerPageId,
           workspaceId,
+          source,
         });
         tokenMap.set(attachmentId, token);
       }),

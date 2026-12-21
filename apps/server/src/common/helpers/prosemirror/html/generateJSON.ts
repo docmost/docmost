@@ -1,5 +1,5 @@
 import type { Extensions } from '@tiptap/core';
-import { getSchema } from '@tiptap/core';
+import { getDocumentSchema } from '../schema';
 import { type ParseOptions, DOMParser as PMDOMParser } from '@tiptap/pm/model';
 import { Window } from 'happy-dom';
 
@@ -32,7 +32,7 @@ export function generateJSON(
   let result: Record<string, any>;
 
   try {
-    const schema = getSchema(extensions);
+    const schema = getDocumentSchema(extensions);
     let doc: ReturnType<typeof localDOMParser.parseFromString> | null = null;
 
     const htmlString = `<!DOCTYPE html><html><body>${html}</body></html>`;

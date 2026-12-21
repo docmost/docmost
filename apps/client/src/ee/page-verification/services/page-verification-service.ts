@@ -4,6 +4,7 @@ import {
   ISetupVerification,
   IUpdateVerification,
   IVerificationChanges,
+  VerificationDecision,
   IVerificationListItem,
   IVerificationListParams,
 } from "@/ee/page-verification/types/page-verification.types";
@@ -22,9 +23,12 @@ export async function getVerificationInfo(
 
 export async function getVerificationChanges(
   pageId: string,
+  includeProperties = false,
 ): Promise<IVerificationChanges> {
   const req = await api.post<IVerificationChanges>(
-    "/pages/verification-changes",
+    includeProperties
+      ? "/pages/properties/verification-changes"
+      : "/pages/verification-changes",
     { pageId },
   );
   return req.data;
@@ -46,18 +50,30 @@ export async function removeVerification(pageId: string): Promise<void> {
   await api.post("/pages/delete-verification", { pageId });
 }
 
-export async function verifyPage(pageId: string): Promise<void> {
-  await api.post("/pages/verify", { pageId });
+export async function getReviewRevision(pageId: string, signal: AbortSignal) {
+  const { data } = await api.post<{ reviewRevision: string }>(
+    "/pages/verification-revision",
+    { pageId },
+    { signal },
+  );
+  return data.reviewRevision;
+}
+
+export async function verifyPage(
+  decision: VerificationDecision,
+): Promise<void> {
+  await api.post("/pages/verify", decision);
 }
 
 export async function submitForApproval(pageId: string): Promise<void> {
   await api.post("/pages/submit-for-approval", { pageId });
 }
 
-export async function rejectApproval(data: {
-  pageId: string;
-  comment?: string;
-}): Promise<void> {
+export async function rejectApproval(
+  data: VerificationDecision & {
+    comment?: string;
+  },
+): Promise<void> {
   await api.post("/pages/reject-approval", data);
 }
 

@@ -77,6 +77,24 @@ describe('importing a template into an ordinary page', () => {
   });
 });
 
+it('saves page JSON without nodes that have no type and keeps their children', async () => {
+  const doc = {
+    type: 'doc',
+    content: [
+      {
+        type: 'paragraph',
+        content: [{ type: 'text', text: 'Kept' }, { text: 'no type' }],
+      },
+      { content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Unwrapped' }] }] },
+    ],
+  };
+  const result = await PageService.prototype.parseProsemirrorContent(doc, 'json');
+  expect(result.content).toEqual([
+    { type: 'paragraph', content: [{ type: 'text', text: 'Kept' }] },
+    { type: 'paragraph', content: [{ type: 'text', text: 'Unwrapped' }] },
+  ]);
+});
+
 it('preserves template hints in collaboration and omits them from page text and exports', () => {
   const placeholder = {
     type: 'templatePlaceholder',

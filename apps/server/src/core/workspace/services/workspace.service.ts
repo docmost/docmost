@@ -12,13 +12,14 @@ import { LicenseCheckService } from '../../../integrations/environment/license-c
 import { UserSessionRepo } from '@docmost/db/repos/session/user-session.repo';
 import { CreateWorkspaceDto } from '../dto/create-workspace.dto';
 import { UpdateWorkspaceDto } from '../dto/update-workspace.dto';
+import { DEFAULT_MCP_TOOL_NAMES } from '../mcp-tools.constants';
 import { SpaceService } from '../../space/services/space.service';
 import { CreateSpaceDto } from '../../space/dto/create-space.dto';
 import { SpaceRole, UserRole } from '../../../common/helpers/types/permission';
 import { SpaceMemberService } from '../../space/services/space-member.service';
 import { WorkspaceRepo } from '@docmost/db/repos/workspace/workspace.repo';
 import { KyselyDB, KyselyTransaction } from '@docmost/db/types/kysely.types';
-import { executeTx } from '@docmost/db/utils';
+import { executeTx, invalidateAfterCommit } from '@docmost/db/utils';
 import { InjectKysely } from 'nestjs-kysely';
 import { Feature } from '../../../common/features';
 import { User } from '@docmost/db/types/entity.types';
@@ -99,15 +100,6 @@ export class WorkspaceService {
 
   async findById(workspaceId: string) {
     return this.workspaceRepo.findById(workspaceId);
-  }
-
-  async getWorkspaceInfo(workspaceId: string) {
-    const workspace = await this.workspaceRepo.findById(workspaceId);
-    if (!workspace) {
-      throw new NotFoundException('Workspace not found');
-    }
-
-    return workspace;
   }
 
   async getWorkspacePublicData(workspaceId: string) {
@@ -375,16 +367,21 @@ export class WorkspaceService {
 
     const before: Record<string, any> = {};
     const after: Record<string, any> = {};
+    const { mcpToolChanges } = updateWorkspaceDto;
+    const updatesMcp =
+      updateWorkspaceDto.mcpEnabled !== undefined ||
+      mcpToolChanges !== undefined;
 
     if (
       typeof updateWorkspaceDto.disablePublicSharing !== 'undefined' ||
       typeof updateWorkspaceDto.disableExport === 'boolean' ||
       typeof updateWorkspaceDto.trashRetentionDays !== 'undefined' ||
-      typeof updateWorkspaceDto.mcpEnabled !== 'undefined' ||
+      updatesMcp ||
       typeof updateWorkspaceDto.restrictApiToAdmins !== 'undefined' ||
       typeof updateWorkspaceDto.disableAnalytics !== 'undefined' ||
       typeof updateWorkspaceDto.pageAnalyticsAccess !== 'undefined' ||
       typeof updateWorkspaceDto.allowMemberTemplates !== 'undefined' ||
+      typeof updateWorkspaceDto.htmlBlocks !== 'undefined' ||
       typeof updateWorkspaceDto.isScimEnabled !== 'undefined' ||
       typeof updateWorkspaceDto.allowPersonalSpaces !== 'undefined' ||
       typeof updateWorkspaceDto.aiChatReadOnly !== 'undefined' ||
@@ -401,12 +398,15 @@ export class WorkspaceService {
         throw new NotFoundException('Workspace not found');
       }
 
-      if (typeof updateWorkspaceDto.mcpEnabled !== 'undefined') {
-        if (!this.licenseCheckService.hasFeature(ws.licenseKey, 'mcp', ws.plan)) {
-          throw new ForbiddenException(
-            'This feature requires a valid license',
-          );
-        }
+      if (
+        updatesMcp &&
+        !this.licenseCheckService.hasFeature(
+          ws.licenseKey,
+          Feature.MCP,
+          ws.plan,
+        )
+      ) {
+        throw new ForbiddenException('This feature requires a valid license');
       }
 
       if (typeof updateWorkspaceDto.isScimEnabled !== 'undefined') {
@@ -507,6 +507,24 @@ export class WorkspaceService {
       }
 
       if (
+        updateWorkspaceDto.htmlBlocks === true &&
+        this.environmentService.isDisableHtmlBlocks()
+      ) {
+        throw new ForbiddenException('HTML blocks are disabled on this server');
+      }
+
+      if (
+        updateWorkspaceDto.htmlBlocks === true &&
+        !this.licenseCheckService.hasFeature(
+          ws.licenseKey,
+          Feature.HTML_BLOCKS,
+          ws.plan,
+        )
+      ) {
+        throw new ForbiddenException('This feature requires a valid license');
+      }
+
+      if (
         typeof updateWorkspaceDto.trashRetentionDays !== 'undefined' &&
         updateWorkspaceDto.trashRetentionDays !== ws.trashRetentionDays
       ) {
@@ -527,13 +545,14 @@ export class WorkspaceService {
       }
     }
 
-    const workspaceBefore = await this.workspaceRepo.findById(workspaceId);
-    const settingsBefore = (workspaceBefore?.settings ?? {}) as Record<
-      string,
-      any
-    >;
+    const workspaceBefore = await executeTx(this.db, async (trx) => {
+      // Tool changes must be merged with the latest selection under the same lock.
+      const current = await this.workspaceRepo.findById(workspaceId, {
+        trx,
+        withLock: mcpToolChanges !== undefined,
+      });
+      const settingsBefore = (current?.settings ?? {}) as Record<string, any>;
 
-    await executeTx(this.db, async (trx) => {
       if (typeof updateWorkspaceDto.restrictApiToAdmins !== 'undefined') {
         const prev = settingsBefore?.api?.restrictToAdmins ?? false;
         if (prev !== updateWorkspaceDto.restrictApiToAdmins) {
@@ -691,6 +710,30 @@ export class WorkspaceService {
         );
       }
 
+      if (mcpToolChanges !== undefined) {
+        const prev: string[] =
+          settingsBefore.ai?.mcpTools ?? DEFAULT_MCP_TOOL_NAMES;
+        const enabled = new Set(prev);
+        const changes = Object.entries(mcpToolChanges).filter(
+          ([name, value]) => enabled.has(name) !== value,
+        );
+        if (changes.length > 0) {
+          for (const [name, value] of changes) {
+            if (value) enabled.add(name);
+            else enabled.delete(name);
+          }
+          const next = [...enabled];
+          before.mcpTools = prev;
+          after.mcpTools = next;
+          await this.workspaceRepo.updateAiSettings(
+            workspaceId,
+            'mcpTools',
+            next,
+            trx,
+          );
+        }
+      }
+
       if (typeof updateWorkspaceDto.allowMemberTemplates !== 'undefined') {
         const prev = settingsBefore?.templates?.allowMemberTemplates ?? false;
         if (prev !== updateWorkspaceDto.allowMemberTemplates) {
@@ -701,6 +744,20 @@ export class WorkspaceService {
           workspaceId,
           'allowMemberTemplates',
           updateWorkspaceDto.allowMemberTemplates,
+          trx,
+        );
+      }
+
+      if (typeof updateWorkspaceDto.htmlBlocks !== 'undefined') {
+        const prev = settingsBefore?.htmlBlocks?.enabled ?? false;
+        if (prev !== updateWorkspaceDto.htmlBlocks) {
+          before.htmlBlocks = prev;
+          after.htmlBlocks = updateWorkspaceDto.htmlBlocks;
+        }
+        await this.workspaceRepo.updateHtmlBlockSettings(
+          workspaceId,
+          'enabled',
+          updateWorkspaceDto.htmlBlocks,
           trx,
         );
       }
@@ -790,7 +847,7 @@ export class WorkspaceService {
       }
 
       if (typeof updateWorkspaceDto.defaultLocale !== 'undefined') {
-        const prev = getWorkspaceDefaultLocale(workspaceBefore) ?? DEFAULT_LOCALE;
+        const prev = getWorkspaceDefaultLocale(current) ?? DEFAULT_LOCALE;
         if (prev !== updateWorkspaceDto.defaultLocale) {
           before.defaultLocale = prev;
           after.defaultLocale = updateWorkspaceDto.defaultLocale;
@@ -812,7 +869,9 @@ export class WorkspaceService {
       delete updateWorkspaceDto.allowPublicSpaces;
       delete updateWorkspaceDto.publicSpacesDirectory;
       delete updateWorkspaceDto.mcpEnabled;
+      delete updateWorkspaceDto.mcpToolChanges;
       delete updateWorkspaceDto.allowMemberTemplates;
+      delete updateWorkspaceDto.htmlBlocks;
       delete updateWorkspaceDto.aiChat;
       delete updateWorkspaceDto.allowPersonalSpaces;
       delete updateWorkspaceDto.defaultPageEditMode;
@@ -821,11 +880,14 @@ export class WorkspaceService {
       delete updateWorkspaceDto.aiChatWorkspaceKnowledgeOnly;
       delete updateWorkspaceDto.enforceMcpOauth;
 
-      await this.workspaceRepo.updateWorkspace(
-        updateWorkspaceDto,
-        workspaceId,
-        trx,
-      );
+      if (Object.keys(updateWorkspaceDto).length > 0) {
+        await this.workspaceRepo.updateWorkspace(
+          updateWorkspaceDto,
+          workspaceId,
+          trx,
+        );
+      }
+      return current;
     });
 
     if (
@@ -1173,11 +1235,22 @@ export class WorkspaceService {
         trx,
       );
 
-      await trx.deleteFrom('groupUsers').where('userId', '=', userId).execute();
-      await trx
+      const groups = await trx
+        .deleteFrom('groupUsers')
+        .where('userId', '=', userId)
+        .returning('groupId')
+        .execute();
+      const spaces = await trx
         .deleteFrom('spaceMembers')
         .where('userId', '=', userId)
+        .returning('spaceId')
         .execute();
+      await invalidateAfterCommit(trx, () =>
+        this.spaceMemberService.invalidateMemberCounts(
+          spaces.map((row) => row.spaceId),
+          groups.map((row) => row.groupId),
+        ),
+      );
       await trx
         .deleteFrom('authAccounts')
         .where('userId', '=', userId)

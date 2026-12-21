@@ -41,6 +41,9 @@ export const SUPPORTED_LOCALES = [
   'uk-UA',
   'ru-RU',
   'zh-CN',
+  'fi-FI',
+  'sv-SE',
+  'da-DK',
 ];
 
 export const DISALLOWED_HOSTNAMES = [

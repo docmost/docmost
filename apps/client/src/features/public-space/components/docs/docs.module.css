@@ -825,6 +825,16 @@
   line-height: 1.25;
 }
 
+@media (max-width: $mantine-breakpoint-sm) {
+  .root.root :global(.ProseMirror) h1 {
+    font-size: 1.5rem;
+  }
+
+  .root.root :global(.page-title .ProseMirror) h1 {
+    font-size: 1.875rem;
+  }
+}
+
 .root :global(.ProseMirror) a {
   color: var(--docs-accent);
 }
@@ -840,10 +850,7 @@
   border-bottom-color: color-mix(in srgb, var(--docs-accent) 40%, transparent);
 }
 
-.root :global(.ProseMirror) h1,
-.root :global(.ProseMirror) h2,
-.root :global(.ProseMirror) h3,
-.root :global(.ProseMirror) h4 {
+.root :global(.ProseMirror) :is(h1, h2, h3, h4, h5, h6, [id], [data-id]) {
   scroll-margin-top: calc(
     var(--docs-header-h) + var(--announcement-banners-height, 0px) + rem(16px)
   );
@@ -925,12 +932,6 @@
   :global(body):has(.root) {
     page: public-doc;
     background-color: #fff !important;
-  }
-
-  :global(html[data-docs-print-color-scheme="dark"])
-    .root.root
-    :global(.codeBlock svg) {
-    filter: invert(1) hue-rotate(180deg);
   }
 
   .header,

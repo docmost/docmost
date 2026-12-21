@@ -9,9 +9,13 @@ export class PageHistoryService {
   constructor(private pageHistoryRepo: PageHistoryRepo) {}
 
   async findById(historyId: string): Promise<PageHistory> {
-    return await this.pageHistoryRepo.findById(historyId, {
+    const history = await this.pageHistoryRepo.findById(historyId, {
       includeContent: true,
     });
+    if (history?.content === null) {
+      history.content = { type: 'doc', content: [{ type: 'paragraph' }] };
+    }
+    return history;
   }
 
   async findHistoryByPageId(

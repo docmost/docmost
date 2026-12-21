@@ -34,7 +34,7 @@
 }
 
 .iconButton:hover {
-  background-color: light-dark(var(--mantine-color-gray-1), var(--mantine-color-dark-5));
+  background-color: light-dark(var(--mantine-color-gray-1), var(--dds-hover-ghost));
   color: light-dark(var(--mantine-color-gray-9), var(--mantine-color-dark-0));
 }
 
@@ -72,13 +72,13 @@
 }
 
 .titleInput:hover:not(:focus) {
-  background-color: light-dark(var(--mantine-color-gray-0), var(--mantine-color-dark-6));
+  background-color: light-dark(var(--mantine-color-gray-0), var(--dds-hover-ghost));
 }
 
 .titleInput:focus-visible {
   box-shadow: 0 0 0 2px light-dark(
     color-mix(in srgb, var(--mantine-primary-color-6) 35%, transparent),
-    color-mix(in srgb, var(--mantine-primary-color-6) 45%, transparent)
+    var(--dds-accent-ring)
   );
 }
 
@@ -164,7 +164,7 @@
 .propertyLabelButton:hover,
 .propertyLabelButton:focus-visible,
 .propertyLabelButton.propertyLabelActive {
-  background-color: light-dark(var(--mantine-color-gray-1), var(--mantine-color-dark-6));
+  background-color: light-dark(var(--mantine-color-gray-1), var(--dds-hover-ghost));
   color: light-dark(var(--mantine-color-gray-8), var(--mantine-color-dark-0));
 }
 
@@ -204,7 +204,7 @@
   align-items: center;
   gap: 6px;
   padding: 5px 10px;
-  border: 1px solid light-dark(var(--dds-field-border), var(--mantine-color-dark-4));
+  border: 1px solid var(--dds-field-border);
   border-radius: var(--mantine-radius-sm);
   /* Single type-scale declaration; field content inherits. Matches the
      grid's .cell base so cell components render identically here. */
@@ -212,11 +212,8 @@
   line-height: 22px;
   background-color: light-dark(var(--mantine-color-white), var(--mantine-color-dark-7));
   transition: border-color 100ms ease, box-shadow 100ms ease;
-
-  /* The theme's field shadow, as on inputs; dark keeps today's look. */
-  @mixin light {
-    box-shadow: var(--dds-shadow-input);
-  }
+  /* The theme's field shadow, as on inputs. */
+  box-shadow: var(--dds-shadow-input);
 }
 
 .fieldShellTop {
@@ -231,23 +228,19 @@
   cursor: pointer;
 }
 
-.fieldShellText:hover,
-.fieldShellPointer:hover {
+.fieldShellText:hover:not(:focus-within, .fieldShellActive),
+.fieldShellPointer:hover:not(:focus-within, .fieldShellActive) {
   border-color: light-dark(var(--mantine-color-gray-4), var(--mantine-color-dark-3));
 }
 
 .fieldShell:focus-within,
 .fieldShellActive,
 .fieldShellActive:hover {
-  border-color: light-dark(var(--dds-accent), var(--mantine-primary-color-5));
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--mantine-primary-color-6) 22%, transparent);
-
+  border-color: var(--dds-accent-text);
   /* Accent border and ring, as on the theme's inputs. */
-  @mixin light {
-    box-shadow:
-      0 0 0 var(--dds-focus-ring) var(--dds-accent-ring),
-      var(--dds-shadow-input);
-  }
+  box-shadow:
+    0 0 0 var(--dds-focus-ring) var(--dds-accent-ring),
+    var(--dds-shadow-input);
 }
 
 .fieldShellLocked {
@@ -340,7 +333,7 @@
 
 .fieldChipButton:hover,
 .fieldChipButton:focus-visible {
-  background-color: light-dark(var(--mantine-color-gray-1), var(--mantine-color-dark-5));
+  background-color: light-dark(var(--mantine-color-gray-1), var(--dds-hover-ghost));
   color: light-dark(var(--mantine-color-gray-9), var(--mantine-color-dark-0));
 }
 
@@ -376,8 +369,8 @@
 }
 
 .fieldTrailing:hover {
-  color: light-dark(var(--mantine-primary-color-6), var(--mantine-primary-color-4));
-  background-color: light-dark(var(--mantine-color-gray-1), var(--mantine-color-dark-5));
+  color: var(--dds-accent-text);
+  background-color: light-dark(var(--mantine-color-gray-1), var(--dds-hover-ghost));
 }
 
 /* "Add property" rendered as the ghost next row of the ledger. */
@@ -400,7 +393,7 @@
 
 .addPropertyRow:hover,
 .addPropertyRow:focus-visible {
-  background-color: light-dark(var(--mantine-color-gray-0), var(--mantine-color-dark-6));
+  background-color: light-dark(var(--mantine-color-gray-0), var(--dds-hover-ghost));
   color: light-dark(var(--mantine-color-gray-8), var(--mantine-color-dark-0));
 }
 

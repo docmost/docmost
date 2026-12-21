@@ -56,6 +56,7 @@ describe('PageService movePage', () => {
       }),
     };
     const wsService = {
+      notifyAccessChanged: jest.fn(),
       removeBaseSubscribersWithoutAccess: jest.fn(async () => undefined),
     };
     const collabAccessService = {
@@ -81,6 +82,9 @@ describe('PageService movePage', () => {
       {} as any,
       {} as any,
       {} as any,
+      { enqueuePageHistory: jest.fn() } as any,
+      {} as any,
+      undefined,
     );
 
     return { service, pageRepo, wsService, collabAccessService };
@@ -89,7 +93,7 @@ describe('PageService movePage', () => {
   it('resolves slugs when moving under a new parent', async () => {
     const { service, pageRepo } = makeService();
 
-    await service.movePage(
+    const result = await service.movePage(
       {
         pageId: MOVED_SLUG,
         parentPageId: NEW_PARENT_SLUG,
@@ -103,8 +107,13 @@ describe('PageService movePage', () => {
       NEW_PARENT_ID,
       trx,
     );
+    expect(result.updatedAt).toBeInstanceOf(Date);
     expect(pageRepo.updatePage).toHaveBeenCalledWith(
-      { position: POSITION, parentPageId: NEW_PARENT_ID },
+      {
+        position: POSITION,
+        parentPageId: NEW_PARENT_ID,
+        updatedAt: result.updatedAt,
+      },
       MOVED_ID,
       trx,
     );
@@ -121,6 +130,7 @@ describe('PageService movePage', () => {
     expect(collabAccessService.recheckAccess).toHaveBeenCalledWith({
       pageIds: [MOVED_ID],
     });
+    expect(wsService.notifyAccessChanged).toHaveBeenCalledWith([], [SPACE_ID]);
     expect(wsService.removeBaseSubscribersWithoutAccess).toHaveBeenCalledWith([
       MOVED_ID,
     ]);
@@ -233,6 +243,9 @@ describe('PageService movePageToSpace', () => {
       shareService as any,
       {} as any,
       {} as any,
+      { enqueuePageHistory: jest.fn() } as any,
+      {} as any,
+      undefined,
     );
 
     const sharesQueries = () =>

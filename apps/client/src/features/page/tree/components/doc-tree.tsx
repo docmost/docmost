@@ -50,6 +50,7 @@ export type RenderRowProps<T extends object> = {
 export type DocTreeProps<T extends object> = {
   data: TreeNode<T>[];
   openIds: ReadonlySet<string>;
+  sortSiblings?: (nodes: TreeNode<T>[]) => TreeNode<T>[];
   selectedId?: string;
   // Highlight the destination through the route commit. Only a committed
   // selection should scroll the tree or change the keyboard tab stop.
@@ -110,9 +111,11 @@ type FlatRow<T extends object> = {
 function flattenVisible<T extends object>(
   data: TreeNode<T>[],
   openIds: ReadonlySet<string>,
+  sortSiblings?: DocTreeProps<T>['sortSiblings'],
 ): FlatRow<T>[] {
   const out: FlatRow<T>[] = [];
-  const walk = (nodes: TreeNode<T>[], level: number) => {
+  const walk = (siblings: TreeNode<T>[], level: number) => {
+    const nodes = sortSiblings ? sortSiblings(siblings) : siblings;
     for (let i = 0; i < nodes.length; i++) {
       const node = nodes[i];
       out.push({ node, level, isLastSibling: i === nodes.length - 1 });
@@ -134,6 +137,7 @@ function DocTreeInner<T extends object>(
   const {
     data,
     openIds,
+    sortSiblings,
     selectedId,
     pendingSelectionId,
     renderRow,
@@ -196,11 +200,10 @@ function DocTreeInner<T extends object>(
   rootDataRef.current = data;
   const getRootData = useCallback(() => rootDataRef.current, []);
 
-  // Flat visible list drives virtualization. Re-flattens on data or openIds
-  // change — cheap O(N) walk of the loaded tree.
+  // Only expanded branches need to be ordered for the virtual list.
   const flat = useMemo(
-    () => flattenVisible(data, openIds),
-    [data, openIds],
+    () => flattenVisible(data, openIds, sortSiblings),
+    [data, openIds, sortSiblings],
   );
 
   // Membership lookup for the flat list. Used to validate activeId/selectedId

@@ -4,6 +4,12 @@ import {
   PageAnalyticsAccessLevel,
 } from '../../workspace/workspace.constants';
 
+export type PageAccessResult = {
+  canEdit: boolean;
+  hasRestriction: boolean;
+  isSpaceAdmin: boolean;
+};
+
 export type PageAnalyticsAccess = {
   canEdit: boolean;
   licensed: boolean;

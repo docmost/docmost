@@ -9,6 +9,7 @@ import { EnvironmentService } from '../integrations/environment/environment.serv
 import {
   createRetryStrategy,
   parseRedisUrl,
+  REDIS_KEEPALIVE_MS,
   RedisConfig,
   resolveClientIp,
 } from '../common/helpers';
@@ -79,6 +80,7 @@ export class CollaborationGateway {
           family: this.redisConfig.family,
           tls: this.redisConfig.tls,
           retryStrategy: createRetryStrategy(),
+          keepAlive: REDIS_KEEPALIVE_MS,
         }),
         serverId: `collab-${os?.hostname()}-${nanoid(10)}`,
         prefix: 'collab',
@@ -181,7 +183,11 @@ export class CollaborationGateway {
         onlyIfOpen,
       );
     }
-    if (eventName !== 'getPageContent' && eventName !== 'applyBlockEdits')
+    if (
+      eventName !== 'getPageContent' &&
+      eventName !== 'applyBlockEdits' &&
+      eventName !== 'flushDocument'
+    )
       return;
     if (onlyIfOpen && !this.hocuspocus.documents.has(documentName)) return;
     const handler = this.eventHandlers[eventName] as (

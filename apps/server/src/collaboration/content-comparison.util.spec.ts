@@ -22,6 +22,12 @@ describe('isSameDocumentContent', () => {
     expect(isSameDocumentContent(doc(p('a')), doc(p('a')))).toBe(true);
   });
 
+  it('counts a change to an HTML block revision as a page edit', () => {
+    const html = (revision: number) =>
+      doc({ type: 'htmlBlock', attrs: { htmlBlockId: 'block', revision } });
+    expect(isSameDocumentContent(html(1), html(2))).toBe(false);
+  });
+
   it('ignores comment marks', () => {
     const withComment = doc({
       type: 'paragraph',

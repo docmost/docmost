@@ -1,7 +1,6 @@
 import { NodeViewProps, NodeViewWrapper } from "@tiptap/react";
-import { Button, Center } from "@mantine/core";
+import { Button, Center, Paper } from "@mantine/core";
 import { useIntersection, useMergedRef } from "@mantine/hooks";
-import clsx from "clsx";
 import {
   useEffect,
   useRef,
@@ -20,6 +19,7 @@ import {
   microsoftFullscreenHostsAtom,
   microsoftPreviewDialogAtom,
 } from "@/features/microsoft/atoms/microsoft-atoms";
+import { useFolderView } from "@/features/integration/hooks/use-folder-view";
 import { useM365Folder } from "@/features/microsoft/queries/microsoft-query";
 import { microsoftApp } from "@/features/microsoft/utils/microsoft-app";
 import { FileStateCard } from "./file-state-card";
@@ -35,12 +35,10 @@ type StateCardProps = Pick<
   "needsConnection" | "onRetry"
 >;
 
-function FolderEmbed({
-  driveId,
-  itemId,
-  webUrl,
-  name,
-}: MicrosoftFolderAttributes) {
+function FolderEmbed(props: NodeViewProps) {
+  const { driveId, itemId, webUrl, name } = props.node
+    .attrs as MicrosoftFolderAttributes;
+  const layout = useFolderView(props);
   const { t } = useTranslation();
   const { ref, entry } = useIntersection<HTMLDivElement>({
     rootMargin: "200px",
@@ -85,7 +83,10 @@ function FolderEmbed({
       }
     : null;
 
-  const item = { ...current, webUrl: sanitizeMicrosoftFolderUrl(current.webUrl) };
+  const item = {
+    ...current,
+    webUrl: sanitizeMicrosoftFolderUrl(current.webUrl),
+  };
   const goBack = parent && (
     <Center pb="md">
       <Button
@@ -102,7 +103,7 @@ function FolderEmbed({
     extra: StateCardProps = {},
     footer: ReactNode = null,
   ) => (
-    <div className={classes.frame}>
+    <Paper withBorder className={classes.frame}>
       <FileStateCard
         item={item}
         kind="folder"
@@ -110,7 +111,7 @@ function FolderEmbed({
         {...extra}
       />
       {footer}
-    </div>
+    </Paper>
   );
 
   let body: ReactNode;
@@ -120,6 +121,7 @@ function FolderEmbed({
     body = (
       <FolderTable
         view={currentView.data}
+        {...layout}
         crumbs={crumbs}
         sort={sort}
         parent={parent}
@@ -185,25 +187,11 @@ function FolderEmbed({
   );
 }
 
-export default function MicrosoftFolderView({ node, selected }: NodeViewProps) {
-  const { driveId, itemId, webUrl, name } =
-    node.attrs as MicrosoftFolderAttributes;
-
+export default function MicrosoftFolderView(props: NodeViewProps) {
+  const { driveId, itemId } = props.node.attrs as MicrosoftFolderAttributes;
   return (
-    <NodeViewWrapper
-      data-drag-handle
-      className={clsx(
-        classes.folderNodeView,
-        selected && "ProseMirror-selectednode",
-      )}
-    >
-      <FolderEmbed
-        key={`${driveId}:${itemId}`}
-        driveId={driveId}
-        itemId={itemId}
-        webUrl={webUrl}
-        name={name}
-      />
+    <NodeViewWrapper data-drag-handle className={classes.folderNodeView}>
+      <FolderEmbed key={`${driveId}:${itemId}`} {...props} />
     </NodeViewWrapper>
   );
 }

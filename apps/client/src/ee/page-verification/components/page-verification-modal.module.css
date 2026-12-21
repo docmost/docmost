@@ -52,7 +52,7 @@
 }
 
 .card:hover {
-  border-color: light-dark(var(--dds-accent), var(--mantine-color-gray-3));
+  border-color: var(--dds-accent-text);
   transform: translateY(-2px);
   box-shadow:
     0 1px 0 0
@@ -70,9 +70,8 @@
 
 .card:focus-visible {
   outline: none;
-  border-color: light-dark(var(--dds-accent), var(--mantine-color-gray-3));
-  box-shadow: 0 0 0 3px
-    light-dark(var(--dds-accent-ring), rgba(255, 255, 255, 0.12));
+  border-color: var(--dds-accent-text);
+  box-shadow: 0 0 0 3px var(--dds-accent-ring);
 }
 
 .titleRow {
@@ -91,7 +90,7 @@
   border-radius: 7px;
   background: light-dark(
     var(--mantine-color-gray-1),
-    var(--mantine-color-dark-6)
+    var(--mantine-color-dark-5)
   );
   color: light-dark(
     var(--mantine-color-dark-7),
@@ -105,10 +104,10 @@
 }
 
 .card:hover .iconStamp {
-  background: light-dark(var(--dds-accent), var(--mantine-color-gray-1));
+  background: var(--dds-accent);
   color: light-dark(
     var(--mantine-color-gray-0),
-    var(--mantine-color-dark-9)
+    var(--mantine-color-white)
   );
   transform: rotate(-4deg);
 }
@@ -140,7 +139,7 @@
   height: 1px;
   background: light-dark(
     var(--mantine-color-gray-2),
-    var(--mantine-color-dark-5)
+    var(--dds-line-section)
   );
   margin: 10px 0 8px;
 }
@@ -170,6 +169,11 @@
     var(--mantine-color-gray-5),
     var(--mantine-color-dark-2)
   );
+}
+
+.verifierRow + .verifierRow {
+  border-top: 1px solid
+    light-dark(var(--mantine-color-gray-1), var(--dds-line-row));
 }
 
 .cardFooter {
@@ -209,7 +213,7 @@
 
 .card:hover .arrow {
   transform: translateX(4px);
-  color: light-dark(var(--dds-accent), var(--mantine-color-gray-0));
+  color: var(--dds-accent-text);
 }
 
 .backButton {
@@ -240,7 +244,7 @@
   );
   background: light-dark(
     var(--mantine-color-gray-1),
-    var(--mantine-color-dark-6)
+    var(--dds-hover-ghost)
   );
 }
 

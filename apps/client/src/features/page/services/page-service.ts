@@ -28,7 +28,11 @@ export async function createPage(data: Partial<IPage>): Promise<IPage> {
 export async function getPageById(
   pageInput: Partial<IPageInput>,
 ): Promise<IPage> {
-  const req = await api.post<IPage>("/pages/info", pageInput);
+  // The properties panel fetches its own live, permission-aware copy.
+  const req = await api.post<IPage>("/pages/info", {
+    ...pageInput,
+    includeProperties: false,
+  });
   return req.data;
 }
 
@@ -54,8 +58,9 @@ export async function restorePage(pageId: string): Promise<IPage> {
   return response.data;
 }
 
-export async function movePage(data: IMovePage): Promise<void> {
-  await api.post<void>("/pages/move", data);
+export async function movePage(data: IMovePage) {
+  const req = await api.post<Pick<IPage, "updatedAt">>("/pages/move", data);
+  return req.data;
 }
 
 export async function movePageToSpace(data: IMovePageToSpace): Promise<void> {

@@ -37,7 +37,7 @@
 
     td,
     th {
-      border: 1px solid #ced4da;
+      border: 1px solid light-dark(#ced4da, rgba(255, 255, 255, 0.12));
       box-sizing: border-box;
       min-width: 1em;
       padding: 3px 5px;

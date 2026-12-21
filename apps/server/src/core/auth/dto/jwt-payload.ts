@@ -3,6 +3,7 @@ export enum JwtType {
   COLLAB = 'collab',
   EXCHANGE = 'exchange',
   ATTACHMENT = 'attachment',
+  ATTACHMENT_UPLOAD = 'attachment_upload',
   MFA_TOKEN = 'mfa_token',
   API_KEY = 'api_key',
   PDF_RENDER = 'pdf_render',
@@ -21,6 +22,7 @@ export type JwtCollabPayload = {
   sub: string;
   workspaceId: string;
   type: 'collab';
+  sessionId?: string;
 };
 
 export type JwtExchangePayload = {
@@ -29,11 +31,24 @@ export type JwtExchangePayload = {
   type: 'exchange';
 };
 
+export type SharedAttachmentSource =
+  | { type: 'page-share'; shareId: string }
+  | { type: 'public-space'; spaceId: string };
+
 export type JwtAttachmentPayload = {
   attachmentId: string;
   pageId: string;
   workspaceId: string;
   type: 'attachment';
+  source: SharedAttachmentSource | { type: 'mcp' } | { type: 'pdf-render' };
+};
+
+export type JwtAttachmentUploadPayload = {
+  sub: string;
+  workspaceId: string;
+  pageId: string;
+  jti: string;
+  type: 'attachment_upload';
 };
 
 export interface JwtMfaTokenPayload {
@@ -51,12 +66,14 @@ export type JwtApiKeyPayload = {
 };
 
 export type JwtPdfRenderPayload = {
+  sub: string;
   pageId: string;
   workspaceId: string;
   type: 'pdf_render';
 };
 
 export type JwtPdfExportDownloadPayload = {
+  sub?: string;
   fileTaskId: string;
   workspaceId: string;
   type: 'pdf_export_download';

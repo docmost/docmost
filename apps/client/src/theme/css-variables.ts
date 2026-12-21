@@ -7,12 +7,17 @@ import type {
 import {
   docmostCheckbox,
   docmostColors,
+  docmostDarkColors,
+  docmostDarkScale,
+  docmostDarkShadows,
+  docmostDarkStatusColors,
   docmostControlHeight,
   docmostField,
   docmostFocus,
   docmostFontFeatures,
   docmostFontStack,
   docmostIcon,
+  docmostMantineDarkRemaps,
   docmostMantineRemaps,
   docmostMantineShadows,
   docmostMenu,
@@ -36,7 +41,6 @@ type CSSVariables = Record<`--${string}`, string>;
 
 const kebab = (key: string) => key.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`);
 
-// A Docmost color variable, with a fallback for the dark scheme where it's undefined.
 export const docmostColorVar = (token: keyof typeof docmostColors, fallback: string) =>
   `var(--dds-${kebab(token)}, ${fallback})`;
 
@@ -50,13 +54,20 @@ function prefixed(
   );
 }
 
-// Docmost tokens as CSS variables. Colors and shadows exist in the light scheme only.
+// Docmost tokens as CSS variables.
 export function docmostCssVariables(theme: MantineTheme): ConvertCSSVariablesInput {
-  const status: CSSVariables = {};
-  for (const [color, { bg, text }] of Object.entries(docmostStatusColors)) {
-    status[`--dds-status-${color}-bg`] = bg;
-    status[`--dds-status-${color}-text`] = text;
-  }
+  const schemeVariables = (
+    colors: Record<keyof typeof docmostColors, string>,
+    statusColors: typeof docmostStatusColors,
+    shadows: Record<keyof typeof docmostShadows, string>,
+  ): CSSVariables => {
+    const status: CSSVariables = {};
+    for (const [color, { bg, text }] of Object.entries(statusColors)) {
+      status[`--dds-status-${color}-bg`] = bg;
+      status[`--dds-status-${color}-text`] = text;
+    }
+    return { ...prefixed("", colors), ...status, ...prefixed("shadow-", shadows) };
+  };
 
   const type: CSSVariables = {};
   for (const [role, spec] of Object.entries(docmostType)) {
@@ -103,27 +114,28 @@ export function docmostCssVariables(theme: MantineTheme): ConvertCSSVariablesInp
       ...prefixed("tag-", docmostTag, rem),
       ...prefixed("segmented-", docmostSegmented, rem),
     },
-    light: {
-      ...prefixed("", docmostColors),
-      ...status,
-      ...prefixed("shadow-", docmostShadows),
-    },
-    dark: {},
+    light: schemeVariables(docmostColors, docmostStatusColors, docmostShadows),
+    dark: schemeVariables(docmostDarkColors, docmostDarkStatusColors, docmostDarkShadows),
   };
 }
 
-// Light-scheme values for the Mantine semantic variables Docmost remaps.
-export function mantineRemapVariables(): CSSVariables {
+// Values for the Mantine semantic variables Docmost remaps.
+export function mantineRemapVariables(
+  colors: Record<keyof typeof docmostColors, string>,
+  remaps: Record<string, keyof typeof docmostColors> = docmostMantineRemaps,
+): CSSVariables {
+  return Object.fromEntries(Object.entries(remaps).map(([name, token]) => [name, colors[token]]));
+}
+
+// Values for Mantine's xs to lg shadows. theme.shadows stays Mantine's.
+export function mantineShadowVariables(shadows: Record<keyof typeof docmostShadows, string>): CSSVariables {
   return Object.fromEntries(
-    Object.entries(docmostMantineRemaps).map(([name, token]) => [name, docmostColors[token]]),
+    Object.entries(docmostMantineShadows).map(([size, token]) => [`--mantine-shadow-${size}`, shadows[token]]),
   );
 }
 
-// Light-scheme values for Mantine's xs to lg shadows. theme.shadows stays Mantine's, so dark is unchanged.
-export function mantineShadowVariables(): CSSVariables {
-  return Object.fromEntries(
-    Object.entries(docmostMantineShadows).map(([size, token]) => [`--mantine-shadow-${size}`, docmostShadows[token]]),
-  );
+export function mantineDarkScaleVariables(): CSSVariables {
+  return Object.fromEntries(docmostDarkScale.map((value, shade) => [`--mantine-color-dark-${shade}`, value]));
 }
 
 export function withDocmostCssVariables(base: CSSVariablesResolver): CSSVariablesResolver {
@@ -132,8 +144,20 @@ export function withDocmostCssVariables(base: CSSVariablesResolver): CSSVariable
     const docmost = docmostCssVariables(theme);
     return {
       variables: { ...docmost.variables, ...resolved.variables },
-      light: { ...docmost.light, ...resolved.light, ...mantineRemapVariables(), ...mantineShadowVariables() },
-      dark: { ...docmost.dark, ...resolved.dark },
+      light: {
+        ...docmost.light,
+        ...resolved.light,
+        ...mantineRemapVariables(docmostColors),
+        ...mantineShadowVariables(docmostShadows),
+      },
+      dark: {
+        ...docmost.dark,
+        ...resolved.dark,
+        ...mantineRemapVariables(docmostDarkColors),
+        ...mantineRemapVariables(docmostDarkColors, docmostMantineDarkRemaps),
+        ...mantineShadowVariables(docmostDarkShadows),
+        ...mantineDarkScaleVariables(),
+      },
     };
   };
 }

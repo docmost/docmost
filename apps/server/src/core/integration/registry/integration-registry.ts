@@ -5,16 +5,26 @@ import {
 } from './integration-provider.interface';
 
 // Docmost Cloud only offers the providers it has OAuth apps for.
-const CLOUD_INTEGRATION_TYPES = new Set(['github', 'gitlab', 'linear']);
+const CLOUD_INTEGRATION_TYPES = new Set([
+  'github',
+  'gitlab',
+  'linear',
+  'microsoft_365',
+]);
 
 @Injectable()
 export class IntegrationRegistry {
   private providers = new Map<string, IntegrationProvider>();
+  readonly disabledTypes: readonly string[];
 
-  constructor(private readonly cloud = false) {}
+  constructor(private readonly cloud = false) {
+    // Hidden providers keep existing installs. Disabled providers cannot run at all.
+    this.disabledTypes = cloud ? ['box', 'dropbox'] : [];
+  }
 
   register(provider: IntegrationProvider): void {
     const { type } = provider.definition;
+    if (this.disabledTypes.includes(type)) return;
     if (this.providers.has(type)) {
       throw new Error(`Integration provider "${type}" is already registered`);
     }

@@ -88,6 +88,20 @@ describe("placeholder", () => {
     expect(placeholders(e)).toEqual([1]);
   });
 
+  it("hides caret hints on both sides of a selected empty paragraph", () => {
+    const e = createEditor([empty, empty, text("next")]);
+    e.commands.setNodeSelection(2);
+    expect(placeholders(e)).toEqual([]);
+    e.commands.setTextSelection(3);
+    expect(placeholders(e)).toEqual([1]);
+  });
+
+  it("keeps persistent placeholders during block selection", () => {
+    const e = createEditor([empty, empty], { showOnlyCurrent: false });
+    e.commands.setNodeSelection(2);
+    expect(placeholders(e)).toEqual([0, 1]);
+  });
+
   it("marks the block of an empty document", () => {
     const e = createEditor([empty]);
 

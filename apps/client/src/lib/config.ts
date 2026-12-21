@@ -51,12 +51,30 @@ export function isBetaBaseForms(): boolean {
   return castToBoolean(getConfigValue("BETA_BASE_FORMS"));
 }
 
+export function isBetaHtmlBlocks(): boolean {
+  return castToBoolean(getConfigValue("BETA_HTML_BLOCKS"));
+}
+
+export function isDisableHtmlBlocks(): boolean {
+  return (
+    !isBetaHtmlBlocks() || castToBoolean(getConfigValue("DISABLE_HTML_BLOCKS"))
+  );
+}
+
+export function getHtmlBlocksSandbox(): string {
+  return getConfigValue("HTML_BLOCKS_SANDBOX", "");
+}
+
 export function isUnsplashEnabled(): boolean {
   return castToBoolean(getConfigValue("UNSPLASH_ENABLED"));
 }
 
 export function isLinkPreviewDisabled(): boolean {
   return castToBoolean(getConfigValue("DISABLE_LINK_PREVIEWS"));
+}
+
+export function isDisableInvitationMessages(): boolean {
+  return castToBoolean(getConfigValue("DISABLE_INVITATION_MESSAGES"));
 }
 
 export function getAiVectorDriver(): string {

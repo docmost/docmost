@@ -1,41 +1,26 @@
-/* Same field box as the theme's inputs in light; dark keeps today's colors. */
+/* Same field box as the theme's inputs. */
 .root {
-  border: 1px solid
-    light-dark(var(--dds-field-border), var(--mantine-color-dark-4));
+  border: 1px solid var(--dds-field-border);
   border-radius: var(--mantine-radius-sm);
-  background-color: light-dark(
-    var(--dds-panel),
-    var(--mantine-color-dark-6)
-  );
+  background-color: var(--dds-panel);
+  box-shadow: var(--dds-shadow-input);
   transition: border-color 100ms ease;
-
-  @mixin light {
-    box-shadow: var(--dds-shadow-input);
-  }
 
   &[data-error] {
     margin-bottom: calc(var(--mantine-spacing-xs) / 2);
-    border-color: light-dark(var(--dds-error), var(--mantine-color-error));
+    border-color: var(--dds-error);
   }
 
   &:focus-within {
-    border-color: light-dark(
-      var(--dds-accent),
-      var(--mantine-primary-color-filled)
-    );
-
-    @mixin light {
-      box-shadow:
-        0 0 0 var(--dds-focus-ring) var(--dds-accent-ring),
-        var(--dds-shadow-input);
-    }
+    border-color: var(--dds-accent-text);
+    box-shadow:
+      0 0 0 var(--dds-focus-ring) var(--dds-accent-ring),
+      var(--dds-shadow-input);
   }
 
   /* An error keeps its border on focus, as other fields do. */
   &[data-error]:focus-within {
-    @mixin light {
-      border-color: var(--dds-error);
-    }
+    border-color: var(--dds-error);
   }
 }
 
@@ -44,8 +29,7 @@
   align-items: center;
   gap: 4px;
   padding: 4px;
-  border-bottom: 1px solid
-    light-dark(var(--dds-line-section), var(--mantine-color-dark-4));
+  border-bottom: 1px solid var(--dds-line-section);
 }
 
 /* Enabled icons in the text color, as in the page editor's toolbar; element-only specificity lets the active mark keep its color. */
@@ -56,9 +40,7 @@
         [data-disabled]
       )
   ) {
-  @mixin where-light {
-    color: var(--dds-text);
-  }
+  color: var(--dds-text);
 }
 
 .counter {
@@ -66,10 +48,12 @@
   padding-inline-end: 6px;
 }
 
+/* The page editor's .ProseMirror background would paint square corners over the field's rounded ones. */
 .content :global(.ProseMirror) {
   min-height: 64px;
   padding: 8px 12px;
   outline: none;
+  background-color: transparent;
   font-size: var(--mantine-font-size-sm);
   line-height: 1.55;
   white-space: pre-wrap;
@@ -88,7 +72,8 @@
 .content :global(.ProseMirror p.is-editor-empty:first-child::before) {
   content: attr(data-placeholder);
   float: left;
-  height: 0;
+  height: 1lh;
+  margin-bottom: -1lh;
   pointer-events: none;
   color: var(--mantine-color-placeholder);
 }

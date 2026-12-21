@@ -74,6 +74,7 @@ export function TitleEditor({
         id: page.id,
         payload: {
           title: page.title,
+          updatedAt: page.updatedAt,
           slugId: page.slugId,
           parentPageId: page.parentPageId,
           icon: page.icon,

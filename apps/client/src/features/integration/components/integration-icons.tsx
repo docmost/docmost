@@ -1,6 +1,8 @@
 import { ReactNode } from "react";
 import {
   AzureDevOpsIcon,
+  BoxIcon,
+  DropboxIcon,
   FigmaIcon,
   GithubIcon,
   GitlabIcon,
@@ -13,6 +15,8 @@ import {
 import { IconPuzzle } from "@tabler/icons-react";
 
 const integrationIconMap: Record<string, (size: number) => ReactNode> = {
+  box: (size) => <BoxIcon size={size} />,
+  dropbox: (size) => <DropboxIcon size={size} />,
   github: (size) => <GithubIcon size={size} />,
   gitlab: (size) => <GitlabIcon size={size} />,
   slack: (size) => <SlackIcon size={size} />,

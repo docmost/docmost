@@ -1,15 +1,13 @@
-import { Button, Stack, Text } from "@mantine/core";
+import { Button } from "@mantine/core";
 import { notifications } from "@mantine/notifications";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { getOAuthAuthorizeUrl } from "@/features/integration/services/integration-service";
-import { getIntegrationIcon } from "@/features/integration/components/integration-icons";
+import { IconPlugConnected } from "@tabler/icons-react";
+import { EmptyState } from "@/components/ui/empty-state";
 import { M365NeedsConnection } from "@/features/microsoft/types/microsoft.types";
 
-export function startMicrosoftConnect(
-  needsConnection: M365NeedsConnection,
-  onError: (message: string) => void,
-) {
+function startMicrosoftConnect(needsConnection: M365NeedsConnection, onError: (message: string) => void) {
   if (!needsConnection.integrationId) {
     onError("");
     return Promise.resolve();
@@ -24,7 +22,7 @@ export function startMicrosoftConnect(
     .catch((error) => onError(error?.["response"]?.data?.message ?? ""));
 }
 
-export function PickerNeedsConnection({ needsConnection }: { needsConnection: M365NeedsConnection }) {
+export function MicrosoftConnectButton({ needsConnection }: { needsConnection: M365NeedsConnection }) {
   const { t } = useTranslation();
   const [connecting, setConnecting] = useState(false);
 
@@ -37,14 +35,20 @@ export function PickerNeedsConnection({ needsConnection }: { needsConnection: M3
   };
 
   return (
-    <Stack align="center" gap="sm" py="xl">
-      {getIntegrationIcon("microsoft_365", 36)}
-      <Text size="sm" c="dimmed" ta="center">
-        {t("Connect your Microsoft 365 account to browse SharePoint")}
-      </Text>
-      <Button loading={connecting} onClick={connect}>
-        {t("Connect to {{name}} to preview", { name: needsConnection.integrationName ?? "Microsoft 365" })}
-      </Button>
-    </Stack>
+    <Button size="xs" loading={connecting} onClick={connect}>
+      {t("Connect to {{name}} to preview", { name: needsConnection.integrationName ?? "Microsoft 365" })}
+    </Button>
+  );
+}
+
+export function PickerNeedsConnection({ needsConnection }: { needsConnection: M365NeedsConnection }) {
+  const { t } = useTranslation();
+  return (
+    <EmptyState
+      compact
+      icon={IconPlugConnected}
+      title={t("Connect your Microsoft 365 account to browse SharePoint")}
+      action={<MicrosoftConnectButton needsConnection={needsConnection} />}
+    />
   );
 }

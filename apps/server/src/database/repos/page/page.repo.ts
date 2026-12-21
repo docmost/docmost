@@ -6,11 +6,17 @@ import {
   InsertablePage,
   Page,
   UpdatablePage,
+  User,
 } from '@docmost/db/types/entity.types';
 import { PaginationOptions } from '@docmost/db/pagination/pagination-options';
 import { executeWithCursorPagination } from '@docmost/db/pagination/cursor-pagination';
 import { validate as isValidUUID } from 'uuid';
-import { ExpressionBuilder, sql } from 'kysely';
+import {
+  ExpressionBuilder,
+  OperationNodeSource,
+  sql,
+  UpdateResult,
+} from 'kysely';
 import { DB } from '@docmost/db/types/db';
 import { jsonArrayFrom, jsonObjectFrom } from 'kysely/helpers/postgres';
 import { SpaceMemberRepo } from '@docmost/db/repos/space/space-member.repo';
@@ -20,6 +26,13 @@ import type { RecentlyUpdatedDto } from '../../../core/page/dto/recently-updated
 import { recentlyUpdatedFilter } from './recently-updated-filter';
 import { PagePermissionRepo } from './page-permission.repo';
 import { UserRecentPageActivity } from '../../../core/user/user.types';
+import {
+  mergeAttributions,
+  type PageAttribution,
+} from '../../../collaboration/page-edit-source';
+
+// Only this write's credits. The database merges them with earlier saves.
+type HistoryEdit = { pendingHistoryAttributions?: PageAttribution[] };
 
 @Injectable()
 export class PageRepo {
@@ -56,6 +69,7 @@ export class PageRepo {
     pageId: string,
     opts?: {
       includeContent?: boolean;
+      includeRevision?: boolean;
       includeContentForEditCheck?: boolean;
       includeTextContent?: boolean;
       includeYdoc?: boolean;
@@ -68,13 +82,17 @@ export class PageRepo {
       withLock?: boolean;
       trx?: KyselyTransaction;
     },
-  ): Promise<Page & { hasStoredYdoc?: boolean }> {
+  ): Promise<Page & { hasStoredYdoc?: boolean; revision?: string }> {
     const db = dbOrTx(this.db, opts?.trx);
 
     let query = db
       .selectFrom('pages')
       .select(this.baseFields)
       .$if(opts?.includeContent, (qb) => qb.select('content'))
+      // Short-lived comparison token. Even writes that preserve updatedAt change xmin.
+      .$if(opts?.includeRevision, (qb) =>
+        qb.select(sql<string>`pages.xmin::text`.as('revision')),
+      )
       .$if(opts?.includeContentForEditCheck, (qb) =>
         qb.select(sql<boolean>`ydoc is not null`.as('hasStoredYdoc'))
           .$if(!opts.includeContent, (qb) =>
@@ -150,11 +168,86 @@ export class PageRepo {
   }
 
   async updatePage(
-    updatablePage: UpdatablePage,
+    updatablePage: UpdatablePage & HistoryEdit,
     pageId: string,
     trx?: KyselyTransaction,
   ) {
     return this.updatePages(updatablePage, [pageId], trx);
+  }
+
+  async findOverdueHistory(opts: {
+    fastCutoff: Date;
+    cutoff: Date;
+    fastThreshold: number;
+    after?: { id: string; updatedAt: Date };
+    limit: number;
+  }) {
+    const { after } = opts;
+    return this.db
+      .selectFrom('pageHistoryPending')
+      .select(['pageId as id', 'updatedAt'])
+      .where('updatedAt', '<=', opts.fastCutoff)
+      .where((eb) =>
+        eb.or([
+          eb('updatedAt', '<=', opts.cutoff),
+          sql<boolean>`updated_at - page_created_at < ${opts.fastThreshold} * interval '1 millisecond'`,
+        ]),
+      )
+      .$if(!!after, (qb) =>
+        qb.where(
+          sql<boolean>`(updated_at, page_id) > (${after.updatedAt}, ${after.id})`,
+        ),
+      )
+      .orderBy('updatedAt')
+      .orderBy('pageId')
+      .limit(opts.limit)
+      .execute();
+  }
+
+  // The recorder holds the page lock until the snapshot and this delete commit.
+  async takePendingAttributions(
+    pageId: string,
+    trx: KyselyTransaction,
+  ): Promise<PageAttribution[]> {
+    const pending = await trx
+      .deleteFrom('pageHistoryPending')
+      .where('pageId', '=', pageId)
+      .returning('attributions')
+      .executeTakeFirst();
+    return (pending?.attributions as PageAttribution[]) ?? [];
+  }
+
+  // Both writers and recorders lock the page before its pending row. Use the
+  // actual saved timestamps and merge distinct credits in first-seen order.
+  private writeWithAttributions(
+    write: OperationNodeSource,
+    edits: PageAttribution[],
+    db: KyselyDB,
+    returnPage = false,
+  ) {
+    const credits = edits.length > 1 ? mergeAttributions(null, edits) : edits;
+    const pending = sql`
+      insert into page_history_pending (page_id, attributions, page_created_at, updated_at)
+      select id, ${JSON.stringify(credits)}::text::jsonb, created_at, updated_at from saved
+      on conflict (page_id) do update set
+        updated_at = excluded.updated_at,
+        attributions = case
+          when page_history_pending.attributions = excluded.attributions then excluded.attributions
+          else (
+            select jsonb_agg(entry order by first_seen) from (
+              select entry, min(pos) as first_seen
+              from jsonb_array_elements(page_history_pending.attributions || excluded.attributions)
+                with ordinality as edits(entry, pos)
+              group by entry
+            ) unique_edits
+          )
+        end
+    `;
+    return returnPage
+      ? sql<Page>`with saved as (${write}), pending as (${pending}) select * from saved`.execute(
+          db,
+        )
+      : sql<Page>`with saved as (${write}) ${pending}`.execute(db);
   }
 
   async saveYdocState(pageId: string, ydoc: Buffer, trx?: KyselyTransaction) {
@@ -167,11 +260,13 @@ export class PageRepo {
   }
 
   async updatePages(
-    updatePageData: UpdatablePage,
+    data: UpdatablePage & HistoryEdit,
     pageIds: string[],
     trx?: KyselyTransaction,
   ) {
-    const result = await dbOrTx(this.db, trx)
+    const db = dbOrTx(this.db, trx);
+    const { pendingHistoryAttributions, ...updatePageData } = data;
+    const update = db
       .updateTable('pages')
       // a caller's updatedAt wins, so saves that aren't edits can keep it
       .set({ updatedAt: new Date(), ...updatePageData })
@@ -179,8 +274,19 @@ export class PageRepo {
         pageIds.some((pageId) => !isValidUUID(pageId)) ? 'slugId' : 'id',
         'in',
         pageIds,
-      )
-      .executeTakeFirst();
+      );
+
+    let result: UpdateResult;
+    if (pendingHistoryAttributions) {
+      const saved = await this.writeWithAttributions(
+        update.returning(['id', 'createdAt', 'updatedAt']),
+        pendingHistoryAttributions,
+        db,
+      );
+      result = new UpdateResult(saved.numAffectedRows, undefined);
+    } else {
+      result = await update.executeTakeFirst();
+    }
 
     this.eventEmitter.emit(EventName.PAGE_UPDATED, {
       pageIds: pageIds,
@@ -207,15 +313,27 @@ export class PageRepo {
   }
 
   async insertPage(
-    insertablePage: InsertablePage,
+    data: InsertablePage & HistoryEdit,
     trx?: KyselyTransaction,
   ): Promise<Page> {
     const db = dbOrTx(this.db, trx);
-    const result = await db
+    const { pendingHistoryAttributions, ...insertablePage } = data;
+    const insert = db
       .insertInto('pages')
       .values(insertablePage)
-      .returning(this.baseFields)
-      .executeTakeFirst();
+      .returning(this.baseFields);
+    let result: Page;
+    if (pendingHistoryAttributions) {
+      const saved = await this.writeWithAttributions(
+        insert,
+        pendingHistoryAttributions,
+        db,
+        true,
+      );
+      result = saved.rows[0];
+    } else {
+      result = await insert.executeTakeFirstOrThrow();
+    }
 
     this.eventEmitter.emit(EventName.PAGE_CREATED, {
       pageIds: [result.id],
@@ -223,6 +341,29 @@ export class PageRepo {
     });
 
     return result;
+  }
+
+  async insertPageCopies(
+    pages: InsertablePage[],
+    edit: PageAttribution | undefined,
+    trx: KyselyTransaction,
+  ) {
+    // Keep each statement below PostgreSQL's parameter limit, even for large trees.
+    const batchSize = 1000;
+    for (let i = 0; i < pages.length; i += batchSize) {
+      const insert = trx
+        .insertInto('pages')
+        .values(pages.slice(i, i + batchSize));
+      if (edit) {
+        await this.writeWithAttributions(
+          insert.returning(['id', 'createdAt', 'updatedAt']),
+          [edit],
+          trx,
+        );
+      } else {
+        await insert.execute();
+      }
+    }
   }
 
   async deletePage(pageId: string): Promise<void> {
@@ -298,76 +439,69 @@ export class PageRepo {
   }
 
   async restorePage(pageId: string, workspaceId: string): Promise<void> {
-    // First, check if the page being restored has a deleted parent
-    const pageToRestore = await this.db
-      .selectFrom('pages')
-      .select(['id', 'parentPageId', 'spaceId'])
-      .where('id', '=', pageId)
-      .executeTakeFirst();
-
-    if (!pageToRestore) {
-      return;
-    }
-
-    // Check if the parent is also deleted
-    let shouldDetachFromParent = false;
-    if (pageToRestore.parentPageId) {
-      const parent = await this.db
-        .selectFrom('pages')
-        .select(['id', 'deletedAt', 'spaceId'])
-        .where('id', '=', pageToRestore.parentPageId)
-        .executeTakeFirst();
-
-      // If parent is deleted or in another space, we should detach this page from it
-      shouldDetachFromParent =
-        !parent ||
-        parent.deletedAt !== null ||
-        parent.spaceId !== pageToRestore.spaceId;
-    }
-
-    // Find all descendants to restore
-    const pages = await this.db
-      .withRecursive('page_descendants', (db) =>
-        db
+    const pageIds = await this.db
+      .transaction()
+      .setIsolationLevel('repeatable read')
+      .execute(async (trx) => {
+        const root = await trx
           .selectFrom('pages')
-          .select(['id', 'spaceId'])
+          .select(['id', 'parentPageId', 'spaceId'])
           .where('id', '=', pageId)
-          .unionAll((exp) =>
-            exp
-              .selectFrom('pages as p')
-              .select(['p.id', 'p.spaceId'])
-              .innerJoin('page_descendants as pd', 'pd.id', 'p.parentPageId')
-              .whereRef('p.spaceId', '=', 'pd.spaceId'),
-          ),
-      )
-      .selectFrom('page_descendants')
-      .selectAll()
-      .execute();
+          .where('workspaceId', '=', workspaceId)
+          .forUpdate()
+          .executeTakeFirst();
+        if (!root) return [];
 
-    const pageIds = pages.map((p) => p.id);
+        if (root.parentPageId) {
+          const parent = await trx
+            .selectFrom('pages')
+            .select(['deletedAt', 'spaceId'])
+            .where('id', '=', root.parentPageId)
+            .executeTakeFirst();
+          if (!parent || parent.deletedAt || parent.spaceId !== root.spaceId) {
+            await this.pagePermissionRepo.preserveRestrictionsOnDetach(
+              [pageId],
+              trx,
+            );
+            await trx
+              .updateTable('pages')
+              .set({ parentPageId: null })
+              .where('id', '=', pageId)
+              .execute();
+          }
+        }
 
-    // Restore all pages, but only detach the root page if its parent is deleted
-    await this.db
-      .updateTable('pages')
-      .set({ deletedById: null, deletedAt: null })
-      .where('id', 'in', pageIds)
-      .execute();
-
-    // If we need to detach the restored page from its deleted parent
-    if (shouldDetachFromParent) {
-      await executeTx(this.db, async (trx) => {
-        await this.pagePermissionRepo.copyInheritedRestriction([pageId], trx);
-        await trx
+        const restored = await trx
+          .withRecursive('page_descendants', (db) =>
+            db
+              .selectFrom('pages')
+              .select(['id', 'spaceId'])
+              .where('id', '=', pageId)
+              .unionAll((exp) =>
+                exp
+                  .selectFrom('pages as p')
+                  .select(['p.id', 'p.spaceId'])
+                  .innerJoin(
+                    'page_descendants as pd',
+                    'pd.id',
+                    'p.parentPageId',
+                  )
+                  .whereRef('p.spaceId', '=', 'pd.spaceId')
+                  .where('p.workspaceId', '=', workspaceId),
+              ),
+          )
           .updateTable('pages')
-          .set({ parentPageId: null })
-          .where('id', '=', pageId)
+          .set({ deletedById: null, deletedAt: null })
+          .where('id', 'in', (eb) =>
+            eb.selectFrom('page_descendants').select('id'),
+          )
+          .returning('id')
           .execute();
+        return restored.map((p) => p.id);
       });
+    if (pageIds.length) {
+      this.eventEmitter.emit(EventName.PAGE_RESTORED, { pageIds, workspaceId });
     }
-    this.eventEmitter.emit(EventName.PAGE_RESTORED, {
-      pageIds: pageIds,
-      workspaceId: workspaceId,
-    });
   }
 
   async getRecentPagesInSpace(spaceId: string, pagination: PaginationOptions) {
@@ -685,7 +819,11 @@ export class PageRepo {
 
   async getPageAndDescendants(
     parentPageId: string,
-    opts: { includeContent: boolean; trx?: KyselyTransaction },
+    opts: {
+      includeContent: boolean;
+      trx?: KyselyTransaction;
+      copySource?: { userId: string; workspaceId: string; spaceId: string };
+    },
   ) {
     return dbOrTx(this.db, opts.trx)
       .withRecursive('page_hierarchy', (db) =>
@@ -708,6 +846,16 @@ export class PageRepo {
           ])
           .$if(opts?.includeContent, (qb) => qb.select('content'))
           .where('id', '=', parentPageId)
+          .$if(!!opts.copySource, (qb) =>
+            qb
+              .where('workspaceId', '=', opts.copySource.workspaceId)
+              .where('spaceId', '=', opts.copySource.spaceId)
+              .where(
+                'spaceId',
+                'in',
+                this.spaceMemberRepo.getUserSpaceIdsQuery(opts.copySource.userId),
+              ),
+          )
           .where('deletedAt', 'is', null)
           .unionAll((exp) =>
             exp
@@ -736,6 +884,28 @@ export class PageRepo {
       .selectFrom('page_hierarchy')
       .selectAll()
       .execute();
+  }
+
+  async copyPageProperties(
+    pageIds: Map<string, string>,
+    sourceSpaceId: string,
+    actor: Pick<User, 'id' | 'workspaceId'>,
+    trx: KyselyTransaction,
+  ): Promise<void> {
+    if (pageIds.size === 0) return;
+
+    await sql`
+      INSERT INTO page_properties (page_id, id, name, type, position, type_options, value, workspace_id)
+      SELECT target.id, p.id, p.name, p.type, p.position, p.type_options, p.value, p.workspace_id
+      FROM unnest(${[...pageIds.keys()]}::uuid[], ${[...pageIds.values()]}::uuid[]) AS m(source_id, target_id)
+      JOIN pages ON pages.id = m.source_id
+      JOIN pages target ON target.id = m.target_id AND target.workspace_id = pages.workspace_id
+      JOIN page_properties p ON p.page_id = pages.id AND p.workspace_id = pages.workspace_id
+      WHERE pages.workspace_id = ${actor.workspaceId} AND pages.space_id = ${sourceSpaceId}
+        AND pages.space_id IN (${this.spaceMemberRepo.getUserSpaceIdsQuery(actor.id)})
+        AND ${this.pagePermissionRepo.canUserAccessPageExpression(actor.id, actor.workspaceId)}
+        AND pages.deleted_at IS NULL AND NOT pages.is_base AND NOT target.is_base
+    `.execute(trx);
   }
 
   async isPageDescendant(

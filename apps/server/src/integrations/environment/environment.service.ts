@@ -267,9 +267,25 @@ export class EnvironmentService {
     return disable === 'true';
   }
 
+  isDisableHtmlBlocks(): boolean {
+    const disable = this.getConfigValue(
+      'DISABLE_HTML_BLOCKS',
+      'false',
+    ).toLowerCase();
+    return !this.isBetaHtmlBlocks() || disable === 'true';
+  }
+
   isDisableLinkPreviews(): boolean {
     const disable = this.getConfigValue(
       'DISABLE_LINK_PREVIEWS',
+      'false',
+    ).toLowerCase();
+    return disable === 'true';
+  }
+
+  isDisableInvitationMessages(): boolean {
+    const disable = this.getConfigValue(
+      'DISABLE_INVITATION_MESSAGES',
       'false',
     ).toLowerCase();
     return disable === 'true';
@@ -287,6 +303,18 @@ export class EnvironmentService {
     const enabled = this.configService
       .get<string>('BETA_BASE_FORMS', 'false')
       .toLowerCase();
+    return enabled === 'true';
+  }
+
+  getHtmlBlocksSandbox(): string {
+    return this.getConfigValue('HTML_BLOCKS_SANDBOX', '');
+  }
+
+  isBetaHtmlBlocks(): boolean {
+    const enabled = this.getConfigValue(
+      'BETA_HTML_BLOCKS',
+      'false',
+    ).toLowerCase();
     return enabled === 'true';
   }
 

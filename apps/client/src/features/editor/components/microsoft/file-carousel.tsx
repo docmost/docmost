@@ -1,75 +1,74 @@
-import { ActionIcon } from "@mantine/core";
-import { IconChevronLeft, IconChevronRight } from "@tabler/icons-react";
-import clsx from "clsx";
-import { useState } from "react";
+import { UnstyledButton } from "@mantine/core";
+import { useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import type { MicrosoftFileItem } from "@docmost/editor-ext";
+import { FileEmbed, FilePager } from "@/features/integration/components/file-embed";
+import { microsoftApp, microsoftAppIcon } from "@/features/microsoft/utils/microsoft-app";
 import { FilePreviewFrame } from "./file-preview-frame";
 import classes from "./microsoft-file.module.css";
 
 type Props = {
   items: MicrosoftFileItem[];
   onFullscreen: (item: MicrosoftFileItem) => void;
+  actions?: ReactNode;
 };
 
-export function FileCarousel({ items, onFullscreen }: Props) {
+export function FileCarousel({ items, onFullscreen, actions }: Props) {
   const { t } = useTranslation();
   const [index, setIndex] = useState(0);
-  const safeIndex = Math.min(index, items.length - 1);
-  const indexAfter = (delta: number) => (safeIndex + delta + items.length) % items.length;
-  const go = (delta: number) => setIndex(indexAfter(delta));
-  const previous = items[indexAfter(-1)];
-  const next = items[indexAfter(1)];
+  const active = Math.min(index, items.length - 1);
+  const item = items[active];
+  const app = microsoftApp(item.webUrl);
+  const multiple = items.length > 1;
+  const previous = (active - 1 + items.length) % items.length;
+  const next = (active + 1) % items.length;
 
   return (
-    <div
-      className={classes.carousel}
-      tabIndex={0}
-      onKeyDown={(event) => {
-        if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
-          event.preventDefault();
-          event.stopPropagation();
-        }
-        if (event.key === "ArrowLeft") go(-1);
-        if (event.key === "ArrowRight") go(1);
-      }}
-    >
-      <div className={classes.carouselStage}>
-        <FilePreviewFrame
-          key={`${items[safeIndex].driveId}:${items[safeIndex].itemId}`}
-          item={items[safeIndex]}
-          onFullscreen={onFullscreen}
-        />
-      </div>
-      <ActionIcon
-        className={clsx(classes.carouselNav, classes.carouselPrev)}
-        variant="default"
-        radius="xl"
-        aria-label={t("Previous file: {{name}}", { name: previous.name || previous.webUrl })}
-        onClick={() => go(-1)}
-      >
-        <IconChevronLeft size={18} />
-      </ActionIcon>
-      <ActionIcon
-        className={clsx(classes.carouselNav, classes.carouselNext)}
-        variant="default"
-        radius="xl"
-        aria-label={t("Next file: {{name}}", { name: next.name || next.webUrl })}
-        onClick={() => go(1)}
-      >
-        <IconChevronRight size={18} />
-      </ActionIcon>
-      <div className={classes.dots}>
-        {items.map((item, dotIndex) => (
-          <button
-            key={`${item.driveId}:${item.itemId}`}
-            type="button"
-            className={clsx(classes.dot, dotIndex === safeIndex && classes.dotActive)}
-            aria-label={item.name || item.webUrl}
-            onClick={() => setIndex(dotIndex)}
+    <FileEmbed
+      app={app}
+      icon={microsoftAppIcon(app, 18)}
+      actions={actions}
+      onKeyDown={
+        multiple
+          ? (event) => {
+              if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+              event.preventDefault();
+              event.stopPropagation();
+              setIndex(event.key === "ArrowLeft" ? previous : next);
+            }
+          : undefined
+      }
+      pager={
+        multiple && (
+          <FilePager
+            index={active}
+            count={items.length}
+            previousLabel={t("Previous file: {{name}}", {
+              name: items[previous].name || items[previous].webUrl,
+            })}
+            nextLabel={t("Next file: {{name}}", { name: items[next].name || items[next].webUrl })}
+            previous={() => setIndex(previous)}
+            next={() => setIndex(next)}
           />
-        ))}
-      </div>
-    </div>
+        )
+      }
+      shortcuts={
+        multiple && (
+          <div className={classes.dots}>
+            {items.map((file, i) => (
+              <UnstyledButton
+                key={`${file.driveId}:${file.itemId}`}
+                className={classes.dot}
+                aria-pressed={active === i}
+                aria-label={file.name || file.webUrl}
+                onClick={() => setIndex(i)}
+              />
+            ))}
+          </div>
+        )
+      }
+    >
+      <FilePreviewFrame key={`${item.driveId}:${item.itemId}`} item={item} onFullscreen={onFullscreen} />
+    </FileEmbed>
   );
 }

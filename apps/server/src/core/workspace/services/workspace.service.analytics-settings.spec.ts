@@ -85,11 +85,7 @@ describe('WorkspaceService.update analytics settings audit', () => {
           changes: { before: { [key]: previous }, after: { [key]: next } },
         }),
       );
-      expect(service.workspaceRepo.updateWorkspace).toHaveBeenCalledWith(
-        {},
-        'ws-1',
-        expect.anything(),
-      );
+      expect(service.workspaceRepo.updateWorkspace).not.toHaveBeenCalled();
       expect(service.eventEmitter.emit).toHaveBeenCalledWith(
         EventName.WORKSPACE_UPDATED,
         { workspaceId: 'ws-1' },

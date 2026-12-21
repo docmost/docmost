@@ -21,6 +21,17 @@ describe('microsoftFolder in the server tiptap extensions', () => {
     expect(html).toContain('Reports');
   });
 
+  it('preserves gallery layout and defaults older or invalid layouts to list', () => {
+    const attrs = { driveId: 'd', itemId: 'f', webUrl, name: 'Reports' };
+    expect(jsonToHtml(doc(attrs))).toContain('data-view="list"');
+    expect(jsonToHtml(doc({ ...attrs, view: 'gallery' }))).toContain(
+      'data-view="gallery"',
+    );
+    expect(jsonToHtml(doc({ ...attrs, view: 'invalid' }))).toContain(
+      'data-view="list"',
+    );
+  });
+
   it('drops a non-https folder url', () => {
     const html = jsonToHtml(
       doc({

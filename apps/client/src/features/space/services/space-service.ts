@@ -10,8 +10,10 @@ import {
 import { IPagination, QueryParams } from "@/lib/types.ts";
 import { saveAs } from "file-saver";
 
+export type SpaceListParams = QueryParams & { includeMemberCount?: boolean };
+
 export async function getSpaces(
-  params?: QueryParams,
+  params?: SpaceListParams,
 ): Promise<IPagination<ISpace>> {
   const req = await api.post("/spaces", params);
   return req.data;

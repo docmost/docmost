@@ -1,4 +1,6 @@
+import { useEffect, useState } from "react";
 import {
+  type QueryClient,
   keepPreviousData,
   useMutation,
   useQuery,
@@ -10,11 +12,13 @@ import {
   ISetupVerification,
   IUpdateVerification,
   IVerificationChanges,
+  VerificationDecision,
   IVerificationListItem,
   IVerificationListParams,
 } from "@/ee/page-verification/types/page-verification.types";
 import {
   getVerificationChanges,
+  getReviewRevision,
   getVerificationInfo,
   getVerificationList,
   markObsolete,
@@ -25,8 +29,13 @@ import {
   updateVerification,
   verifyPage,
 } from "@/ee/page-verification/services/page-verification-service";
+import { useAtomValue } from "jotai";
+import { userAtom } from "@/features/user/atoms/current-user-atom";
+import { useHasFeature } from "@/ee/hooks/use-feature";
+import { Feature } from "@/ee/features";
 import { notifications } from "@mantine/notifications";
 import { useTranslation } from "react-i18next";
+import { refreshSystemPageProperties } from "@/ee/page-properties/refresh-system-page-properties";
 import { IPagination } from "@/lib/types";
 
 // An answer this recent already counts as the check for a page being opened.
@@ -58,13 +67,70 @@ export function usePageVerificationChangesQuery(
   pageId: string | undefined,
   enabled: boolean,
 ): UseQueryResult<IVerificationChanges, Error> {
-  return useQuery({
-    queryKey: ["page-verification-changes", pageId],
-    queryFn: () => getVerificationChanges(pageId!),
+  const user = useAtomValue(userAtom);
+  const includeProperties = useHasFeature(Feature.PAGE_PROPERTIES) && !!user;
+  const client = useQueryClient();
+  const query = useQuery({
+    queryKey: [
+      "page-verification-changes",
+      pageId,
+      user?.id,
+      includeProperties,
+    ],
+    queryFn: () => getVerificationChanges(pageId!, includeProperties),
     enabled: enabled && !!pageId,
     staleTime: 0,
     gcTime: 0,
   });
+  // A comparison and its confirmation must refer to the same server snapshot.
+  const revision = includeProperties ? query.data?.reviewRevision : undefined;
+  useEffect(() => {
+    if (!enabled || query.isError || !revision) return;
+    const queryKey = ["page-verification-revision", pageId, user?.id];
+    void client.cancelQueries({ queryKey });
+    client.setQueryData(queryKey, revision);
+  }, [client, pageId, user?.id, revision, enabled, query.isError]);
+  return query;
+}
+
+export function useReviewConfirmation(pageId: string, enabled: boolean) {
+  const user = useAtomValue(userAtom);
+  const [confirmation, setConfirmation] = useState<string>();
+  useEffect(() => setConfirmation(undefined), [user?.id, pageId, enabled]);
+  const query = useQuery({
+    queryKey: ["page-verification-revision", pageId, user?.id],
+    queryFn: ({ signal }) => getReviewRevision(pageId, signal),
+    enabled,
+    gcTime: 0,
+    staleTime: Infinity,
+    refetchOnWindowFocus: false,
+  });
+  const reviewRevision =
+    enabled && !query.isError && !query.isFetching ? query.data : undefined;
+  const reviewKey =
+    reviewRevision && [user?.id, pageId, reviewRevision].join("/");
+  return {
+    reviewRevision,
+    reviewKey,
+    confirmed: !!reviewKey && confirmation === reviewKey,
+    setConfirmed: (value: boolean) =>
+      setConfirmation(value ? reviewKey : undefined),
+    reset: () => {
+      setConfirmation(undefined);
+      void query.refetch();
+    },
+    failed: query.isError,
+  };
+}
+
+function refreshVerification(client: QueryClient, pageId: string) {
+  void client.invalidateQueries({
+    queryKey: ["page-verification-revision", pageId],
+  });
+  void client.invalidateQueries({
+    queryKey: ["page-verification-info", pageId],
+  });
+  void refreshSystemPageProperties(client, "verificationStatus", pageId);
 }
 
 export function useSetupVerificationMutation() {
@@ -74,9 +140,7 @@ export function useSetupVerificationMutation() {
   return useMutation<void, Error, ISetupVerification>({
     mutationFn: (data) => setupVerification(data),
     onSuccess: (_, variables) => {
-      queryClient.invalidateQueries({
-        queryKey: ["page-verification-info", variables.pageId],
-      });
+      refreshVerification(queryClient, variables.pageId);
       notifications.show({ message: t("Verification enabled") });
     },
     onError: (error) => {
@@ -96,9 +160,7 @@ export function useUpdateVerificationMutation() {
   return useMutation<void, Error, IUpdateVerification>({
     mutationFn: (data) => updateVerification(data),
     onSuccess: (_, variables) => {
-      queryClient.invalidateQueries({
-        queryKey: ["page-verification-info", variables.pageId],
-      });
+      refreshVerification(queryClient, variables.pageId);
       notifications.show({ message: t("Verification updated") });
     },
     onError: (error) => {
@@ -118,9 +180,7 @@ export function useRemoveVerificationMutation() {
   return useMutation<void, Error, string>({
     mutationFn: (pageId) => removeVerification(pageId),
     onSuccess: (_, pageId) => {
-      queryClient.invalidateQueries({
-        queryKey: ["page-verification-info", pageId],
-      });
+      refreshVerification(queryClient, pageId);
       notifications.show({ message: t("Verification removed") });
     },
     onError: (error) => {
@@ -137,12 +197,10 @@ export function useVerifyPageMutation() {
   const queryClient = useQueryClient();
   const { t } = useTranslation();
 
-  return useMutation<void, Error, string>({
-    mutationFn: (pageId) => verifyPage(pageId),
-    onSuccess: (_, pageId) => {
-      queryClient.invalidateQueries({
-        queryKey: ["page-verification-info", pageId],
-      });
+  return useMutation<void, Error, VerificationDecision>({
+    mutationFn: verifyPage,
+    onSuccess: (_, { pageId }) => {
+      refreshVerification(queryClient, pageId);
       notifications.show({ message: t("Page verified") });
     },
     onError: (error) => {
@@ -162,9 +220,7 @@ export function useSubmitForApprovalMutation() {
   return useMutation<void, Error, string>({
     mutationFn: (pageId) => submitForApproval(pageId),
     onSuccess: (_, pageId) => {
-      queryClient.invalidateQueries({
-        queryKey: ["page-verification-info", pageId],
-      });
+      refreshVerification(queryClient, pageId);
       notifications.show({ message: t("Submitted for approval") });
     },
     onError: (error) => {
@@ -181,12 +237,10 @@ export function useRejectApprovalMutation() {
   const queryClient = useQueryClient();
   const { t } = useTranslation();
 
-  return useMutation<void, Error, { pageId: string; comment?: string }>({
+  return useMutation<void, Error, VerificationDecision & { comment?: string }>({
     mutationFn: (data) => rejectApproval(data),
     onSuccess: (_, variables) => {
-      queryClient.invalidateQueries({
-        queryKey: ["page-verification-info", variables.pageId],
-      });
+      refreshVerification(queryClient, variables.pageId);
       notifications.show({ message: t("Approval rejected") });
     },
     onError: (error) => {
@@ -206,9 +260,7 @@ export function useMarkObsoleteMutation() {
   return useMutation<void, Error, string>({
     mutationFn: (pageId) => markObsolete(pageId),
     onSuccess: (_, pageId) => {
-      queryClient.invalidateQueries({
-        queryKey: ["page-verification-info", pageId],
-      });
+      refreshVerification(queryClient, pageId);
       notifications.show({ message: t("Page marked as obsolete") });
     },
     onError: (error) => {
