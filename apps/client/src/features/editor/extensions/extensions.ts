@@ -136,7 +136,7 @@ import { isTimelinePress } from "@/ee/base/components/timeline/timeline-press";
 import { StorageNodeView } from "@/features/cloud-storage/storage-node-view";
 import MicrosoftFileView from "@/features/editor/components/microsoft/microsoft-file-view.tsx";
 import MicrosoftFolderView from "@/features/editor/components/microsoft/microsoft-folder-view.tsx";
-import { common, createLowlight } from "lowlight";
+import { common, createLowlight, type AutoOptions } from "lowlight";
 import plaintext from "highlight.js/lib/languages/plaintext";
 import powershell from "highlight.js/lib/languages/powershell";
 import abap from "highlightjs-sap-abap";
@@ -147,6 +147,9 @@ import clojure from "highlight.js/lib/languages/clojure";
 import fortran from "highlight.js/lib/languages/fortran";
 import haskell from "highlight.js/lib/languages/haskell";
 import scala from "highlight.js/lib/languages/scala";
+import dart from "highlight.js/lib/languages/dart";
+import hcl from "@/features/editor/extensions/hcl-language.ts";
+import bicep from "@/features/editor/extensions/bicep-language.ts";
 import mentionRenderItems from "@/features/editor/components/mention/mention-suggestion.ts";
 import { ReactNodeViewRenderer, ReactMarkViewRenderer } from "@tiptap/react";
 import MentionView from "@/features/editor/components/mention/mention-view.tsx";
@@ -171,6 +174,21 @@ lowlight.register("clojure", clojure);
 lowlight.register("fortran", fortran);
 lowlight.register("haskell", haskell);
 lowlight.register("scala", scala);
+lowlight.register("dart", dart);
+lowlight.register("hcl", hcl);
+lowlight.register("terraform", hcl);
+lowlight.registerAlias("terraform", "tf");
+lowlight.register("bicep", bicep);
+
+// bicep's grammar scores any code as bicep, and terraform repeats hcl
+const autoDetectLanguages = lowlight
+  .listLanguages()
+  .filter((name) => name !== "bicep" && name !== "terraform");
+const codeBlockLowlight = {
+  ...lowlight,
+  highlightAuto: (value: string, options?: AutoOptions) =>
+    lowlight.highlightAuto(value, { ...options, subset: autoDetectLanguages }),
+};
 
 // @ts-ignore
 export const mainExtensions = [
@@ -390,7 +408,7 @@ export const mainExtensions = [
   CustomCodeBlock.configure({
     view: CodeBlockView,
     //@ts-ignore
-    lowlight,
+    lowlight: codeBlockLowlight,
     enableTabIndentation: true,
     tabSize: 2,
     HTMLAttributes: {
