@@ -40,6 +40,13 @@ import { ListWorkspaceUsersDto } from '../dto/list-workspace-users.dto';
 import { resolveWorkspaceUserListStatus } from '../workspace.util';
 import { WorkspaceRepo } from '@docmost/db/repos/workspace/workspace.repo';
 import { ApiKeyScope } from '../../../common/decorators/api-key-scope.decorator';
+import { SkipThrottle, Throttle } from '@nestjs/throttler';
+import { UserThrottlerGuard } from '../../../integrations/throttle/user-throttler.guard';
+import {
+  ALL_NAMED_THROTTLERS_SKIPPED,
+  INVITE_CREATE_THROTTLER,
+  INVITE_RESEND_THROTTLER,
+} from '../../../integrations/throttle/throttler-names';
 
 @UseGuards(JwtAuthGuard)
 @Controller('workspace')
@@ -244,6 +251,12 @@ export class WorkspaceController {
     );
   }
 
+  @UseGuards(UserThrottlerGuard)
+  @SkipThrottle({
+    ...ALL_NAMED_THROTTLERS_SKIPPED,
+    [INVITE_CREATE_THROTTLER]: false,
+  })
+  @Throttle({ [INVITE_CREATE_THROTTLER]: { limit: 5, ttl: 60_000 } })
   @HttpCode(HttpStatus.OK)
   @Post('invites/create')
   async inviteUser(
@@ -265,6 +278,12 @@ export class WorkspaceController {
     );
   }
 
+  @UseGuards(UserThrottlerGuard)
+  @SkipThrottle({
+    ...ALL_NAMED_THROTTLERS_SKIPPED,
+    [INVITE_RESEND_THROTTLER]: false,
+  })
+  @Throttle({ [INVITE_RESEND_THROTTLER]: { limit: 5, ttl: 60_000 } })
   @HttpCode(HttpStatus.OK)
   @Post('invites/resend')
   async resendInvite(
