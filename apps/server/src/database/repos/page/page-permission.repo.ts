@@ -29,6 +29,7 @@ import {
   PERMISSION_CACHE_TTL_MS,
 } from '../../../common/helpers/cache-keys';
 import { PagePermissionRole } from '../../../common/helpers/types/permission';
+import { restrictedAncestorQuery } from './restricted-ancestor-query';
 
 export { PagePermissionMember } from './types/page-permission.types';
 
@@ -1070,23 +1071,10 @@ export class PagePermissionRepo {
    * Used to determine if page-level permission checks are needed.
    */
   async hasRestrictedAncestor(pageId: string): Promise<boolean> {
-    const result = await this.db
-      .withRecursive('ancestors', (qb) =>
-        qb
-          .selectFrom('pages')
-          .select(['pages.id as ancestorId', 'pages.parentPageId'])
-          .where('pages.id', '=', pageId)
-          .unionAll((eb) =>
-            eb
-              .selectFrom('pages')
-              .innerJoin('ancestors', 'ancestors.parentPageId', 'pages.id')
-              .select(['pages.id as ancestorId', 'pages.parentPageId']),
-          ),
-      )
-      .selectFrom('ancestors')
-      .innerJoin('pageAccess', 'pageAccess.pageId', 'ancestors.ancestorId')
-      .select('pageAccess.id')
-      .executeTakeFirst();
+    const result = await restrictedAncestorQuery(
+      this.db,
+      pageId,
+    ).executeTakeFirst();
 
     return !!result;
   }

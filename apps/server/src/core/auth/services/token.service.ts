@@ -76,16 +76,14 @@ export class TokenService {
     return this.jwtService.sign(payload, { expiresIn: '10s' });
   }
 
-  async generateAttachmentToken(opts: {
-    attachmentId: string;
-    pageId: string;
-    workspaceId: string;
-  }): Promise<string> {
-    const { attachmentId, pageId, workspaceId } = opts;
+  async generateAttachmentToken(
+    opts: Omit<JwtAttachmentPayload, 'type'>,
+  ): Promise<string> {
     const payload: JwtAttachmentPayload = {
-      attachmentId: attachmentId,
-      pageId: pageId,
-      workspaceId: workspaceId,
+      attachmentId: opts.attachmentId,
+      pageId: opts.pageId,
+      workspaceId: opts.workspaceId,
+      source: opts.source,
       type: JwtType.ATTACHMENT,
     };
     return this.jwtService.sign(payload, { expiresIn: '1h' });

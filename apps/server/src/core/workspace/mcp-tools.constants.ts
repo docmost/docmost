@@ -73,7 +73,8 @@ export const MCP_TOOLS: readonly {
     scope: 'read',
     defaultEnabled: true,
     group: 'Read content',
-    description: 'Read a file’s details and get a link to download it.',
+    description:
+      'Read a file’s details and get a download link when public sharing is allowed.',
   },
   {
     name: 'update_page',

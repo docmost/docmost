@@ -31,11 +31,16 @@ export type JwtExchangePayload = {
   type: 'exchange';
 };
 
+export type SharedAttachmentSource =
+  | { type: 'page-share'; shareId: string }
+  | { type: 'public-space'; spaceId: string };
+
 export type JwtAttachmentPayload = {
   attachmentId: string;
   pageId: string;
   workspaceId: string;
   type: 'attachment';
+  source: SharedAttachmentSource | { type: 'mcp' } | { type: 'pdf-render' };
 };
 
 export type JwtAttachmentUploadPayload = {

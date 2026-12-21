@@ -863,7 +863,7 @@
   "Look up supported page elements and their attributes.": "Look up supported page elements and their attributes.",
   "Search the contents of attached files.": "Search the contents of attached files.",
   "List the files attached to a page.": "List the files attached to a page.",
-  "Read a file’s details and get a link to download it.": "Read a file’s details and get a link to download it.",
+  "Read a file’s details and get a download link when public sharing is allowed.": "Read a file’s details and get a download link when public sharing is allowed.",
   "Update content": "Update content",
   "Rename a page, add content or replace the entire page body.": "Rename a page, add content or replace the entire page body.",
   "Edit text, blocks and tables within a page.": "Edit text, blocks and tables within a page.",
