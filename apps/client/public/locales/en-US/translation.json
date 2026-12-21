@@ -890,7 +890,7 @@
   "Change a base property’s name, type or options.": "Change a base property’s name, type or options.",
   "Add rows to a base.": "Add rows to a base.",
   "Edit cells in existing base rows.": "Edit cells in existing base rows.",
-  "Add a table, kanban or calendar view to a base.": "Add a table, kanban or calendar view to a base.",
+  "Add a table, kanban, calendar or timeline view to a base.": "Add a table, kanban, calendar or timeline view to a base.",
   "Change a base view’s name, layout, filters or sorting.": "Change a base view’s name, layout, filters or sorting.",
   "Users": "Users",
   "View the connected user’s profile and workspace details.": "View the connected user’s profile and workspace details.",

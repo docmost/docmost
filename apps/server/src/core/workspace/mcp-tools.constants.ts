@@ -242,7 +242,7 @@ export const MCP_TOOLS: readonly {
     scope: 'write',
     defaultEnabled: true,
     group: 'Bases',
-    description: 'Add a table, kanban or calendar view to a base.',
+    description: 'Add a table, kanban, calendar or timeline view to a base.',
   },
   {
     name: 'update_base_view',
