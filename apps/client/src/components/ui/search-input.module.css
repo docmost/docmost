@@ -15,9 +15,9 @@
   --input-placeholder-color: var(--dds-text-secondary);
 }
 
-/* Transparent 1px border, so focus doesn't shift the text. Error and success keep theirs. */
+/* 1px border, so focus doesn't shift the text: transparent in light, a faint ring in dark. Error and success keep theirs. */
 .wrapper:where(:not([data-error], [data-success])) {
-  --input-bd: transparent;
+  --input-bd: var(--dds-search-ring);
 }
 
 /* 13px text on the field, since the size prop sets --input-fz inline on the wrapper. No shadow at rest. */
