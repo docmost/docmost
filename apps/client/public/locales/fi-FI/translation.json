@@ -2840,9 +2840,9 @@
   "The preview appears here.": "Esikatselu näkyy tässä.",
   "Couldn't read this file.": "Tätä tiedostoa ei voitu lukea.",
   "{{provider}}: {{url}}": "{{provider}}: {{url}}",
-  "{{app}} file: {{name}}": "{{app}} file: {{name}}",
-  "{{app}} folder: {{name}}": "{{app}} folder: {{name}}",
+  "{{app}} file: {{name}}": "{{app}}-tiedosto: {{name}}",
+  "{{app}} folder: {{name}}": "{{app}}-kansio: {{name}}",
   "Video: {{name}}": "Video: {{name}}",
-  "Audio: {{name}}": "Audio: {{name}}",
+  "Audio: {{name}}": "Ääni: {{name}}",
   "PDF: {{name}}": "PDF: {{name}}"
 }
