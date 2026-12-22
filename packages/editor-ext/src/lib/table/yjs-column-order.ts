@@ -1,5 +1,6 @@
 import * as Y from 'yjs';
 import { getFootnoteOrder } from '../footnotes/yjs-footnote-order';
+import { isCellSpan } from './utils/cell-span';
 import {
   footnoteOrderAttribute,
   invalidateFootnotes,
@@ -7,6 +8,8 @@ import {
 } from '../footnotes/yjs-footnote-layout';
 import {
   attribute,
+  cellSpan,
+  permutation,
   rowBasis,
   rowState,
   saveTableColumns,
@@ -95,6 +98,7 @@ function localCells(
   row: Y.XmlElement,
   snapshot?: Y.Snapshot,
   canonical = false,
+  origins?: Map<Y.XmlElement, Y.XmlElement[]>,
 ): Y.XmlElement[] {
   const physical = (
     snapshot ? Y.typeListToArraySnapshot(row, snapshot) : row.toArray()
@@ -102,11 +106,11 @@ function localCells(
   const state = rowState(row, snapshot);
   if (canonical && !state) {
     const basis = attribute(row, rowBasis, snapshot);
-    if (!Array.isArray(basis)) return physical;
+    if (!permutation(basis)) return physical;
     let column = 0;
     const ordered: Y.XmlElement[] = [];
     for (const cell of physical) {
-      const end = column + Number(attribute(cell, 'colspan', snapshot) ?? 1);
+      const end = column + cellSpan(cell, 'colspan', snapshot);
       const slots = basis.slice(column, end);
       if (!slots.length) return physical;
       ordered[slots.reduce((left, slot) => Math.min(left, slot)) - 1] = cell;
@@ -114,10 +118,8 @@ function localCells(
     }
     if (column === basis.length) return ordered.filter(Boolean);
     const table = tableOf(row);
-    return (
-      (table && stampedRowOrigins(table, localCells, snapshot)?.get(row)) ??
-      physical
-    );
+    origins ??= table && stampedRowOrigins(table, localCells, snapshot);
+    return origins?.get(row) ?? physical;
   }
   return visualOrder(
     physical,
@@ -174,7 +176,7 @@ export function setTableColumnOrder(
     throw new RangeError('Expected an integrated table.');
   const rows = table.toArray() as Y.XmlElement[];
   const width = (rows[0]?.toArray() as Y.XmlElement[] | undefined)?.reduce(
-    (n, cell) => n + Number(cell.getAttribute('colspan') ?? 1),
+    (n, cell) => n + cellSpan(cell, 'colspan'),
     0,
   );
   if (width !== order.length)
@@ -340,10 +342,18 @@ export function getPageChildOrder(
   return getTableRowOrder(parent, snapshot);
 }
 
-export function isPageOrderAttribute(nodeName: string, key: string) {
+// order metadata, and spans that no table can use
+export function isPageOrderAttribute(
+  nodeName: string,
+  key: string,
+  value: unknown,
+) {
   return (
     (nodeName === 'footnotes' && key === footnoteOrderAttribute) ||
-    isColumnOrderAttribute(nodeName, key)
+    isColumnOrderAttribute(nodeName, key) ||
+    ((nodeName === 'tableCell' || nodeName === 'tableHeader') &&
+      (key === 'colspan' || key === 'rowspan') &&
+      !isCellSpan(key, value))
   );
 }
 

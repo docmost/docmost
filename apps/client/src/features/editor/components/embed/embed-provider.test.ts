@@ -128,6 +128,18 @@ describe("YouTube embed links", () => {
     },
   );
 
+  it.each(["youtu.be/", "www.youtube.com/watch?v=", "www.youtube.com/embed/"])(
+    "reads a long %s link quickly",
+    (path) => {
+      const start = performance.now();
+      const { providerId } = getEmbedUrlAndProvider(
+        `https://${path}${"a".repeat(100_000)} x`,
+      );
+      expect(providerId).toBe("iframe");
+      expect(performance.now() - start).toBeLessThan(500);
+    },
+  );
+
   it.each([
     ["https://www.loom.com/share/abc123", "loom"],
     [`https://youtube-nocookie.com.example.com/embed/${id}`, "iframe"],

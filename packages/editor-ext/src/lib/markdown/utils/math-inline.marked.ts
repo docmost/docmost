@@ -12,23 +12,13 @@ export const mathInlineExtension = {
   name: 'mathInline',
   level: 'inline',
   start(src: string) {
-    let index: number;
-    let indexSrc = src;
+    // marked ends text at a line break itself
+    const line = src.split('\n', 1)[0];
+    if (!line.includes('$')) return;
 
-    while (indexSrc) {
-      index = indexSrc.indexOf('$');
-      if (index === -1) {
-        return;
-      }
-      const f = index === 0 || indexSrc.charAt(index - 1) === ' ';
-      if (f) {
-        const possibleKatex = indexSrc.substring(index);
-        if (possibleKatex.match(inlineMathRegex)) {
-          return index;
-        }
-      }
-
-      indexSrc = indexSrc.substring(index + 1).replace(/^\$+/, '');
+    // if the first "$" that can open a formula finds no end, no later one on the line does
+    for (const match of line.matchAll(/(?:^|(?<= ))\$(?!\s).*/g)) {
+      if (inlineMathRegex.test(match[0])) return match.index;
     }
   },
   tokenizer(src: string): MathInlineToken | undefined {
