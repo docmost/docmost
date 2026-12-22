@@ -1,4 +1,5 @@
-import { Token, marked } from 'marked';
+import { Token, TokenizerThis, marked } from 'marked';
+import { findInParagraph } from './find-in-paragraph';
 
 interface MathBlockToken {
   type: 'mathBlock';
@@ -9,8 +10,8 @@ interface MathBlockToken {
 export const mathBlockExtension = {
   name: 'mathBlock',
   level: 'block',
-  start(src: string) {
-    return src.match(/\$\$/)?.index ?? -1;
+  start(this: TokenizerThis, src: string) {
+    return findInParagraph(this, src, /\$\$/);
   },
   tokenizer(src: string): MathBlockToken | undefined {
     const rule = /^\$\$(?!(\$))([\s\S]+?)\$\$/;

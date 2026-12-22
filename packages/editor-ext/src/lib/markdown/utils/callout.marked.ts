@@ -1,4 +1,5 @@
-import { Token, marked } from 'marked';
+import { Token, TokenizerThis, marked } from 'marked';
+import { findInParagraph } from './find-in-paragraph';
 
 interface CalloutToken {
   type: 'callout';
@@ -10,8 +11,8 @@ interface CalloutToken {
 export const calloutExtension = {
   name: 'callout',
   level: 'block',
-  start(src: string) {
-    return src.match(/:::/)?.index ?? -1;
+  start(this: TokenizerThis, src: string) {
+    return findInParagraph(this, src, /:::/);
   },
   tokenizer(src: string): CalloutToken | undefined {
     const rule = /^:::([a-zA-Z0-9]+)\s+([\s\S]+?):::/;
