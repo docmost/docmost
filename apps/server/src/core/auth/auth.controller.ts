@@ -129,6 +129,7 @@ export class AuthController {
     @AuthWorkspace() workspace: Workspace,
     @Req() req: FastifyRequest,
   ) {
+    validateSsoEnforcement(workspace);
     const currentSessionId = (req.raw as any).sessionId;
     return this.authService.changePassword(
       dto,
