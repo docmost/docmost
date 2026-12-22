@@ -12,7 +12,6 @@ import { Superscript } from "@tiptap/extension-superscript";
 import SubScript from "@tiptap/extension-subscript";
 import { Typography } from "@tiptap/extension-typography";
 import { TextStyle } from "@tiptap/extension-text-style";
-import { Youtube } from "@tiptap/extension-youtube";
 import SlashCommand, {
   SlashCommandExtension as Command,
 } from "@/features/editor/extensions/slash-command";
@@ -88,6 +87,7 @@ import {
   TabLabel,
   TabPanel,
   HtmlBlock,
+  Youtube,
 } from "@docmost/editor-ext";
 import {
   randomElement,

@@ -126,7 +126,7 @@ export const embedProviders: IEmbedProvider[] = [
     id: "youtube",
     name: "YouTube",
     regex:
-      /^(?:(?:https?:)?\/\/)?(?:(?:www|m|music)\.)?(?:youtube(?:-nocookie)?\.com\/(embed)\/|(?:youtube\.com|youtu\.be)\/(?:[\w-]+\?v=|v\/)?)([\w-]+)\S*$/i,
+      /^(?:(?:https?:)?\/\/)?(?:(?:www|m|music)\.)?(?:youtube(?:-nocookie)?\.com\/(embed)\/|(?:youtube\.com|youtu\.be)\/(?:[\w-]+\?v=|v\/)?)([\w-]+)(?![\w-])\S*$/i,
     getEmbedUrl: ([, playerPath, videoId], url) =>
       playerPath ? url : `https://www.youtube-nocookie.com/embed/${videoId}`,
     getLinkUrl: getYoutubeLinkUrl,
