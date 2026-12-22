@@ -2839,10 +2839,10 @@
   "go": "aller",
   "The preview appears here.": "L’aperçu s’affiche ici.",
   "Couldn't read this file.": "Impossible de lire ce fichier.",
-  "{{provider}}: {{url}}": "{{provider}}: {{url}}",
-  "{{app}} file: {{name}}": "{{app}} file: {{name}}",
-  "{{app}} folder: {{name}}": "{{app}} folder: {{name}}",
-  "Video: {{name}}": "Video: {{name}}",
-  "Audio: {{name}}": "Audio: {{name}}",
-  "PDF: {{name}}": "PDF: {{name}}"
+  "{{provider}}: {{url}}": "{{provider}} : {{url}}",
+  "{{app}} file: {{name}}": "Fichier {{app}} : {{name}}",
+  "{{app}} folder: {{name}}": "Dossier {{app}} : {{name}}",
+  "Video: {{name}}": "Vidéo : {{name}}",
+  "Audio: {{name}}": "Audio : {{name}}",
+  "PDF: {{name}}": "PDF : {{name}}"
 }
