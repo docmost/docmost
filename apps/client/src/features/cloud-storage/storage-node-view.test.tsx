@@ -30,14 +30,21 @@ vi.mock("./storage-service", async (importActual) => ({
 vi.mock("react-i18next", async (importActual) => ({
   ...(await importActual<typeof import("react-i18next")>()),
   useTranslation: () => ({
-    t: (key: string, options?: { app: string }) => key.replace("{{app}}", options?.app ?? ""),
+    t: (key: string, options?: { app?: string; name?: string }) =>
+      key.replace("{{app}}", options?.app ?? "").replace("{{name}}", options?.name ?? ""),
   }),
 }));
 
 const file = { itemId: "101", name: "Private financial report", webUrl: "https://app.box.com/file/101" };
 const folder = { itemId: "102", name: "Confidential strategy", webUrl: "https://app.box.com/folder/102" };
 
-function LegacyStorageBlocks({ mention }: { mention?: { provider: CloudStorageProvider; url: string } }) {
+function LegacyStorageBlocks({
+  mention,
+  content,
+}: {
+  mention?: { provider: CloudStorageProvider; url: string };
+  content?: unknown[];
+}) {
   const editor = useEditor({
     editable: false,
     extensions: [
@@ -48,7 +55,9 @@ function LegacyStorageBlocks({ mention }: { mention?: { provider: CloudStoragePr
     ],
     content: {
       type: "doc",
-      content: mention
+      content: content
+        ? content
+        : mention
         ? [{ type: "paragraph", content: [{ type: "integrationMention", attrs: mention }] }]
         : [
             { type: "cloudFile", attrs: { provider: "box", items: [file] } },
@@ -175,8 +184,9 @@ it.each([
         </Provider>
       </MemoryRouter>,
     );
-    await waitFor(() => expect(screen.getAllByRole("link")).toHaveLength(4));
-    const links = screen.getAllByRole("link");
+    const pageLinks = () => screen.getAllByRole("link").filter((link) => !link.closest(".print-only"));
+    await waitFor(() => expect(pageLinks()).toHaveLength(4));
+    const links = pageLinks();
     if (cloud) {
       expect(screen.queryAllByText(/unavailable in this workspace/)).toHaveLength(0);
       expect(integrations.unfurlUrl).not.toHaveBeenCalled();
@@ -195,5 +205,39 @@ it.each([
     expect(links[3].getAttribute("title")).not.toContain("PrivatePlans");
     expect(screen.queryByText(file.name)).toBeNull();
     expect(screen.queryByText(folder.name)).toBeNull();
+    for (const name of [file.name, folder.name, "Private plans"]) expect(document.body.textContent).not.toContain(name);
+    const printLinks = screen.getAllByRole("link").filter((link) => link.closest(".print-only"));
+    expect(printLinks.map((link) => link.getAttribute("href"))).toEqual(
+      links.slice(0, 3).map((link) => link.getAttribute("href")),
+    );
   },
 );
+
+it("prints one link per cloud file item", async () => {
+  const unnamed = { itemId: "103", name: "", webUrl: "https://app.box.com/file/103" };
+  const store = createStore();
+  store.set(currentUserAtom, { user: { id: "user" }, workspace: { id: "workspace" } } as any);
+  store.set(entitlementAtom, { features: [] } as any);
+  Object.defineProperty(window, "matchMedia", {
+    configurable: true,
+    value: () => ({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() }),
+  });
+  render(
+    <MemoryRouter initialEntries={["/s/team/p/page"]}>
+      <Provider store={store}>
+        <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+          <MantineProvider>
+            <LegacyStorageBlocks
+              content={[{ type: "cloudFile", attrs: { provider: "box", items: [file, unnamed] } }]}
+            />
+          </MantineProvider>
+        </QueryClientProvider>
+      </Provider>
+    </MemoryRouter>,
+  );
+  const named = await screen.findByRole("link", { name: `Box file: ${file.webUrl}` });
+  expect(named.getAttribute("href")).toBe(file.webUrl);
+  expect(document.body.textContent).not.toContain(file.name);
+  const bare = screen.getByRole("link", { name: `Box file: ${unnamed.webUrl}` });
+  expect(bare.getAttribute("href")).toBe(unnamed.webUrl);
+});

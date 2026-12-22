@@ -16,7 +16,7 @@ import { EnvironmentService } from './integrations/environment/environment.servi
 import {
   overrideRequestIp,
   resolveFrameHeader,
-  resolveFrameHeadersForPath,
+  resolveSecurityHeadersForPath,
 } from './common/helpers';
 
 // Provider redirects land on the central app host, outside any workspace.
@@ -97,8 +97,8 @@ async function bootstrap() {
         return done(null, payload);
       }
       const path = req.url.split('?')[0];
-      // Force-denies the oauth consent screen even when the global frame header is absent.
-      for (const header of resolveFrameHeadersForPath(path, frameHeader)) {
+      // Path rules (oauth consent, PDF render page) apply even when the global frame header is absent.
+      for (const header of resolveSecurityHeadersForPath(path, frameHeader)) {
         reply.header(header.name, header.value);
       }
       done(null, payload);

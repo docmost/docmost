@@ -21,7 +21,26 @@ export function resolveFrameHeader(
 // Deny OAuth consent in iframe
 export const OAUTH_CONSENT_PATH = '/oauth/consent';
 
-export function resolveFrameHeadersForPath(
+// Limit the PDF render page to same-origin resources
+export const PDF_RENDER_PATH = '/pdf-render';
+
+const PDF_RENDER_POLICY = [
+  "default-src 'self'",
+  "script-src 'self' 'unsafe-inline'",
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data: blob:",
+  "media-src 'self' data: blob:",
+  "font-src 'self' data:",
+  "connect-src 'self'",
+  "frame-src 'none'",
+  "worker-src 'self' blob:",
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'none'",
+  "frame-ancestors 'none'",
+].join('; ');
+
+export function resolveSecurityHeadersForPath(
   path: string,
   configuredHeader: SecurityHeader | null,
 ): SecurityHeader[] {
@@ -29,6 +48,12 @@ export function resolveFrameHeadersForPath(
     return [
       { name: 'X-Frame-Options', value: 'DENY' },
       { name: 'Content-Security-Policy', value: "frame-ancestors 'none'" },
+    ];
+  }
+  if (path === PDF_RENDER_PATH || path.startsWith(`${PDF_RENDER_PATH}/`)) {
+    return [
+      { name: 'X-Frame-Options', value: 'DENY' },
+      { name: 'Content-Security-Policy', value: PDF_RENDER_POLICY },
     ];
   }
   return configuredHeader ? [configuredHeader] : [];

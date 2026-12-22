@@ -22,7 +22,9 @@ import { formatBytes } from "@/lib";
 import { getAudioFileName, isInternalFileUrl } from "@docmost/editor-ext";
 import { RadioMenuItem } from "@/components/ui/radio-menu-item";
 import { OptionCheck } from "@/components/ui/option-check";
+import clsx from "clsx";
 import classes from "./audio-view.module.css";
+import { PrintLabel } from "../common/print-label";
 import { useTranslation } from "react-i18next";
 
 const PLAYBACK_RATES = [0.5, 0.75, 1, 1.25, 1.5, 2];
@@ -116,7 +118,7 @@ export default function AudioView(props: NodeViewProps) {
   return (
     <NodeViewWrapper data-drag-handle>
       <div
-        className={classes.audioCard}
+        className={clsx(classes.audioCard, "print-hide")}
         role="group"
         aria-label={fileName || t("Audio")}
       >
@@ -268,6 +270,7 @@ export default function AudioView(props: NodeViewProps) {
           )}
         </div>
       </div>
+      {fileName && <PrintLabel label={t("Audio: {{name}}", { name: fileName })} />}
     </NodeViewWrapper>
   );
 }

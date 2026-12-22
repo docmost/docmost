@@ -12,6 +12,9 @@ import { microsoftFullscreenAtom } from "@/features/microsoft/atoms/microsoft-at
 import type { FileInsertMode } from "@/features/integration/types/integration.types";
 import type { M365Item } from "@/features/microsoft/types/microsoft.types";
 import { replaceMicrosoftFileWithMentions } from "@/features/microsoft/utils/microsoft-mentions";
+import clsx from "clsx";
+import { PrintLabel } from "@/features/editor/components/common/print-label";
+import { microsoftApp } from "@/features/microsoft/utils/microsoft-app";
 import { FileCarousel } from "./file-carousel";
 import classes from "./microsoft-file.module.css";
 
@@ -89,7 +92,7 @@ export default function MicrosoftFileView(props: NodeViewProps) {
   return (
     <NodeViewWrapper data-drag-handle className={classes.embedNodeView}>
       <div
-        className={classes.embedContainer}
+        className={clsx(classes.embedContainer, "print-hide")}
         style={{ justifyContent: JUSTIFY[node.attrs.align] ?? "center" }}
       >
         <ResizableWrapper
@@ -120,6 +123,13 @@ export default function MicrosoftFileView(props: NodeViewProps) {
           />
         </ResizableWrapper>
       </div>
+      {items.map((item) => (
+        <PrintLabel
+          key={`${item.driveId}:${item.itemId}`}
+          label={t("{{app}} file: {{name}}", { app: microsoftApp(item.webUrl), name: item.name || item.webUrl })}
+          href={item.webUrl}
+        />
+      ))}
       {picker}
     </NodeViewWrapper>
   );
