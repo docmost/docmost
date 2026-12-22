@@ -2838,5 +2838,11 @@
   "Go to line": "Gå til linje",
   "go": "gå",
   "The preview appears here.": "Forhåndsvisningen vises her.",
-  "Couldn't read this file.": "Kunne ikke læse denne fil."
+  "Couldn't read this file.": "Kunne ikke læse denne fil.",
+  "{{provider}}: {{url}}": "{{provider}}: {{url}}",
+  "{{app}} file: {{name}}": "{{app}} file: {{name}}",
+  "{{app}} folder: {{name}}": "{{app}} folder: {{name}}",
+  "Video: {{name}}": "Video: {{name}}",
+  "Audio: {{name}}": "Audio: {{name}}",
+  "PDF: {{name}}": "PDF: {{name}}"
 }
