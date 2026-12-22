@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import * as Y from 'yjs';
 import {
   getTableRowOrder,
@@ -54,6 +54,16 @@ function copy(doc) {
   Y.applyUpdate(replica, Y.encodeStateAsUpdate(doc));
   return replica;
 }
+
+const permutations = (values) =>
+  values.length < 2
+    ? [values]
+    : values.flatMap((value, i) =>
+        permutations(values.filter((_, j) => j !== i)).map((rest) => [
+          value,
+          ...rest,
+        ]),
+      );
 
 describe('table column order in Yjs', () => {
   it('writes only changed orders and resolves a restored physical order', () => {
@@ -537,4 +547,74 @@ describe('rows created across table permutations', () => {
       expect(labels(table.get(2))).toEqual(headers.map((label) => label + '2'));
     },
   );
+});
+
+describe('stored column values from other clients', () => {
+  // the order a new row is saved with is the one the table is shown in
+  const shownOrder = (table) => {
+    const row = new Y.XmlElement('tableRow');
+    prepareTableRowInsert(table, [row]);
+    table.insert(table.length, [row]);
+    const order = row.getAttribute('docmostColumnBasis');
+    table.delete(table.length - 1, 1);
+    return order;
+  };
+
+  it('reads a column span outside the browser limits as one column', () => {
+    const { table } = tablePage(['a', 'b']);
+    table.setAttribute('docmostTableColumns', [2, 1]);
+    for (const span of [5000, 0, -1, 1.5, '2 columns']) {
+      table.get(0).get(0).setAttribute('colspan', span);
+      expect(shownOrder(table)).toEqual([2, 1]);
+      expect(labels(table.get(0))).toEqual(['b', 'a']);
+    }
+    move(table, [2, 1]);
+    expect(labels(table.get(0))).toEqual(['a', 'b']);
+  });
+
+  it('ignores a saved row order that does not list each column once', () => {
+    const { table } = tablePage(['a', 'b']);
+    table.setAttribute('docmostTableColumns', [3, 1, 2]);
+    for (const order of [[2, 1.5], [5, 1], [1, 1], ['2', '1'], [-1, -2]]) {
+      table.get(0).setAttribute('docmostColumnBasis', order);
+      expect(labels(table.get(0))).toEqual(['a', 'b']);
+    }
+    table.get(0).setAttribute('docmostColumnBasis', [2, 1]);
+    expect(labels(table.get(0))).toEqual(['b', 'a']);
+  });
+
+  it('reads each row a fixed number of times however long the table is', () => {
+    const { table } = tablePage(['a']);
+    table.insert(
+      1,
+      Array.from({ length: 100 }, () => newRow(['x'])),
+    );
+    table.setAttribute('docmostTableColumns', [2, 1]);
+    for (const row of table.toArray())
+      row.setAttribute('docmostColumnBasis', [1, 2]);
+    const reads = vi.spyOn(table.get(50), 'getAttribute');
+    expect(labels(table.get(0))).toEqual(['a']);
+    expect(reads.mock.calls.length).toBeLessThan(20);
+  });
+
+  it('tries a few saved orders to place a merged cell', () => {
+    const { table } = tablePage(['a', 'b', 'c', 'd', 'e']);
+    // the merged cell covers columns 1 and 3, which no other row keeps together
+    const orders = permutations([1, 2, 3, 4, 5]).filter(
+      (order) => Math.abs(order.indexOf(1) - order.indexOf(3)) > 1,
+    );
+    const rows = orders.map((order) => {
+      const row = newRow(['v', 'w', 'x', 'y', 'z']);
+      row.setAttribute('docmostColumnBasis', order);
+      return row;
+    });
+    const merged = newRow(['ac', 'x', 'y', 'z']);
+    merged.setAttribute('docmostColumnBasis', [1, 3, 2, 4, 5]);
+    table.setAttribute('docmostTableColumns', orders[0]);
+    table.insert(1, [...rows.slice(0, 5), merged]);
+    merged.get(0).setAttribute('colspan', 2);
+    expect(shownOrder(table)).toEqual([1, 3, 2, 4, 5]);
+    table.insert(1, rows.slice(5));
+    expect(shownOrder(table)).toEqual([1, 2, 3, 4, 5]);
+  });
 });

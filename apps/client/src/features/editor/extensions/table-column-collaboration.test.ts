@@ -249,6 +249,36 @@ function addRow(editor: Editor, labels: string[]) {
   }
 }
 
+it("reads only the cell spans browsers accept", () => {
+  const { doc, row, cells } = setup();
+  const attributes = () => {
+    const json: any = yDocToProsemirrorJSON(doc, "default");
+    return json.content[0].content[0].content.map(({ attrs }: any) => [
+      attrs?.colspan,
+      attrs?.rowspan,
+    ]);
+  };
+  const [wide, broken, merged] = cells as Y.XmlElement<any>[];
+  doc.transact(() => {
+    wide.setAttribute("colspan", 1_000_000_000);
+    broken.setAttribute("colspan", 0);
+    broken.setAttribute("rowspan", "2 rows");
+    merged.setAttribute("colspan", 2);
+    merged.setAttribute("rowspan", 3);
+  });
+  expect(attributes()).toEqual([
+    [undefined, 1],
+    [undefined, undefined],
+    [2, 3],
+  ]);
+  expect(
+    mount(replica(doc)).state.doc.firstChild!.firstChild!.children.map(
+      (cell) => cell.attrs.colspan,
+    ),
+  ).toEqual([1, 1, 2]);
+  expect(row.length).toBe(3);
+});
+
 it.each([true, false])(
   "keeps a new row aligned when its editor has seen the reorder (%s)",
   (seen) => {
