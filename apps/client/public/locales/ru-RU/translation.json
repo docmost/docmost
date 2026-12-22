@@ -2840,9 +2840,9 @@
   "The preview appears here.": "Предварительный просмотр появится здесь.",
   "Couldn't read this file.": "Не удалось прочитать этот файл.",
   "{{provider}}: {{url}}": "{{provider}}: {{url}}",
-  "{{app}} file: {{name}}": "{{app}} file: {{name}}",
-  "{{app}} folder: {{name}}": "{{app}} folder: {{name}}",
-  "Video: {{name}}": "Video: {{name}}",
-  "Audio: {{name}}": "Audio: {{name}}",
+  "{{app}} file: {{name}}": "Файл {{app}}: {{name}}",
+  "{{app}} folder: {{name}}": "Папка {{app}}: {{name}}",
+  "Video: {{name}}": "Видео: {{name}}",
+  "Audio: {{name}}": "Аудио: {{name}}",
   "PDF: {{name}}": "PDF: {{name}}"
 }
