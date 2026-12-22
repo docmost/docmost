@@ -10,6 +10,7 @@ import {
 import { PaginationOptions } from '@docmost/db/pagination/pagination-options';
 import { SpaceMemberRepo } from '@docmost/db/repos/space/space-member.repo';
 import { PageRepo } from './page.repo';
+import { PagePermissionRepo } from './page-permission.repo';
 
 function buildRepo() {
   const queries: CompiledQuery[] = [];
@@ -31,7 +32,12 @@ function buildRepo() {
     {} as any,
     {} as any,
   );
-  const repo = new PageRepo(db as any, spaceMemberRepo, {} as any, {} as any);
+  const repo = new PageRepo(
+    db as any,
+    spaceMemberRepo,
+    {} as any,
+    new PagePermissionRepo(db as any, null, null),
+  );
   return { repo, queries };
 }
 
