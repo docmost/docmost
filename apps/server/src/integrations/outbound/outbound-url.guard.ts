@@ -15,6 +15,7 @@ export type LookupFn = (hostname: string) => Promise<ResolvedAddress[]>;
 export type PinnedAddress = { hostname: string; address: string; family: 4 | 6 };
 export type OutboundValidateOptions = {
   publicOnly?: boolean; // Refuses every private and reserved address, whatever ALLOWED_PRIVATE_NETWORKS says.
+  preferIpv4?: boolean; // Pins an IPv4 address when the host has one.
 };
 
 /** A rejected URL. Only transient resolution failures are retryable. */
@@ -259,7 +260,8 @@ export class OutboundUrlGuard {
       if (refusal) throw new OutboundUrlError(describeRefusal(hostname, refusal));
     }
 
-    const pick = resolved[0];
+    const ipv4 = options?.preferIpv4 && resolved.find((r) => r.family === 4);
+    const pick = ipv4 || resolved[0];
     return { hostname, address: pick.address, family: pick.family === 6 ? 6 : 4 };
   }
 }

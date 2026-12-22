@@ -115,6 +115,24 @@ describe('OutboundUrlGuard.validate', () => {
     expect(pinned).toEqual({ hostname: 'siem.example.com', address: '2606:4700::1111', family: 6 });
   });
 
+  it('pins the IPv4 address when asked to prefer it', async () => {
+    const g = guard(false, [{ address: '2606:4700::1111', family: 6 }, { address: '1.1.1.1', family: 4 }]);
+
+    await expect(g.validate('https://example.com/', { preferIpv4: true })).resolves.toMatchObject({
+      address: '1.1.1.1',
+      family: 4,
+    });
+  });
+
+  it('pins the IPv6 address of a host without IPv4', async () => {
+    const g = guard(false, [{ address: '2606:4700::1111', family: 6 }]);
+
+    await expect(g.validate('https://example.com/', { preferIpv4: true })).resolves.toMatchObject({
+      address: '2606:4700::1111',
+      family: 6,
+    });
+  });
+
   it('rejects credentials in the URL and unresolvable hosts', async () => {
     await expect(guard(false, [publicV4]).validate('https://user:pw@siem.example.com'))
       .rejects.toThrow(/credentials/);
