@@ -2838,5 +2838,11 @@
   "Go to line": "Ir a la línea",
   "go": "ir",
   "The preview appears here.": "La vista previa aparece aquí.",
-  "Couldn't read this file.": "No se pudo leer este archivo."
+  "Couldn't read this file.": "No se pudo leer este archivo.",
+  "{{provider}}: {{url}}": "{{provider}}: {{url}}",
+  "{{app}} file: {{name}}": "{{app}} file: {{name}}",
+  "{{app}} folder: {{name}}": "{{app}} folder: {{name}}",
+  "Video: {{name}}": "Video: {{name}}",
+  "Audio: {{name}}": "Audio: {{name}}",
+  "PDF: {{name}}": "PDF: {{name}}"
 }
