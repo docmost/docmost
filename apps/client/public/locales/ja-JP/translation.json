@@ -2840,9 +2840,9 @@
   "The preview appears here.": "プレビューがここに表示されます。",
   "Couldn't read this file.": "このファイルを読み取れませんでした。",
   "{{provider}}: {{url}}": "{{provider}}: {{url}}",
-  "{{app}} file: {{name}}": "{{app}} file: {{name}}",
-  "{{app}} folder: {{name}}": "{{app}} folder: {{name}}",
-  "Video: {{name}}": "Video: {{name}}",
-  "Audio: {{name}}": "Audio: {{name}}",
-  "PDF: {{name}}": "PDF: {{name}}"
+  "{{app}} file: {{name}}": "{{app}} ファイル: {{name}}",
+  "{{app}} folder: {{name}}": "{{app}} フォルダー: {{name}}",
+  "Video: {{name}}": "動画: {{name}}",
+  "Audio: {{name}}": "音声: {{name}}",
+  "PDF: {{name}}": "PDF：{{name}}"
 }
