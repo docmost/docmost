@@ -219,27 +219,11 @@ const VISIBLE = [
     const spaceMembers = new SpaceMemberRepo(db as any, null, null, null);
     const permissions = new PagePermissionRepo(db as any, null, null);
     const pages = new PageRepo(db as any, spaceMembers, null, permissions);
-    const sidebar = new PageService(
+    const sidebar: PageService = new (PageService as any)(
       pages,
       permissions,
       undefined,
-      db as any,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
+      db,
     );
 
     return {
