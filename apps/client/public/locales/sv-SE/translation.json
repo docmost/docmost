@@ -2838,5 +2838,11 @@
   "Go to line": "Gå till rad",
   "go": "gå",
   "The preview appears here.": "Förhandsvisningen visas här.",
-  "Couldn't read this file.": "Det gick inte att läsa den här filen."
+  "Couldn't read this file.": "Det gick inte att läsa den här filen.",
+  "{{provider}}: {{url}}": "{{provider}}: {{url}}",
+  "{{app}} file: {{name}}": "{{app}} file: {{name}}",
+  "{{app}} folder: {{name}}": "{{app}} folder: {{name}}",
+  "Video: {{name}}": "Video: {{name}}",
+  "Audio: {{name}}": "Audio: {{name}}",
+  "PDF: {{name}}": "PDF: {{name}}"
 }
