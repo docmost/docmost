@@ -1,4 +1,5 @@
 import { TableCell as TiptapTableCell } from "@tiptap/extension-table";
+import { cellSpanAttribute } from "./utils/cell-span";
 
 export const TableCell = TiptapTableCell.extend({
   name: "tableCell",
@@ -8,6 +9,8 @@ export const TableCell = TiptapTableCell.extend({
   addAttributes() {
     return {
       ...this.parent?.(),
+      colspan: cellSpanAttribute("colspan"),
+      rowspan: cellSpanAttribute("rowspan"),
       backgroundColor: {
         default: null,
         parseHTML: (element) =>

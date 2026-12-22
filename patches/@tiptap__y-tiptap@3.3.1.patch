@@ -10,7 +10,7 @@ index c0c4c65b0e1f3a6b4e44e021ccbd81bce0f9ab7d..7246e39cfa69e296e1abdccb9811ef98
 +const editorAttributes = (element, snapshot) => {
 +	const attrs = element.getAttributes(snapshot);
 +	const isInternal = element.doc?.[tableColumnOrder]?.isColumnOrderAttribute;
-+	if (isInternal) for (const key in attrs) if (isInternal(element.nodeName, key)) delete attrs[key];
++	if (isInternal) for (const key in attrs) if (isInternal(element.nodeName, key, attrs[key])) delete attrs[key];
 +	if ((element.nodeName === "footnote" || element.nodeName === "footnoteReference") && isInternal) element.doc[tableColumnOrder].numberFootnote?.(element, attrs, snapshot);
 +	return attrs;
 +};
@@ -178,7 +178,7 @@ index 186b363b7d87eb2e935882ca3b72919378df1041..8e77874d7c29b609e2d10276d49b8a57
 +const editorAttributes = (element, snapshot) => {
 +	const attrs = element.getAttributes(snapshot);
 +	const isInternal = element.doc?.[tableColumnOrder]?.isColumnOrderAttribute;
-+	if (isInternal) for (const key in attrs) if (isInternal(element.nodeName, key)) delete attrs[key];
++	if (isInternal) for (const key in attrs) if (isInternal(element.nodeName, key, attrs[key])) delete attrs[key];
 +	if ((element.nodeName === "footnote" || element.nodeName === "footnoteReference") && isInternal) element.doc[tableColumnOrder].numberFootnote?.(element, attrs, snapshot);
 +	return attrs;
 +};

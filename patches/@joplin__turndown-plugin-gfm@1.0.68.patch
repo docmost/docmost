@@ -1,5 +1,5 @@
 diff --git a/lib/turndown-plugin-gfm.cjs.js b/lib/turndown-plugin-gfm.cjs.js
-index 5ba00817f3236043ff6aea155c67b1572eed29a3..3f9f26e99f40a4ad370f9c954e5f4d89f269fec1 100644
+index 5ba00817f3236043ff6aea155c67b1572eed29a3..73a2476b1d47fd17d1d47842ef25c4500d5254b9 100644
 --- a/lib/turndown-plugin-gfm.cjs.js
 +++ b/lib/turndown-plugin-gfm.cjs.js
 @@ -68,8 +68,11 @@ function getColumnAlignment(table, columnIndex) {
@@ -16,7 +16,17 @@ index 5ba00817f3236043ff6aea155c67b1572eed29a3..3f9f26e99f40a4ad370f9c954e5f4d89
      if (columnIndex < row.childNodes.length) {
        var cellAlignment = getAlignment(row.childNodes[columnIndex]);
        ++votes[cellAlignment];
-@@ -410,8 +413,9 @@ function handleColSpan(content, node, emptyChar) {
+@@ -401,7 +404,8 @@ function nodeParentTable(node) {
+ }
+ 
+ function handleColSpan(content, node, emptyChar) {
+-  const colspan = node.getAttribute('colspan') || 1;
++  // Enough padding to line up the columns of any real table
++  const colspan = Math.min(node.getAttribute('colspan') || 1, 100);
+   for (let i = 1; i < colspan; i++) {
+     content += ' | ' + emptyChar.repeat(3);
+   }
+@@ -410,8 +414,9 @@ function handleColSpan(content, node, emptyChar) {
  
  function tableColCount(node) {
    let maxColCount = 0;
