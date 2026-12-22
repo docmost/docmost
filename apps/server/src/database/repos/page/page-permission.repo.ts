@@ -946,7 +946,22 @@ export class PagePermissionRepo {
     userId: string,
     spaceIds: PageSpaceScope,
   ): RawBuilder<SqlBool> {
-    const inaccessiblePageIds = this.db
+    return sql<SqlBool>`not exists (
+      select 1 from ${this.inaccessiblePages(userId, spaceIds)} as inaccessible
+      where inaccessible.id = pages.id
+    )`;
+  }
+
+  async getInaccessiblePageIds(
+    userId: string,
+    spaceIds: PageSpaceScope,
+  ): Promise<string[]> {
+    const pages = await this.inaccessiblePages(userId, spaceIds).execute();
+    return pages.map((page) => page.id);
+  }
+
+  private inaccessiblePages(userId: string, spaceIds: PageSpaceScope) {
+    return this.db
       .withRecursive('inaccessiblePages', (qb) =>
         qb
           .selectFrom('pageAccess as pa')
@@ -967,11 +982,6 @@ export class PagePermissionRepo {
       )
       .selectFrom('inaccessiblePages')
       .select('inaccessiblePages.id');
-
-    return sql<SqlBool>`not exists (
-      select 1 from ${inaccessiblePageIds} as inaccessible
-      where inaccessible.id = pages.id
-    )`;
   }
 
   async filterAccessiblePageIdsWithPermissions(

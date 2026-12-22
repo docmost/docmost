@@ -324,6 +324,36 @@ const VISIBLE = [
     });
   });
 
+  it('lists the live pages a member has no access to', async () => {
+    await run(async (seeded) => {
+      const { db, permissions, member, space, groupSpace } = seeded;
+      const inaccessible = async (spaceIds: string[]) => {
+        const ids = await permissions.getInaccessiblePageIds(member, spaceIds);
+        const live = await db
+          .selectFrom('pages')
+          .select('id')
+          .where('id', 'in', ids)
+          .where('deletedAt', 'is', null)
+          .execute();
+        return live.map((row) => seeded.name(row.id)).sort();
+      };
+
+      expect(await inaccessible([space, groupSpace])).toEqual([
+        'closed',
+        'closed child',
+        'closed grandchild',
+        'folder closed child',
+        'group closed',
+        'group closed child',
+        'shared closed child',
+      ]);
+      expect(await inaccessible([groupSpace])).toEqual([
+        'group closed',
+        'group closed child',
+      ]);
+    });
+  });
+
   it('pages through recent pages across spaces', async () => {
     await run(async (seeded) => {
       expect(
