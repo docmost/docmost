@@ -14,6 +14,11 @@
   --editor-text-color: var(--mantine-color-gray-3);
 }
 
+/* Windows' system Highlight is a saturated blue behind our dark text; use the macOS default instead */
+:root[data-platform="windows"] {
+  --editor-selection-color: #b3d7ff;
+}
+
 .ProseMirror {
   /* not light-dark(): its compiled dark rule is as specific as embedded editors' overrides */
   background-color: var(--mantine-color-body);
@@ -200,13 +205,14 @@
     margin-top: 0.75em;
   }
 
-  .selection {
-    display: inline;
-  }
-
   .selection,
   *::selection {
-    background-color: light-dark(Highlight, color-mix(in srgb, var(--dds-text) 25%, transparent));
+    background-color: light-dark(var(--editor-selection-color, Highlight), color-mix(in srgb, var(--dds-text) 25%, transparent));
+  }
+
+  /* must follow the colour rule: when it comes first, Lightning CSS's minifier drops the light ::selection rule */
+  .selection {
+    display: inline;
   }
 
   .comment-mark {
