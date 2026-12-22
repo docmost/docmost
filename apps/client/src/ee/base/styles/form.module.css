@@ -254,6 +254,12 @@
   box-shadow: 0 0 0 1px var(--mantine-color-error);
 }
 
+.radioIndicator.radioIndicator:where(:not([data-checked], [data-disabled])) {
+  @mixin dark {
+    border-color: var(--dds-field-border);
+  }
+}
+
 .optionLabel {
   flex: 1;
   min-width: 0;

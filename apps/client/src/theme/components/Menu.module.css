@@ -1,4 +1,4 @@
-/* Menus and submenus. Zero-specificity rules, so feature styles override them. Colors and shadows are light only. */
+/* Menus and submenus. Zero-specificity rules, so feature styles override them. */
 
 /* A radius prop still overrides this radius. */
 :where(.dropdown) {
@@ -6,17 +6,13 @@
   padding: var(--dds-menu-dropdown-padding);
 
   /* The popover shadow draws its own ring, so the border goes. It replaces any shadow prop. */
-  @mixin where-light {
-    --popover-border-color: transparent;
-    box-shadow: var(--dds-shadow-popover);
-  }
+  --popover-border-color: transparent;
+  box-shadow: var(--dds-shadow-popover);
 }
 
 /* The shadow's ring stops at the arrow, which keeps a faint edge of its own. */
 :where(.arrow) {
-  @mixin where-light {
-    --popover-border-color: var(--dds-line-row);
-  }
+  --popover-border-color: var(--dds-line-row);
 }
 
 :where(.item) {
@@ -26,35 +22,27 @@
   font-size: var(--dds-body-size);
 
   /* color="red" sets --menu-item-color to red 6 and c="red" sets the red text color, both inline. */
-  @mixin where-light {
-    --mantine-color-red-6: var(--dds-error);
-    --mantine-color-red-text: var(--dds-error);
-  }
+  --mantine-color-red-6: var(--dds-error);
+  --mantine-color-red-text: var(--dds-error);
 }
 
 /* Hover and keyboard focus share the ghost background, destructive items included. */
 :where(.item:not(:disabled, [data-disabled])) {
   @mixin where-hover {
-    @mixin where-light {
-      background-color: var(--dds-hover-ghost);
-    }
-  }
-}
-
-:where(.item:is(:focus, [data-menu-active]):not(:disabled, [data-disabled])) {
-  @mixin where-light {
     background-color: var(--dds-hover-ghost);
   }
 }
 
+:where(.item:is(:focus, [data-menu-active]):not(:disabled, [data-disabled])) {
+  background-color: var(--dds-hover-ghost);
+}
+
 /* Disabled items keep readable text instead of fading. */
 :where(.item:is(:disabled, [data-disabled])) {
-  @mixin where-light {
-    --mantine-color-red-6: var(--dds-disabled-text);
-    --mantine-color-red-text: var(--dds-disabled-text);
-    color: var(--dds-disabled-text);
-    opacity: 1;
-  }
+  --mantine-color-red-6: var(--dds-disabled-text);
+  --mantine-color-red-text: var(--dds-disabled-text);
+  color: var(--dds-disabled-text);
+  opacity: 1;
 }
 
 :where(.itemSection) :where(:global(.tabler-icon)) {
@@ -64,9 +52,7 @@
 
 /* Icons and submenu chevrons in the secondary color, except on colored and disabled items. */
 :where(.item:not([style*='color'], :disabled, [data-disabled])) :where(.itemSection :global(.tabler-icon), .chevron) {
-  @mixin where-light {
-    color: var(--dds-text-secondary);
-  }
+  color: var(--dds-text-secondary);
 }
 
 /* Group labels in 12px medium tertiary text, aligned with the items and not uppercased. */
@@ -75,13 +61,9 @@
   font-size: var(--dds-caption-size);
   font-weight: var(--dds-label-weight);
 
-  @mixin where-light {
-    color: var(--dds-text-tertiary);
-  }
+  color: var(--dds-text-tertiary);
 }
 
 :where(.divider) {
-  @mixin where-light {
-    border-color: var(--dds-line-row);
-  }
+  border-color: var(--dds-line-row);
 }

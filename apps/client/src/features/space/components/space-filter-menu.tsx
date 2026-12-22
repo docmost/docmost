@@ -19,6 +19,7 @@ import { RadioMenuItem } from "@/components/ui/radio-menu-item";
 import { OptionCheck } from "@/components/ui/option-check";
 import { SearchInput } from "@/components/ui/search-input";
 import { SpaceAvatar } from "./space-avatar";
+import classes from "./space-filter-menu.module.css";
 
 type SpaceFilterMenuProps = {
   value: string | null;
@@ -102,6 +103,7 @@ export function SpaceFilterMenu({
                 variant="filled"
                 name={t("All spaces")}
                 size={20}
+                classNames={{ placeholder: classes.allSpacesAvatar }}
               />
               <div style={{ flex: 1 }}>
                 <Text size="sm" fw={500}>

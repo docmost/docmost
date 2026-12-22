@@ -5,7 +5,10 @@ import { KyselyDB } from '@docmost/db/types/kysely.types';
 import { InjectQueue } from '@nestjs/bullmq';
 import { Queue } from 'bullmq';
 import { QueueJob, QueueName } from '../../../integrations/queue/constants';
-import { DEFAULT_TRASH_RETENTION_DAYS } from '../../../common/helpers/constants';
+import {
+  DEFAULT_TRASH_RETENTION_DAYS,
+  MAX_TRASH_RETENTION_DAYS,
+} from '../../../common/helpers/constants';
 
 @Injectable()
 export class TrashCleanupService {
@@ -30,8 +33,10 @@ export class TrashCleanupService {
       let totalCleaned = 0;
 
       for (const workspace of workspaces) {
-        const retentionDays =
-          workspace.trashRetentionDays ?? DEFAULT_TRASH_RETENTION_DAYS;
+        const retentionDays = Math.min(
+          workspace.trashRetentionDays ?? DEFAULT_TRASH_RETENTION_DAYS,
+          MAX_TRASH_RETENTION_DAYS,
+        );
 
         const retentionDate = new Date();
         retentionDate.setDate(retentionDate.getDate() - retentionDays);

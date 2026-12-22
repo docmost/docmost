@@ -5,7 +5,7 @@ import {
   onAuthenticatePayload,
   onConfigurePayload,
 } from '@hocuspocus/server';
-import { Forbidden } from '@hocuspocus/common';
+import { Forbidden, Unauthorized } from '@hocuspocus/common';
 import {
   Injectable,
   Logger,
@@ -18,6 +18,7 @@ import { TokenService } from '../../core/auth/services/token.service';
 import { UserRepo } from '@docmost/db/repos/user/user.repo';
 import { PageRepo } from '@docmost/db/repos/page/page.repo';
 import { SpaceMemberRepo } from '@docmost/db/repos/space/space-member.repo';
+import { UserSessionRepo } from '@docmost/db/repos/session/user-session.repo';
 import { PagePermissionRepo } from '@docmost/db/repos/page/page-permission.repo';
 import { findHighestUserSpaceRole } from '@docmost/db/repos/space/utils';
 import { Page, User } from '@docmost/db/types/entity.types';
@@ -43,6 +44,7 @@ export class AuthenticationExtension implements Extension {
     private readonly spaceMemberRepo: SpaceMemberRepo,
     private readonly pagePermissionRepo: PagePermissionRepo,
     private readonly redisService: RedisService,
+    private readonly userSessionRepo: UserSessionRepo,
   ) {}
 
   async onConfigure({ instance }: onConfigurePayload) {
@@ -85,14 +87,20 @@ export class AuthenticationExtension implements Extension {
     const userId = jwtPayload.sub;
     const workspaceId = jwtPayload.workspaceId;
 
-    const [user, page] = await Promise.all([
+    const [user, page, sessionActive] = await Promise.all([
       this.userRepo.findById(userId, workspaceId),
       this.pageRepo.findById(pageId),
+      !jwtPayload.sessionId ||
+        this.isSessionActive(jwtPayload.sessionId, userId, workspaceId),
     ]);
 
-    if (!user || isUserDisabled(user)) {
-      throw new UnauthorizedException();
+    if (!sessionActive) {
+      throw Object.assign(new UnauthorizedException(), {
+        reason: 'session.ended',
+      });
     }
+
+    if (!user || isUserDisabled(user)) throw new UnauthorizedException();
 
     // one document per page, so other names for it would load a second copy
     if (
@@ -119,6 +127,7 @@ export class AuthenticationExtension implements Extension {
 
     return {
       user,
+      sessionId: jwtPayload.sessionId,
     };
   }
 
@@ -176,10 +185,19 @@ export class AuthenticationExtension implements Extension {
     pageId: string,
   ): Promise<void> {
     const { id, workspaceId } = connection.context.user;
-    const [user, page] = await Promise.all([
+    const sessionId: string | undefined = connection.context.sessionId;
+    const [user, page, sessionActive] = await Promise.all([
       this.userRepo.findById(id, workspaceId),
       this.pageRepo.findById(pageId),
+      !sessionId || this.isSessionActive(sessionId, id, workspaceId),
     ]);
+
+    if (!sessionActive) {
+      connection.sendStateless(JSON.stringify({ type: 'session.ended' }));
+      connection.readOnly = true;
+      connection.close(Unauthorized);
+      return;
+    }
 
     let access: CollabAccess = 'none';
     if (user && !isUserDisabled(user) && page) {
@@ -202,6 +220,19 @@ export class AuthenticationExtension implements Extension {
     if (access === 'none') {
       connection.close(Forbidden);
     }
+  }
+
+  private async isSessionActive(
+    sessionId: string,
+    userId: string,
+    workspaceId: string,
+  ): Promise<boolean> {
+    const session = await this.userSessionRepo.findActiveById(sessionId);
+    return (
+      !!session &&
+      session.userId === userId &&
+      session.workspaceId === workspaceId
+    );
   }
 
   // a connection outlives this check, so it must not see a stale cached allow

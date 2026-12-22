@@ -1,4 +1,4 @@
-/* Modal title with a caption line, tertiary in light and dimmed in dark. */
+/* Modal title with a caption line. */
 
 .root {
   display: flex;
@@ -18,11 +18,5 @@
   line-height: var(--dds-description-line-height);
   letter-spacing: var(--dds-body-tracking);
 
-  @mixin where-light {
-    color: var(--dds-text-tertiary);
-  }
-
-  @mixin where-dark {
-    color: var(--mantine-color-dimmed);
-  }
+  color: var(--dds-text-tertiary);
 }

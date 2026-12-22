@@ -352,6 +352,8 @@ export function ColorPalette({
                       data-color-grid={kind}
                       data-color-index={index}
                       data-default={!color || undefined}
+                      data-text-color={(text && color) || undefined}
+                      data-highlight-color={(!text && color) || undefined}
                       className={clsx(classes.colorSwatch, !text && classes.highlightSwatch)}
                       aria-label={t(name)}
                       aria-pressed={isActive(kind, color)}
@@ -364,7 +366,7 @@ export function ColorPalette({
                         }
                         handleColorKeyNav(e, index, kind);
                       }}
-                      style={!color ? undefined : text ? { color } : { backgroundColor: color }}
+                      style={!color ? undefined : ({ [text ? "--text-color" : "--highlight-color"]: color } as React.CSSProperties)}
                     >
                       A
                     </Box>

@@ -56,7 +56,7 @@
   }
 
   @mixin dark {
-    background-color: var(--mantine-color-dark-7);
+    background-color: var(--dds-canvas);
   }
 }
 

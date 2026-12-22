@@ -36,6 +36,7 @@ import {
   useDeleteViewMutation,
 } from "@/ee/base/queries/base-view-query";
 import { useTranslation } from "react-i18next";
+import cx from "clsx";
 import cellClasses from "@/ee/base/styles/cells.module.css";
 import classes from "@/ee/base/styles/view-tabs.module.css";
 import { useBaseEditable } from "@/ee/base/context/base-editable";
@@ -333,7 +334,7 @@ function ViewTab({
           >
             <Group gap={6} wrap="nowrap">
               <ViewIcon className={classes.tabIcon} />
-              <span className={classes.tabLabel}>{view.name}</span>
+              <span>{view.name}</span>
             </Group>
           </UnstyledButton>
         </Popover.Target>
@@ -368,12 +369,11 @@ function ViewTab({
             <>
               <Divider my={4} />
               <UnstyledButton
-                className={cellClasses.menuItem}
+                className={cx(cellClasses.menuItem, cellClasses.menuItemDanger)}
                 onClick={() => {
                   setMenuOpened(false);
                   onDelete();
                 }}
-                style={{ color: "var(--mantine-color-red-6)" }}
               >
                 <Group gap={8} wrap="nowrap">
                   <IconTrash size={14} />

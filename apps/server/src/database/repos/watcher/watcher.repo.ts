@@ -4,7 +4,7 @@ import { KyselyDB, KyselyTransaction } from '../../types/kysely.types';
 import { InsertableWatcher, Watcher } from '@docmost/db/types/entity.types';
 import { PaginationOptions } from '@docmost/db/pagination/pagination-options';
 import { executeWithCursorPagination } from '@docmost/db/pagination/cursor-pagination';
-import { ExpressionBuilder } from 'kysely';
+import { ExpressionBuilder, sql } from 'kysely';
 import { DB } from '@docmost/db/types/db';
 import { jsonObjectFrom } from 'kysely/helpers/postgres';
 import { dbOrTx } from '@docmost/db/utils';
@@ -114,17 +114,35 @@ export class WatcherRepo {
       .executeTakeFirst();
   }
 
-  async insertMany(
-    watchers: InsertableWatcher[],
+  async insertPageWatchers(
+    userIds: string[],
+    pageId: string,
+    spaceId: string,
+    workspaceId: string,
     trx?: KyselyTransaction,
   ): Promise<void> {
-    if (watchers.length === 0) return;
+    if (userIds.length === 0) return;
     const db = dbOrTx(this.db, trx);
-    await db
-      .insertInto('watchers')
-      .values(watchers)
-      .onConflict((oc) => oc.doNothing())
-      .execute();
+    // A move can invalidate a queued subscription before it runs.
+    await sql`
+      insert into watchers (user_id, page_id, space_id, workspace_id, type, added_by_id)
+      select u.id, p.id, p.space_id, p.workspace_id, 'page', u.id
+      from (
+        select id, space_id, workspace_id from pages
+        where id = ${pageId} and space_id = ${spaceId} and workspace_id = ${workspaceId}
+        for share
+      ) p
+      cross join unnest(${userIds}::uuid[]) as u(id)
+      where exists (
+        select 1 from space_members sm
+        where sm.space_id = p.space_id and sm.user_id = u.id
+      ) or exists (
+        select 1 from space_members sm
+        join group_users gu on gu.group_id = sm.group_id
+        where sm.space_id = p.space_id and gu.user_id = u.id
+      )
+      on conflict do nothing
+    `.execute(db);
   }
 
   async upsert(
@@ -328,9 +346,11 @@ export class WatcherRepo {
           .where('spaceMembers.spaceId', '=', spaceId),
       );
 
+    // Keep explicit mutes if the user later joins the destination.
     await db
       .deleteFrom('watchers')
       .where('pageId', 'in', pageIds)
+      .where('mutedAt', 'is', null)
       .where('userId', 'not in', usersWithAccess)
       .execute();
   }

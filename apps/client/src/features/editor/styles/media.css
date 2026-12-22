@@ -8,6 +8,16 @@
     }
   }
 
+  @media print {
+    [data-resize-container][data-node="video"] {
+      display: block !important;
+    }
+
+    [data-resize-container][data-node="video"] > [data-resize-wrapper] {
+      display: none !important;
+    }
+  }
+
   .node-image,
   .node-video,
   .node-pdf,

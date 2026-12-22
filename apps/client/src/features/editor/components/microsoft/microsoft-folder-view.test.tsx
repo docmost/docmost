@@ -192,6 +192,35 @@ describe("MicrosoftFolderView", () => {
     store.set(microsoftFullscreenHostsAtom, 0);
   });
 
+  it("prints the folder as a SharePoint link", () => {
+    renderView();
+    const link = screen.getByRole("link", { name: "SharePoint folder: Reports" });
+    expect(link.getAttribute("href")).toBe(WEB_URL);
+  });
+
+  it("prints the folder address when the folder has no name", () => {
+    renderView({ name: "" });
+    const link = screen.getByRole("link", {
+      name: `SharePoint folder: ${WEB_URL}`,
+    });
+    expect(link.getAttribute("href")).toBe(WEB_URL);
+  });
+
+  it("prints a bare label when the folder has no name or address", () => {
+    const { container } = renderView({ name: "", webUrl: "" });
+    const line = container.querySelector(".print-only");
+    expect(line?.textContent).toBe("SharePoint folder");
+    expect(line?.querySelector("a")).toBeNull();
+  });
+
+  it("prints a OneDrive folder as a OneDrive link", () => {
+    const webUrl =
+      "https://contoso-my.sharepoint.com/personal/ada_contoso_com/Documents/Reports";
+    renderView({ webUrl });
+    const link = screen.getByRole("link", { name: "OneDrive folder: Reports" });
+    expect(link.getAttribute("href")).toBe(webUrl);
+  });
+
   it("switches an existing folder to gallery locally for a reader and keeps navigation and preview", () => {
     store.set(microsoftFullscreenHostsAtom, 1);
     const { updateAttributes, rerender } = renderView();

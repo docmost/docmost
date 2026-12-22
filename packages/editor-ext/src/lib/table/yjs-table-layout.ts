@@ -3,6 +3,7 @@ import {
   tableLayoutReadCache,
   type TableLayout as Layout,
 } from './yjs-table-layout-read';
+import { isCellSpan } from './utils/cell-span';
 
 export const tableColumns = 'docmostTableColumns';
 export const rowBasis = 'docmostColumnBasis';
@@ -26,13 +27,17 @@ export function rowState(
     return value;
 }
 
+type RowCells = Map<Y.XmlElement, Y.XmlElement[]>;
 type Cells = (
   row: Y.XmlElement,
   snapshot?: Y.Snapshot,
   canonical?: boolean,
+  origins?: RowCells,
 ) => Y.XmlElement[];
 type CellSpan = { cell: Y.XmlElement; columns: number[] };
 const caches = new WeakMap<Y.Doc, { tables: WeakMap<Y.XmlElement, Layout> }>();
+// each reorder saves its order in every row, so only offline edits leave others behind
+const maxSavedOrders = 20;
 
 export function attribute(
   element: Y.XmlElement,
@@ -44,12 +49,21 @@ export function attribute(
     : element.getAttribute(key);
 }
 
+export function cellSpan(
+  cell: Y.XmlElement,
+  name: 'colspan' | 'rowspan',
+  snapshot?: Y.Snapshot,
+): number {
+  const span = attribute(cell, name, snapshot);
+  return isCellSpan(name, span) ? span : 1;
+}
+
 const identity = (width: number) =>
   Array.from({ length: width }, (_, i) => i + 1);
 const same = (a: number[], b: number[]) =>
   a.length === b.length && a.every((n, i) => n === b[i]);
 
-function permutation(value: unknown): value is number[] {
+export function permutation(value: unknown): value is number[] {
   return (
     Array.isArray(value) &&
     value.length > 0 &&
@@ -67,7 +81,7 @@ function placeRows(
   order.forEach((column, i) => {
     positions[column] = i;
   });
-  const result = new Map<Y.XmlElement, Y.XmlElement[]>();
+  const result: RowCells = new Map();
   for (const [row, spans] of grid) {
     const cells: Y.XmlElement[] = [];
     for (const { cell, columns } of spans) {
@@ -123,19 +137,10 @@ function sourceGrid(
     const cells: CellSpan[] = [];
     let start = 0;
     for (const cell of localCells(row, snapshot)) {
-      const colspan = attribute(cell, 'colspan', snapshot) ?? 1;
-      const rowspan = attribute(cell, 'rowspan', snapshot) ?? 1;
+      const colspan = cellSpan(cell, 'colspan', snapshot);
+      const rowspan = cellSpan(cell, 'rowspan', snapshot);
       while (start < basis.length && occupiedUntil[basis[start]] > r) start++;
-      if (
-        typeof colspan !== 'number' ||
-        !Number.isInteger(colspan) ||
-        colspan < 1 ||
-        typeof rowspan !== 'number' ||
-        !Number.isInteger(rowspan) ||
-        rowspan < 1 ||
-        start + colspan > basis.length
-      )
-        return;
+      if (start + colspan > basis.length) return;
       const columns = basis.slice(start, start + colspan);
       if (columns.some((column) => occupiedUntil[column] > r)) return;
       for (const column of columns) occupiedUntil[column] = r + rowspan;
@@ -190,16 +195,21 @@ function computeLayout(
   const bases = sourceBases(rows, original, snapshot);
   const actualWidth = rows.length
     ? localCells(rows[0], snapshot).reduce(
-        (width, cell) =>
-          width + Number(attribute(cell, 'colspan', snapshot) ?? 1),
+        (width, cell) => width + cellSpan(cell, 'colspan', snapshot),
         0,
       )
     : 0;
   const tracked = bases.every((basis) => same(basis, target));
-  const canonical = (): Layout => ({
-    columns: identity(actualWidth),
-    rows: new Map(rows.map((row) => [row, localCells(row, snapshot, true)])),
-  });
+  const canonical = (): Layout => {
+    const origins =
+      stampedRowOrigins(table, localCells, snapshot) ?? new Map();
+    return {
+      columns: identity(actualWidth),
+      rows: new Map(
+        rows.map((row) => [row, localCells(row, snapshot, true, origins)]),
+      ),
+    };
+  };
   if (actualWidth !== target.length) {
     const known =
       tracked &&
@@ -223,6 +233,7 @@ function computeLayout(
   for (const columns of candidates) {
     const key = columns.join(',');
     if (tried.has(key)) continue;
+    if (tried.size === maxSavedOrders) break;
     tried.add(key);
     const ordered = placeRows(grid, columns, snapshot);
     if (ordered) return { columns, rows: ordered };

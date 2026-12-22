@@ -1,4 +1,5 @@
-import api from "@/lib/api-client";
+import { isAxiosError } from "axios";
+import api, { setLoggingOut } from "@/lib/api-client";
 import {
   IChangePassword,
   ICollabToken,
@@ -17,7 +18,14 @@ export async function login(data: ILogin): Promise<ILoginResponse> {
 }
 
 export async function logout(): Promise<void> {
-  await api.post<void>("/auth/logout");
+  setLoggingOut(true);
+  try {
+    await api.post<void>("/auth/logout");
+  } catch (error) {
+    if (isAxiosError(error) && error.response?.status === 401) return;
+    setLoggingOut(false);
+    throw error;
+  }
 }
 
 export async function changePassword(

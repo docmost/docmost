@@ -1,7 +1,6 @@
 import {
   Text,
   Group,
-  UnstyledButton,
   Badge,
   Table,
   Button,
@@ -12,7 +11,7 @@ import { buildPageUrl, getPageTitle } from "@/features/page/page.utils";
 import { formattedDate } from "@/lib/time";
 import { useFavoritesQuery } from "@/features/favorite/queries/favorite-query";
 import { usePagePrefetch } from "@/features/page/hooks/use-page-prefetch";
-import { PageListIcon } from "@/components/common/page-list-icon";
+import { PageListEntry } from "@/components/common/page-list-entry";
 import { IconStar } from "@tabler/icons-react";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Tag } from "@/components/ui/tag";
@@ -57,27 +56,21 @@ export default function FavoritesPages({ spaceId }: Props) {
               fav.page ? (
                 <Table.Tr key={fav.id} className={rowClasses.row}>
                   <Table.Td>
-                    <UnstyledButton
-                      className={rowClasses.link}
-                      component={Link}
+                    <PageListEntry
                       to={buildPageUrl(
                         fav.space?.slug,
                         fav.page.slugId,
                         fav.page.title,
                       )}
+                      title={getPageTitle(fav.page.title, fav.page.isBase, t)}
+                      icon={fav.page.icon}
+                      isBase={fav.page.isBase}
                       onMouseEnter={() => prefetchPage(fav.page.id)}
                       onMouseLeave={cancelPagePrefetch}
-                    >
-                      <Group wrap="nowrap">
-                        <PageListIcon
-                          icon={fav.page.icon}
-                          isBase={fav.page.isBase}
-                        />
-                        <Text fw={500} size="sm" lineClamp={1}>
-                          {getPageTitle(fav.page.title, fav.page.isBase, t)}
-                        </Text>
-                      </Group>
-                    </UnstyledButton>
+                      meta={t("Starred {{time}}", {
+                        time: formattedDate(new Date(fav.createdAt)),
+                      })}
+                    />
                   </Table.Td>
                   {!spaceId && (
                     <Table.Td>
@@ -99,15 +92,6 @@ export default function FavoritesPages({ spaceId }: Props) {
                       )}
                     </Table.Td>
                   )}
-                  <Table.Td>
-                    <Text
-                      c="dimmed"
-                      style={{ whiteSpace: "nowrap" }}
-                      size="xs"
-                    >
-                      {formattedDate(new Date(fav.createdAt))}
-                    </Text>
-                  </Table.Td>
                 </Table.Tr>
               ) : null,
             )}

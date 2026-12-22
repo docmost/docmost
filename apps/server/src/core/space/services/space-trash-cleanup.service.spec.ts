@@ -127,4 +127,16 @@ describe('SpaceTrashCleanupService', () => {
 
     expect(spaceService.permanentlyDeleteSpace).toHaveBeenCalledTimes(2);
   });
+
+  it('caps an oversized retention at 100 years', async () => {
+    const { service, spaceRepo } = buildService([
+      { id: 'ws-1', trash_retention_days: 1e12 },
+    ]);
+    spaceRepo.getTrashedSpaceIdsBefore.mockResolvedValue([]);
+
+    await service.cleanupExpiredSpaces();
+
+    const [, before] = spaceRepo.getTrashedSpaceIdsBefore.mock.calls[0];
+    expect(Math.round((Date.now() - before.getTime()) / DAY_MS)).toBe(36500);
+  });
 });

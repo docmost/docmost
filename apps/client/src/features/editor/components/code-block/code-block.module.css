@@ -3,8 +3,8 @@
 }
 
 .error {
-    color: light-dark(var(--mantine-color-red-8), var(--mantine-color-red-7));
-    background-color: light-dark(var(--mantine-color-gray-0), var(--mantine-color-gray-8));
+    color: light-dark(var(--mantine-color-red-8), var(--dds-error));
+    background-color: light-dark(var(--mantine-color-gray-0), var(--dds-canvas));
     display: flex;
     align-items: center;
     justify-content: center;
@@ -20,7 +20,7 @@
     --pele-border: light-dark(var(--mantine-color-gray-6), var(--mantine-color-dark-3));
     --pele-accent: light-dark(var(--mantine-primary-color-6), var(--mantine-primary-color-4));
     --pele-critical: light-dark(var(--mantine-color-red-6), var(--mantine-color-red-4));
-    --pele-error: light-dark(var(--mantine-color-red-8), var(--mantine-color-red-7));
+    --pele-error: light-dark(var(--mantine-color-red-8), var(--dds-error));
 }
 
 .mermaid > svg {

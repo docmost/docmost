@@ -40,13 +40,15 @@ export default function AccountSettings() {
 
       <Divider my="lg" />
 
-      <ChangePassword />
+      {!currentUser?.workspace?.enforceSso && (
+        <>
+          <ChangePassword />
 
-      <Divider my="lg" />
+          <Divider my="lg" />
+        </>
+      )}
 
       <AccountMfaSection />
-
-      <Divider my="lg" />
 
       <SessionList />
     </>

@@ -1,4 +1,5 @@
 import {
+  type Connection,
   Document,
   Hocuspocus,
   type onChangePayload,
@@ -12,6 +13,8 @@ import * as Y from 'yjs';
 import { PersistenceExtension } from './persistence.extension';
 import { tiptapExtensions } from '../collaboration.util';
 import { QueueJob } from '../../integrations/queue/constants';
+import { CollabHistoryService } from '../services/collab-history.service';
+import type { PageEditSource } from '../page-edit-source';
 
 const textDoc = (text: string, marks?: object[]) => ({
   type: 'doc',
@@ -27,7 +30,6 @@ describe('PersistenceExtension.onStoreDocument', () => {
   const updatedAt = new Date('2026-01-01T00:00:00.000Z');
   let pageRepo: any;
   let historyQueue: any;
-  let collabHistory: any;
   let extension: PersistenceExtension;
 
   beforeEach(() => {
@@ -50,12 +52,15 @@ describe('PersistenceExtension.onStoreDocument', () => {
     };
     const queue = () => ({ add: jest.fn().mockResolvedValue(undefined) });
     historyQueue = queue();
-    collabHistory = { addContributors: jest.fn().mockResolvedValue(undefined) };
+    const collabHistory = new CollabHistoryService(
+      historyQueue,
+      { getPageHistoryInterval: () => 5 * 60_000 } as any,
+      pageRepo,
+    );
     extension = new PersistenceExtension(
       pageRepo,
       db,
       queue() as any,
-      historyQueue,
       queue() as any,
       collabHistory,
       {
@@ -66,7 +71,6 @@ describe('PersistenceExtension.onStoreDocument', () => {
         invalidateForEdit: jest.fn().mockResolvedValue(null),
         notifyInvalidated: jest.fn().mockResolvedValue(undefined),
       } as any,
-      { getPageHistoryInterval: () => 5 * 60_000 } as any,
     );
   });
 
@@ -90,6 +94,33 @@ describe('PersistenceExtension.onStoreDocument', () => {
     return document;
   }
 
+  it('takes AI Chat and MCP attribution only from server connections', async () => {
+    const change = (
+      id: string,
+      editSource: PageEditSource,
+      connection?: Connection,
+    ) =>
+      extension.onChange({
+        documentName: 'page.page-1',
+        context: { user: { id }, editSource },
+        connection,
+      } as onChangePayload);
+
+    const browser = {} as Connection;
+    await change('alice', { source: 'docmost_ai' }, browser);
+    await change('alice', { source: 'mcp', client: 'claude' }, browser);
+    await change('user-1', { source: 'docmost_ai' });
+    await change('user-1', { source: 'mcp', client: 'claude' });
+    await store(textDoc('combined edits'));
+
+    expect(pageRepo.updatePage.mock.calls[0][0].pendingHistoryAttributions).toEqual([
+      { userId: 'alice', source: 'editor' },
+      { userId: 'user-1', source: 'docmost_ai' },
+      { userId: 'user-1', source: 'mcp', client: 'claude' },
+      { userId: 'user-1', source: 'editor' },
+    ]);
+  });
+
   it('saves a comment without counting it as an edit', async () => {
     const document = await store(
       textDoc('hello', [
@@ -104,7 +135,7 @@ describe('PersistenceExtension.onStoreDocument', () => {
     expect(update.updatedAt).toBe(updatedAt);
     expect(update).not.toHaveProperty('lastUpdatedById');
     expect(update).not.toHaveProperty('contributorIds');
-    expect(collabHistory.addContributors).not.toHaveBeenCalled();
+    expect(update).not.toHaveProperty('pendingHistoryAttributions');
     expect(document.broadcastStateless).not.toHaveBeenCalled();
     expect(historyQueue.add).not.toHaveBeenCalled();
   });
@@ -116,14 +147,17 @@ describe('PersistenceExtension.onStoreDocument', () => {
     expect(update).not.toHaveProperty('updatedAt');
     expect(update.lastUpdatedById).toBe('user-1');
     expect(update.contributorIds).toEqual(['user-1', 'creator-1']);
-    expect(collabHistory.addContributors).toHaveBeenCalledWith('page-1', [
-      'user-1',
+    expect(update.pendingHistoryAttributions).toEqual([
+      { userId: 'user-1', source: 'editor' },
     ]);
     expect(document.broadcastStateless).toHaveBeenCalledTimes(1);
     expect(historyQueue.add).toHaveBeenCalledWith(
       QueueJob.PAGE_HISTORY,
       { pageId: 'page-1' },
-      expect.objectContaining({ jobId: 'page-1' }),
+      {
+        delay: 5 * 60_000,
+        deduplication: { id: 'page-1', keepLastIfActive: true },
+      },
     );
   });
 });
@@ -156,7 +190,7 @@ function setup() {
   };
   const db = { transaction: () => ({ execute: (fn) => fn({}) }) };
   const queue = { add: jest.fn() };
-  const history = { addContributors: jest.fn() };
+  const history = { enqueuePageHistory: jest.fn() };
   const transclusion = {
     syncPageTransclusions: jest.fn(),
     syncPageReferences: jest.fn(),
@@ -166,14 +200,12 @@ function setup() {
     db as any,
     queue as any,
     queue as any,
-    queue as any,
     history as any,
     transclusion as any,
     {
       invalidateForEdit: jest.fn(async () => null),
       notifyInvalidated: jest.fn(),
     } as any,
-    { getPageHistoryInterval: () => 300_000 } as any,
   );
   return { extension, page, repo, queue, history, transclusion };
 }
@@ -210,6 +242,75 @@ describe('PersistenceExtension document storage', () => {
     jest.restoreAllMocks();
   });
 
+  it.each([
+    { change: 'comment' },
+    { change: 'comment and typing', typed: true },
+    { change: 'missing ID', assignId: true },
+    { change: 'trailing paragraph', trailing: true },
+    { change: 'trailing paragraph with defaults', trailing: true, defaults: true },
+  ])(
+    'credits only visible edits when typing shares a save with $change',
+    async ({ typed, assignId, trailing, defaults }) => {
+      const { extension, repo } = setup();
+      const server = new Hocuspocus({ debounce: 10_000, extensions: [extension] });
+      const room = await server.openDirectConnection(documentName);
+      const document = room.document!;
+      const editor = { context: { user: { id: 'alice' } } } as Connection;
+      const commenter = { context: { user: { id: 'bob' } } } as Connection;
+      const client = new Y.Doc();
+      Y.applyUpdate(client, Y.encodeStateAsUpdate(document));
+      const root = client.getXmlFragment('default');
+      const paragraph = root.get(0) as Y.XmlElement;
+      const body = paragraph.get(0) as Y.XmlText;
+      const send = (connection: Connection) => {
+        const update = Y.encodeStateAsUpdate(client, Y.encodeStateVector(document));
+        Y.applyUpdate(document, update, { source: 'connection', connection });
+      };
+      try {
+        body.format(0, 4, { comment: { commentId: 'c1', resolved: false } });
+        if (typed) body.insert(body.length, ' typed');
+        send(commenter);
+        body.insert(body.length, ' revision');
+        send(editor);
+        body.format(0, 4, { comment: { commentId: 'c1', resolved: true } });
+        send(commenter);
+        if (assignId) {
+          paragraph.setAttribute('id', 'block-1');
+          send(commenter);
+        } else if (trailing) {
+          const empty = new Y.XmlElement<any>('paragraph');
+          if (defaults) {
+            empty.setAttribute('id', 'trailing-id');
+            empty.setAttribute('dir', 'auto');
+            empty.setAttribute('indent', 0);
+          }
+          root.insert(root.length, [empty]);
+          send(commenter);
+        }
+      } finally {
+        client.destroy();
+        await room.disconnect();
+      }
+
+      expect(repo.updatePage).toHaveBeenCalledTimes(1);
+      const update = repo.updatePage.mock.calls[0][0];
+      expect(update.content.content[0].content[0].marks).toEqual([
+        { type: 'comment', attrs: { commentId: 'c1', resolved: true } },
+      ]);
+      const expected = typed ? 'Published typed revision' : 'Published revision';
+      expect(update.textContent).toBe(trailing ? expected + '\n\n' : expected);
+      if (assignId) expect(update.content.content[0].attrs.id).toBe('block-1');
+      expect(update).toMatchObject({
+        lastUpdatedById: 'alice',
+        contributorIds: typed ? ['bob', 'alice', 'creator'] : ['alice', 'creator'],
+        pendingHistoryAttributions: [
+          ...(typed ? [{ userId: 'bob', source: 'editor' }] : []),
+          { userId: 'alice', source: 'editor' },
+        ],
+      });
+    },
+  );
+
   it('restores the latest Yjs edit while keeping the last good editor content', async () => {
     const { extension, page, queue, history, transclusion } = setup();
     const broadcast = jest.spyOn(doc, 'broadcastStateless');
@@ -222,7 +323,7 @@ describe('PersistenceExtension document storage', () => {
     expect(page.content).toEqual(previousContent);
     expect(page.textContent).toBe('Published');
     expect(queue.add).not.toHaveBeenCalled();
-    expect(history.addContributors).not.toHaveBeenCalled();
+    expect(history.enqueuePageHistory).not.toHaveBeenCalled();
     expect(transclusion.syncPageTransclusions).not.toHaveBeenCalled();
     expect(broadcast).not.toHaveBeenCalled();
 
@@ -243,7 +344,12 @@ describe('PersistenceExtension document storage', () => {
     converter.mockRestore();
     await extension.onStoreDocument(payload);
     expect(page.textContent).toBe('Latest edit');
-    expect(history.addContributors).toHaveBeenCalledWith(page.id, ['editor']);
+    expect(history.enqueuePageHistory).toHaveBeenCalledWith(
+      expect.objectContaining({ id: page.id, createdAt: page.createdAt }),
+    );
+    expect(page).toMatchObject({
+      pendingHistoryAttributions: [{ userId: 'editor', source: 'editor' }],
+    });
     expect(broadcast).toHaveBeenCalledTimes(1);
   });
 
@@ -350,6 +456,10 @@ describe('PersistenceExtension document storage', () => {
         textContent: 'Published alice bob',
         lastUpdatedById: 'bob',
         contributorIds: expect.arrayContaining(['alice', 'bob']),
+        pendingHistoryAttributions: expect.arrayContaining([
+          { userId: 'alice', source: 'editor' },
+          { userId: 'bob', source: 'editor' },
+        ]),
       });
     } finally {
       for (const document of server.documents.values()) document.destroy();

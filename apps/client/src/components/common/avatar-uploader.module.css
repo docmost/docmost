@@ -1,0 +1,7 @@
+/* The avatar renders as a <button>, so it keeps the browser's button border, white in dark. */
+.trigger > button {
+  @mixin dark {
+    background-color: transparent;
+    border-color: var(--dds-field-border);
+  }
+}

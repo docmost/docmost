@@ -6,7 +6,8 @@ import { ResizableWrapper } from "../common/resizable-wrapper";
 import clsx from "clsx";
 import classes from "./pdf-view.module.css";
 import { useTranslation } from "react-i18next";
-import { isInternalFileUrl } from "@docmost/editor-ext";
+import { getFileNameFromUrl, isInternalFileUrl } from "@docmost/editor-ext";
+import { PrintLabel } from "../common/print-label";
 import {
   IconFileTypePdf,
   IconPaperclip,
@@ -16,7 +17,13 @@ import {
 export default function PdfView(props: NodeViewProps) {
   const { t } = useTranslation();
   const { editor, node, getPos, selected, updateAttributes } = props;
-  const { src, placeholder, width: nodeWidth, height: nodeHeight } = node.attrs;
+  const {
+    src,
+    name,
+    placeholder,
+    width: nodeWidth,
+    height: nodeHeight,
+  } = node.attrs;
   const [hasError, setHasError] = useState(false);
   const isEditable = useEditorState({
     editor,
@@ -122,7 +129,7 @@ export default function PdfView(props: NodeViewProps) {
 
   return (
     <NodeViewWrapper data-drag-handle className={classes.pdfNodeView}>
-      <div className={classes.pdfContainer}>
+      <div className={clsx(classes.pdfContainer, "print-hide")}>
         <ResizableWrapper
           initialWidth={nodeWidth || 800}
           initialHeight={nodeHeight || 600}
@@ -183,6 +190,9 @@ export default function PdfView(props: NodeViewProps) {
           )}
         </ResizableWrapper>
       </div>
+      <PrintLabel
+        label={t("PDF: {{name}}", { name: name || getFileNameFromUrl(src) })}
+      />
     </NodeViewWrapper>
   );
 }

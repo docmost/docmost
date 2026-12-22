@@ -6,7 +6,7 @@ import classes from "./page-properties.module.css";
 
 export type PrintedProperty = Pick<
   PageProperty,
-  "id" | "name" | "type" | "typeOptions" | "value"
+  "id" | "name" | "type" | "typeOptions" | "value" | "people"
 >;
 
 export function PrintedPageProperties({

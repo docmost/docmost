@@ -118,7 +118,7 @@
 }
 
 .toggle:hover {
-  background-color: light-dark(var(--mantine-color-gray-0), var(--mantine-color-dark-5));
+  background-color: light-dark(var(--mantine-color-gray-0), var(--dds-hover-ghost));
 }
 
 .toggleDescribed {
@@ -149,7 +149,7 @@
 
 .row:hover,
 .row[data-expanded] {
-  background-color: light-dark(var(--mantine-color-gray-0), var(--mantine-color-dark-5));
+  background-color: light-dark(var(--mantine-color-gray-0), var(--dds-hover-ghost));
 }
 
 .rowLabel {
