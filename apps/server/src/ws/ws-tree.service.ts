@@ -20,9 +20,7 @@ export class WsTreeService {
   }
 
   async notifyPermissionGranted(page: Page, userIds: string[]): Promise<void> {
-    if (userIds.length === 0) return;
-
-    await this.wsService.emitToUsers(userIds, {
+    await this.wsService.emitPageEventToUsers(page, userIds, {
       operation: 'addTreeNode',
       spaceId: page.spaceId,
       payload: {
