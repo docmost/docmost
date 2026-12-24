@@ -34,6 +34,7 @@ import {
   usePageLayout,
 } from "./page-loading";
 import { pageAnalyticsAtom } from "@/ee/analytics/atoms/page-analytics-atom";
+import { useAnalyticsDisabled } from "@/ee/analytics/hooks/use-analytics-disabled";
 const MemoizedFullEditor = React.memo(FullEditor);
 const MemoizedTitleEditor = React.memo(TitleEditor);
 const MemoizedPageHeader = React.memo(PageHeader);
@@ -97,6 +98,8 @@ function PageContent({ pageSlug }: { pageSlug: string | undefined }) {
   }, [page?.id, setAnalyticsPageId]);
 
   const hasBases = useHasFeature(Feature.BASES);
+  const hasAnalytics = useHasFeature(Feature.ANALYTICS);
+  const analyticsDisabled = useAnalyticsDisabled();
   const canEdit = !page?.deletedAt && (page?.permissions?.canEdit ?? false);
   const canComment =
     canEdit ||
@@ -235,6 +238,13 @@ function PageContent({ pageSlug }: { pageSlug: string | undefined }) {
             creator={page.creator}
             contributors={page.contributors}
             canComment={canComment}
+            canViewAnalytics={
+              hasAnalytics &&
+              !analyticsDisabled &&
+              !space.settings?.analytics?.disabled &&
+              !page.deletedAt &&
+              page.permissions?.canViewAnalytics === true
+            }
             hasCover={layout.hasCover}
             showPageProperties={!page.deletedAt}
             showToolbar={layout.showToolbar}

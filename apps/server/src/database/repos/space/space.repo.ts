@@ -92,13 +92,27 @@ export class SpaceRepo {
       .executeTakeFirst();
   }
 
+  private readonly analyticsDisabled = sql<boolean>`settings @> '{"analytics":{"disabled":true}}'::jsonb`;
+
+  async getAnalyticsEnabledSpaceIds(workspaceId: string): Promise<string[]> {
+    const rows = await this.db
+      .selectFrom('spaces')
+      .select('id')
+      .where('workspaceId', '=', workspaceId)
+      .where('deletedAt', 'is', null)
+      .where(sql<boolean>`(${this.analyticsDisabled}) is not true`)
+      .orderBy('id')
+      .execute();
+    return rows.map((row) => row.id);
+  }
+
   async getAnalyticsDisabledSpaceIds(workspaceId: string): Promise<string[]> {
     // archived and trashed spaces can still have view history
     const rows = await this.db
       .selectFrom('spaces')
       .select('id')
       .where('workspaceId', '=', workspaceId)
-      .where(sql<boolean>`settings @> '{"analytics":{"disabled":true}}'::jsonb`)
+      .where(this.analyticsDisabled)
       .orderBy('id')
       .execute();
     return rows.map(({ id }) => id);

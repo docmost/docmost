@@ -19,6 +19,14 @@ export async function getPageAnalytics(
   return req.data;
 }
 
+export async function getPageAnalyticsSummary(
+  pageId: string,
+  signal?: AbortSignal,
+): Promise<{ viewers: number }> {
+  const req = await api.post("/analytics/page/summary", { pageId }, { signal });
+  return req.data;
+}
+
 export async function getPageViewers(
   params: IPeriodParams & { pageId: string; cursor: string },
   signal?: AbortSignal,

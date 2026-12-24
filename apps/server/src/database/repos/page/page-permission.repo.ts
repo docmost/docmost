@@ -907,6 +907,44 @@ export class PagePermissionRepo {
     return results.map((r) => r.id);
   }
 
+  getPagesInSpacesQuery(workspaceId: string, spaceIds: string[]) {
+    return this.db
+      .selectFrom('pages')
+      .select('pages.id')
+      .where('pages.workspaceId', '=', workspaceId)
+      .where(sql<SqlBool>`pages.space_id = ANY(${spaceIds}::uuid[])`)
+      .where('pages.deletedAt', 'is', null);
+  }
+
+  getAccessiblePagesQuery(
+    userId: string,
+    workspaceId: string,
+    spaceIds: string[],
+  ) {
+    // A grant on a descendant cannot override a denied ancestor.
+    const denied = sql<{ id: string }>`(
+      WITH RECURSIVE denied(id) AS (
+        SELECT pa.page_id FROM page_access pa
+        WHERE pa.workspace_id = ${workspaceId}
+          AND ${this.lacksPageAccessGrant(userId)}
+        UNION
+        SELECT p.id FROM pages p JOIN denied d ON p.parent_page_id = d.id
+        WHERE p.workspace_id = ${workspaceId}
+      )
+      SELECT id FROM denied
+    )`;
+    return this.getPagesInSpacesQuery(workspaceId, spaceIds).where(
+      ({ not, exists, selectFrom }) =>
+        not(
+          exists(
+            selectFrom(denied.as('d'))
+              .select('d.id')
+              .whereRef('d.id', '=', 'pages.id'),
+          ),
+        ),
+    );
+  }
+
   private lacksPageAccessGrant(userId: string): RawBuilder<SqlBool> {
     return sql<SqlBool>`not exists (
       select 1 from page_permissions pp

@@ -121,6 +121,7 @@ export interface IAnalyticsPages {
 
 export interface ISpaceActivityRow {
   space: IAnalyticsSpace;
+  canAccessSpace: boolean;
   views: number;
   viewers: number;
   pagesViewed: number;
@@ -197,6 +198,7 @@ export interface ISearchQueryRow {
 
 export interface IAnalyticsSearches {
   period: IAnalyticsPeriod;
+  permissions: { canViewSearchTerms: boolean };
   totals: ISearchTotals;
   previousTotals: ISearchTotals | null;
   series: { bucket: string; searches: number }[];

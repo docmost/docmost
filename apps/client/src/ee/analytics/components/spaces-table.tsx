@@ -169,15 +169,17 @@ export function SpacesTable({ data, isRefetching }: SpacesTableProps) {
                         size={22}
                         radius="sm"
                       />
-                      <Text
-                        component={Link}
-                        to={`/s/${row.space.slug}`}
-                        size="sm"
-                        fw={500}
-                        truncate
-                        className={classes.titleLink}
-                      >
-                        {row.space.name || row.space.slug}
+                      <Text size="sm" fw={500} truncate>
+                        {row.canAccessSpace ? (
+                          <Link
+                            to={`/s/${row.space.slug}`}
+                            className={classes.titleLink}
+                          >
+                            {row.space.name || row.space.slug}
+                          </Link>
+                        ) : (
+                          row.space.name || row.space.slug
+                        )}
                       </Text>
                       {row.space.archivedAt && <Tag>{t("Archived")}</Tag>}
                       {row.space.isPersonal && <Tag>{t("Personal")}</Tag>}

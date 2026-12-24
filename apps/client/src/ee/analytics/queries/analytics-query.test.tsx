@@ -1,16 +1,56 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
-import { getPageViewers } from "@/ee/analytics/services/analytics-service";
+import {
+  getPageAnalytics,
+  getPageAnalyticsSummary,
+  getPageViewers,
+  getSpacePages,
+} from "@/ee/analytics/services/analytics-service";
 import type {
   IAnalyticsPeriod,
   IPageViewers,
 } from "@/ee/analytics/types/analytics.types";
-import { usePageViewersQuery } from "./analytics-query";
+import {
+  usePageAnalyticsQuery,
+  usePageAnalyticsSummaryQuery,
+  usePageViewersQuery,
+  useSpacePagesQuery,
+} from "./analytics-query";
 
 vi.mock("@/ee/analytics/services/analytics-service", () => ({
+  getPageAnalytics: vi.fn(),
+  getPageAnalyticsSummary: vi.fn(),
   getPageViewers: vi.fn(),
+  getSpacePages: vi.fn(),
 }));
+
+it("keeps each page's byline count separate when navigating", async () => {
+  const client = new QueryClient();
+  vi.mocked(getPageAnalyticsSummary)
+    .mockResolvedValueOnce({ viewers: 12 })
+    .mockResolvedValueOnce({ viewers: 0 });
+
+  const { result, rerender, unmount } = renderHook(
+    usePageAnalyticsSummaryQuery,
+    {
+      initialProps: "first",
+      wrapper: ({ children }) => (
+        <QueryClientProvider client={client}>{children}</QueryClientProvider>
+      ),
+    },
+  );
+  await waitFor(() => expect(result.current.data?.viewers).toBe(12));
+  rerender("second");
+  expect(result.current.data).toBeUndefined();
+  await waitFor(() => expect(result.current.data?.viewers).toBe(0));
+  rerender("first");
+  expect(result.current.data?.viewers).toBe(12);
+  expect(getPageAnalyticsSummary).toHaveBeenCalledTimes(2);
+
+  unmount();
+  client.clear();
+});
 
 const period: IAnalyticsPeriod = {
   days: 7,
@@ -21,6 +61,30 @@ const period: IAnalyticsPeriod = {
   previousFrom: "2026-12-01",
   previousTo: "2026-12-07",
 };
+
+it("keeps the previous period while loading only within the same space", async () => {
+  const client = new QueryClient();
+  vi.mocked(getSpacePages)
+    .mockResolvedValueOnce({ period, items: [] })
+    .mockImplementation(() => new Promise(() => {}));
+
+  const { result, rerender, unmount } = renderHook(
+    ({ id, days }) => useSpacePagesQuery(id, { days, timezone: "UTC" }),
+    {
+      initialProps: { id: "first", days: period.days },
+      wrapper: ({ children }) => (
+        <QueryClientProvider client={client}>{children}</QueryClientProvider>
+      ),
+    },
+  );
+  await waitFor(() => expect(result.current.isSuccess).toBe(true));
+  rerender({ id: "first", days: 30 });
+  expect(result.current.isPlaceholderData).toBe(true);
+  rerender({ id: "second", days: 30 });
+  expect(result.current.data).toBeUndefined();
+  unmount();
+  client.clear();
+});
 
 function viewerPage(id: string, nextCursor: string | null): IPageViewers {
   return {
@@ -41,6 +105,47 @@ function viewerPage(id: string, nextCursor: string | null): IPageViewers {
     nextCursor,
   };
 }
+
+it("reuses the page report on reopen and refreshes it after five minutes", async () => {
+  const client = new QueryClient({
+    defaultOptions: { queries: { refetchOnMount: false } },
+  });
+  const report = {
+    period,
+    totals: { viewers: 1, views: 2, pages: 1 },
+    previousTotals: null,
+    series: [],
+    viewers: viewerPage("first", null),
+  };
+  vi.mocked(getPageAnalytics).mockResolvedValue(report);
+  const params = { days: period.days, timezone: period.timezone };
+  const open = () =>
+    renderHook(() => usePageAnalyticsQuery("page", params), {
+      wrapper: ({ children }) => (
+        <QueryClientProvider client={client}>{children}</QueryClientProvider>
+      ),
+    });
+
+  const first = open();
+  await waitFor(() => expect(first.result.current.isSuccess).toBe(true));
+  vi.useFakeTimers({ now: first.result.current.dataUpdatedAt });
+  try {
+    first.unmount();
+    vi.advanceTimersByTime(5 * 60_000 - 1);
+    const reopened = open();
+    expect(reopened.result.current.data).toEqual(report);
+    expect(getPageAnalytics).toHaveBeenCalledTimes(1);
+    reopened.unmount();
+
+    vi.advanceTimersByTime(1);
+    const stale = open();
+    expect(getPageAnalytics).toHaveBeenCalledTimes(2);
+    stale.unmount();
+  } finally {
+    client.clear();
+    vi.useRealTimers();
+  }
+});
 
 it("starts with the report viewers, retries the same cursor and releases the list on close", async () => {
   const client = new QueryClient({
