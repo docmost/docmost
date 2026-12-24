@@ -2838,5 +2838,11 @@
   "Go to line": "转到行",
   "go": "转到",
   "The preview appears here.": "预览显示在此处。",
-  "Couldn't read this file.": "无法读取此文件。"
+  "Couldn't read this file.": "无法读取此文件。",
+  "{{provider}}: {{url}}": "{{provider}}：{{url}}",
+  "{{app}} file: {{name}}": "{{app}} 文件：{{name}}",
+  "{{app}} folder: {{name}}": "{{app}} 文件夹：{{name}}",
+  "Video: {{name}}": "视频：{{name}}",
+  "Audio: {{name}}": "音频：{{name}}",
+  "PDF: {{name}}": "PDF：{{name}}"
 }

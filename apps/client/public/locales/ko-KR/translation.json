@@ -2838,5 +2838,11 @@
   "Go to line": "줄로 이동",
   "go": "이동",
   "The preview appears here.": "미리 보기가 여기에 표시됩니다.",
-  "Couldn't read this file.": "이 파일을 읽을 수 없습니다."
+  "Couldn't read this file.": "이 파일을 읽을 수 없습니다.",
+  "{{provider}}: {{url}}": "{{provider}}: {{url}}",
+  "{{app}} file: {{name}}": "{{app}} 파일: {{name}}",
+  "{{app}} folder: {{name}}": "{{app}} 폴더: {{name}}",
+  "Video: {{name}}": "동영상: {{name}}",
+  "Audio: {{name}}": "오디오: {{name}}",
+  "PDF: {{name}}": "PDF: {{name}}"
 }

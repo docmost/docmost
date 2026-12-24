@@ -2838,5 +2838,11 @@
   "Go to line": "Ga naar regel",
   "go": "gaan",
   "The preview appears here.": "Het voorbeeld verschijnt hier.",
-  "Couldn't read this file.": "Kon dit bestand niet lezen."
+  "Couldn't read this file.": "Kon dit bestand niet lezen.",
+  "{{provider}}: {{url}}": "{{provider}}: {{url}}",
+  "{{app}} file: {{name}}": "{{app}}-bestand: {{name}}",
+  "{{app}} folder: {{name}}": "{{app}}-map: {{name}}",
+  "Video: {{name}}": "Video: {{name}}",
+  "Audio: {{name}}": "Audio: {{name}}",
+  "PDF: {{name}}": "PDF: {{name}}"
 }

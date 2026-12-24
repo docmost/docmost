@@ -2838,5 +2838,11 @@
   "Go to line": "Siirry riville",
   "go": "siirry",
   "The preview appears here.": "Esikatselu näkyy tässä.",
-  "Couldn't read this file.": "Tätä tiedostoa ei voitu lukea."
+  "Couldn't read this file.": "Tätä tiedostoa ei voitu lukea.",
+  "{{provider}}: {{url}}": "{{provider}}: {{url}}",
+  "{{app}} file: {{name}}": "{{app}}-tiedosto: {{name}}",
+  "{{app}} folder: {{name}}": "{{app}}-kansio: {{name}}",
+  "Video: {{name}}": "Video: {{name}}",
+  "Audio: {{name}}": "Ääni: {{name}}",
+  "PDF: {{name}}": "PDF: {{name}}"
 }
