@@ -1,3 +1,5 @@
+import type { Page } from '@docmost/db/types/entity.types';
+import { WsTreeService } from './ws-tree.service';
 import { WsService } from './ws.service';
 
 function makeService(accessBySpace: Record<string, string[]>) {
@@ -6,6 +8,9 @@ function makeService(accessBySpace: Record<string, string[]>) {
       async (_userIds: string[], spaceId: string) =>
         new Set(accessBySpace[spaceId] ?? []),
     ),
+  };
+  const pagePermissionRepo = {
+    getUserIdsWithPageAccess: jest.fn(),
   };
   const baseRealtime = {
     removeUsersFromSpaceBases: jest.fn(async () => undefined),
@@ -18,7 +23,7 @@ function makeService(accessBySpace: Record<string, string[]>) {
   };
 
   const service = new WsService(
-    {} as any,
+    pagePermissionRepo as any,
     {} as any,
     spaceMemberRepo as any,
     baseRealtime as any,
@@ -27,8 +32,73 @@ function makeService(accessBySpace: Record<string, string[]>) {
   );
   service.setServer(server as any);
 
-  return { service, server, socketsLeave, baseRealtime, emit };
+  return {
+    service,
+    server,
+    socketsLeave,
+    baseRealtime,
+    emit,
+    spaceMemberRepo,
+    pagePermissionRepo,
+  };
 }
+
+describe('WsTreeService.notifyPermissionGranted', () => {
+  const page = {
+    id: 'page',
+    title: 'Handbook',
+    spaceId: 'team',
+    parentPageId: 'parent',
+  } as Page;
+
+  it('sends the tree update only to space members with access through the parent', async () => {
+    const { service, server, emit, spaceMemberRepo, pagePermissionRepo } =
+      makeService({ team: ['reader', 'blocked'] });
+    pagePermissionRepo.getUserIdsWithPageAccess.mockResolvedValue(['reader']);
+    const candidates = ['reader', 'blocked', 'outside'];
+
+    await new WsTreeService(service).notifyPermissionGranted(page, candidates);
+
+    expect(spaceMemberRepo.getUserIdsWithSpaceAccess).toHaveBeenCalledWith(
+      candidates,
+      page.spaceId,
+    );
+    expect(pagePermissionRepo.getUserIdsWithPageAccess).toHaveBeenCalledWith(
+      page.id,
+      ['reader', 'blocked'],
+    );
+    expect(server.to.mock.calls).toEqual([[['user-reader']]]);
+    expect(emit).toHaveBeenCalledWith(
+      'message',
+      expect.objectContaining({
+        operation: 'addTreeNode',
+        payload: expect.objectContaining({
+          data: expect.objectContaining({ id: page.id, title: page.title }),
+        }),
+      }),
+    );
+  });
+
+  it('skips the page lookup when no recipients belong to the space', async () => {
+    const { service, server, pagePermissionRepo } = makeService({});
+
+    await new WsTreeService(service).notifyPermissionGranted(page, ['outside']);
+
+    expect(pagePermissionRepo.getUserIdsWithPageAccess).not.toHaveBeenCalled();
+    expect(server.to).not.toHaveBeenCalled();
+  });
+
+  it('skips delivery when the parent excludes every recipient', async () => {
+    const { service, server, pagePermissionRepo } = makeService({
+      team: ['blocked'],
+    });
+    pagePermissionRepo.getUserIdsWithPageAccess.mockResolvedValue([]);
+
+    await new WsTreeService(service).notifyPermissionGranted(page, ['blocked']);
+
+    expect(server.to).not.toHaveBeenCalled();
+  });
+});
 
 it('rechecks only the affected user and space rooms', () => {
   const { service, server, emit } = makeService({});

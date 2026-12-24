@@ -144,13 +144,19 @@ export class PageNotificationService {
 
     if (usersWithSpaceAccess.size === 0) return;
 
+    const usersWithPageAccess =
+      await this.pagePermissionRepo.getUserIdsWithPageAccess(pageId, [
+        ...usersWithSpaceAccess,
+      ]);
+    if (usersWithPageAccess.length === 0) return;
+
     const context = await this.getPageContext(actorId, pageId, spaceId, appUrl);
-    if (!context) return;
+    if (!context || context.deletedAt) return;
 
     const { actor, pageTitle, basePageUrl } = context;
     const accessLabel = role === 'writer' ? 'edit' : 'view';
 
-    for (const userId of usersWithSpaceAccess) {
+    for (const userId of usersWithPageAccess) {
       const notification = await this.notificationService.create({
         userId,
         workspaceId,
@@ -441,6 +447,7 @@ export class PageNotificationService {
         .selectFrom('pages')
         .select(['id', 'title', 'slugId', 'deletedAt'])
         .where('id', '=', pageId)
+        .where('spaceId', '=', spaceId)
         .executeTakeFirst(),
       this.db
         .selectFrom('spaces')

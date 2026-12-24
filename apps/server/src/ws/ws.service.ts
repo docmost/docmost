@@ -7,6 +7,7 @@ import {
 import { CACHE_MANAGER } from '@nestjs/cache-manager';
 import { Cache } from 'cache-manager';
 import { Server, Socket } from 'socket.io';
+import type { Page } from '@docmost/db/types/entity.types';
 import { PagePermissionRepo } from '@docmost/db/repos/page/page-permission.repo';
 import { SpaceMemberRepo } from '@docmost/db/repos/space/space-member.repo';
 import { UserRepo } from '@docmost/db/repos/user/user.repo';
@@ -152,10 +153,26 @@ export class WsService {
     }
   }
 
-  async emitToUsers(userIds: string[], data: any): Promise<void> {
+  async emitPageEventToUsers(
+    page: Pick<Page, 'id' | 'spaceId'>,
+    userIds: string[],
+    data: any,
+  ): Promise<void> {
     if (userIds.length === 0) return;
-    const rooms = userIds.map((id) => getUserRoomName(id));
-    this.server.to(rooms).emit('message', data);
+
+    const members = await this.spaceMemberRepo.getUserIdsWithSpaceAccess(
+      userIds,
+      page.spaceId,
+    );
+    if (members.size === 0) return;
+
+    const viewers = await this.pagePermissionRepo.getUserIdsWithPageAccess(
+      page.id,
+      [...members],
+    );
+    if (viewers.length === 0) return;
+
+    this.server.to(viewers.map(getUserRoomName)).emit('message', data);
   }
 
   notifyAccessChanged(userIds: string[], spaceIds: string[]): void {
