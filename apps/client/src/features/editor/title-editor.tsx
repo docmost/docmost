@@ -153,6 +153,8 @@ export function TitleEditor({
   }, [title]);
 
   useEffect(() => {
+    // Typed text not yet sent is newer than any incoming title, our own save's echo included; sending it will overwrite the server's.
+    if (saveTitle.isPending()) return;
     if (
       titleEditor &&
       !titleEditor.isDestroyed &&
