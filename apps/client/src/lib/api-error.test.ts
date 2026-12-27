@@ -1,10 +1,10 @@
 import { AxiosError } from "axios";
 import { describe, expect, it } from "vitest";
-import { getApiErrorMessage } from "./api-error";
+import { getApiErrorMessage, isRateLimitError } from "./api-error";
 
-const requestError = (data: unknown) =>
+const requestError = (data: unknown, status = 400) =>
   new AxiosError("Request failed", "ERR_BAD_REQUEST", undefined, undefined, {
-    status: 400,
+    status,
     data,
     statusText: "",
     headers: {},
@@ -34,5 +34,14 @@ describe("getApiErrorMessage", () => {
   it("falls back for an error that is not an axios error", () => {
     expect(getApiErrorMessage(new Error("boom"), "Fallback")).toBe("Fallback");
     expect(getApiErrorMessage(new Error("boom"))).toBe("An error occurred");
+  });
+});
+
+describe("isRateLimitError", () => {
+  it("is true only for a 429 response", () => {
+    expect(isRateLimitError(requestError({}, 429))).toBe(true);
+    expect(isRateLimitError(requestError({}, 500))).toBe(false);
+    expect(isRateLimitError(new Error("boom"))).toBe(false);
+    expect(isRateLimitError(null)).toBe(false);
   });
 });

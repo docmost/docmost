@@ -10,6 +10,7 @@ import {
   Post,
   UseGuards,
 } from '@nestjs/common';
+import { SkipThrottle, Throttle } from '@nestjs/throttler';
 import { SearchService } from './search.service';
 import {
   SearchDTO,
@@ -36,8 +37,15 @@ import { ShareService } from '../share/share.service';
 import { ShareRepo } from '@docmost/db/repos/share/share.repo';
 import { LicenseCheckService } from '../../integrations/environment/license-check.service';
 import { Feature } from '../../common/features';
+import { UserThrottlerGuard } from '../../integrations/throttle/user-throttler.guard';
+import {
+  ALL_NAMED_THROTTLERS_SKIPPED,
+  SEARCH_THROTTLER,
+} from '../../integrations/throttle/throttler-names';
 
-@UseGuards(JwtAuthGuard)
+@UseGuards(JwtAuthGuard, UserThrottlerGuard)
+@SkipThrottle({ ...ALL_NAMED_THROTTLERS_SKIPPED, [SEARCH_THROTTLER]: false })
+@Throttle({ [SEARCH_THROTTLER]: { limit: 120, ttl: 60_000 } })
 @Controller('search')
 export class SearchController {
   private readonly logger = new Logger(SearchController.name);
@@ -96,6 +104,8 @@ export class SearchController {
     return { items: await this.searchService.withVerificationStatus(result.items) };
   }
 
+  // the mention list asks on every keystroke
+  @Throttle({ [SEARCH_THROTTLER]: { limit: 600, ttl: 60_000 } })
   @HttpCode(HttpStatus.OK)
   @Post('suggest')
   @OAuthScope('read')
