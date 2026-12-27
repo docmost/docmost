@@ -29,6 +29,7 @@ function makeService(accessBySpace: Record<string, string[]>) {
     baseRealtime as any,
     {} as any,
     {} as any,
+    {} as any,
   );
   service.setServer(server as any);
 
