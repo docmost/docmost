@@ -402,6 +402,21 @@ describe('ExportService html blocks', () => {
   });
 });
 
+describe('ExportService page titles', () => {
+  it('keeps special characters in the title of an HTML export', async () => {
+    const { service } = buildService({ accessiblePageIds: [] });
+
+    const html = await service.exportPage(ExportFormat.HTML, {
+      title: 'Q&A: <Button> & <Input>',
+      content: { type: 'doc', content: [{ type: 'paragraph' }] },
+    } as any);
+
+    expect(html).toContain(
+      '<title>Q&amp;A: &lt;Button&gt; &amp; &lt;Input&gt;</title>',
+    );
+  });
+});
+
 describe('ExportService code blocks', () => {
   it('keeps a literal <br> in code block text in a Markdown export', async () => {
     const { service } = buildService({
