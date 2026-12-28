@@ -2587,6 +2587,7 @@
   "Your account has been deactivated. Contact your workspace admin.": "Din konto er blevet deaktiveret. Kontakt din workspaceadministrator.",
   "This email is linked to a different account at your identity provider. Contact your workspace admin.": "Denne e-mail er knyttet til en anden konto hos din identitetsudbyder. Kontakt din workspaceadministrator.",
   "Your identity provider didn't share an email address. Contact your workspace admin.": "Din identitetsudbyder delte ikke en e-mailadresse. Kontakt din workspaceadministrator.",
+  "Your identity provider hasn't verified your email address. If you were invited, use the link in your invitation email. Otherwise, contact your workspace admin.": "Your identity provider hasn't verified your email address. If you were invited, use the link in your invitation email. Otherwise, contact your workspace admin.",
   "Single sign-on isn't available on this workspace's plan. Contact your workspace admin.": "Single sign-on er ikke tilgængelig på dette workspaces plan. Kontakt din workspaceadministrator.",
   "This workspace's license has expired. Contact your workspace admin.": "Dette workspaces licens er udløbet. Kontakt din workspaceadministrator.",
   "This workspace has no free seats. Contact your workspace admin.": "Dette workspace har ingen ledige pladser. Kontakt din workspaceadministrator.",
