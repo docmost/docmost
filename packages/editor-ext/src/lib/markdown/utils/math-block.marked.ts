@@ -9,9 +9,6 @@ interface MathBlockToken {
 export const mathBlockExtension = {
   name: 'mathBlock',
   level: 'block',
-  start(src: string) {
-    return src.match(/\$\$/)?.index ?? -1;
-  },
   tokenizer(src: string): MathBlockToken | undefined {
     const rule = /^\$\$(?!(\$))([\s\S]+?)\$\$/;
     const match = rule.exec(src);

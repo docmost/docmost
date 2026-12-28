@@ -430,6 +430,8 @@ export class AttachmentController {
       throw new NotFoundException('File not found');
     }
 
+    // Public-space and MCP links intentionally work for their full hour, like
+    // presigned URLs, even if the page is later restricted or trashed.
     const attachment = await this.attachmentRepo.findById(fileId, {
       pageShareId: source.type === 'page-share' ? source.shareId : undefined,
     });

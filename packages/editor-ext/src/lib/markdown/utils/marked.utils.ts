@@ -1,4 +1,4 @@
-import { marked } from "marked";
+import { Tokenizer, marked } from "marked";
 import { calloutExtension } from "./callout.marked";
 import { mathBlockExtension } from "./math-block.marked";
 import { mathInlineExtension } from "./math-inline.marked";
@@ -8,6 +8,7 @@ import {
   renderFootnotesList,
   resetFootnotes,
 } from "./footnotes.marked";
+import { textBeforeBlock } from "./text-before-block";
 
 marked.use({
   renderer: {
@@ -47,6 +48,27 @@ marked.use({
     footnoteDefExtension,
     footnoteRefExtension,
   ],
+});
+
+marked.use({
+  tokenizer: {
+    // marked reads the text of a list item line by line, so only the top level needs this
+    lheading(src) {
+      const text = this.lexer.state.top ? textBeforeBlock(src) : src;
+      return Tokenizer.prototype.lheading.call(this, text);
+    },
+    table(src) {
+      // the rule reads the whole first line before it looks for the row of dashes below it
+      const nextLine = src.indexOf("\n") + 1;
+      if (!nextLine || !/^ *[|:-]/.test(src.slice(nextLine, nextLine + 5))) {
+        return undefined;
+      }
+      return Tokenizer.prototype.table.call(this, src);
+    },
+    paragraph(src) {
+      return Tokenizer.prototype.paragraph.call(this, textBeforeBlock(src));
+    },
+  },
 });
 
 marked.setOptions({ breaks: true });

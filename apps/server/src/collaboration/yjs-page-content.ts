@@ -49,7 +49,7 @@ export function clonePageElement(source: Y.XmlElement): Y.XmlElement {
   const attrs = source.getAttributes();
   numberPageFootnote(source, attrs);
   for (const [key, value] of Object.entries(attrs)) {
-    if (!isPageOrderAttribute(source.nodeName, key))
+    if (!isPageOrderAttribute(source.nodeName, key, value))
       clone.setAttribute(key, value);
   }
   const children = order?.children() ?? source.toArray();

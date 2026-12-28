@@ -6,6 +6,7 @@ import { find } from "linkifyjs";
 import {
   markdownToHtml,
   htmlToMarkdown,
+  parseCellSpan,
   withoutTemplatePlaceholders,
 } from "@docmost/editor-ext";
 
@@ -248,7 +249,7 @@ function deriveColumnWidths(table: Element): (number | null)[] | null {
   Array.from(firstRow.children)
     .filter((c) => c.tagName === "TD" || c.tagName === "TH")
     .forEach((cell) => {
-      const colspan = parseInt(cell.getAttribute("colspan") || "1", 10) || 1;
+      const colspan = parseCellSpan("colspan", cell.getAttribute("colspan"));
       const w = parsePixelWidth(cell);
       for (let i = 0; i < colspan; i++) {
         widths.push(w !== null ? Math.round(w / colspan) : null);
@@ -272,10 +273,10 @@ export function normalizeTableColumnWidths(root: Element): void {
       .filter((c) => c.tagName === "TD" || c.tagName === "TH")
       .forEach((cell) => {
         if (cell.getAttribute("colwidth")) {
-          col += parseInt(cell.getAttribute("colspan") || "1", 10) || 1;
+          col += parseCellSpan("colspan", cell.getAttribute("colspan"));
           return;
         }
-        const colspan = parseInt(cell.getAttribute("colspan") || "1", 10) || 1;
+        const colspan = parseCellSpan("colspan", cell.getAttribute("colspan"));
         const slice = colWidths.slice(col, col + colspan);
         col += colspan;
         if (slice.length === 0 || slice.every((w) => w === null)) return;

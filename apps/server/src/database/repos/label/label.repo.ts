@@ -321,15 +321,25 @@ export class LabelRepo {
       .where('pages.deletedAt', 'is', null);
 
     if (opts.spaceId) {
-      query = query.where('pages.spaceId', '=', opts.spaceId);
+      query = query
+        .where('pages.spaceId', '=', opts.spaceId)
+        .where(
+          this.pagePermissionRepo.canUserAccessPagesExpression(userId, [
+            opts.spaceId,
+          ]),
+        );
     } else {
-      query = query.where(
-        'pages.spaceId',
-        'in',
-        this.spaceMemberRepo.getUserSpaceIdsQuery(userId, {
-          excludeArchived: true,
-        }),
-      );
+      const userSpaceIds = this.spaceMemberRepo.getUserSpaceIdsQuery(userId, {
+        excludeArchived: true,
+      });
+      query = query
+        .where('pages.spaceId', 'in', userSpaceIds)
+        .where(
+          this.pagePermissionRepo.canUserAccessPagesExpression(
+            userId,
+            userSpaceIds,
+          ),
+        );
     }
 
     if (opts.query) {
@@ -494,15 +504,25 @@ export class LabelRepo {
       .where('pages.deletedAt', 'is', null);
 
     if (spaceId) {
-      query = query.where('pages.spaceId', '=', spaceId);
+      query = query
+        .where('pages.spaceId', '=', spaceId)
+        .where(
+          this.pagePermissionRepo.canUserAccessPagesExpression(userId, [
+            spaceId,
+          ]),
+        );
     } else {
-      query = query.where(
-        'pages.spaceId',
-        'in',
-        this.spaceMemberRepo.getUserSpaceIdsQuery(userId, {
-          excludeArchived: true,
-        }),
-      );
+      const userSpaceIds = this.spaceMemberRepo.getUserSpaceIdsQuery(userId, {
+        excludeArchived: true,
+      });
+      query = query
+        .where('pages.spaceId', 'in', userSpaceIds)
+        .where(
+          this.pagePermissionRepo.canUserAccessPagesExpression(
+            userId,
+            userSpaceIds,
+          ),
+        );
     }
 
     const result = await query.executeTakeFirst();
