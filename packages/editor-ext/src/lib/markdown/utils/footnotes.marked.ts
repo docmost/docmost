@@ -1,6 +1,5 @@
-import { Token, TokenizerThis, marked } from 'marked';
+import { Token, marked } from 'marked';
 import { generateNodeId } from '../../utils';
-import { findInParagraph } from './find-in-paragraph';
 
 interface FootnoteRefToken {
   type: 'footnoteRef';
@@ -61,9 +60,6 @@ export const footnoteRefExtension = {
 export const footnoteDefExtension = {
   name: 'footnoteDef',
   level: 'block',
-  start(this: TokenizerThis, src: string) {
-    return findInParagraph(this, src, /^\[\^[^\]\s]+\]:/m);
-  },
   tokenizer(src: string): FootnoteDefToken | undefined {
     const firstLine = /^\[\^([^\]\s]+)\]:[ \t]*/.exec(src);
     if (!firstLine) return undefined;
