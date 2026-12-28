@@ -2587,6 +2587,7 @@
   "Your account has been deactivated. Contact your workspace admin.": "Tilisi on poistettu käytöstä. Ota yhteyttä työtilasi ylläpitäjään.",
   "This email is linked to a different account at your identity provider. Contact your workspace admin.": "Tämä sähköpostiosoite on liitetty toiseen tiliin identiteetin tarjoajassasi. Ota yhteyttä työtilasi ylläpitäjään.",
   "Your identity provider didn't share an email address. Contact your workspace admin.": "Identiteetin tarjoajasi ei jakanut sähköpostiosoitetta. Ota yhteyttä työtilasi ylläpitäjään.",
+  "Your identity provider hasn't verified your email address. If you were invited, use the link in your invitation email. Otherwise, contact your workspace admin.": "Your identity provider hasn't verified your email address. If you were invited, use the link in your invitation email. Otherwise, contact your workspace admin.",
   "Single sign-on isn't available on this workspace's plan. Contact your workspace admin.": "Kertakirjautuminen ei ole saatavilla tämän työtilan tilauksessa. Ota yhteyttä työtilasi ylläpitäjään.",
   "This workspace's license has expired. Contact your workspace admin.": "Tämän työtilan lisenssi on vanhentunut. Ota yhteyttä työtilasi ylläpitäjään.",
   "This workspace has no free seats. Contact your workspace admin.": "Tässä työtilassa ei ole vapaita käyttäjäpaikkoja. Ota yhteyttä työtilasi ylläpitäjään.",
