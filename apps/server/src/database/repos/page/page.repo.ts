@@ -669,9 +669,8 @@ export class PageRepo {
           'activity',
         ),
       )
-      // truncated to the millisecond precision cursors carry
       .select(
-        sql<Date>`date_trunc('milliseconds', case when ${editedByUser} then pages.updated_at else pages.created_at end)`.as(
+        sql<Date>`case when ${editedByUser} then pages.updated_at else pages.created_at end`.as(
           'activityAt',
         ),
       )
@@ -813,19 +812,15 @@ export class PageRepo {
 
   withHasChildren(eb: ExpressionBuilder<DB, 'pages'>) {
     return eb
-      .selectFrom('pages as child')
-      .select((eb) =>
+      .exists(
         eb
-          .case()
-          .when(eb.fn.countAll(), '>', 0)
-          .then(true)
-          .else(false)
-          .end()
-          .as('count'),
+          .selectFrom('pages as child')
+          .select(sql`1`.as('one'))
+          .whereRef('child.parentPageId', '=', 'pages.id')
+          .where('child.deletedAt', 'is', null)
+          .offset(0),
       )
-      .whereRef('child.parentPageId', '=', 'pages.id')
-      .where('child.deletedAt', 'is', null)
-      .limit(1)
+      .$castTo<boolean>()
       .as('hasChildren');
   }
 

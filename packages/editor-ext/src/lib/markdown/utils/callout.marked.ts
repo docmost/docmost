@@ -1,5 +1,4 @@
-import { Token, TokenizerThis, marked } from 'marked';
-import { findInParagraph } from './find-in-paragraph';
+import { Token, marked } from 'marked';
 
 interface CalloutToken {
   type: 'callout';
@@ -8,30 +7,26 @@ interface CalloutToken {
   raw: string;
 }
 
+const FENCE = ':::';
+const CALLOUT_TYPES = ['info', 'success', 'warning', 'danger'];
+
 export const calloutExtension = {
   name: 'callout',
   level: 'block',
-  start(this: TokenizerThis, src: string) {
-    return findInParagraph(this, src, /:::/);
-  },
   tokenizer(src: string): CalloutToken | undefined {
-    const rule = /^:::([a-zA-Z0-9]+)\s+([\s\S]+?):::/;
-    const match = rule.exec(src);
+    const opening = /^:::([a-zA-Z0-9]+)\s/.exec(src);
+    if (!opening) return undefined;
 
-    const validCalloutTypes = ['info', 'success', 'warning', 'danger'];
+    const [{ length: bodyStart }, name] = opening;
+    const bodyEnd = src.indexOf(FENCE, bodyStart);
+    if (bodyEnd === -1) return undefined;
 
-    if (match) {
-      let type = match[1];
-      if (!validCalloutTypes.includes(type)) {
-        type = 'info';
-      }
-      return {
-        type: 'callout',
-        calloutType: type,
-        raw: match[0],
-        text: match[2].trim(),
-      };
-    }
+    return {
+      type: 'callout',
+      calloutType: CALLOUT_TYPES.includes(name) ? name : 'info',
+      raw: src.slice(0, bodyEnd + FENCE.length),
+      text: src.slice(bodyStart, bodyEnd).trim(),
+    };
   },
   renderer(token: Token) {
     const calloutToken = token as CalloutToken;

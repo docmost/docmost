@@ -2588,6 +2588,7 @@
   "Your account has been deactivated. Contact your workspace admin.": "Your account has been deactivated. Contact your workspace admin.",
   "This email is linked to a different account at your identity provider. Contact your workspace admin.": "This email is linked to a different account at your identity provider. Contact your workspace admin.",
   "Your identity provider didn't share an email address. Contact your workspace admin.": "Your identity provider didn't share an email address. Contact your workspace admin.",
+  "Your identity provider hasn't verified your email address. If you were invited, use the link in your invitation email. Otherwise, contact your workspace admin.": "Your identity provider hasn't verified your email address. If you were invited, use the link in your invitation email. Otherwise, contact your workspace admin.",
   "Single sign-on isn't available on this workspace's plan. Contact your workspace admin.": "Single sign-on isn't available on this workspace's plan. Contact your workspace admin.",
   "This workspace's license has expired. Contact your workspace admin.": "This workspace's license has expired. Contact your workspace admin.",
   "This workspace has no free seats. Contact your workspace admin.": "This workspace has no free seats. Contact your workspace admin.",

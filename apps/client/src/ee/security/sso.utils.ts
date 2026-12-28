@@ -19,12 +19,14 @@ export function buildSsoLoginUrl(opts: {
   type: SSO_PROVIDER;
   workspaceId?: string;
   redirect?: string;
+  invitationToken?: string;
 }): string {
-  const { providerId, type, workspaceId, redirect } = opts;
+  const { providerId, type, workspaceId, redirect, invitationToken } = opts;
   const domain = getAppUrl();
 
   const params = new URLSearchParams();
   if (redirect) params.set("redirect", redirect);
+  if (invitationToken) params.set("invitationToken", invitationToken);
 
   if (type === SSO_PROVIDER.GOOGLE) {
     if (workspaceId) params.set("workspaceId", workspaceId);

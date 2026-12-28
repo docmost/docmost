@@ -1,3 +1,4 @@
+import { ForbiddenException } from '@nestjs/common';
 import {
   CamelCasePlugin,
   CompiledQuery,
@@ -169,7 +170,10 @@ describe('PageService movePageToSpace', () => {
   };
 
   // answers the shares delete with the root page's share, the trashed pages lookup with trashedPageIds, everything else with no rows
-  function makeService({ trashedPageIds = [] as string[] } = {}) {
+  function makeService({
+    trashedPageIds = [] as string[],
+    accessiblePageIds = [ROOT_ID, CHILD_ID],
+  } = {}) {
     const queries: CompiledQuery[] = [];
     const driver = new DummyDriver();
     driver.acquireConnection = async () =>
@@ -210,7 +214,7 @@ describe('PageService movePageToSpace', () => {
       updatePages: jest.fn(async () => undefined),
     };
     const pagePermissionRepo = {
-      filterAccessiblePageIds: jest.fn(async () => [ROOT_ID, CHILD_ID]),
+      filterAccessiblePageIds: jest.fn(async () => accessiblePageIds),
     };
     const aiQueue = { add: jest.fn(async () => undefined) };
     const shareService = {
@@ -276,6 +280,16 @@ describe('PageService movePageToSpace', () => {
       aiQueue,
     };
   }
+
+  it('refuses to move a page the user cannot open', async () => {
+    const { service, pageRepo } = makeService({ accessiblePageIds: [] });
+
+    await expect(
+      service.movePageToSpace(rootPage as any, OPEN_SPACE_ID, USER_ID),
+    ).rejects.toThrow(ForbiddenException);
+
+    expect(pageRepo.updatePage).not.toHaveBeenCalled();
+  });
 
   it('deletes the shares of moved pages when the target space has public sharing disabled', async () => {
     const { service, sharesQueries } = makeService();
