@@ -49,7 +49,6 @@ function buildService() {
     {} as any,
     {} as any,
     collabAccessService as any,
-    {} as any,
   );
   return {
     service,

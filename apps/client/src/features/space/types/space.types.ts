@@ -62,7 +62,6 @@ export interface ISpace {
   // for updates
   disablePublicSharing?: boolean;
   disableExport?: boolean;
-  disableAnalytics?: boolean;
   allowViewerComments?: boolean;
 }
 

@@ -57,7 +57,6 @@ describe('SpaceService home page', () => {
       pageRepo as any,
       pagePermissionRepo as any,
       {} as any,
-      {} as any,
     );
 
     return { service, spaceRepo, pageRepo, pagePermissionRepo, auditService };

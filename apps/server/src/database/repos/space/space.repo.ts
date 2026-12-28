@@ -233,24 +233,6 @@ export class SpaceRepo {
       .executeTakeFirst();
   }
 
-  async updateAnalyticsSettings(
-    spaceId: string,
-    workspaceId: string,
-    disabled: boolean,
-    trx: KyselyTransaction,
-  ) {
-    return trx
-      .updateTable('spaces')
-      .set({
-        settings: sql`COALESCE(settings, '{}'::jsonb)
-          || jsonb_build_object('analytics', COALESCE(settings->'analytics', '{}'::jsonb)
-          || jsonb_build_object('disabled', ${disabled}::boolean))`,
-      })
-      .where('id', '=', spaceId)
-      .where('workspaceId', '=', workspaceId)
-      .executeTakeFirst();
-  }
-
   async updateCommentSettings(
     spaceId: string,
     workspaceId: string,

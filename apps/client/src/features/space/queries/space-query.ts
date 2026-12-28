@@ -202,16 +202,6 @@ export function useUpdateSpaceMutation() {
         (cached) => ({ ...cached, ...data }),
       );
 
-      if (variables.disableAnalytics !== undefined) {
-        void queryClient.resetQueries({ queryKey: ["analytics"] });
-        void queryClient.resetQueries({
-          queryKey: ["pages"],
-          predicate: (query) =>
-            (query.state.data as { spaceId?: string } | undefined)?.spaceId ===
-            data.id,
-        });
-      }
-
       queryClient.invalidateQueries({
         queryKey: ["spaces"],
       });

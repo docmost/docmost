@@ -14,8 +14,6 @@ import { Page, Space, User } from '@docmost/db/types/entity.types';
 import { UpdateSpaceDto } from '../dto/update-space.dto';
 import { executeTx } from '@docmost/db/utils';
 import { InjectKysely } from 'nestjs-kysely';
-import { EventEmitter2 } from '@nestjs/event-emitter';
-import { EventName } from '../../../common/events/event.contants';
 import { Feature } from '../../../common/features';
 import { SpaceMemberService } from './space-member.service';
 import { SpaceRole } from '../../../common/helpers/types/permission';
@@ -52,7 +50,6 @@ export class SpaceService {
     private pageRepo: PageRepo,
     private pagePermissionRepo: PagePermissionRepo,
     private readonly collabAccessService: CollabAccessService,
-    private readonly eventEmitter: EventEmitter2,
   ) {}
 
   async createSpace(
@@ -154,7 +151,6 @@ export class SpaceService {
     if (
       typeof updateSpaceDto.disablePublicSharing !== 'undefined' ||
       typeof updateSpaceDto.disableExport === 'boolean' ||
-      typeof updateSpaceDto.disableAnalytics === 'boolean' ||
       typeof updateSpaceDto.allowViewerComments !== 'undefined'
     ) {
       const workspace = await this.workspaceRepo.findById(workspaceId, {
@@ -177,17 +173,6 @@ export class SpaceService {
         !this.licenseCheckService.hasFeature(
           workspace.licenseKey,
           Feature.EXPORT_CONTROLS,
-          workspace.plan,
-        )
-      ) {
-        throw new ForbiddenException('This feature requires a valid license');
-      }
-
-      if (
-        typeof updateSpaceDto.disableAnalytics === 'boolean' &&
-        !this.licenseCheckService.hasFeature(
-          workspace.licenseKey,
-          Feature.ANALYTICS,
           workspace.plan,
         )
       ) {
@@ -270,20 +255,6 @@ export class SpaceService {
         );
       }
 
-      if (typeof updateSpaceDto.disableAnalytics === 'boolean') {
-        const prev = settingsBefore.analytics?.disabled ?? false;
-        if (prev !== updateSpaceDto.disableAnalytics) {
-          before.disableAnalytics = prev;
-          after.disableAnalytics = updateSpaceDto.disableAnalytics;
-          await this.spaceRepo.updateAnalyticsSettings(
-            updateSpaceDto.spaceId,
-            workspaceId,
-            updateSpaceDto.disableAnalytics,
-            trx,
-          );
-        }
-      }
-
       if (typeof updateSpaceDto.allowViewerComments !== 'undefined') {
         const prev = settingsBefore?.comments?.allowViewerComments ?? false;
         if (prev !== updateSpaceDto.allowViewerComments) {
@@ -312,13 +283,6 @@ export class SpaceService {
         trx,
       );
     });
-
-    if (after.disableAnalytics !== undefined) {
-      this.eventEmitter.emit(EventName.SPACE_UPDATED, {
-        workspaceId,
-        spaceId: updateSpaceDto.spaceId,
-      });
-    }
 
     const columnChanges = diffAuditTrackedFields(
       ['name', 'slug', 'description'],
