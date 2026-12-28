@@ -53,16 +53,26 @@ const paidFeatures: {
   },
 ];
 
-const freeLicenses: { title: string; description: string; action: string }[] = [
+const portalUrl = (campaign: string) =>
+  `https://customers.docmost.com/?utm_source=docmost-app&utm_medium=license-page&utm_campaign=${campaign}`;
+
+const freeLicenses: {
+  title: string;
+  description: string;
+  action: string;
+  campaign: string;
+}[] = [
   {
     title: "Starter",
     description: "All Business features, free for up to 2 members.",
     action: "Get free license",
+    campaign: "starter-license",
   },
   {
     title: "Free trial",
     description: "Try Business or Enterprise with your whole team.",
     action: "Start free trial",
+    campaign: "trial-license",
   },
 ];
 
@@ -82,7 +92,7 @@ export default function OssDetails() {
               </Text>
               <Button
                 component="a"
-                href="https://customers.docmost.com/"
+                href={portalUrl(license.campaign)}
                 target="_blank"
                 rel="noopener noreferrer"
                 variant="light"
@@ -98,7 +108,7 @@ export default function OssDetails() {
         <Text size="sm" c="dimmed">
           Purchase and manage license keys at{" "}
           <a
-            href="https://customers.docmost.com/"
+            href={portalUrl("manage-license")}
             target="_blank"
             rel="noopener noreferrer"
           >
