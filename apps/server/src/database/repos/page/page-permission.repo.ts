@@ -1111,7 +1111,9 @@ export class PagePermissionRepo {
   ): Promise<string[]> {
     if (userIds.length === 0) return [];
 
-    const results = await sql<{ userId: string }>`
+    // Collects who each restricted ancestor lets in, instead of scanning page_permissions per user.
+    // The array of ancestors keeps the plan off a page_access scan.
+    const results = await sql<{ userIds: string[] }>`
       WITH RECURSIVE ancestors AS (
         SELECT id AS ancestor_id, parent_page_id
         FROM pages
@@ -1121,24 +1123,22 @@ export class PagePermissionRepo {
         FROM pages p
         JOIN ancestors a ON a.parent_page_id = p.id
       )
-      SELECT cu.user_id AS "userId"
-      FROM unnest(${userIds}::uuid[]) AS cu(user_id)
-      WHERE NOT EXISTS (
-        SELECT 1
-        FROM ancestors a
-        JOIN page_access pa ON pa.page_id = a.ancestor_id
-        LEFT JOIN page_permissions pp ON pp.page_access_id = pa.id
-          AND (
-            pp.user_id = cu.user_id
-            OR pp.group_id IN (
-              SELECT gu.group_id FROM group_users gu WHERE gu.user_id = cu.user_id
-            )
-          )
-        WHERE pp.id IS NULL
-      )
+      SELECT ARRAY(
+        SELECT pp.user_id
+        FROM page_permissions pp
+        WHERE pp.page_access_id = pa.id AND pp.user_id = ANY(${userIds}::uuid[])
+        UNION ALL
+        SELECT gu.user_id
+        FROM page_permissions pp
+        JOIN group_users gu ON gu.group_id = pp.group_id
+        WHERE pp.page_access_id = pa.id AND gu.user_id = ANY(${userIds}::uuid[])
+      ) AS "userIds"
+      FROM page_access pa
+      WHERE pa.page_id = ANY(ARRAY(SELECT ancestor_id FROM ancestors))
     `.execute(this.db);
 
-    return results.rows.map((r) => r.userId);
+    const allowed = results.rows.map((r) => new Set(r.userIds));
+    return userIds.filter((userId) => allowed.every((ids) => ids.has(userId)));
   }
 
   private userGroupIdsSubquery(
