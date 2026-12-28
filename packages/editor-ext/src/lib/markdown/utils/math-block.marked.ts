@@ -1,4 +1,5 @@
-import { Token, marked } from 'marked';
+import { Token } from 'marked';
+import { mathToHtml } from './math-to-html';
 
 interface MathBlockToken {
   type: 'mathBlock';
@@ -23,11 +24,7 @@ export const mathBlockExtension = {
   },
   renderer(token: Token) {
     const mathBlockToken = token as MathBlockToken;
-    // parse to prevent escaping slashes
-    const latex = marked
-      .parse(mathBlockToken.text)
-      .toString()
-      .replace(/<(\/)?p>/g, '');
+    const latex = mathToHtml(mathBlockToken.text);
 
     return `<div data-type="${mathBlockToken.type}" data-katex="true">${latex}</div>`;
   },

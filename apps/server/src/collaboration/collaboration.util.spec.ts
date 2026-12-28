@@ -1,4 +1,4 @@
-import { addUniqueIdsToDoc } from '@docmost/editor-ext';
+import { addUniqueIdsToDoc, markdownToHtml } from '@docmost/editor-ext';
 import { TiptapTransformer } from '@hocuspocus/transformer';
 import type { JSONContent } from '@tiptap/core';
 import { generateJSON } from '../common/helpers/prosemirror/html';
@@ -158,6 +158,33 @@ it('uses the HTML schema for linked prompts and preserves the link when a prompt
     marks: link(source),
   };
   expect(jsonToMarkdown(doc)).toContain(`[Sam](${source})`);
+});
+
+describe('importing an exported page with formulas', () => {
+  const formulas = [
+    'x < y',
+    'a<b>c',
+    '-x_1 * [0, 1]',
+    String.raw`\{1, 2\} \text{ for \$5}`,
+    String.raw`\begin{aligned} a &= b \\ c &= d \end{aligned}`,
+  ];
+  const page = {
+    type: 'doc',
+    content: formulas.flatMap((text) => [
+      { type: 'paragraph', content: [{ type: 'mathInline', attrs: { text } }] },
+      { type: 'mathBlock', attrs: { text } },
+    ]),
+  };
+
+  it.each([
+    ['HTML', jsonToHtml(page)],
+    ['Markdown', markdownToHtml(jsonToMarkdown(page)) as string],
+  ])('keeps the formulas through %s', (_, html) => {
+    const imported = nodesOfType(htmlToJson(html), ['mathInline', 'mathBlock']);
+    expect(imported.map((node) => node.attrs.text)).toEqual(
+      formulas.flatMap((text) => [text, text]),
+    );
+  });
 });
 
 describe('addUniqueIdsToDoc', () => {

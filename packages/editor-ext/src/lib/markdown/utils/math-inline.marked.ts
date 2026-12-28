@@ -1,4 +1,5 @@
-import { Token, marked } from 'marked';
+import { Token } from 'marked';
+import { mathToHtml } from './math-to-html';
 
 interface MathInlineToken {
   type: 'mathInline';
@@ -34,11 +35,7 @@ export const mathInlineExtension = {
   },
   renderer(token: Token) {
     const mathInlineToken = token as MathInlineToken;
-    // parse to prevent escaping slashes
-    const latex = marked
-      .parse(mathInlineToken.text)
-      .toString()
-      .replace(/<(\/)?p>/g, '');
+    const latex = mathToHtml(mathInlineToken.text);
 
     return `<span data-type="${mathInlineToken.type}" data-katex="true">${latex}</span>`;
   },
