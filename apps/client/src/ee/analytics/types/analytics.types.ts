@@ -98,7 +98,10 @@ export interface IAnalyticsOverview {
   memberCount: number | null;
   heatmap: IHeatmapCell[];
   topPages: { page: IAnalyticsPage; views: number; viewers: number }[];
-  topSpaces: { space: IAnalyticsSpace; views: number; viewers: number }[];
+  topSpaces: Pick<
+    ISpaceActivityRow,
+    "space" | "canAccessSpace" | "views" | "viewers"
+  >[];
   topViewers: { user: IAnalyticsUser; views: number; pages: number }[];
   topContributors: { user: IAnalyticsUser; edits: number; pages: number }[];
 }

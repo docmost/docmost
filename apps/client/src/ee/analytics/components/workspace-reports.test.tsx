@@ -8,12 +8,14 @@ import { afterEach, expect, it, vi } from "vitest";
 import { currentUserAtom } from "@/features/user/atoms/current-user-atom";
 import type { ICurrentUser } from "@/features/user/types/user.types";
 import {
+  useWorkspaceOverviewQuery,
   useWorkspaceSearchesQuery,
   useWorkspaceSpacesQuery,
 } from "../queries/analytics-query";
 import {
   getSpaceMembers,
   getWorkspaceMembers,
+  getWorkspaceOverview,
   getWorkspaceSearches,
   getWorkspaceSpaces,
 } from "../services/analytics-service";
@@ -22,6 +24,7 @@ import type {
   ISpaceActivityRow,
 } from "../types/analytics.types";
 import { MembersTable } from "./members-table";
+import { OverviewDashboard } from "./overview-dashboard";
 import { PagesTable } from "./pages-table";
 import { SearchesPanel } from "./searches-panel";
 import { SpacesTable } from "./spaces-table";
@@ -30,6 +33,7 @@ import { UserName } from "./user-name";
 vi.mock("../services/analytics-service", () => ({
   getSpaceMembers: vi.fn(),
   getWorkspaceMembers: vi.fn(),
+  getWorkspaceOverview: vi.fn(),
   getWorkspaceSearches: vi.fn(),
   getWorkspaceSpaces: vi.fn(),
 }));
@@ -82,6 +86,17 @@ const emptyMembers = {
   page: 1,
   limit: 25,
 };
+
+function OverviewReport() {
+  const { data, isRefetching } = useWorkspaceOverviewQuery(params);
+  return (
+    <OverviewDashboard
+      data={data}
+      isRefetching={isRefetching}
+      scope="workspace"
+    />
+  );
+}
 
 function SpacesReport() {
   const { data, isRefetching } = useWorkspaceSpacesQuery(params);
@@ -264,6 +279,41 @@ it("returns to the first members page when the period changes and keeps the sort
       .getByRole("columnheader", { name: "Member" })
       .getAttribute("aria-sort"),
   ).toBe("ascending");
+  cleanup();
+});
+
+it("links only joined popular spaces and clears owner results on demotion", async () => {
+  vi.mocked(getWorkspaceOverview)
+    .mockResolvedValueOnce({
+      period,
+      totals: {
+        views: 2,
+        viewers: 1,
+        pages: 2,
+        edits: 0,
+        editors: 0,
+        pagesEdited: 0,
+        pagesCreated: 0,
+        comments: 0,
+        activeMembers: 1,
+      },
+      previousTotals: null,
+      series: [],
+      previousSeries: null,
+      memberCount: 1,
+      heatmap: [],
+      topPages: [],
+      topSpaces: [row("Engineering", true), row("Finance", false)],
+      topViewers: [],
+      topContributors: [],
+    })
+    .mockImplementation(() => new Promise(() => {}));
+  const { setRole, cleanup } = renderReport(<OverviewReport />);
+  const joined = await screen.findByText("Engineering");
+  expect(joined.closest("a")?.getAttribute("href")).toBe("/s/engineering");
+  expect(screen.getByText("Finance").closest("a")).toBeNull();
+  act(() => setRole("admin"));
+  expect(screen.queryByText("Finance")).toBeNull();
   cleanup();
 });
 

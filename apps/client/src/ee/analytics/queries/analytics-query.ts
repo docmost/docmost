@@ -133,11 +133,12 @@ export function useWorkspaceOverviewQuery(
   period: IPeriodParams,
   enabled = true,
 ): UseQueryResult<IAnalyticsOverview, Error> {
+  const viewer = useWorkspaceReportViewer();
   return useQuery({
-    queryKey: ["analytics", "workspace", period],
+    queryKey: ["analytics", "workspace", viewer, period],
     queryFn: () => getWorkspaceOverview(period),
     enabled,
-    placeholderData: keepPreviousData,
+    placeholderData: keepReportFor(viewer),
     staleTime: ANALYTICS_STALE_TIME,
   });
 }

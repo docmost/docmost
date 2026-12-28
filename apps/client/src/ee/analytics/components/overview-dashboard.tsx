@@ -108,7 +108,7 @@ export function OverviewDashboard({
             key: row.space.id,
             label: row.space.name || row.space.slug,
             value: row.views,
-            href: `/s/${row.space.slug}`,
+            href: row.canAccessSpace ? `/s/${row.space.slug}` : undefined,
             icon: (
               <CustomAvatar
                 name={row.space.name || row.space.slug}
