@@ -1,5 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
-import { niceTicks, percentChange, ratio, toCsv } from "./analytics-format";
+import {
+  csvFilename,
+  niceTicks,
+  percentChange,
+  ratio,
+  toCsv,
+} from "./analytics-format";
 
 vi.mock("@/i18n.ts", () => ({
   default: { language: "en-US", t: (key: string) => key },
@@ -35,6 +41,20 @@ describe("ratio", () => {
     expect(ratio(5, 4)).toBe(1);
     expect(ratio(3, 0)).toBe(0);
   });
+});
+
+it("names all-time exports without an artificial start date", () => {
+  expect(
+    csvFilename("pages", {
+      days: "all",
+      timezone: "UTC",
+      interval: "week",
+      from: "1970-01-01T00:00:00Z",
+      to: "2026-12-27T00:00:00Z",
+      previousFrom: null,
+      previousTo: null,
+    }),
+  ).toBe("pages-all-time-2026-12-27.csv");
 });
 
 describe("toCsv", () => {

@@ -47,11 +47,11 @@ export class UpdateWorkspaceDto extends PartialType(CreateWorkspaceDto) {
   @IsIn(PAGE_ANALYTICS_ACCESS_LEVELS)
   pageAnalyticsAccess?: PageAnalyticsAccessLevel;
 
-  @ValidateIf((_, value) => value !== undefined)
+  @IsOptional()
   @IsInt()
   @Min(MIN_ANALYTICS_RETENTION_DAYS)
   @Max(Number.MAX_SAFE_INTEGER)
-  analyticsRetentionDays?: number;
+  analyticsRetentionDays?: number | null;
 
   @IsOptional()
   @IsBoolean()

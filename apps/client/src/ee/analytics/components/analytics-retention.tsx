@@ -11,7 +11,7 @@ import {
 import { modals } from "@mantine/modals";
 import { notifications } from "@mantine/notifications";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useAtom } from "jotai";
+import { useSetAtom } from "jotai";
 import { useTranslation } from "react-i18next";
 import { SettingsRow } from "@/components/ui/settings-row";
 import { Feature } from "@/ee/features";
@@ -21,6 +21,7 @@ import { workspaceAtom } from "@/features/user/atoms/current-user-atom";
 import { updateWorkspace } from "@/features/workspace/services/workspace-service";
 import { getApiErrorMessage } from "@/lib/api-error";
 import { isCloud } from "@/lib/config";
+import { useAnalyticsRetentionDays } from "../hooks/use-analytics-period";
 
 type Unit = "days" | "months" | "years";
 
@@ -34,25 +35,32 @@ function toDays(amount: number, unit: Unit): number {
 
 export default function AnalyticsRetention() {
   const { t } = useTranslation();
-  const [workspace, setWorkspace] = useAtom(workspaceAtom);
+  const setWorkspace = useSetAtom(workspaceAtom);
   const hasAnalytics = useHasFeature(Feature.ANALYTICS);
   const upgradeLabel = useUpgradeLabel();
   const queryClient = useQueryClient();
   const cloud = isCloud();
-  const retention = workspace?.settings?.analytics?.retentionDays ?? 365;
-  const saved = cloud ? Math.min(retention, 365) : retention;
+  const saved = useAnalyticsRetentionDays();
   const presets = [
     { value: "30", label: t("30 days") },
     { value: "90", label: t("90 days") },
     { value: "180", label: t("180 days") },
     { value: "365", label: t("12 months") },
-    ...(!cloud ? [{ value: "730", label: t("24 months") }] : []),
+    ...(!cloud
+      ? [
+          { value: "730", label: t("24 months") },
+          { value: "unlimited", label: t("Unlimited") },
+        ]
+      : []),
   ];
-  const savedPreset = presets.find(({ value }) => Number(value) === saved);
-  const showYears = !cloud && !savedPreset && saved % 365 === 0;
+  const savedPreset = presets.find(
+    ({ value }) => value === (saved === null ? "unlimited" : String(saved)),
+  );
+  const showYears =
+    !cloud && !savedPreset && saved !== null && saved % 365 === 0;
   const [custom, setCustom] = useState(false);
   const [amount, setAmount] = useState<number | string>(
-    savedPreset ? "" : showYears ? saved / 365 : saved,
+    savedPreset || saved === null ? "" : showYears ? saved / 365 : saved,
   );
   const [unit, setUnit] = useState<Unit>(showYears ? "years" : "days");
   const days = typeof amount === "number" ? toDays(amount, unit) : NaN;
@@ -60,7 +68,7 @@ export default function AnalyticsRetention() {
     Number.isSafeInteger(days) && days >= 30 && (!cloud || days <= 365);
 
   const { mutate, isPending } = useMutation({
-    mutationFn: (analyticsRetentionDays: number) =>
+    mutationFn: (analyticsRetentionDays: number | null) =>
       updateWorkspace({ analyticsRetentionDays }),
     onSuccess: (updatedWorkspace) => {
       setWorkspace(updatedWorkspace);
@@ -76,12 +84,12 @@ export default function AnalyticsRetention() {
     },
   });
 
-  function save(next: number) {
+  function save(next: number | null) {
     if (next === saved) {
       setCustom(false);
       return;
     }
-    if (next > saved || cloud) {
+    if (next === null || (saved !== null && next > saved) || cloud) {
       mutate(next);
       return;
     }
@@ -110,7 +118,11 @@ export default function AnalyticsRetention() {
       description={
         cloud
           ? t("Limits report history. Older data is kept.")
-          : t("Older analytics data is permanently deleted.")
+          : saved === null
+            ? t(
+                "Keep analytics indefinitely. Storage usage may increase over time.",
+              )
+            : t("Older analytics data is permanently deleted.")
       }
     >
       <Stack w={300} maw="100%" gap="xs">
@@ -121,6 +133,7 @@ export default function AnalyticsRetention() {
             data={[...presets, { value: "custom", label: t("Custom") }]}
             onChange={(value) => {
               if (value === "custom") setCustom(true);
+              else if (value === "unlimited") save(null);
               else if (value) save(Number(value));
             }}
             allowDeselect={false}

@@ -42,6 +42,9 @@ describe('WorkspaceController analytics retention', () => {
           analyticsRetentionDays: 30,
         }),
       ).rejects.toThrow(ForbiddenException);
+      await expect(save(role, { analyticsRetentionDays: null })).rejects.toThrow(
+        ForbiddenException,
+      );
       expect(update).not.toHaveBeenCalled();
     },
   );

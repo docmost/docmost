@@ -158,7 +158,7 @@ it("starts with the report viewers, retries the same cursor and releases the lis
     .mockResolvedValueOnce(last);
 
   const { result, unmount } = renderHook(
-    () => usePageViewersQuery("page", period, first),
+    () => usePageViewersQuery("page", { ...period, days: "all" }, first),
     {
       wrapper: ({ children }) => (
         <QueryClientProvider client={client}>{children}</QueryClientProvider>
@@ -181,7 +181,12 @@ it("starts with the report viewers, retries the same cursor and releases the lis
   });
   await waitFor(() => expect(result.current.hasNextPage).toBe(false));
   expect(result.current.data.pages).toEqual([first, last]);
-  const request = { pageId: "page", days: 7, timezone: "UTC", cursor: "next" };
+  const request = {
+    pageId: "page",
+    days: "all",
+    timezone: "UTC",
+    cursor: "next",
+  };
   expect(
     vi.mocked(getPageViewers).mock.calls.map(([params]) => params),
   ).toEqual([request, request]);

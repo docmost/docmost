@@ -33,6 +33,7 @@ export class WorkspaceRepo {
     'enforceSso',
     'plan',
     'enforceMfa',
+    'analyticsRetentionDays',
     'trashRetentionDays',
     'isScimEnabled',
   ];
@@ -210,8 +211,8 @@ export class WorkspaceRepo {
 
   async updateAnalyticsSettings(
     workspaceId: string,
-    prefKey: 'disabled' | 'pageAccess' | 'retentionDays',
-    prefValue: boolean | string | number,
+    prefKey: 'disabled' | 'pageAccess',
+    prefValue: boolean | string,
     trx?: KyselyTransaction,
   ) {
     const db = dbOrTx(this.db, trx);

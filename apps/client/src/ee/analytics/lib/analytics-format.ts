@@ -124,7 +124,7 @@ export function toCsv<T>(rows: T[], columns: CsvColumn<T>[]): string {
 }
 
 export function downloadCsv(filename: string, csv: string): void {
-  const blob = new Blob([`﻿${csv}`], { type: "text/csv;charset=utf-8" });
+  const blob = new Blob([`\uFEFF${csv}`], { type: "text/csv;charset=utf-8" });
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url;
@@ -137,5 +137,6 @@ export function downloadCsv(filename: string, csv: string): void {
 
 export function csvFilename(name: string, period: IAnalyticsPeriod): string {
   const day = (value: string) => value.slice(0, 10);
+  if (period.days === "all") return `${name}-all-time-${day(period.to)}.csv`;
   return `${name}-${day(period.from)}-to-${day(period.to)}.csv`;
 }

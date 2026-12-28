@@ -1,6 +1,14 @@
 import { type Kysely, sql } from 'kysely';
 
 export async function up(db: Kysely<any>): Promise<void> {
+  const retentionDays = process.env.CLOUD?.toLowerCase() === 'true' ? 365 : 730;
+  await db.schema
+    .alterTable('workspaces')
+    .addColumn('analytics_retention_days', 'int8', (col) =>
+      col.defaultTo(retentionDays).check(sql`analytics_retention_days >= 30`),
+    )
+    .execute();
+
   await db.schema
     .createTable('page_views')
     .addColumn('id', 'uuid', (col) =>
@@ -70,4 +78,8 @@ export async function down(db: Kysely<any>): Promise<void> {
   await db.schema.dropIndex('idx_spaces_analytics_disabled').execute();
   await db.schema.dropTable('search_queries').execute();
   await db.schema.dropTable('page_views').execute();
+  await db.schema
+    .alterTable('workspaces')
+    .dropColumn('analytics_retention_days')
+    .execute();
 }

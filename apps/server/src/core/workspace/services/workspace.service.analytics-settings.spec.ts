@@ -22,7 +22,13 @@ const buildService = (features: Set<string>) => {
     hasFeature: (_key: string, feature: string) => features.has(feature),
   };
   service.workspaceRepo = {
-    findById: jest.fn().mockResolvedValue({ id: 'ws-1', settings: {} }),
+    findById: jest
+      .fn()
+      .mockResolvedValue({
+        id: 'ws-1',
+        settings: {},
+        analyticsRetentionDays: 365,
+      }),
     updateAnalyticsSettings: jest.fn().mockResolvedValue(undefined),
     updateWorkspace: jest.fn().mockResolvedValue(undefined),
   };
@@ -57,8 +63,8 @@ describe('page analytics access validation', () => {
 });
 
 describe('analytics retention validation', () => {
-  it.each([30, 47, 365, 730])(
-    'accepts %i days',
+  it.each([null, 30, 47, 365, 730])(
+    'accepts %p',
     async (analyticsRetentionDays) => {
       const dto = Object.assign(new UpdateWorkspaceDto(), {
         analyticsRetentionDays,
@@ -67,7 +73,7 @@ describe('analytics retention validation', () => {
     },
   );
 
-  it.each([null, true, 0, 29, 30.5, '90'])(
+  it.each([true, 0, 29, 30.5, '90'])(
     'rejects %p',
     async (analyticsRetentionDays) => {
       const dto = Object.assign(new UpdateWorkspaceDto(), {
@@ -81,22 +87,22 @@ describe('analytics retention validation', () => {
 });
 
 describe('WorkspaceService.update analytics settings gate', () => {
-  it('allows 12 months on Cloud and rejects longer periods', async () => {
+  it('allows 12 months on Cloud and rejects longer or unlimited retention', async () => {
     const service = buildService(new Set([Feature.ANALYTICS]));
     service.environmentService.isCloud = () => true;
     await service.update('ws-1', { analyticsRetentionDays: 365 });
     await expect(
       service.update('ws-1', { analyticsRetentionDays: 366 }),
     ).rejects.toThrow(BadRequestException);
-    expect(
-      service.workspaceRepo.updateAnalyticsSettings,
-    ).not.toHaveBeenCalled();
+    await expect(
+      service.update('ws-1', { analyticsRetentionDays: null }),
+    ).rejects.toThrow(BadRequestException);
+    expect(service.workspaceRepo.updateWorkspace).not.toHaveBeenCalled();
     expect(service.auditService.log).not.toHaveBeenCalled();
     await service.update('ws-1', { analyticsRetentionDays: 30 });
-    expect(service.workspaceRepo.updateAnalyticsSettings).toHaveBeenCalledWith(
+    expect(service.workspaceRepo.updateWorkspace).toHaveBeenCalledWith(
+      { analyticsRetentionDays: 30 },
       'ws-1',
-      'retentionDays',
-      30,
       expect.anything(),
     );
   });
@@ -105,6 +111,7 @@ describe('WorkspaceService.update analytics settings gate', () => {
     [{ disableAnalytics: true }],
     [{ pageAnalyticsAccess: 'everyone' }],
     [{ analyticsRetentionDays: 90 }],
+    [{ analyticsRetentionDays: null }],
   ])('refuses %o without the analytics feature', async (dto) => {
     const service = buildService(new Set([Feature.SECURITY_SETTINGS]));
     await expect(service.update('ws-1', dto as any)).rejects.toThrow(
@@ -116,11 +123,48 @@ describe('WorkspaceService.update analytics settings gate', () => {
 
 describe('WorkspaceService.update analytics settings audit', () => {
   it.each([
+    [365, 45],
+    [365, 730],
+    [365, null],
+    [null, 365],
+  ])(
+    'saves and audits the retention column from %p to %p',
+    async (previous, next) => {
+      const service = buildService(new Set([Feature.ANALYTICS]));
+      service.workspaceRepo.findById
+        .mockResolvedValueOnce({ id: 'ws-1', analyticsRetentionDays: previous })
+        .mockResolvedValueOnce({ id: 'ws-1', analyticsRetentionDays: next });
+      const result = await service.update('ws-1', {
+        analyticsRetentionDays: next,
+      });
+      expect(result.analyticsRetentionDays).toBe(next);
+      expect(service.workspaceRepo.updateWorkspace).toHaveBeenCalledWith(
+        { analyticsRetentionDays: next },
+        'ws-1',
+        expect.anything(),
+      );
+      expect(
+        service.workspaceRepo.updateAnalyticsSettings,
+      ).not.toHaveBeenCalled();
+      expect(service.auditService.log).toHaveBeenCalledWith(
+        expect.objectContaining({
+          changes: {
+            before: { analyticsRetentionDays: previous },
+            after: { analyticsRetentionDays: next },
+          },
+        }),
+      );
+      expect(service.eventEmitter.emit).toHaveBeenCalledWith(
+        EventName.WORKSPACE_UPDATED,
+        { workspaceId: 'ws-1' },
+      );
+    },
+  );
+
+  it.each([
     ['disableAnalytics', 'disabled', false, true],
     ['pageAnalyticsAccess', 'pageAccess', 'editors', 'everyone'],
     ['pageAnalyticsAccess', 'pageAccess', 'editors', 'admins'],
-    ['analyticsRetentionDays', 'retentionDays', 365, 45],
-    ['analyticsRetentionDays', 'retentionDays', 365, 730],
   ] as const)(
     'saves and audits %s (%s) from %s to %s',
     async (key, prefKey, previous, next) => {

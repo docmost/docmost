@@ -5,6 +5,7 @@ import {
   act,
   fireEvent,
   render,
+  renderHook,
   screen,
   waitFor,
 } from "@testing-library/react";
@@ -18,7 +19,10 @@ import type { ICurrentUser } from "@/features/user/types/user.types";
 import { updateWorkspace } from "@/features/workspace/services/workspace-service";
 import type { IWorkspace } from "@/features/workspace/types/workspace.types";
 import { isCloud } from "@/lib/config";
-import { useAnalyticsPeriod } from "../hooks/use-analytics-period";
+import {
+  useAnalyticsPeriod,
+  useWorkspaceAnalyticsPeriod,
+} from "../hooks/use-analytics-period";
 import AnalyticsRetention from "./analytics-retention";
 import { PeriodControl } from "./period-control";
 
@@ -45,11 +49,16 @@ afterAll(() => {
 });
 
 function ReportPicker() {
-  const { control } = useAnalyticsPeriod();
-  return <PeriodControl {...control} />;
+  const { control, period } = useAnalyticsPeriod();
+  return (
+    <>
+      <PeriodControl {...control} />
+      <output>{period.days}</output>
+    </>
+  );
 }
 
-function setup(cloud: boolean, retentionDays?: number) {
+function setup(cloud: boolean, retentionDays?: number | null) {
   vi.stubGlobal("matchMedia", () => ({
     matches: false,
     addEventListener: vi.fn(),
@@ -64,10 +73,10 @@ function setup(cloud: boolean, retentionDays?: number) {
     },
   );
   vi.mocked(isCloud).mockReturnValue(cloud);
-  const workspace = (days?: number) =>
+  const workspace = (days?: number | null) =>
     ({
       id: "ws",
-      settings: { analytics: { retentionDays: days } },
+      analyticsRetentionDays: days,
     }) as IWorkspace;
   vi.mocked(updateWorkspace).mockImplementation(async (data) =>
     workspace(data.analyticsRetentionDays),
@@ -87,7 +96,7 @@ function setup(cloud: boolean, retentionDays?: number) {
       </QueryClientProvider>
     </Provider>,
   );
-  return () => store.get(workspaceAtom)?.settings?.analytics?.retentionDays;
+  return () => store.get(workspaceAtom)?.analyticsRetentionDays;
 }
 
 afterEach(() => {
@@ -107,7 +116,33 @@ function enter(value: string) {
   });
 }
 
-it("defaults to 12 months and limits Cloud owners to 30–365 days", async () => {
+it.each([30, 365, 730, 3650, null])(
+  "opens workspace analytics on 30 days each visit with retention %s",
+  (analyticsRetentionDays) => {
+    vi.mocked(isCloud).mockReturnValue(false);
+    localStorage.setItem("analytics-period", JSON.stringify("all"));
+    const store = createStore();
+    store.set(currentUserAtom, {
+      workspace: { analyticsRetentionDays },
+    } as ICurrentUser);
+    const open = () =>
+      renderHook(useWorkspaceAnalyticsPeriod, {
+        wrapper: ({ children }) => (
+          <Provider store={store}>{children}</Provider>
+        ),
+      });
+    const visit = open();
+    expect(visit.result.current.period.days).toBe(30);
+    expect(visit.result.current.control.options).toContain(30);
+    act(() => visit.result.current.control.onChange("all"));
+    visit.rerender();
+    expect(visit.result.current.period.days).toBe("all");
+    visit.unmount();
+    expect(open().result.current.period.days).toBe(30);
+  },
+);
+
+it("defaults Cloud to 12 months and limits owners to 30–365 days", async () => {
   const saved = setup(true);
   const picker = screen.getByLabelText("Analytics retention", {
     selector: "input",
@@ -115,6 +150,7 @@ it("defaults to 12 months and limits Cloud owners to 30–365 days", async () =>
   expect(picker.value).toBe("12 months");
   fireEvent.click(picker);
   expect(screen.queryByRole("option", { name: "24 months" })).toBeNull();
+  expect(screen.queryByRole("option", { name: "Unlimited" })).toBeNull();
   fireEvent.click(screen.getByRole("option", { name: "Custom" }));
   const save = screen.getByRole("button", {
     name: "Save",
@@ -129,19 +165,53 @@ it("defaults to 12 months and limits Cloud owners to 30–365 days", async () =>
   expect(modals.openConfirmModal).not.toHaveBeenCalled();
   expect(updateWorkspace).toHaveBeenCalledWith({ analyticsRetentionDays: 45 });
   fireEvent.click(screen.getByLabelText("Time period", { selector: "input" }));
-  expect(screen.getByRole("option", { name: "Last 45 days" })).toBeTruthy();
+  expect(screen.getByRole("option", { name: "All time" })).toBeTruthy();
+  expect(screen.queryByRole("option", { name: "Last 45 days" })).toBeNull();
   expect(screen.queryByRole("option", { name: "Last 90 days" })).toBeNull();
 });
 
-it("shows the full custom period in the self-hosted report picker", () => {
+it("saves Unlimited as null and confirms a return to finite retention", async () => {
+  const saved = setup(false);
+  expect(screen.getByDisplayValue("24 months")).toBeTruthy();
+  select("Analytics retention", "Unlimited");
+  await waitFor(() => expect(saved()).toBeNull());
+  expect(updateWorkspace).toHaveBeenCalledWith({
+    analyticsRetentionDays: null,
+  });
+  expect(screen.getByDisplayValue("Unlimited")).toBeTruthy();
+  expect(screen.getByDisplayValue("Last 30 days")).toBeTruthy();
+  expect(modals.openConfirmModal).not.toHaveBeenCalled();
+  select("Analytics retention", "12 months");
+  const [confirmation] = vi.mocked(modals.openConfirmModal).mock.calls[0];
+  expect(saved()).toBeNull();
+  act(() => confirmation.onConfirm?.());
+  await waitFor(() => expect(saved()).toBe(365));
+});
+
+it("keeps the custom period in settings and shows All time in reports", () => {
   setup(false, 1095);
   expect(screen.getByDisplayValue("3")).toBeTruthy();
   const unit = screen.getByLabelText<HTMLInputElement>("Retention unit", {
     selector: "input",
   });
   expect(unit.value).toBe("years");
-  select("Time period", "Last 3 years");
+  select("Time period", "All time");
+  expect(screen.getByDisplayValue("All time")).toBeTruthy();
+  expect(screen.getByText("all")).toBeTruthy();
 });
+
+it.each([365, 730, 3650, null])(
+  "offers one All time option for retention %s",
+  (retention) => {
+    setup(false, retention);
+    fireEvent.click(
+      screen.getByLabelText("Time period", { selector: "input" }),
+    );
+    expect(
+      screen.getAllByRole("option").map((option) => option.textContent),
+    ).toEqual(["Last 7 days", "Last 30 days", "Last 90 days", "All time"]);
+  },
+);
 
 it("confirms a shorter self-hosted period before saving", async () => {
   const saved = setup(false, 730);
@@ -150,6 +220,9 @@ it("confirms a shorter self-hosted period before saving", async () => {
   const [confirmation] = vi.mocked(modals.openConfirmModal).mock.calls[0];
   act(() => confirmation.onConfirm?.());
   await waitFor(() => expect(saved()).toBe(30));
+  expect(screen.getByDisplayValue("Last 30 days")).toBeTruthy();
+  select("Time period", "Last 7 days");
+  expect(screen.getByText("7")).toBeTruthy();
 });
 
 it.each([
@@ -163,5 +236,5 @@ it.each([
   fireEvent.click(screen.getByRole("button", { name: "Save" }));
   await waitFor(() => expect(saved()).toBe(730));
   expect(screen.getByDisplayValue("24 months")).toBeTruthy();
-  select("Time period", "Last 24 months");
+  select("Time period", "All time");
 });

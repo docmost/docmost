@@ -1,11 +1,12 @@
 import { Select } from "@mantine/core";
 import { IconCalendar } from "@tabler/icons-react";
 import { useTranslation } from "react-i18next";
+import type { AnalyticsDays } from "../types/analytics.types";
 
 type PeriodControlProps = {
-  value: number;
-  options: number[];
-  onChange: (value: number) => void;
+  value: AnalyticsDays;
+  options: AnalyticsDays[];
+  onChange: (value: AnalyticsDays) => void;
 };
 
 export function PeriodControl({
@@ -14,12 +15,11 @@ export function PeriodControl({
   onChange,
 }: PeriodControlProps) {
   const { t } = useTranslation();
-  const labels: Record<number, string> = {
+  const labels: Record<AnalyticsDays, string> = {
     7: t("Last 7 days"),
     30: t("Last 30 days"),
     90: t("Last 90 days"),
-    365: t("Last 12 months"),
-    730: t("Last 24 months"),
+    all: t("All time"),
   };
 
   return (
@@ -30,7 +30,8 @@ export function PeriodControl({
       leftSectionPointerEvents="none"
       value={String(value)}
       onChange={(next) => {
-        if (next) onChange(Number(next));
+        const days = options.find((value) => String(value) === next);
+        if (days !== undefined) onChange(days);
       }}
       allowDeselect={false}
       checkIconPosition="right"
@@ -38,11 +39,7 @@ export function PeriodControl({
       aria-label={t("Time period")}
       data={options.map((days) => ({
         value: String(days),
-        label:
-          labels[days] ??
-          (days % 365 === 0
-            ? t("Last {{count}} years", { count: days / 365 })
-            : t("Last {{count}} days", { count: days })),
+        label: labels[days],
       }))}
     />
   );

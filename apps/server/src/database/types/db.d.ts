@@ -566,6 +566,7 @@ export interface WorkspaceInvitations {
 }
 
 export interface Workspaces {
+  analyticsRetentionDays: Generated<number | null>;
   auditRetentionDays: Generated<number>;
   trashRetentionDays: Generated<number>;
   billingEmail: string | null;

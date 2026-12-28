@@ -33,7 +33,6 @@ import { DomainService } from '../../../integrations/environment/domain.service'
 import { jsonArrayFrom } from 'kysely/helpers/postgres';
 import { addDays } from 'date-fns';
 import {
-  DEFAULT_ANALYTICS_RETENTION_DAYS,
   DEFAULT_LOCALE,
   DEFAULT_PAGE_ANALYTICS_ACCESS,
   DISALLOWED_HOSTNAMES,
@@ -485,10 +484,10 @@ export class WorkspaceService {
       }
 
       if (updatesAnalytics) {
+        const days = updateWorkspaceDto.analyticsRetentionDays;
         if (
-          updateWorkspaceDto.analyticsRetentionDays !== undefined &&
-          updateWorkspaceDto.analyticsRetentionDays >
-            MAX_CLOUD_ANALYTICS_RETENTION_DAYS &&
+          days !== undefined &&
+          (days === null || days > MAX_CLOUD_ANALYTICS_RETENTION_DAYS) &&
           this.environmentService.isCloud()
         ) {
           throw new BadRequestException(
@@ -606,23 +605,6 @@ export class WorkspaceService {
           updateWorkspaceDto.pageAnalyticsAccess,
           trx,
         );
-      }
-
-      if (updateWorkspaceDto.analyticsRetentionDays !== undefined) {
-        const previous =
-          settingsBefore.analytics?.retentionDays ??
-          DEFAULT_ANALYTICS_RETENTION_DAYS;
-        if (previous !== updateWorkspaceDto.analyticsRetentionDays) {
-          before.analyticsRetentionDays = previous;
-          after.analyticsRetentionDays =
-            updateWorkspaceDto.analyticsRetentionDays;
-          await this.workspaceRepo.updateAnalyticsSettings(
-            workspaceId,
-            'retentionDays',
-            updateWorkspaceDto.analyticsRetentionDays,
-            trx,
-          );
-        }
       }
 
       if (typeof updateWorkspaceDto.aiSearch !== 'undefined') {
@@ -888,10 +870,16 @@ export class WorkspaceService {
         );
       }
 
+      if (
+        updateWorkspaceDto.analyticsRetentionDays ===
+        current?.analyticsRetentionDays
+      ) {
+        delete updateWorkspaceDto.analyticsRetentionDays;
+      }
+
       delete updateWorkspaceDto.restrictApiToAdmins;
       delete updateWorkspaceDto.disableAnalytics;
       delete updateWorkspaceDto.pageAnalyticsAccess;
-      delete updateWorkspaceDto.analyticsRetentionDays;
       delete updateWorkspaceDto.aiSearch;
       delete updateWorkspaceDto.generativeAi;
       delete updateWorkspaceDto.disablePublicSharing;
@@ -923,7 +911,7 @@ export class WorkspaceService {
     if (
       after.disableAnalytics !== undefined ||
       after.pageAnalyticsAccess !== undefined ||
-      after.analyticsRetentionDays !== undefined
+      updateWorkspaceDto.analyticsRetentionDays !== undefined
     ) {
       this.eventEmitter.emit(EventName.WORKSPACE_UPDATED, { workspaceId });
     }
@@ -959,6 +947,7 @@ export class WorkspaceService {
         'enforceMfa',
         'emailDomains',
         'isScimEnabled',
+        'analyticsRetentionDays',
       ],
       updateWorkspaceDto,
       workspaceBefore,

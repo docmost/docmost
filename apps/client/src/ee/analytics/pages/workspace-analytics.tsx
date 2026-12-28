@@ -19,7 +19,7 @@ import {
   useWorkspaceSpacesQuery,
 } from "@/ee/analytics/queries/analytics-query";
 import { useAnalyticsDisabled } from "@/ee/analytics/hooks/use-analytics-disabled";
-import { useAnalyticsPeriod } from "@/ee/analytics/hooks/use-analytics-period";
+import { useWorkspaceAnalyticsPeriod } from "@/ee/analytics/hooks/use-analytics-period";
 import { PeriodControl } from "@/ee/analytics/components/period-control";
 import { OverviewDashboard } from "@/ee/analytics/components/overview-dashboard";
 import { PagesTable } from "@/ee/analytics/components/pages-table";
@@ -68,7 +68,7 @@ export default function WorkspaceAnalytics() {
 function WorkspaceDashboard() {
   const { t } = useTranslation();
   const [searchParams, setSearchParams] = useSearchParams();
-  const { period, control } = useAnalyticsPeriod();
+  const { period, control } = useWorkspaceAnalyticsPeriod();
 
   const requested = searchParams.get("tab") as AnalyticsTab | null;
   const tab: AnalyticsTab = TABS.includes(requested) ? requested : "overview";
