@@ -2587,6 +2587,7 @@
   "Your account has been deactivated. Contact your workspace admin.": "Ditt konto har inaktiverats. Kontakta administratören för arbetsytan.",
   "This email is linked to a different account at your identity provider. Contact your workspace admin.": "Den här e-postadressen är kopplad till ett annat konto hos din identitetsleverantör. Kontakta administratören för arbetsytan.",
   "Your identity provider didn't share an email address. Contact your workspace admin.": "Din identitetsleverantör delade ingen e-postadress. Kontakta administratören för arbetsytan.",
+  "Your identity provider hasn't verified your email address. If you were invited, use the link in your invitation email. Otherwise, contact your workspace admin.": "Your identity provider hasn't verified your email address. If you were invited, use the link in your invitation email. Otherwise, contact your workspace admin.",
   "Single sign-on isn't available on this workspace's plan. Contact your workspace admin.": "Enkel inloggning (SSO) är inte tillgänglig i den här arbetsytans abonnemang. Kontakta administratören för arbetsytan.",
   "This workspace's license has expired. Contact your workspace admin.": "Den här arbetsytans licens har gått ut. Kontakta administratören för arbetsytan.",
   "This workspace has no free seats. Contact your workspace admin.": "Den här arbetsytan har inga lediga användarplatser. Kontakta administratören för arbetsytan.",
