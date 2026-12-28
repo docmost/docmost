@@ -44,7 +44,7 @@ describe("markdownToHtml", () => {
         "Note\n",
       );
       expect(page.querySelector('[data-type="mathBlock"]').textContent).toBe(
-        "x+1\n",
+        "x+1",
       );
       expect(page.querySelector(".footnotes").textContent.trim()).toBe(
         "Source",
@@ -135,9 +135,44 @@ describe("markdownToHtml", () => {
     const formulas = convert(markdown).querySelectorAll(
       '[data-type="mathInline"]',
     );
-    expect([...formulas].map((formula) => formula.textContent)).toEqual([
-      "x\n",
-    ]);
+    expect([...formulas].map((formula) => formula.textContent)).toEqual(["x"]);
+  });
+
+  it.each([
+    "a<b>c",
+    "x*y*z",
+    "1 &not 2",
+    String.raw`\#A`,
+    String.raw`\{1, 2\}`,
+    String.raw`a &= \frac{1}{2} \\ b &= 3`,
+  ])("keeps the formula %j as it is written", (formula) => {
+    const page = convert(`Text $${formula}$\n\n$$\n${formula}\n$$`);
+    const [inline, block] = page.querySelectorAll("[data-katex]");
+    expect(inline.textContent).toBe(formula);
+    expect(block.textContent).toBe(formula);
+  });
+
+  it("keeps the lines of a formula", () => {
+    const formula = String.raw`\begin{aligned}
+a &= b \\
+c &= d
+\end{aligned}`;
+    expect(convert(`$$\n${formula}\n$$`).textContent).toBe(formula);
+  });
+
+  it.each([
+    [String.raw`x\*y\*z\_1`, "x*y*z_1"],
+    [String.raw`\\{1, 2\\}`, String.raw`\{1, 2\}`],
+    [
+      String.raw`a &= \\frac{1}{2} \\\\ b &= 3`,
+      String.raw`a &= \frac{1}{2} \\ b &= 3`,
+    ],
+    ["a&lt;b&gt;c", "a<b>c"],
+  ])("reads the formula %j of a Markdown export", (exported, formula) => {
+    const page = convert(`Text $${exported}$\n\n$$\n${exported}\n$$`);
+    const [inline, block] = page.querySelectorAll("[data-katex]");
+    expect(inline.textContent).toBe(formula);
+    expect(block.textContent).toBe(formula);
   });
 
   it.each(["It costs $5 or $6", "It costs $ 5$", "It costs5$ or 6$", "It costs $$$"])(
