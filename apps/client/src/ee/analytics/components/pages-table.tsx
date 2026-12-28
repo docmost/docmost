@@ -61,28 +61,28 @@ export function PagesTable({
   const [staleOnly, setStaleOnly] = useState(false);
   const [page, setPage] = useState(1);
 
-  const items = data?.items ?? [];
   const spaceOptions = useMemo(() => {
     const spaces = new Map<string, string>();
-    items.forEach((row) =>
+    data?.items.forEach((row) =>
       spaces.set(row.page.spaceId, row.page.spaceName || row.page.spaceSlug),
     );
     return [...spaces.entries()]
       .map(([value, label]) => ({ value, label }))
       .sort((a, b) => a.label.localeCompare(b.label));
-  }, [items]);
+  }, [data]);
 
   const filtered = useMemo(() => {
+    if (!data) return [];
     const needle = debouncedSearch.trim().toLowerCase();
-    const staleBefore = Date.now() - STALE_DAYS * 86_400_000;
-    return items.filter((row) => {
+    const staleBefore = Date.parse(data.period.to) - STALE_DAYS * 86_400_000;
+    return data.items.filter((row) => {
       if (spaceId && row.page.spaceId !== spaceId) return false;
       if (staleOnly && new Date(row.page.updatedAt).getTime() > staleBefore) {
         return false;
       }
       return !needle || (row.page.title ?? "").toLowerCase().includes(needle);
     });
-  }, [items, debouncedSearch, spaceId, staleOnly]);
+  }, [data, debouncedSearch, spaceId, staleOnly]);
 
   const { sorted, sort, toggle } = useTableSort<IPageActivityRow, SortKey>(
     filtered,
