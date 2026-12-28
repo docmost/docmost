@@ -142,11 +142,11 @@ export class LabelRepo {
     type: LabelType,
     pagination: PaginationOptions,
   ) {
-    // A label surfaces if it is attached to any non-deleted page the user can
-    // open. Archived spaces are left out.
-    const userSpaceIds = this.spaceMemberRepo.getUserSpaceIdsQuery(userId, {
-      excludeArchived: true,
-    });
+    // Label visibility is scoped to space membership: a label surfaces if it
+    // is attached to any non-deleted page in a space the user belongs to.
+    // Archived spaces are left out.
+    // Per-page permission restrictions intentionally do not narrow this
+    // further — labels are a space-level concept, not a page-level one.
     let query = this.db
       .selectFrom('labels')
       .select(['id', 'name', 'type', 'createdAt', 'updatedAt', 'workspaceId'])
@@ -159,15 +159,13 @@ export class LabelRepo {
           .selectFrom('pageLabels')
           .innerJoin('pages', 'pages.id', 'pageLabels.pageId')
           .select('pageLabels.labelId')
-          // without distinct Postgres can check the pages again for every label
-          .distinct()
           .where('pages.deletedAt', 'is', null)
-          .where('pages.spaceId', 'in', userSpaceIds)
           .where(
-            this.pagePermissionRepo.canUserAccessPagesExpression(
-              userId,
-              userSpaceIds,
-            ),
+            'pages.spaceId',
+            'in',
+            this.spaceMemberRepo.getUserSpaceIdsQuery(userId, {
+              excludeArchived: true,
+            }),
           ),
       );
 

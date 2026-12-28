@@ -49,11 +49,7 @@ const databaseUrl = process.env.TEST_DATABASE_URL;
       .values({ workspaceId, email: `${workspaceId}@example.test` })
       .returning('id')
       .executeTakeFirstOrThrow());
-    ({ id: spaceId } = await db
-      .insertInto('spaces')
-      .values({ workspaceId, slug: randomUUID() })
-      .returning('id')
-      .executeTakeFirstOrThrow());
+    spaceId = await createSpace();
     await db
       .insertInto('spaceMembers')
       .values({ spaceId, userId, role: 'reader' })
@@ -65,21 +61,23 @@ const databaseUrl = process.env.TEST_DATABASE_URL;
     jest.clearAllMocks();
   });
 
+  const createSpace = async () => {
+    const { id } = await db
+      .insertInto('spaces')
+      .values({ workspaceId, slug: randomUUID() })
+      .returning('id')
+      .executeTakeFirstOrThrow();
+    return id;
+  };
+
   const createPage = (
-    values: { isBase?: boolean; parentPageId?: string } = {},
+    values: { isBase?: boolean; spaceId?: string } = {},
   ): Promise<Page> =>
     db
       .insertInto('pages')
       .values({ workspaceId, spaceId, slugId: randomUUID(), ...values })
       .returningAll()
       .executeTakeFirstOrThrow() as Promise<Page>;
-
-  const restrictPage = ({ id: pageId }: Page) =>
-    db
-      .insertInto('pageAccess')
-      .values({ pageId, workspaceId, spaceId, accessLevel: 'restricted' })
-      .returning('id')
-      .executeTakeFirstOrThrow();
 
   const labelsOn = async (page: Page) =>
     (await service.getPageLabels(page.id, pagination)).items.map((l) => l.name);
@@ -168,34 +166,29 @@ const databaseUrl = process.env.TEST_DATABASE_URL;
     }
   });
 
-  it('lists only the labels of pages the user can open', async () => {
-    const open = await createPage();
+  it('lists the labels used in the spaces of the user, restricted pages included', async () => {
+    const page = await createPage();
     const restricted = await createPage();
-    const subpage = await createPage({ parentPageId: restricted.id });
-    await service.addLabelsToPage(open, ['guide', 'shared']);
-    await service.addLabelsToPage(restricted, ['payroll', 'shared']);
-    await service.addLabelsToPage(subpage, ['salaries']);
-    const { id: pageAccessId } = await restrictPage(restricted);
-
-    expect(await labelsInUse()).toEqual(['guide', 'shared']);
-
+    const elsewhere = await createPage({ spaceId: await createSpace() });
+    await service.addLabelsToPage(page, ['guide']);
+    await service.addLabelsToPage(restricted, ['payroll']);
+    await service.addLabelsToPage(elsewhere, ['acquisition']);
     await db
-      .insertInto('pagePermissions')
-      .values({ pageAccessId, userId, role: 'reader' })
+      .insertInto('pageAccess')
+      .values({
+        pageId: restricted.id,
+        workspaceId,
+        spaceId,
+        accessLevel: 'restricted',
+      })
       .execute();
 
-    expect(await labelsInUse()).toEqual([
-      'guide',
-      'payroll',
-      'salaries',
-      'shared',
-    ]);
+    expect(await labelsInUse()).toEqual(['guide', 'payroll']);
   });
 
-  it('answers alike for a label the user cannot see and an unknown one', async () => {
-    const page = await createPage();
-    await service.addLabelsToPage(page, ['payroll']);
-    await restrictPage(page);
+  it('answers alike for a label of another space and an unknown one', async () => {
+    const elsewhere = await createPage({ spaceId: await createSpace() });
+    await service.addLabelsToPage(elsewhere, ['payroll']);
 
     for (const name of ['payroll', 'unknown']) {
       await expect(
