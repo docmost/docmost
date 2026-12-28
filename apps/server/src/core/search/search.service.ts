@@ -117,18 +117,28 @@ export class SearchService {
     }
 
     if (searchParams.spaceId && opts.userId) {
-      queryResults = queryResults.where('spaceId', '=', searchParams.spaceId);
+      queryResults = queryResults
+        .where('spaceId', '=', searchParams.spaceId)
+        .where(
+          this.pagePermissionRepo.canUserAccessPagesExpression(opts.userId, [
+            searchParams.spaceId,
+          ]),
+        );
     } else if (opts.userId && !searchParams.spaceId) {
       // only search spaces the user is a member of
+      const userSpaceIds = this.spaceMemberRepo.getUserSpaceIdsQuery(
+        opts.userId,
+        { excludeArchived: !searchParams.includeArchived },
+      );
       queryResults = queryResults
+        .where('spaceId', 'in', userSpaceIds)
+        .where('workspaceId', '=', opts.workspaceId)
         .where(
-          'spaceId',
-          'in',
-          this.spaceMemberRepo.getUserSpaceIdsQuery(opts.userId, {
-            excludeArchived: !searchParams.includeArchived,
-          }),
-        )
-        .where('workspaceId', '=', opts.workspaceId);
+          this.pagePermissionRepo.canUserAccessPagesExpression(
+            opts.userId,
+            userSpaceIds,
+          ),
+        );
     } else if (opts.publicPageIds && !opts.userId) {
       // Public space search: the allowed id set is computed from live DB
       // state by the controller on every request.
@@ -178,20 +188,7 @@ export class SearchService {
     }
 
     //@ts-ignore
-    let results: any[] = await queryResults.execute();
-
-    // Filter results by page-level permissions (if user is authenticated)
-    if (opts.userId && results.length > 0) {
-      const pageIds = results.map((r: any) => r.id);
-      const accessibleIds =
-        await this.pagePermissionRepo.filterAccessiblePageIds({
-          pageIds,
-          userId: opts.userId,
-          spaceId: searchParams.spaceId,
-        });
-      const accessibleSet = new Set(accessibleIds);
-      results = results.filter((r: any) => accessibleSet.has(r.id));
-    }
+    const results: any[] = await queryResults.execute();
 
     if (!browseByFilters && !titleOnly && results.length > 0) {
       const highlights = await this.db
@@ -318,7 +315,14 @@ export class SearchService {
       });
 
       if (userSpaceIds?.length > 0) {
-        pageSearch = pageSearch.where('spaceId', 'in', userSpaceIds);
+        pageSearch = pageSearch
+          .where('spaceId', 'in', userSpaceIds)
+          .where(
+            this.pagePermissionRepo.canUserAccessPagesExpression(
+              userId,
+              userSpaceIds,
+            ),
+          );
 
         if (suggestion?.spaceId) {
           pageSearch = pageSearch.orderBy(
@@ -328,18 +332,6 @@ export class SearchService {
         }
 
         pages = await pageSearch.execute();
-      }
-
-      // Filter by page-level permissions
-      if (pages.length > 0) {
-        const pageIds = pages.map((p) => p.id);
-        const accessibleIds =
-          await this.pagePermissionRepo.filterAccessiblePageIds({
-            pageIds,
-            userId,
-          });
-        const accessibleSet = new Set(accessibleIds);
-        pages = pages.filter((p) => accessibleSet.has(p.id));
       }
     }
 

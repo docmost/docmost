@@ -1,7 +1,8 @@
 import React, { useState } from "react";
-import { Group, Button, Tooltip } from "@mantine/core";
+import { Group, Button, Divider, Tooltip } from "@mantine/core";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { notifications } from "@mantine/notifications";
+import { useAtomValue } from "jotai";
 import { useTranslation } from "react-i18next";
 import { getMfaStatus } from "@/ee/mfa";
 import { MfaSetupModal } from "@/ee/mfa";
@@ -11,6 +12,9 @@ import { useHasFeature } from "@/ee/hooks/use-feature";
 import { Feature } from "@/ee/features";
 import { useUpgradeLabel } from "@/ee/hooks/use-upgrade-label";
 import { SettingsRow } from "@/components/ui/settings-row";
+import { useWorkspacePublicDataQuery } from "@/features/workspace/queries/workspace-query.ts";
+import { workspaceAtom } from "@/features/user/atoms/current-user-atom.ts";
+import { SSO_PROVIDER } from "@/ee/security/contants.ts";
 
 export function MfaSettings() {
   const { t } = useTranslation();
@@ -26,12 +30,28 @@ export function MfaSettings() {
     queryFn: getMfaStatus,
   });
 
-  if (isLoading || !mfaStatus) {
+  const workspace = useAtomValue(workspaceAtom);
+  const { data: publicWorkspace, isLoading: isProvidersLoading } =
+    useWorkspacePublicDataQuery();
+
+  if (isLoading || !mfaStatus || isProvidersLoading) {
     return null;
   }
 
   // Check if MFA is truly enabled
   const isMfaEnabled = mfaStatus?.isEnabled === true;
+
+  // Of the SSO providers, only LDAP sign-ins ask for the MFA code
+  const isMfaUnused =
+    workspace?.enforceSso &&
+    publicWorkspace &&
+    !publicWorkspace.authProviders.some(
+      ({ type }) => type === SSO_PROVIDER.LDAP,
+    );
+
+  if (isMfaUnused && !isMfaEnabled) {
+    return null;
+  }
 
   const handleSetupComplete = () => {
     setSetupModalOpen(false);
@@ -116,6 +136,8 @@ export function MfaSettings() {
         opened={backupCodesModalOpen}
         onClose={() => setBackupCodesModalOpen(false)}
       />
+
+      <Divider my="lg" />
     </>
   );
 }

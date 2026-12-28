@@ -595,6 +595,10 @@ export class PageService {
     userId?: string,
     spaceCanEdit?: boolean,
   ): Promise<CursorPaginationResult<Partial<Page> & { hasChildren: boolean }>> {
+    const hasRestrictions = userId
+      ? await this.pagePermissionRepo.hasRestrictedPagesInSpace(spaceId)
+      : false;
+
     let query = this.db
       .selectFrom('pages')
       .select([
@@ -621,6 +625,12 @@ export class PageService {
       query = query.where('parentPageId', 'is', null);
     }
 
+    if (hasRestrictions) {
+      query = query.where(
+        this.pagePermissionRepo.canUserAccessPageExpression(userId),
+      );
+    }
+
     const result = await executeWithCursorPagination(query, {
       perPage: pagination.limit,
       cursor: pagination.cursor,
@@ -641,9 +651,6 @@ export class PageService {
     });
 
     if (userId && result.items.length > 0) {
-      const hasRestrictions =
-        await this.pagePermissionRepo.hasRestrictedPagesInSpace(spaceId);
-
       if (!hasRestrictions) {
         result.items = result.items.map((p: any) => ({
           ...p,
@@ -1468,44 +1475,14 @@ export class PageService {
     userId: string,
     pagination: PaginationOptions,
   ): Promise<CursorPaginationResult<Page>> {
-    const result = await this.pageRepo.getRecentPagesInSpace(
-      spaceId,
-      pagination,
-    );
-
-    if (result.items.length > 0) {
-      const pageIds = result.items.map((p) => p.id);
-      const accessibleIds =
-        await this.pagePermissionRepo.filterAccessiblePageIds({
-          pageIds,
-          userId,
-          spaceId,
-        });
-      const accessibleSet = new Set(accessibleIds);
-      result.items = result.items.filter((p) => accessibleSet.has(p.id));
-    }
-
-    return result;
+    return this.pageRepo.getRecentPagesInSpace(spaceId, userId, pagination);
   }
 
   async getRecentPages(
     userId: string,
     pagination: PaginationOptions,
   ): Promise<CursorPaginationResult<Page>> {
-    const result = await this.pageRepo.getRecentPages(userId, pagination);
-
-    if (result.items.length > 0) {
-      const pageIds = result.items.map((p) => p.id);
-      const accessibleIds =
-        await this.pagePermissionRepo.filterAccessiblePageIds({
-          pageIds,
-          userId,
-        });
-      const accessibleSet = new Set(accessibleIds);
-      result.items = result.items.filter((p) => accessibleSet.has(p.id));
-    }
-
-    return result;
+    return this.pageRepo.getRecentPages(userId, pagination);
   }
 
   async getCreatedByPages(
@@ -1514,25 +1491,12 @@ export class PageService {
     pagination: PaginationOptions,
     spaceId?: string,
   ): Promise<CursorPaginationResult<Page>> {
-    const result = await this.pageRepo.getCreatedByPages(
+    return this.pageRepo.getCreatedByPages(
       creatorId,
       requestingUserId,
       pagination,
       spaceId,
     );
-
-    if (result.items.length > 0) {
-      const pageIds = result.items.map((p) => p.id);
-      const accessibleIds =
-        await this.pagePermissionRepo.filterAccessiblePageIds({
-          pageIds,
-          userId: requestingUserId,
-        });
-      const accessibleSet = new Set(accessibleIds);
-      result.items = result.items.filter((p) => accessibleSet.has(p.id));
-    }
-
-    return result;
   }
 
   async getDeletedSpacePages(
@@ -1540,24 +1504,7 @@ export class PageService {
     userId: string,
     pagination: PaginationOptions,
   ): Promise<CursorPaginationResult<Page>> {
-    const result = await this.pageRepo.getDeletedPagesInSpace(
-      spaceId,
-      pagination,
-    );
-
-    if (result.items.length > 0) {
-      const pageIds = result.items.map((p) => p.id);
-      const accessibleIds =
-        await this.pagePermissionRepo.filterAccessiblePageIds({
-          pageIds,
-          userId,
-          spaceId,
-        });
-      const accessibleSet = new Set(accessibleIds);
-      result.items = result.items.filter((p) => accessibleSet.has(p.id));
-    }
-
-    return result;
+    return this.pageRepo.getDeletedPagesInSpace(spaceId, userId, pagination);
   }
 
   async forceDelete(

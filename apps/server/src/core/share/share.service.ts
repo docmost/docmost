@@ -222,8 +222,8 @@ export class ShareService {
         's.workspaceId',
         's.createdAt',
       ])
-      // Show the restrictive setting when duplicate shares disagree.
-      .orderBy((eb) => eb('s.includeSubPages', 'is', true))
+      // Show the setting that applies when duplicate shares disagree.
+      .orderBy((eb) => eb('s.includeSubPages', 'is', true), 'desc')
       .orderBy('s.id')
       .limit(1)
       .executeTakeFirst();

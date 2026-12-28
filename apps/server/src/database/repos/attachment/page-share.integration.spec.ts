@@ -5,6 +5,7 @@ import * as postgres from 'postgres';
 import { ShareService } from '../../../core/share/share.service';
 import type { DbInterface } from '../../types/db.interface';
 import { AttachmentRepo } from './attachment.repo';
+import { PageRepo } from '../page/page.repo';
 import { ShareRepo } from '../share/share.repo';
 
 const databaseUrl = process.env.SHARE_TEST_DATABASE_URL;
@@ -68,6 +69,7 @@ const databaseUrl = process.env.SHARE_TEST_DATABASE_URL;
         null,
       );
       const attachments = new AttachmentRepo(trx);
+      const pages = new PageRepo(trx, null, null, null);
       const file = await attachments.insertAttachment({
         ...scope,
         pageId,
@@ -99,8 +101,25 @@ const databaseUrl = process.env.SHARE_TEST_DATABASE_URL;
       const inherited = await issue(root, true);
       expect(await canRead(direct.id)).toBe(false);
       expect(await canRead(inherited.id)).toBe(true);
+
+      // A closer share that excludes subpages does not hide the page from the root's share.
       const closer = await issue(parent);
-      expect(await canRead(inherited.id)).toBe(false);
+      const listed = await pages.getPageAndDescendantsExcludingRestricted(
+        root,
+        { includeContent: false },
+      );
+      expect(listed.map((page) => page.id)).toContain(pageId);
+      for (const includeSubPages of [false, null]) {
+        await shares.updateShare({ includeSubPages }, closer.id);
+        expect(
+          await service.getShareForPage(pageId, workspaceId),
+        ).toMatchObject({
+          id: inherited.id,
+          level: 2,
+        });
+        expect(await canRead(inherited.id)).toBe(true);
+        expect(await canRead(closer.id)).toBe(false);
+      }
       await shares.deleteShare(closer.id);
       await shares.updateShare({ includeSubPages: false }, inherited.id);
       expect(await canRead(inherited.id)).toBe(false);
@@ -116,20 +135,24 @@ const databaseUrl = process.env.SHARE_TEST_DATABASE_URL;
 
         expect(
           await service.getShareForPage(pageId, workspaceId),
-        ).toBeUndefined();
+        ).toMatchObject({
+          id: allowed.id,
+          level: 1,
+        });
         expect(
           await service.getShareForPage(parent, workspaceId),
         ).toMatchObject({
-          id: denied.id,
+          id: allowed.id,
           level: 0,
-          includeSubPages: false,
+          includeSubPages: true,
         });
-        expect(await canRead(allowed.id)).toBe(false);
+        expect(await canRead(allowed.id)).toBe(true);
         expect(await canRead(denied.id)).toBe(false);
         expect(await canRead(inherited.id)).toBe(false);
 
         await shares.updateShare({ includeSubPages: null }, denied.id);
-        expect(await canRead(allowed.id)).toBe(false);
+        expect(await canRead(allowed.id)).toBe(true);
+        expect(await canRead(denied.id)).toBe(false);
         await shares.updateShare({ includeSubPages: true }, denied.id);
         expect(await canRead(allowed.id)).toBe(true);
         expect(await canRead(denied.id)).toBe(true);

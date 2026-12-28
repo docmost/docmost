@@ -1,14 +1,16 @@
 import { Table } from "@tiptap/extension-table";
-import type { Command, Editor } from "@tiptap/core";
+import { mergeAttributes, type Command, type Editor } from "@tiptap/core";
 import { DOMOutputSpec } from "@tiptap/pm/model";
 import { TextSelection } from "@tiptap/pm/state";
 import { cellAround, columnResizing, goToNextCell } from "@tiptap/pm/tables";
 import { closestListItem } from "../list-item";
 import { handleCellEdgeArrow } from "./utils/cell-edge-arrow";
+import { getColStyleDeclaration } from "./utils/col-style";
 import {
   getPreferredTableWidth,
   getTableColumnWidths,
 } from "./utils/column-widths";
+import { trimWideCells } from "./utils/trim-wide-cells";
 import { activeTemplatePlaceholder, hintMarks } from "../template-placeholder";
 
 function handleListIndent(editor: Editor): boolean {
@@ -62,7 +64,7 @@ export const CustomTable = Table.extend({
         }),
       );
     }
-    return plugins;
+    return [trimWideCells(), ...plugins];
   },
 
   addCommands() {
@@ -140,16 +142,33 @@ export const CustomTable = Table.extend({
   },
 
   renderHTML({ node, HTMLAttributes }) {
+    const { cellMinWidth } = this.options;
+    const widths = getTableColumnWidths(node);
+    const preferredWidth = getPreferredTableWidth(widths);
+    const totalWidth = widths.reduce(
+      (total, width) => total + (width || cellMinWidth),
+      0,
+    );
+    const style =
+      HTMLAttributes.style ||
+      `${preferredWidth ? "min-width" : "width"}: ${totalWidth}px`;
+    const columns = widths.map((width): DOMOutputSpec => [
+      "col",
+      { style: getColStyleDeclaration(cellMinWidth, width).join(": ") },
+    ]);
     // https://github.com/ueberdosis/tiptap/issues/4872#issuecomment-2717554498
-    const originalRender = this.parent?.({ node, HTMLAttributes });
-    const preferredWidth = getPreferredTableWidth(getTableColumnWidths(node));
     const wrapper: DOMOutputSpec = [
       "div",
       {
         class: "tableWrapper",
         ...(preferredWidth && { style: `--table-preferred-width: ${preferredWidth}` }),
       },
-      originalRender,
+      [
+        "table",
+        mergeAttributes(this.options.HTMLAttributes, HTMLAttributes, { style }),
+        ["colgroup", {}, ...columns],
+        ["tbody", 0],
+      ],
     ];
     return wrapper;
   },

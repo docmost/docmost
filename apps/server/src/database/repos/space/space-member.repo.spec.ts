@@ -206,6 +206,18 @@ describe('SpaceMemberRepo getSharedSpacesPaginated', () => {
   });
 });
 
+it('binds the candidate list as an array for direct and group membership', async () => {
+  const { repo, queries } = buildRepo();
+  const userIds = ['user-1', 'user-2'];
+
+  await repo.getUserIdsWithSpaceAccess(userIds, 'space-1');
+
+  expect(queries[0].parameters.filter(Array.isArray)).toEqual([
+    userIds,
+    userIds,
+  ]);
+});
+
 describe('SpaceMemberRepo trashed spaces', () => {
   let repo: SpaceMemberRepo;
   let queries: CompiledQuery[];

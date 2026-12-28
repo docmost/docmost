@@ -52,6 +52,10 @@ if (isCloud() && isPostHogEnabled) {
 installChunkLoadRecovery();
 keepErrorsOpen();
 
+if (/^win/i.test(navigator.platform)) {
+  document.documentElement.dataset.platform = "windows";
+}
+
 const container = document.getElementById("root") as HTMLElement;
 const root = (container as any).__reactRoot ??= ReactDOM.createRoot(container);
 

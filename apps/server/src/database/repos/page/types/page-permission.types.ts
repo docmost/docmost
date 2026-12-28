@@ -1,3 +1,6 @@
+import type { SelectQueryBuilder } from 'kysely';
+import type { DB } from '@docmost/db/types/db';
+
 type PagePermissionUserMember = {
   id: string;
   name: string;
@@ -21,3 +24,7 @@ type PagePermissionGroupMember = {
 export type PagePermissionMember =
   | PagePermissionUserMember
   | PagePermissionGroupMember;
+
+export type PageSpaceScope =
+  | string[]
+  | SelectQueryBuilder<DB, any, { id: string }>;

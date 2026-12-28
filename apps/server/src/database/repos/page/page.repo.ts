@@ -504,13 +504,23 @@ export class PageRepo {
     }
   }
 
-  async getRecentPagesInSpace(spaceId: string, pagination: PaginationOptions) {
+  async getRecentPagesInSpace(
+    spaceId: string,
+    userId: string,
+    pagination: PaginationOptions,
+  ) {
+    const hasRestrictions =
+      await this.pagePermissionRepo.hasRestrictedPagesInSpace(spaceId);
+
     const query = this.db
       .selectFrom('pages')
       .select(this.baseFields)
       .select((eb) => [this.withSpace(eb), this.withLastUpdatedBy(eb)])
       .where('spaceId', '=', spaceId)
-      .where('deletedAt', 'is', null);
+      .where('deletedAt', 'is', null)
+      .$if(hasRestrictions, (qb) =>
+        qb.where(this.pagePermissionRepo.canUserAccessPageExpression(userId)),
+      );
 
     return executeWithCursorPagination(query, {
       perPage: pagination.limit,
@@ -559,18 +569,21 @@ export class PageRepo {
   }
 
   async getRecentPages(userId: string, pagination: PaginationOptions) {
+    const userSpaceIds = this.spaceMemberRepo.getUserSpaceIdsQuery(userId, {
+      excludeArchived: true,
+    });
     const query = this.db
       .selectFrom('pages')
       .select(this.baseFields)
       .select((eb) => [this.withSpace(eb), this.withLastUpdatedBy(eb)])
+      .where('spaceId', 'in', userSpaceIds)
+      .where('deletedAt', 'is', null)
       .where(
-        'spaceId',
-        'in',
-        this.spaceMemberRepo.getUserSpaceIdsQuery(userId, {
-          excludeArchived: true,
-        }),
-      )
-      .where('deletedAt', 'is', null);
+        this.pagePermissionRepo.canUserAccessPagesExpression(
+          userId,
+          userSpaceIds,
+        ),
+      );
 
     return executeWithCursorPagination(query, {
       perPage: pagination.limit,
@@ -596,15 +609,27 @@ export class PageRepo {
       .where('deletedAt', 'is', null);
 
     if (spaceId) {
-      query = query.where('spaceId', '=', spaceId);
+      query = query
+        .where('spaceId', '=', spaceId)
+        .where(
+          this.pagePermissionRepo.canUserAccessPagesExpression(
+            requestingUserId,
+            [spaceId],
+          ),
+        );
     } else {
-      query = query.where(
-        'spaceId',
-        'in',
-        this.spaceMemberRepo.getUserSpaceIdsQuery(requestingUserId, {
-          excludeArchived: true,
-        }),
+      const userSpaceIds = this.spaceMemberRepo.getUserSpaceIdsQuery(
+        requestingUserId,
+        { excludeArchived: true },
       );
+      query = query
+        .where('spaceId', 'in', userSpaceIds)
+        .where(
+          this.pagePermissionRepo.canUserAccessPagesExpression(
+            requestingUserId,
+            userSpaceIds,
+          ),
+        );
     }
 
     return executeWithCursorPagination(query, {
@@ -686,7 +711,14 @@ export class PageRepo {
     });
   }
 
-  async getDeletedPagesInSpace(spaceId: string, pagination: PaginationOptions) {
+  async getDeletedPagesInSpace(
+    spaceId: string,
+    userId: string,
+    pagination: PaginationOptions,
+  ) {
+    const hasRestrictions =
+      await this.pagePermissionRepo.hasRestrictedPagesInSpace(spaceId);
+
     const query = this.db
       .selectFrom('pages')
       .select(this.baseFields)
@@ -710,6 +742,9 @@ export class PageRepo {
             ),
           ),
         ]),
+      )
+      .$if(hasRestrictions, (qb) =>
+        qb.where(this.pagePermissionRepo.canUserAccessPageExpression(userId)),
       );
 
     return executeWithCursorPagination(query, {
@@ -787,19 +822,15 @@ export class PageRepo {
 
   withHasChildren(eb: ExpressionBuilder<DB, 'pages'>) {
     return eb
-      .selectFrom('pages as child')
-      .select((eb) =>
+      .exists(
         eb
-          .case()
-          .when(eb.fn.countAll(), '>', 0)
-          .then(true)
-          .else(false)
-          .end()
-          .as('count'),
+          .selectFrom('pages as child')
+          .select(sql`1`.as('one'))
+          .whereRef('child.parentPageId', '=', 'pages.id')
+          .where('child.deletedAt', 'is', null)
+          .offset(0),
       )
-      .whereRef('child.parentPageId', '=', 'pages.id')
-      .where('child.deletedAt', 'is', null)
-      .limit(1)
+      .$castTo<boolean>()
       .as('hasChildren');
   }
 

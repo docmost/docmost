@@ -72,7 +72,7 @@
     "ai-sdk-ollama": "3.8.1",
     "bcrypt": "6.0.0",
     "bowser": "2.14.1",
-    "bullmq": "5.81.6",
+    "bullmq": "6.7.16",
     "cache-manager": "7.2.8",
     "cheerio": "1.2.0",
     "class-transformer": "0.5.1",

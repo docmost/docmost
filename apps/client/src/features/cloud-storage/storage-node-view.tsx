@@ -16,6 +16,7 @@ import {
   type CloudStorageProvider,
 } from "@docmost/editor-ext";
 import { useTranslation } from "react-i18next";
+import { PrintLabel } from "@/features/editor/components/common/print-label";
 import { ResizableWrapper } from "@/features/editor/components/common/resizable-wrapper";
 import { getIntegrationIcon } from "@/features/integration/components/integration-icons";
 import { useStorageAccess, type StorageSession } from "./storage-access";
@@ -186,13 +187,12 @@ function FolderBlock(props: ViewProps) {
   );
 }
 
-function StorageNode(props: NodeViewProps & { provider: CloudStorageProvider }) {
-  const { node, editor, provider } = props;
+function StorageNode(props: NodeViewProps & { provider: CloudStorageProvider; references: CloudFileItem[] }) {
+  const { node, editor, provider, references } = props;
   const { t } = useTranslation();
   const access = useStorageAccess(provider);
   const editable = !!useEditorState({ editor, selector: ({ editor }) => editor.isEditable });
   const folder = node.type.name === "cloudFolder";
-  const references = storageReferences(folder ? [node.attrs] : node.attrs.items, provider);
   if (access.state === "loading") return <FileListSkeleton />;
   if (access.state === "static" || access.state === "not_installed")
     return (
@@ -244,10 +244,31 @@ function StorageNode(props: NodeViewProps & { provider: CloudStorageProvider }) 
 }
 
 export function StorageNodeView(props: NodeViewProps) {
-  const provider = props.node.attrs.provider;
+  const { t } = useTranslation();
+  const { node } = props;
+  const provider = node.attrs.provider;
+  const known = isCloudStorageProvider(provider);
+  const folder = node.type.name === "cloudFolder";
+  const references = known ? storageReferences(folder ? [node.attrs] : node.attrs.items, provider) : [];
   return (
     <NodeViewWrapper className={classes.block} data-drag-handle contentEditable={false}>
-      {isCloudStorageProvider(provider) && <StorageNode {...props} provider={provider} />}
+      {known && (
+        <>
+          <div className="print-hide">
+            <StorageNode {...props} provider={provider} references={references} />
+          </div>
+          {references.map((item) => (
+            <PrintLabel
+              key={item.itemId}
+              label={t(folder ? "{{app}} folder: {{name}}" : "{{app}} file: {{name}}", {
+                app: providerNames[provider],
+                name: item.webUrl,
+              })}
+              href={item.webUrl}
+            />
+          ))}
+        </>
+      )}
     </NodeViewWrapper>
   );
 }

@@ -8,7 +8,10 @@ import {
 } from "@tiptap/extension-table";
 import { StarterKit } from "@tiptap/starter-kit";
 import { afterEach, describe, expect, it } from "vitest";
-import { MarkdownClipboard } from "./markdown-clipboard";
+import {
+  MarkdownClipboard,
+  normalizeTableColumnWidths,
+} from "./markdown-clipboard";
 
 let editor: Editor;
 
@@ -148,5 +151,19 @@ describe("pasting plain text", () => {
       ["callout", "a"],
       ["paragraph", "cd"],
     ]);
+  });
+});
+
+describe("pasted table column widths", () => {
+  it("gives a merged cell at most 1000 columns, like browsers", () => {
+    const body = document.createElement("body");
+    body.innerHTML =
+      '<table><tr><td colspan="5000" width="3000">Name</td><td width="80">Status</td></tr></table>';
+    normalizeTableColumnWidths(body);
+    const [title, status] = Array.from(body.querySelectorAll("td"), (cell) =>
+      cell.getAttribute("colwidth"),
+    );
+    expect(title.split(",")).toHaveLength(1000);
+    expect(status).toBe("80");
   });
 });

@@ -74,7 +74,7 @@ export function InviteSignUpForm() {
           {t("Join the workspace")}
         </Title>
 
-        <SsoLogin />
+        <SsoLogin invitationToken={searchParams.get("token") ?? undefined} />
 
         {!invitation.enforceSso && (
           <Stack align="stretch" justify="center" gap="xl">

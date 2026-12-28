@@ -12,6 +12,7 @@ import {
 import { TrashCleanupService } from './trash-cleanup.service';
 
 const WORKSPACE_ROWS = [{ id: 'ws-1', trash_retention_days: 30 }];
+const DAY_MS = 24 * 60 * 60 * 1000;
 
 // answers the workspaces query with the given rows and records every query
 function buildDb(workspaceRows: Record<string, unknown>[]) {
@@ -58,5 +59,18 @@ describe('TrashCleanupService', () => {
 
     const pageQuery = queries.find((q) => q.sql.includes('from "pages"'))!;
     expect(pageQuery.sql).toContain('"spaces"."deleted_at" is null');
+  });
+
+  it('caps an oversized retention at 100 years', async () => {
+    const { db, queries } = buildDb([
+      { id: 'ws-1', trash_retention_days: 1e12 },
+    ]);
+    const service = new TrashCleanupService(db as any, {} as any);
+
+    await service.cleanupOldTrash();
+
+    const pageQuery = queries.find((q) => q.sql.includes('from "pages"'))!;
+    const cutoff = pageQuery.parameters.find((p) => p instanceof Date) as Date;
+    expect(Math.round((Date.now() - cutoff.getTime()) / DAY_MS)).toBe(36500);
   });
 });

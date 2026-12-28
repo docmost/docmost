@@ -26,6 +26,7 @@ import {
   LINK_PREVIEW_THROTTLER,
   INVITE_CREATE_THROTTLER,
   INVITE_RESEND_THROTTLER,
+  SEARCH_THROTTLER,
 } from './throttler-names';
 import Redis from 'ioredis';
 
@@ -71,6 +72,7 @@ import Redis from 'ioredis';
             { name: LINK_PREVIEW_THROTTLER, ttl: 60_000, limit: 30 },
             { name: INVITE_CREATE_THROTTLER, ttl: 60_000, limit: 5 },
             { name: INVITE_RESEND_THROTTLER, ttl: 60_000, limit: 5 },
+            { name: SEARCH_THROTTLER, ttl: 60_000, limit: 120 },
           ],
           errorMessage: 'Too many requests',
           storage: new ThrottlerStorageRedisService(redis),

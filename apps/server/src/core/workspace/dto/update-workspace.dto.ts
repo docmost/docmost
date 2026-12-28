@@ -20,6 +20,7 @@ import {
   SUPPORTED_LOCALES,
 } from '../workspace.constants';
 import { MCP_TOOL_NAMES } from '../mcp-tools.constants';
+import { MAX_TRASH_RETENTION_DAYS } from '../../../common/helpers/constants';
 
 export class UpdateWorkspaceDto extends PartialType(CreateWorkspaceDto) {
   @IsOptional()
@@ -112,6 +113,9 @@ export class UpdateWorkspaceDto extends PartialType(CreateWorkspaceDto) {
   @IsOptional()
   @IsInt()
   @Min(1)
+  @Max(MAX_TRASH_RETENTION_DAYS, {
+    message: 'Trash retention cannot exceed 100 years',
+  })
   trashRetentionDays: number;
 
   @IsOptional()

@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 import { jsonToNode, templateExtensions } from '../../collaboration/collaboration.util';
 import { generateHTML } from '../../common/helpers/prosemirror/html';
+import { htmlEscape } from '../../common/helpers/html-escaper';
 import { ExportFormat } from './dto/export-dto';
 import { HtmlBlock, Page } from '@docmost/db/types/entity.types';
 import { InjectKysely } from 'nestjs-kysely';
@@ -99,7 +100,7 @@ export class ExportService {
       return `<!DOCTYPE html>
       <html>
         <head>
-         <title>${getPageTitle(page.title)}</title>
+         <title>${htmlEscape(getPageTitle(page.title))}</title>
         </head>
         <body>${pageHtml}</body>
       </html>`;

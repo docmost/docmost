@@ -1,4 +1,5 @@
 import { CheerioAPI, Cheerio } from 'cheerio';
+import { parseCellSpan } from '@docmost/editor-ext';
 
 /**
  * Extracts a pixel-integer width from either the `width` attribute or
@@ -46,7 +47,7 @@ function deriveColumnWidths(
   const widths: (number | null)[] = [];
   firstRow.children('td, th').each(function () {
     const cell = $(this);
-    const colspan = parseInt(cell.attr('colspan') || '1', 10) || 1;
+    const colspan = parseCellSpan('colspan', cell.attr('colspan'));
     const w = parsePixelWidth(cell);
     for (let i = 0; i < colspan; i++) {
       widths.push(w !== null ? Math.round(w / colspan) : null);
@@ -80,10 +81,10 @@ export function normalizeTableColumnWidths(
     firstRow.children('td, th').each(function () {
       const cell = $(this);
       if (cell.attr('colwidth')) {
-        col += parseInt(cell.attr('colspan') || '1', 10) || 1;
+        col += parseCellSpan('colspan', cell.attr('colspan'));
         return;
       }
-      const colspan = parseInt(cell.attr('colspan') || '1', 10) || 1;
+      const colspan = parseCellSpan('colspan', cell.attr('colspan'));
       const slice = colWidths.slice(col, col + colspan);
       col += colspan;
       if (slice.length === 0 || slice.every((w) => w === null)) return;

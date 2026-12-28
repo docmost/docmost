@@ -86,6 +86,7 @@ export class TokenService {
       source: opts.source,
       type: JwtType.ATTACHMENT,
     };
+    // Links are intentionally valid for one hour, like presigned URLs.
     return this.jwtService.sign(payload, { expiresIn: '1h' });
   }
 

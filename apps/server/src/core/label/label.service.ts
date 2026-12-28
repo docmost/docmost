@@ -5,7 +5,6 @@ import { InjectKysely } from 'nestjs-kysely';
 import { KyselyDB } from '@docmost/db/types/kysely.types';
 import { executeTx } from '@docmost/db/utils';
 import { PaginationOptions } from '@docmost/db/pagination/pagination-options';
-import { PagePermissionRepo } from '@docmost/db/repos/page/page-permission.repo';
 import { WsService } from '../../ws/ws.service';
 import { normalizeLabelName } from './utils';
 import { EventEmitter2 } from "@nestjs/event-emitter";
@@ -15,7 +14,6 @@ import { EventName } from "src/common/events/event.contants";
 export class LabelService {
   constructor(
     private readonly labelRepo: LabelRepo,
-    private readonly pagePermissionRepo: PagePermissionRepo,
     private readonly eventEmitter: EventEmitter2,
     private readonly ws: WsService,
     @InjectKysely() private readonly db: KyselyDB,
@@ -113,25 +111,7 @@ export class LabelService {
       pagination: PaginationOptions;
     },
   ) {
-    const result = await this.labelRepo.findPagesByLabelId(
-      labelId,
-      userId,
-      opts,
-    );
-    if (result.items.length === 0) return result;
-
-    const accessibleIds = await this.pagePermissionRepo.filterAccessiblePageIds(
-      {
-        pageIds: result.items.map((p) => p.id),
-        userId,
-        spaceId: opts.spaceId,
-      },
-    );
-    const accessible = new Set(accessibleIds);
-    return {
-      items: result.items.filter((p) => accessible.has(p.id)),
-      meta: result.meta,
-    };
+    return this.labelRepo.findPagesByLabelId(labelId, userId, opts);
   }
 
   async getLabelInfo(

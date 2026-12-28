@@ -31,3 +31,16 @@ describe('MCP tool selection', () => {
     });
   });
 });
+
+describe('trash retention', () => {
+  it('accepts up to 100 years', async () => {
+    const dto = await validateSettings({ trashRetentionDays: 36500 });
+    expect(dto.trashRetentionDays).toBe(36500);
+  });
+
+  it('rejects more than 100 years', async () => {
+    await expect(
+      validateSettings({ trashRetentionDays: 36501 }),
+    ).rejects.toMatchObject({ status: 400 });
+  });
+});
