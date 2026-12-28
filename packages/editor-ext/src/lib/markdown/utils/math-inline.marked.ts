@@ -6,7 +6,7 @@ interface MathInlineToken {
   raw: string;
 }
 
-const inlineMathRegex = /^\$(?!\s)(.+?)(?<!\s)\$(?!\d)/;
+const inlineMathRegex = /^\$(?!\s|\$\$)(.+?)(?<!\s)\$(?!\d)/;
 
 export const mathInlineExtension = {
   name: 'mathInline',
@@ -17,7 +17,7 @@ export const mathInlineExtension = {
     if (!line.includes('$')) return;
 
     // if the first "$" that can open a formula finds no end, no later one on the line does
-    for (const match of line.matchAll(/(?:^|(?<= ))\$(?!\s).*/g)) {
+    for (const match of line.matchAll(/(?:^|(?<= ))\$(?!\s|\$\$).*/g)) {
       if (inlineMathRegex.test(match[0])) return match.index;
     }
   },
