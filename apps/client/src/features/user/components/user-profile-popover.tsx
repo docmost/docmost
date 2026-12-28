@@ -16,6 +16,11 @@ export function UserProfilePopover({
   return (
     <Popover
       position="right-start"
+      floatingStrategy="fixed"
+      middlewares={{
+        flip: { fallbackAxisSideDirection: "end" },
+        shift: { crossAxis: true, padding: 8 },
+      }}
       offset={12}
       shadow="md"
       width={280}

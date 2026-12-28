@@ -12,6 +12,7 @@ import {
   Divider,
   Group,
   Popover,
+  ScrollArea,
   Stack,
   Text,
   Tooltip,
@@ -227,7 +228,13 @@ function PageByline({
       className={clsx("print-hide", classes.byline, classes.documentReveal)}
     >
       {creator && (
-        <Popover position="bottom-start" shadow="md" width={280} withArrow>
+        <Popover
+          position="bottom-start"
+          shadow="md"
+          width={280}
+          withArrow
+          middlewares={{ shift: { crossAxis: true, padding: 8 } }}
+        >
           <Popover.Target>
             <UnstyledButton
               aria-label={t("Created by {{name}}", { name: creator.name })}
@@ -275,26 +282,36 @@ function PageByline({
                   <Text size="xs" fw={500} c="dimmed">
                     {t("Contributors")}
                   </Text>
-                  <Stack gap={0}>
-                    {otherContributors.map((contributor) => (
-                      <UserProfilePopover
-                        key={contributor.id}
-                        userId={contributor.id}
-                        withinPortal={false}
-                      >
-                        <UnstyledButton className={classes.bylinePerson}>
-                          <Group gap="sm" wrap="nowrap">
-                            <CustomAvatar
-                              avatarUrl={contributor.avatarUrl}
-                              name={contributor.name}
-                              size={28}
-                            />
-                            <Text size="sm">{contributor.name}</Text>
-                          </Group>
-                        </UnstyledButton>
-                      </UserProfilePopover>
-                    ))}
-                  </Stack>
+                  <ScrollArea.Autosize
+                    mah="min(216px, 28dvh)"
+                    mx={-6}
+                    type="auto"
+                    scrollbars="y"
+                    offsetScrollbars="present"
+                    scrollbarSize={6}
+                    overscrollBehavior="contain"
+                  >
+                    <Stack gap={0} px={6}>
+                      {otherContributors.map((contributor) => (
+                        <UserProfilePopover
+                          key={contributor.id}
+                          userId={contributor.id}
+                          withinPortal={false}
+                        >
+                          <UnstyledButton className={classes.bylinePerson}>
+                            <Group gap="sm" wrap="nowrap">
+                              <CustomAvatar
+                                avatarUrl={contributor.avatarUrl}
+                                name={contributor.name}
+                                size={28}
+                              />
+                              <Text size="sm">{contributor.name}</Text>
+                            </Group>
+                          </UnstyledButton>
+                        </UserProfilePopover>
+                      ))}
+                    </Stack>
+                  </ScrollArea.Autosize>
                 </>
               )}
             </Stack>
