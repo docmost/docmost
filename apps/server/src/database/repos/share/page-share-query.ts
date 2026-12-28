@@ -2,7 +2,7 @@ import { Expression, sql } from 'kysely';
 import { validate as isValidUUID } from 'uuid';
 import { KyselyDB } from '@docmost/db/types/kysely.types';
 
-// Stop at the closest share, even when it excludes subpages.
+// Closest share that covers the page: its own, or an ancestor's that includes subpages.
 export function pageShareQuery(
   db: KyselyDB,
   pageId: string | Expression<string>,
@@ -28,7 +28,11 @@ export function pageShareQuery(
           union
             .selectFrom('pages as p')
             .innerJoin('page_hierarchy as ph', 'ph.parentPageId', 'p.id')
-            .leftJoin('shares as s', 's.pageId', 'p.id')
+            .leftJoin('shares as s', (join) =>
+              join
+                .onRef('s.pageId', '=', 'p.id')
+                .on('s.includeSubPages', '=', true),
+            )
             .select([
               'p.id',
               'p.parentPageId',
@@ -50,16 +54,7 @@ export function pageShareQuery(
         .whereRef('s.spaceId', '=', 'ph.pageSpaceId')
         .where('s.deletedAt', 'is', null)
         .selectAll('s')
-        .select([
-          'ph.level',
-          // Check all shares before a file token narrows the result to one ID.
-          sql<boolean>`bool_and(s.include_sub_pages IS TRUE) OVER ()`.as(
-            'canInherit',
-          ),
-        ]),
+        .select('ph.level'),
     )
-    .selectFrom('nearest_shares as s')
-    .where((eb) =>
-      eb.or([eb('s.level', '=', 0), eb('s.canInherit', '=', true)]),
-    );
+    .selectFrom('nearest_shares as s');
 }
