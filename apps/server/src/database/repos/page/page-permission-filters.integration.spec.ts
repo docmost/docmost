@@ -20,18 +20,23 @@ type Seeded = {
 
 type Role = 'reader' | 'writer';
 
-// `member` belongs to `team`. The author can edit every restricted page.
+// `member` belongs to `team`, not to `otherTeam`. The author can edit every restricted page.
 const PAGES: {
   name: string;
   parent?: string;
   trashed?: boolean;
-  access?: { member?: Role; team?: Role };
+  access?: { member?: Role; team?: Role; otherTeam?: Role };
   memberCan: 'edit' | 'view' | 'nothing';
 }[] = [
   { name: 'open', memberCan: 'edit' },
   { name: 'open child', parent: 'open', memberCan: 'edit' },
   { name: 'closed', access: {}, memberCan: 'nothing' },
   { name: 'closed child', parent: 'closed', memberCan: 'nothing' },
+  {
+    name: 'closed grandchild',
+    parent: 'closed child',
+    memberCan: 'nothing',
+  },
   {
     name: 'write below closed',
     parent: 'closed',
@@ -40,6 +45,7 @@ const PAGES: {
   },
   { name: 'read', access: { member: 'reader' }, memberCan: 'view' },
   { name: 'read child', parent: 'read', memberCan: 'view' },
+  { name: 'read grandchild', parent: 'read child', memberCan: 'view' },
   {
     name: 'write below read',
     parent: 'read',
@@ -62,6 +68,11 @@ const PAGES: {
     name: 'read, team write',
     access: { member: 'reader', team: 'writer' },
     memberCan: 'edit',
+  },
+  {
+    name: 'other team write',
+    access: { otherTeam: 'writer' },
+    memberCan: 'nothing',
   },
   { name: 'closed children only', memberCan: 'edit' },
   {
@@ -144,15 +155,17 @@ const VISIBLE = PAGES.filter((page) => page.memberCan !== 'nothing');
         ).id;
       const author = await user('author');
       const member = await user('member');
-      const { id: team } = await db
-        .insertInto('groups')
-        .values({ name: `team-${tag}`, workspaceId, isDefault: false })
-        .returning('id')
-        .executeTakeFirstOrThrow();
-      await db
-        .insertInto('groupUsers')
-        .values({ userId: member, groupId: team })
-        .execute();
+      const group = async (name: string, userId: string) => {
+        const { id: groupId } = await db
+          .insertInto('groups')
+          .values({ name: `${name}-${tag}`, workspaceId, isDefault: false })
+          .returning('id')
+          .executeTakeFirstOrThrow();
+        await db.insertInto('groupUsers').values({ userId, groupId }).execute();
+        return groupId;
+      };
+      const team = await group('team', member);
+      const otherTeam = await group('other-team', author);
 
       // Restricted pages the member can't open, stored ahead of PAGES so that a scan meets them first.
       await sql`
@@ -196,6 +209,7 @@ const VISIBLE = PAGES.filter((page) => page.memberCan !== 'nothing');
           { userId: author, role: 'writer' },
           { userId: member, role: page.access.member },
           { groupId: team, role: page.access.team },
+          { groupId: otherTeam, role: page.access.otherTeam },
         ];
         for (const grant of grants.filter(({ role }) => role)) {
           await db
@@ -260,6 +274,7 @@ const VISIBLE = PAGES.filter((page) => page.memberCan !== 'nothing');
         expect(parents.map(name).sort()).toEqual([
           'open',
           'read',
+          'read child',
           'write',
           'write below read',
         ]);
