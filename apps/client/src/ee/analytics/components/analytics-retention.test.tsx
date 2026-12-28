@@ -168,6 +168,7 @@ it("defaults Cloud to 12 months and limits owners to 30–365 days", async () =>
   expect(screen.getByRole("option", { name: "All time" })).toBeTruthy();
   expect(screen.queryByRole("option", { name: "Last 45 days" })).toBeNull();
   expect(screen.queryByRole("option", { name: "Last 90 days" })).toBeNull();
+  expect(screen.queryByRole("option", { name: "Last 12 months" })).toBeNull();
 });
 
 it("saves Unlimited as null and confirms a return to finite retention", async () => {
@@ -200,8 +201,16 @@ it("keeps the custom period in settings and shows All time in reports", () => {
   expect(screen.getByText("all")).toBeTruthy();
 });
 
+it("keeps Last 12 months selectable at the Cloud limit", () => {
+  setup(true);
+  select("Time period", "Last 12 months");
+  expect(screen.getByText("365")).toBeTruthy();
+  select("Time period", "All time");
+  expect(screen.getByText("all")).toBeTruthy();
+});
+
 it.each([365, 730, 3650, null])(
-  "offers one All time option for retention %s",
+  "offers Last 12 months and All time for retention %s",
   (retention) => {
     setup(false, retention);
     fireEvent.click(
@@ -209,7 +218,13 @@ it.each([365, 730, 3650, null])(
     );
     expect(
       screen.getAllByRole("option").map((option) => option.textContent),
-    ).toEqual(["Last 7 days", "Last 30 days", "Last 90 days", "All time"]);
+    ).toEqual([
+      "Last 7 days",
+      "Last 30 days",
+      "Last 90 days",
+      "Last 12 months",
+      "All time",
+    ]);
   },
 );
 

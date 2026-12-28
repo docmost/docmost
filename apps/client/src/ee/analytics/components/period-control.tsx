@@ -19,6 +19,7 @@ export function PeriodControl({
     7: t("Last 7 days"),
     30: t("Last 30 days"),
     90: t("Last 90 days"),
+    365: t("Last 12 months"),
     all: t("All time"),
   };
 

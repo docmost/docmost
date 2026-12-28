@@ -33,7 +33,7 @@ function usePeriodControl(
   onChange: (days: AnalyticsDays) => void,
 ) {
   const maxDays = useAnalyticsRetentionDays();
-  const options: AnalyticsDays[] = ([7, 30, 90] as const).filter(
+  const options: AnalyticsDays[] = ([7, 30, 90, 365] as const).filter(
     (days) => maxDays === null || days <= maxDays,
   );
   options.push("all");
