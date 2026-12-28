@@ -2587,6 +2587,7 @@
   "Your account has been deactivated. Contact your workspace admin.": "Je account is gedeactiveerd. Neem contact op met de workspacebeheerder.",
   "This email is linked to a different account at your identity provider. Contact your workspace admin.": "Dit e-mailadres is gekoppeld aan een ander account bij je identiteitsprovider. Neem contact op met de workspacebeheerder.",
   "Your identity provider didn't share an email address. Contact your workspace admin.": "Je identiteitsprovider heeft geen e-mailadres gedeeld. Neem contact op met de workspacebeheerder.",
+  "Your identity provider hasn't verified your email address. If you were invited, use the link in your invitation email. Otherwise, contact your workspace admin.": "Your identity provider hasn't verified your email address. If you were invited, use the link in your invitation email. Otherwise, contact your workspace admin.",
   "Single sign-on isn't available on this workspace's plan. Contact your workspace admin.": "Single sign-on is niet beschikbaar in het abonnement van deze workspace. Neem contact op met de workspacebeheerder.",
   "This workspace's license has expired. Contact your workspace admin.": "De licentie van deze workspace is verlopen. Neem contact op met de workspacebeheerder.",
   "This workspace has no free seats. Contact your workspace admin.": "Deze werkruimte heeft geen vrije seats. Neem contact op met je werkruimtebeheerder.",
