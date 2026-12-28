@@ -105,7 +105,8 @@ export class WsService {
     }
 
     const page = await this.pageRepo.findById(pageId, {
-      includeHasChildren:
+      // everyone gets the same event, so restricted subpages don't count
+      includeHasUnrestrictedChildren:
         data.operation === 'addTreeNode' || data.operation === 'moveTreeNode',
     });
     const isDelete = data.operation === 'deleteTreeNode';

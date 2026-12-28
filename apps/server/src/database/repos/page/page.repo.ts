@@ -79,6 +79,7 @@ export class PageRepo {
       includeContributors?: boolean;
       includeDeletedBy?: boolean;
       includeHasChildren?: boolean;
+      includeHasUnrestrictedChildren?: boolean;
       withLock?: boolean;
       trx?: KyselyTransaction;
     },
@@ -106,6 +107,9 @@ export class PageRepo {
       .$if(opts?.includeTextContent, (qb) => qb.select('textContent'))
       .$if(opts?.includeHasChildren, (qb) =>
         qb.select((eb) => this.withHasChildren(eb)),
+      )
+      .$if(opts?.includeHasUnrestrictedChildren, (qb) =>
+        qb.select((eb) => this.withHasChildren(eb, { unrestrictedOnly: true })),
       );
 
     if (opts?.includeCreator) {
@@ -810,7 +814,10 @@ export class PageRepo {
     ).as('contributors');
   }
 
-  withHasChildren(eb: ExpressionBuilder<DB, 'pages'>) {
+  withHasChildren(
+    eb: ExpressionBuilder<DB, 'pages'>,
+    opts?: { unrestrictedOnly?: boolean },
+  ) {
     return eb
       .exists(
         eb
@@ -818,6 +825,18 @@ export class PageRepo {
           .select(sql`1`.as('one'))
           .whereRef('child.parentPageId', '=', 'pages.id')
           .where('child.deletedAt', 'is', null)
+          .$if(opts?.unrestrictedOnly, (qb) =>
+            qb.where(({ not, exists, selectFrom }) =>
+              not(
+                exists(
+                  selectFrom('pageAccess')
+                    .select('pageAccess.id')
+                    .whereRef('pageAccess.pageId', '=', 'child.id')
+                    .offset(0),
+                ),
+              ),
+            ),
+          )
           .offset(0),
       )
       .$castTo<boolean>()

@@ -3,6 +3,7 @@ import { CamelCasePlugin, Kysely, sql } from 'kysely';
 import { PostgresJSDialect } from 'kysely-postgres-js';
 import postgres = require('postgres');
 import type { DbInterface } from '../../types/db.interface';
+import { PageRepo } from './page.repo';
 import { PagePermissionRepo } from './page-permission.repo';
 
 const databaseUrl = process.env.PAGE_PERMISSION_TEST_DATABASE_URL;
@@ -230,6 +231,15 @@ const VISIBLE = PAGES.filter((page) => page.memberCan !== 'nothing');
       };
     };
 
+    const rowsRead = async (db: Kysely<DbInterface>) => {
+      const { rows } = await sql<{ count: string }>`
+        select sum(seq_tup_read + idx_tup_fetch) as count
+        from pg_stat_xact_user_tables
+        where relname in ('page_access', 'page_permissions')
+      `.execute(db);
+      return Number(rows[0].count);
+    };
+
     it('keeps the pages the member can open', async () => {
       await run(async ({ permissions, member, spaceId, pageIds, name }) => {
         const visible = VISIBLE.map((page) => page.name).sort();
@@ -281,6 +291,27 @@ const VISIBLE = PAGES.filter((page) => page.memberCan !== 'nothing');
       });
     });
 
+    it('finds the pages with a live child that has no restriction of its own', async () => {
+      await run(async ({ db, permissions, pageIds, name }) => {
+        const repo = new PageRepo(db as any, null, null, permissions);
+        const pages = await Promise.all(
+          pageIds.map((id) =>
+            repo.findById(id, { includeHasUnrestrictedChildren: true }),
+          ),
+        );
+        const parents = pages.filter((page: any) => page.hasChildren);
+        expect(parents.map(({ id }) => name(id)).sort()).toEqual([
+          'closed',
+          'closed child',
+          'open',
+          'read',
+          'read child',
+          'trashed closed',
+          'write below read',
+        ]);
+      });
+    });
+
     it('drops unknown pages and returns a repeated page once', async () => {
       await run(async ({ permissions, member, pageIds: [open] }) => {
         const pageIds = [open, randomUUID(), open];
@@ -322,18 +353,27 @@ const VISIBLE = PAGES.filter((page) => page.memberCan !== 'nothing');
         const { db } = seeded;
         await sql`analyze pages, page_access, page_permissions`.execute(db);
 
-        const rowsRead = async () => {
-          const { rows } = await sql<{ count: string }>`
-            select sum(seq_tup_read + idx_tup_fetch) as count
-            from pg_stat_xact_user_tables
-            where relname in ('page_access', 'page_permissions')
-          `.execute(db);
-          return Number(rows[0].count);
-        };
-
-        const before = await rowsRead();
+        const before = await rowsRead(db);
         await call(seeded);
-        expect((await rowsRead()) - before).toBeLessThan(otherPages);
+        expect((await rowsRead(db)) - before).toBeLessThan(otherPages);
+      }, otherPages);
+    });
+
+    it('looks for an unrestricted child without reading the restrictions of other pages', async () => {
+      const otherPages = 2000;
+      await run(async ({ db, permissions, spaceId, pageIds }) => {
+        const [open, , closed] = pageIds;
+        // One big folder makes Postgres expect many children in every folder.
+        await sql`
+          update pages set parent_page_id = ${open}
+          where space_id = ${spaceId} and slug_id like 'other%'
+        `.execute(db);
+        await sql`analyze pages, page_access`.execute(db);
+
+        const repo = new PageRepo(db as any, null, null, permissions);
+        const before = await rowsRead(db);
+        await repo.findById(closed, { includeHasUnrestrictedChildren: true });
+        expect((await rowsRead(db)) - before).toBeLessThan(otherPages);
       }, otherPages);
     });
   },

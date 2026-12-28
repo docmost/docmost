@@ -242,9 +242,14 @@ describe('WsService.handleTreeEvent', () => {
     };
     const pageRepo = {
       findById: jest.fn(
-        async (id: string, opts?: { includeHasChildren?: boolean }) => {
+        async (
+          id: string,
+          opts?: { includeHasUnrestrictedChildren?: boolean },
+        ) => {
           if (id !== row.id && id !== row.slugId) return undefined;
-          return opts?.includeHasChildren ? { ...row, hasChildren: true } : row;
+          return opts?.includeHasUnrestrictedChildren
+            ? { ...row, hasChildren: true }
+            : row;
         },
       ),
     };
@@ -538,7 +543,7 @@ describe('WsService.handleTreeEvent', () => {
     await send(update);
 
     expect(pageRepo.findById.mock.calls).toEqual([
-      [PAGE_ID, { includeHasChildren: false }],
+      [PAGE_ID, { includeHasUnrestrictedChildren: false }],
     ]);
     expect(pagePermissionRepo.canUserEditPage).not.toHaveBeenCalled();
   });
