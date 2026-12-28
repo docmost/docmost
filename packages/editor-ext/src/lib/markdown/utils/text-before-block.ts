@@ -7,7 +7,7 @@ const PARAGRAPH_END =
   /\n(?= *\n| {0,3}(?:#{1,6}\s|`{3,}[^`\n]*\n|~{3,}[^\n]*\n))/;
 
 const BLOCK_OR_PARAGRAPH_END = new RegExp(
-  `(?<callout>:::[a-zA-Z0-9]+\\s)|(?<math>\\$\\$(?!\\$))|(?<footnote>^\\[\\^[^\\]\\s]+\\]:)|${PARAGRAPH_END.source}`,
+  `(?<callout>:::[a-zA-Z0-9]+\\s)|(?<math>(?<!\\\\)\\$\\$(?!\\$))|(?<footnote>^\\[\\^[^\\]\\s]+\\]:)|${PARAGRAPH_END.source}`,
   'gm',
 );
 

@@ -1,7 +1,7 @@
 import { Tokenizer, marked } from "marked";
 import { calloutExtension } from "./callout.marked";
 import { mathBlockExtension } from "./math-block.marked";
-import { mathInlineExtension } from "./math-inline.marked";
+import { maskInlineMath, mathInlineExtension } from "./math-inline.marked";
 import {
   footnoteDefExtension,
   footnoteRefExtension,
@@ -48,6 +48,7 @@ marked.use({
     footnoteDefExtension,
     footnoteRefExtension,
   ],
+  hooks: { emStrongMask: maskInlineMath },
 });
 
 marked.use({
