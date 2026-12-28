@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useAtom } from "jotai";
 import {
@@ -7,6 +7,7 @@ import {
   Group,
   Loader,
   Modal,
+  rem,
   ScrollArea,
   Skeleton,
   Stack,
@@ -88,7 +89,7 @@ export default function PageAnalyticsModal({
             <Modal.CloseButton aria-label={t("Close")} />
           </Group>
         </Modal.Header>
-        <Modal.Body>
+        <Modal.Body className={classes.pageModalBody}>
           {data ? (
             <PageAnalyticsBody
               pageId={pageId}
@@ -137,7 +138,10 @@ function PageAnalyticsBody({
   return (
     <Stack
       gap="sm"
-      className={clsx(isRefetching ? classes.refetching : classes.settled)}
+      className={clsx(
+        classes.pageReport,
+        isRefetching ? classes.refetching : classes.settled,
+      )}
       aria-busy={isRefetching}
     >
       <AnalyticsCard bodyless>
@@ -218,7 +222,7 @@ function PageViewers({
     () => data.pages.flatMap((page) => page.items),
     [data.pages],
   );
-  const scrollable = viewers.length > VISIBLE_VIEWERS;
+  const [scrollable, setScrollable] = useState(false);
   const canLoadMore =
     hasNextPage && !isFetchingNextPage && !isFetchNextPageError;
   const viewportRef = useRef<HTMLDivElement>(null);
@@ -242,6 +246,7 @@ function PageViewers({
 
   return (
     <AnalyticsCard
+      className={classes.viewerCard}
       title={t("Top viewers")}
       action={
         total > firstPage.limit && (
@@ -268,7 +273,8 @@ function PageViewers({
       ) : (
         <ScrollArea.Autosize
           viewportRef={viewportRef}
-          mah={VIEWERS_HEIGHT}
+          mah={`var(--viewer-max-height, ${rem(VIEWERS_HEIGHT)})`}
+          onOverflowChange={setScrollable}
           scrollbars="y"
           offsetScrollbars="present"
           scrollbarSize={6}

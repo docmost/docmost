@@ -57,6 +57,24 @@
 }
 
 .pageModal {
+  /* Keep the five-row list and scroll the dialog on short screens. */
+  @media (min-height: 700px) {
+    &[data-full-screen] {
+      --viewer-max-height: none;
+      display: grid;
+      grid-template: auto minmax(0, 1fr) / minmax(0, 1fr);
+
+      .pageModalBody,
+      .pageReport,
+      .viewerCard,
+      .viewerCard .cardBody {
+        display: flex;
+        flex-direction: column;
+        min-height: 0;
+      }
+    }
+  }
+
   @media (max-height: 1000px) {
     .cardBody {
       --analytics-card-px: var(--mantine-spacing-md);
