@@ -7,8 +7,10 @@ import {
 import { CACHE_MANAGER } from '@nestjs/cache-manager';
 import { Cache } from 'cache-manager';
 import { Server, Socket } from 'socket.io';
+import { validate as isValidUUID } from 'uuid';
 import type { Page } from '@docmost/db/types/entity.types';
 import { PagePermissionRepo } from '@docmost/db/repos/page/page-permission.repo';
+import { PageRepo } from '@docmost/db/repos/page/page.repo';
 import { SpaceMemberRepo } from '@docmost/db/repos/space/space-member.repo';
 import { UserRepo } from '@docmost/db/repos/user/user.repo';
 import { UserSessionRepo } from '@docmost/db/repos/session/user-session.repo';
@@ -22,6 +24,7 @@ import {
   getSessionRoomName,
   getSpaceRoomName,
   getUserRoomName,
+  toTreeEvent,
 } from './ws.utils';
 import { BaseRealtimeBridge } from './base-realtime.bridge';
 
@@ -37,6 +40,7 @@ export class WsService {
     private readonly baseRealtime: BaseRealtimeBridge,
     private readonly userRepo: UserRepo,
     private readonly userSessionRepo: UserSessionRepo,
+    private readonly pageRepo: PageRepo,
   ) {}
 
   setServer(server: Server): void {
@@ -88,29 +92,51 @@ export class WsService {
     }
 
     if (data.operation === 'refetchRootTreeNodeEvent') {
-      client.broadcast.to(room).emit('message', data);
-      return;
-    }
-
-    const hasRestrictions = await this.spaceHasRestrictions(data.spaceId);
-    if (!hasRestrictions) {
-      client.broadcast.to(room).emit('message', data);
+      client.broadcast.to(room).emit('message', {
+        operation: data.operation,
+        spaceId: data.spaceId,
+      });
       return;
     }
 
     const pageId = this.extractPageId(data);
-    if (!pageId) {
+    if (!isValidUUID(pageId)) {
       return;
     }
 
-    const isRestricted =
-      await this.pagePermissionRepo.hasRestrictedAncestor(pageId);
-    if (!isRestricted) {
-      client.broadcast.to(room).emit('message', data);
+    const page = await this.pageRepo.findById(pageId, {
+      includeHasChildren:
+        data.operation === 'addTreeNode' || data.operation === 'moveTreeNode',
+    });
+    const isDelete = data.operation === 'deleteTreeNode';
+    if (page?.spaceId !== data.spaceId || !!page.deletedAt !== isDelete) {
       return;
     }
 
-    await this.broadcastToAuthorizedUsers(room, client.id, pageId, data);
+    const event = toTreeEvent(data, page);
+    const hasRestrictions = await this.spaceHasRestrictions(data.spaceId);
+    if (!hasRestrictions) {
+      client.broadcast.to(room).emit('message', event);
+      return;
+    }
+
+    // also decides who receives the event, so never from the cache
+    const { hasAnyRestriction, canEdit } =
+      await this.pagePermissionRepo.canUserEditPage(
+        client.data.userId,
+        page.id,
+        { skipCache: true },
+      );
+    if (!canEdit) {
+      return;
+    }
+
+    if (!hasAnyRestriction) {
+      client.broadcast.to(room).emit('message', event);
+      return;
+    }
+
+    await this.broadcastToAuthorizedUsers(room, client.id, page.id, event);
   }
 
   async invalidateSpaceRestrictionCache(spaceId: string): Promise<void> {

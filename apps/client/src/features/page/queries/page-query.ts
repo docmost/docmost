@@ -551,7 +551,7 @@ export function updateCacheOnMovePage(
     const remainingChildren =
       oldParentCache?.pages.flatMap((p) => p.items).length ?? 0;
 
-    if (remainingChildren === 0) {
+    if (oldParentCache && remainingChildren === 0) {
       // Update hasChildren in all caches where old parent appears
       const allSideBarMatches = queryClient.getQueriesData({
         predicate: (query) =>
