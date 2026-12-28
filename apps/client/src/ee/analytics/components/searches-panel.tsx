@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Button, Grid, Skeleton, Stack, Table, Text } from "@mantine/core";
-import { IconDownload, IconSearch, IconSearchOff } from "@tabler/icons-react";
+import { Grid, Skeleton, Stack, Table, Text } from "@mantine/core";
+import { IconSearch, IconSearchOff } from "@tabler/icons-react";
 import clsx from "clsx";
 import classes from "@/ee/analytics/styles/analytics.module.css";
 import {
@@ -21,12 +21,9 @@ import { useTableSort } from "@/ee/analytics/hooks/use-table-sort";
 import NoTableResults from "@/components/common/no-table-results";
 import Paginate from "@/components/common/paginate";
 import {
-  csvFilename,
-  downloadCsv,
   formatCount,
   formatPercent,
   ratio,
-  toCsv,
 } from "@/ee/analytics/lib/analytics-format";
 
 const PAGE_SIZE = 15;
@@ -185,6 +182,7 @@ function SearchTerms({ data }: { data: IAnalyticsSearches }) {
     },
   });
 
+  /* CSV export is deferred until it can run as a background job.
   const handleExport = () => {
     const csv = toCsv(sorted, [
       { header: t("Search term"), value: (row) => row.query },
@@ -200,13 +198,14 @@ function SearchTerms({ data }: { data: IAnalyticsSearches }) {
     ]);
     downloadCsv(csvFilename("search-analytics", data.period), csv);
   };
+  */
 
   return (
     <Grid gap="md">
       <Grid.Col span={{ base: 12, md: 8 }}>
         <AnalyticsCard
           title={t("Top searches")}
-          action={
+          /* action={
             <Button
               size="compact-sm"
               variant="default"
@@ -216,7 +215,7 @@ function SearchTerms({ data }: { data: IAnalyticsSearches }) {
             >
               {t("Export CSV")}
             </Button>
-          }
+          } */
         >
           <Table.ScrollContainer minWidth={460} className={classes.cardTable}>
             <Table>

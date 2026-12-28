@@ -11,10 +11,7 @@ import {
   useMantineTheme,
 } from "@mantine/core";
 import { useDebouncedValue } from "@mantine/hooks";
-import {
-  IconClockExclamation,
-  IconDownload,
-} from "@tabler/icons-react";
+import { IconClockExclamation } from "@tabler/icons-react";
 import clsx from "clsx";
 import classes from "@/ee/analytics/styles/analytics.module.css";
 import {
@@ -29,14 +26,7 @@ import { SearchInput } from "@/components/ui/search-input";
 import { buildPageUrl, getPageTitle } from "@/features/page/page.utils";
 import { PageListIcon } from "@/components/common/page-list-icon";
 import { shortTimeAgo } from "@/lib/time";
-import {
-  csvFilename,
-  downloadCsv,
-  formatCount,
-  formatDate,
-  toCsv,
-} from "@/ee/analytics/lib/analytics-format";
-import { getAppUrl } from "@/lib/config";
+import { formatCount, formatDate } from "@/ee/analytics/lib/analytics-format";
 
 const PAGE_SIZE = 25;
 const STALE_DAYS = 90;
@@ -54,14 +44,14 @@ type PagesTableProps = {
   data: IAnalyticsPages | undefined;
   isRefetching: boolean;
   scope: "workspace" | "space";
-  exportName: string;
+  // exportName: string;
 };
 
 export function PagesTable({
   data,
   isRefetching,
   scope,
-  exportName,
+  // exportName,
 }: PagesTableProps) {
   const { t } = useTranslation();
   const theme = useMantineTheme();
@@ -125,6 +115,7 @@ export function PagesTable({
     },
   });
 
+  /* CSV export is deferred until it can run as a background job.
   const handleExport = () => {
     if (!data) return;
     const csv = toCsv(sorted, [
@@ -145,6 +136,7 @@ export function PagesTable({
     ]);
     downloadCsv(csvFilename(exportName, data.period), csv);
   };
+  */
 
   const columnCount = 7;
 
@@ -191,7 +183,7 @@ export function PagesTable({
         >
           {t("Not updated in 90 days")}
         </Button>
-        <Button
+        {/* <Button
           size="xs"
           variant="default"
           ml="auto"
@@ -200,7 +192,7 @@ export function PagesTable({
           disabled={!data || sorted.length === 0}
         >
           {t("Export CSV")}
-        </Button>
+        </Button> */}
       </Group>
 
       <Table.ScrollContainer minWidth={720}>

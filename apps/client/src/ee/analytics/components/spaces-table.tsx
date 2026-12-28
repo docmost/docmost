@@ -1,9 +1,8 @@
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
-import { Button, Group, Table, Text } from "@mantine/core";
+import { Group, Table, Text } from "@mantine/core";
 import { useDebouncedValue } from "@mantine/hooks";
-import { IconDownload } from "@tabler/icons-react";
 import clsx from "clsx";
 import classes from "@/ee/analytics/styles/analytics.module.css";
 import {
@@ -23,12 +22,7 @@ import { CustomAvatar } from "@/components/ui/custom-avatar";
 import { SearchInput } from "@/components/ui/search-input";
 import { Tag } from "@/components/ui/tag";
 import { AvatarIconType } from "@/features/attachments/types/attachment.types";
-import {
-  csvFilename,
-  downloadCsv,
-  formatCount,
-  toCsv,
-} from "@/ee/analytics/lib/analytics-format";
+import { formatCount } from "@/ee/analytics/lib/analytics-format";
 
 const PAGE_SIZE = 25;
 
@@ -94,6 +88,7 @@ export function SpacesTable({ data, isRefetching }: SpacesTableProps) {
     },
   });
 
+  /* CSV export is deferred until it can run as a background job.
   const handleExport = () => {
     if (!data) return;
     const csv = toCsv(sorted, [
@@ -109,6 +104,7 @@ export function SpacesTable({ data, isRefetching }: SpacesTableProps) {
     ]);
     downloadCsv(csvFilename("space-analytics", data.period), csv);
   };
+  */
 
   const columnCount = 9;
 
@@ -125,7 +121,7 @@ export function SpacesTable({ data, isRefetching }: SpacesTableProps) {
             setPage(1);
           }}
         />
-        <Button
+        {/* <Button
           size="xs"
           variant="default"
           ml="auto"
@@ -134,7 +130,7 @@ export function SpacesTable({ data, isRefetching }: SpacesTableProps) {
           disabled={!data || sorted.length === 0}
         >
           {t("Export CSV")}
-        </Button>
+        </Button> */}
       </Group>
 
       <Table.ScrollContainer minWidth={820}>

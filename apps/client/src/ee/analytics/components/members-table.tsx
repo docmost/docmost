@@ -1,12 +1,10 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Button, Group, Select, Table, Text } from "@mantine/core";
+import { Group, Select, Table, Text } from "@mantine/core";
 import { useDebouncedValue } from "@mantine/hooks";
-import { IconDownload } from "@tabler/icons-react";
 import clsx from "clsx";
 import classes from "@/ee/analytics/styles/analytics.module.css";
 import {
-  IMemberActivityRow,
   IMembersParams,
   IPeriodParams,
   MemberSortKey,
@@ -16,10 +14,6 @@ import {
   useSpaceMembersQuery,
   useWorkspaceMembersQuery,
 } from "@/ee/analytics/queries/analytics-query";
-import {
-  getSpaceMembers,
-  getWorkspaceMembers,
-} from "@/ee/analytics/services/analytics-service";
 import { SortHeader } from "@/ee/analytics/components/sort-header";
 import { UserName } from "@/ee/analytics/components/user-name";
 import {
@@ -32,15 +26,10 @@ import Paginate from "@/components/common/paginate";
 import { CustomAvatar } from "@/components/ui/custom-avatar";
 import { SearchInput } from "@/components/ui/search-input";
 import { Tag } from "@/components/ui/tag";
-import {
-  csvFilename,
-  downloadCsv,
-  formatCount,
-  toCsv,
-} from "@/ee/analytics/lib/analytics-format";
+import { formatCount } from "@/ee/analytics/lib/analytics-format";
 
 const PAGE_SIZE = 25;
-const EXPORT_PAGE_SIZE = 100;
+// const EXPORT_PAGE_SIZE = 100;
 
 type MembersTableProps = {
   period: IPeriodParams;
@@ -52,7 +41,7 @@ export function MembersTable({ period, scope, spaceId }: MembersTableProps) {
   const { t } = useTranslation();
   const [search, setSearch] = useState("");
   const [debouncedSearch] = useDebouncedValue(search, 300);
-  const [exporting, setExporting] = useState(false);
+  // const [exporting, setExporting] = useState(false);
   const [state, setState] = useState<Omit<IMembersParams, "query">>({
     page: 1,
     limit: PAGE_SIZE,
@@ -100,6 +89,7 @@ export function MembersTable({ period, scope, spaceId }: MembersTableProps) {
   const roleLabel = (role: string | null) =>
     role === "owner" ? t("Owner") : role === "admin" ? t("Admin") : t("Member");
 
+  /* CSV export is deferred until it can run as a background job.
   const handleExport = async () => {
     if (!data) return;
     setExporting(true);
@@ -133,6 +123,7 @@ export function MembersTable({ period, scope, spaceId }: MembersTableProps) {
       setExporting(false);
     }
   };
+  */
 
   const columnCount = scope === "workspace" ? 8 : 7;
 
@@ -170,7 +161,7 @@ export function MembersTable({ period, scope, spaceId }: MembersTableProps) {
             allowDeselect={false}
           />
         )}
-        <Button
+        {/* <Button
           size="xs"
           variant="default"
           ml="auto"
@@ -180,7 +171,7 @@ export function MembersTable({ period, scope, spaceId }: MembersTableProps) {
           disabled={!data || data.total === 0}
         >
           {t("Export CSV")}
-        </Button>
+        </Button> */}
       </Group>
 
       <Table.ScrollContainer minWidth={760}>

@@ -1,18 +1,19 @@
 import { MantineProvider } from "@mantine/core";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import { createStore, Provider } from "jotai";
 import type { ReactNode } from "react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, expect, it, vi } from "vitest";
 import { currentUserAtom } from "@/features/user/atoms/current-user-atom";
 import type { ICurrentUser } from "@/features/user/types/user.types";
-import { downloadCsv } from "../lib/analytics-format";
 import {
   useWorkspaceSearchesQuery,
   useWorkspaceSpacesQuery,
 } from "../queries/analytics-query";
 import {
+  getSpaceMembers,
+  getWorkspaceMembers,
   getWorkspaceSearches,
   getWorkspaceSpaces,
 } from "../services/analytics-service";
@@ -20,17 +21,17 @@ import type {
   IAnalyticsPeriod,
   ISpaceActivityRow,
 } from "../types/analytics.types";
+import { MembersTable } from "./members-table";
+import { PagesTable } from "./pages-table";
 import { SearchesPanel } from "./searches-panel";
 import { SpacesTable } from "./spaces-table";
 import { UserName } from "./user-name";
 
 vi.mock("../services/analytics-service", () => ({
+  getSpaceMembers: vi.fn(),
+  getWorkspaceMembers: vi.fn(),
   getWorkspaceSearches: vi.fn(),
   getWorkspaceSpaces: vi.fn(),
-}));
-vi.mock("../lib/analytics-format", async (original) => ({
-  ...(await original<object>()),
-  downloadCsv: vi.fn(),
 }));
 vi.mock("@/main", async () => ({
   queryClient: new (await import("@tanstack/react-query")).QueryClient(),
@@ -157,6 +158,37 @@ it("keeps deactivated profiles linked and hides deleted links from members", () 
   cleanup();
 });
 
+it.each(["workspace", "space"] as const)(
+  "shows %s page and member reports without CSV actions",
+  async (scope) => {
+    const getMembers =
+      scope === "workspace" ? getWorkspaceMembers : getSpaceMembers;
+    vi.mocked(getMembers).mockResolvedValueOnce({
+      period,
+      items: [],
+      total: 0,
+      memberCount: 0,
+      activeCount: 0,
+      page: 1,
+      limit: 25,
+    });
+    const { cleanup } = renderReport(
+      <>
+        <PagesTable
+          data={{ period, items: [] }}
+          isRefetching={false}
+          scope={scope}
+        />
+        <MembersTable period={params} scope={scope} spaceId="engineering" />
+      </>,
+    );
+    await screen.findByText("No members found");
+    expect(screen.getByText("No page activity")).toBeTruthy();
+    expect(screen.queryAllByText("Export CSV")).toHaveLength(0);
+    cleanup();
+  },
+);
+
 it("links only joined spaces and drops owner-only rows when the role changes", async () => {
   vi.mocked(getWorkspaceSpaces)
     .mockResolvedValueOnce({
@@ -168,13 +200,14 @@ it("links only joined spaces and drops owner-only rows when the role changes", a
   const link = await screen.findByRole("link", { name: "Engineering" });
   expect(link.getAttribute("href")).toBe("/s/engineering");
   expect(screen.getByText("Finance").closest("a")).toBeNull();
+  expect(screen.queryByText("Export CSV")).toBeNull();
   act(() => setRole("admin"));
   expect(screen.queryByText("Finance")).toBeNull();
   expect(getWorkspaceSpaces).toHaveBeenCalledTimes(2);
   cleanup();
 });
 
-it("keeps search metrics but removes terms and CSV export on demotion", async () => {
+it("hides CSV from owners and removes search terms on demotion", async () => {
   const summary = {
     period,
     totals: { searches: 12, searchers: 3, clicks: 6, zeroResults: 1 },
@@ -203,11 +236,8 @@ it("keeps search metrics but removes terms and CSV export on demotion", async ()
     });
   const { setRole, cleanup } = renderReport(<SearchReport />);
   await screen.findByText("draft");
-  fireEvent.click(screen.getByRole("button", { name: "Export CSV" }));
-  expect(downloadCsv).toHaveBeenCalledWith(
-    expect.stringContaining("search-analytics"),
-    expect.stringContaining("roadmap"),
-  );
+  expect(screen.getByText("roadmap")).toBeTruthy();
+  expect(screen.queryByText("Export CSV")).toBeNull();
 
   act(() => setRole("admin"));
   expect(screen.queryByText("roadmap")).toBeNull();

@@ -109,7 +109,7 @@ function WorkspaceDashboard() {
           data={pages.data}
           isRefetching={pages.isPlaceholderData}
           scope="workspace"
-          exportName="page-analytics"
+          // exportName="page-analytics"
         />
       </Tabs.Panel>
       <Tabs.Panel value="spaces" pt="md">

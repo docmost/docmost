@@ -117,7 +117,7 @@ export default function SpaceAnalytics() {
               data={pages.data}
               isRefetching={pages.isPlaceholderData}
               scope="space"
-              exportName={`${space.slug}-page-analytics`}
+              // exportName={`${space.slug}-page-analytics`}
             />
           </Tabs.Panel>
           <Tabs.Panel value="members" pt="md">
