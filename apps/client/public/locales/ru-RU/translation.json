@@ -2587,6 +2587,7 @@
   "Your account has been deactivated. Contact your workspace admin.": "Ваша учётная запись деактивирована. Обратитесь к администратору рабочего пространства.",
   "This email is linked to a different account at your identity provider. Contact your workspace admin.": "Этот адрес электронной почты связан с другой учётной записью у вашего поставщика удостоверений. Обратитесь к администратору рабочего пространства.",
   "Your identity provider didn't share an email address. Contact your workspace admin.": "Ваш поставщик удостоверений не предоставил адрес электронной почты. Обратитесь к администратору рабочего пространства.",
+  "Your identity provider hasn't verified your email address. If you were invited, use the link in your invitation email. Otherwise, contact your workspace admin.": "Your identity provider hasn't verified your email address. If you were invited, use the link in your invitation email. Otherwise, contact your workspace admin.",
   "Single sign-on isn't available on this workspace's plan. Contact your workspace admin.": "Единый вход недоступен в тарифном плане этого рабочего пространства. Обратитесь к администратору рабочего пространства.",
   "This workspace's license has expired. Contact your workspace admin.": "Срок действия лицензии этого рабочего пространства истёк. Свяжитесь с администратором рабочего пространства.",
   "This workspace has no free seats. Contact your workspace admin.": "В этом рабочем пространстве нет свободных мест. Обратитесь к администратору рабочего пространства.",
