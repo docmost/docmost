@@ -22,7 +22,7 @@ import {
   usePageViewersQuery,
 } from "@/ee/analytics/queries/analytics-query";
 import { IPageAnalytics } from "@/ee/analytics/types/analytics.types";
-import { useAnalyticsPeriod } from "@/ee/analytics/hooks/use-analytics-period";
+import { usePageAnalyticsPeriod } from "@/ee/analytics/hooks/use-analytics-period";
 import { PeriodControl } from "@/ee/analytics/components/period-control";
 import { MetricTabs } from "@/ee/analytics/components/metric-tabs";
 import { AnalyticsCard } from "@/ee/analytics/components/analytics-card";
@@ -53,7 +53,7 @@ export default function PageAnalyticsModal({
   const isCompact = useMediaQuery("(max-height: 1000px)");
   const isShort = useMediaQuery("(max-height: 820px)");
   const chartHeight = isShort ? 120 : isCompact ? 160 : 200;
-  const { period, control } = useAnalyticsPeriod();
+  const { period, control } = usePageAnalyticsPeriod();
   const { data, isPlaceholderData } = usePageAnalyticsQuery(
     pageId ?? undefined,
     period,

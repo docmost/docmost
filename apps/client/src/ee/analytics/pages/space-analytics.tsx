@@ -21,7 +21,7 @@ import {
   useSpaceOverviewQuery,
   useSpacePagesQuery,
 } from "@/ee/analytics/queries/analytics-query";
-import { useAnalyticsPeriod } from "@/ee/analytics/hooks/use-analytics-period";
+import { useDashboardAnalyticsPeriod } from "@/ee/analytics/hooks/use-analytics-period";
 import { PeriodControl } from "@/ee/analytics/components/period-control";
 import { OverviewDashboard } from "@/ee/analytics/components/overview-dashboard";
 import { PagesTable } from "@/ee/analytics/components/pages-table";
@@ -37,7 +37,7 @@ export default function SpaceAnalytics() {
   const hasAnalytics = useHasFeature(Feature.ANALYTICS);
   const entitlements = useAtomValue(entitlementAtom);
   const [searchParams, setSearchParams] = useSearchParams();
-  const { period, control } = useAnalyticsPeriod();
+  const { period, control } = useDashboardAnalyticsPeriod();
 
   const requested = searchParams.get("tab") ?? "";
   const tab = TABS.includes(requested) ? requested : "overview";

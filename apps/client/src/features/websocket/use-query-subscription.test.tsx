@@ -28,7 +28,7 @@ it("clears cached analytics on access changes and reconnects", () => {
     ),
   });
 
-  const key = ["analytics", "workspace-pages", { days: 30 }];
+  const key = ["analytics", "workspace-pages", { days: 90 }];
   client.setQueryData(key, { items: ["restricted"] });
   act(() => socket.emit("message", { operation: "accessChanged" }));
   expect(client.getQueryData(key)).toBeUndefined();

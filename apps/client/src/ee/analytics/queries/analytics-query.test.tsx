@@ -78,9 +78,9 @@ it("keeps the previous period while loading only within the same space", async (
     },
   );
   await waitFor(() => expect(result.current.isSuccess).toBe(true));
-  rerender({ id: "first", days: 30 });
+  rerender({ id: "first", days: 28 });
   expect(result.current.isPlaceholderData).toBe(true);
-  rerender({ id: "second", days: 30 });
+  rerender({ id: "second", days: 28 });
   expect(result.current.data).toBeUndefined();
   unmount();
   client.clear();

@@ -64,12 +64,12 @@ function row(name: string, canAccessSpace: boolean): ISpaceActivityRow {
 }
 
 const period: IAnalyticsPeriod = {
-  days: 30,
+  days: 28,
   timezone: "UTC",
   interval: "day",
   from: "2026-10-01",
-  to: "2026-10-31",
-  previousFrom: "2026-09-01",
+  to: "2026-10-29",
+  previousFrom: "2026-09-03",
   previousTo: "2026-10-01",
 };
 const params = { days: period.days, timezone: period.timezone };

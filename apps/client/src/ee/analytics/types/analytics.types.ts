@@ -1,4 +1,4 @@
-export type AnalyticsDays = 7 | 30 | 90 | 365 | "all";
+export type AnalyticsDays = 7 | 28 | 90 | 365 | "all";
 
 export interface IAnalyticsPeriod extends IPeriodParams {
   from: string;

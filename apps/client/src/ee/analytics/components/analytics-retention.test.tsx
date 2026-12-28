@@ -20,8 +20,8 @@ import { updateWorkspace } from "@/features/workspace/services/workspace-service
 import type { IWorkspace } from "@/features/workspace/types/workspace.types";
 import { isCloud } from "@/lib/config";
 import {
-  useAnalyticsPeriod,
-  useWorkspaceAnalyticsPeriod,
+  useDashboardAnalyticsPeriod,
+  usePageAnalyticsPeriod,
 } from "../hooks/use-analytics-period";
 import AnalyticsRetention from "./analytics-retention";
 import { PeriodControl } from "./period-control";
@@ -49,7 +49,7 @@ afterAll(() => {
 });
 
 function ReportPicker() {
-  const { control, period } = useAnalyticsPeriod();
+  const { control, period } = usePageAnalyticsPeriod();
   return (
     <>
       <PeriodControl {...control} />
@@ -116,9 +116,16 @@ function enter(value: string) {
   });
 }
 
-it.each([30, 365, 730, 3650, null])(
-  "opens workspace analytics on 30 days each visit with retention %s",
-  (analyticsRetentionDays) => {
+it.each([
+  [30, 28],
+  [89, 28],
+  [90, 90],
+  [365, 90],
+  [730, 90],
+  [null, 90],
+])(
+  "opens space and workspace dashboards with retention %s on %s days each visit",
+  (analyticsRetentionDays, expectedDays) => {
     vi.mocked(isCloud).mockReturnValue(false);
     localStorage.setItem("analytics-period", JSON.stringify("all"));
     const store = createStore();
@@ -126,21 +133,28 @@ it.each([30, 365, 730, 3650, null])(
       workspace: { analyticsRetentionDays },
     } as ICurrentUser);
     const open = () =>
-      renderHook(useWorkspaceAnalyticsPeriod, {
+      renderHook(useDashboardAnalyticsPeriod, {
         wrapper: ({ children }) => (
           <Provider store={store}>{children}</Provider>
         ),
       });
     const visit = open();
-    expect(visit.result.current.period.days).toBe(30);
-    expect(visit.result.current.control.options).toContain(30);
+    expect(visit.result.current.period.days).toBe(expectedDays);
+    expect(visit.result.current.control.options).toContain(expectedDays);
     act(() => visit.result.current.control.onChange("all"));
     visit.rerender();
     expect(visit.result.current.period.days).toBe("all");
     visit.unmount();
-    expect(open().result.current.period.days).toBe(30);
+    expect(open().result.current.period.days).toBe(expectedDays);
   },
 );
+
+it("uses 28 days when the saved page preset is unavailable", () => {
+  localStorage.setItem("analytics-period", "30");
+  setup(false);
+  expect(screen.getByDisplayValue("Last 28 days")).toBeTruthy();
+  expect(screen.getByText("28")).toBeTruthy();
+});
 
 it("defaults Cloud to 12 months and limits owners to 30–365 days", async () => {
   const saved = setup(true);
@@ -180,7 +194,7 @@ it("saves Unlimited as null and confirms a return to finite retention", async ()
     analyticsRetentionDays: null,
   });
   expect(screen.getByDisplayValue("Unlimited")).toBeTruthy();
-  expect(screen.getByDisplayValue("Last 30 days")).toBeTruthy();
+  expect(screen.getByDisplayValue("Last 28 days")).toBeTruthy();
   expect(modals.openConfirmModal).not.toHaveBeenCalled();
   select("Analytics retention", "12 months");
   const [confirmation] = vi.mocked(modals.openConfirmModal).mock.calls[0];
@@ -220,7 +234,7 @@ it.each([365, 730, 3650, null])(
       screen.getAllByRole("option").map((option) => option.textContent),
     ).toEqual([
       "Last 7 days",
-      "Last 30 days",
+      "Last 28 days",
       "Last 90 days",
       "Last 12 months",
       "All time",
@@ -235,7 +249,7 @@ it("confirms a shorter self-hosted period before saving", async () => {
   const [confirmation] = vi.mocked(modals.openConfirmModal).mock.calls[0];
   act(() => confirmation.onConfirm?.());
   await waitFor(() => expect(saved()).toBe(30));
-  expect(screen.getByDisplayValue("Last 30 days")).toBeTruthy();
+  expect(screen.getByDisplayValue("Last 28 days")).toBeTruthy();
   select("Time period", "Last 7 days");
   expect(screen.getByText("7")).toBeTruthy();
 });

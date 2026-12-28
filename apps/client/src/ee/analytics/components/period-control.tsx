@@ -17,7 +17,7 @@ export function PeriodControl({
   const { t } = useTranslation();
   const labels: Record<AnalyticsDays, string> = {
     7: t("Last 7 days"),
-    30: t("Last 30 days"),
+    28: t("Last 28 days"),
     90: t("Last 90 days"),
     365: t("Last 12 months"),
     all: t("All time"),
