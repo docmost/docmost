@@ -2587,6 +2587,7 @@
   "Your account has been deactivated. Contact your workspace admin.": "Sua conta foi desativada. Entre em contato com o administrador do workspace.",
   "This email is linked to a different account at your identity provider. Contact your workspace admin.": "Este e-mail está vinculado a uma conta diferente no seu provedor de identidade. Entre em contato com o administrador do workspace.",
   "Your identity provider didn't share an email address. Contact your workspace admin.": "Seu provedor de identidade não compartilhou um endereço de e-mail. Entre em contato com o administrador do workspace.",
+  "Your identity provider hasn't verified your email address. If you were invited, use the link in your invitation email. Otherwise, contact your workspace admin.": "Your identity provider hasn't verified your email address. If you were invited, use the link in your invitation email. Otherwise, contact your workspace admin.",
   "Single sign-on isn't available on this workspace's plan. Contact your workspace admin.": "O login único não está disponível no plano deste workspace. Entre em contato com o administrador do workspace.",
   "This workspace's license has expired. Contact your workspace admin.": "A licença deste workspace expirou. Entre em contato com o administrador do workspace.",
   "This workspace has no free seats. Contact your workspace admin.": "Este espaço de trabalho não tem assentos disponíveis. Entre em contato com o administrador do espaço de trabalho.",
