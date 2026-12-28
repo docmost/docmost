@@ -23,6 +23,7 @@ import {
 } from "@/ee/analytics/queries/analytics-query";
 import { useDashboardAnalyticsPeriod } from "@/ee/analytics/hooks/use-analytics-period";
 import { PeriodControl } from "@/ee/analytics/components/period-control";
+import { ReportPanel } from "@/ee/analytics/components/report-content";
 import { OverviewDashboard } from "@/ee/analytics/components/overview-dashboard";
 import { PagesTable } from "@/ee/analytics/components/pages-table";
 import { MembersTable } from "@/ee/analytics/components/members-table";
@@ -105,21 +106,21 @@ export default function SpaceAnalytics() {
             <PeriodControl {...control} />
           </Group>
 
-          <Tabs.Panel value="overview" pt="md">
+          <ReportPanel value="overview" query={overview}>
             <OverviewDashboard
               data={overview.data}
               isRefetching={overview.isPlaceholderData}
               scope="space"
             />
-          </Tabs.Panel>
-          <Tabs.Panel value="pages" pt="md">
+          </ReportPanel>
+          <ReportPanel value="pages" query={pages}>
             <PagesTable
               data={pages.data}
               isRefetching={pages.isPlaceholderData}
               scope="space"
               // exportName={`${space.slug}-page-analytics`}
             />
-          </Tabs.Panel>
+          </ReportPanel>
           <Tabs.Panel value="members" pt="md">
             {spaceId && (
               <MembersTable period={period} scope="space" spaceId={spaceId} />

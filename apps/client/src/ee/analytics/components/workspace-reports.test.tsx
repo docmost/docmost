@@ -1,6 +1,6 @@
 import { MantineProvider } from "@mantine/core";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { createStore, Provider } from "jotai";
 import type { ReactNode } from "react";
 import { MemoryRouter } from "react-router-dom";
@@ -73,6 +73,15 @@ const period: IAnalyticsPeriod = {
   previousTo: "2026-10-01",
 };
 const params = { days: period.days, timezone: period.timezone };
+const emptyMembers = {
+  period,
+  items: [],
+  total: 0,
+  memberCount: 0,
+  activeCount: 0,
+  page: 1,
+  limit: 25,
+};
 
 function SpacesReport() {
   const { data, isRefetching } = useWorkspaceSpacesQuery(params);
@@ -103,21 +112,26 @@ function renderReport(report: ReactNode) {
     },
   );
   const store = createStore();
-  const client = new QueryClient();
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
   const setRole = (role: string) =>
     store.set(currentUserAtom, { user: { id: "one", role } } as ICurrentUser);
   setRole("owner");
-  const { unmount } = render(
-    <MemoryRouter>
-      <Provider store={store}>
-        <QueryClientProvider client={client}>
-          <MantineProvider env="test">{report}</MantineProvider>
-        </QueryClientProvider>
-      </Provider>
-    </MemoryRouter>,
-  );
+  const { unmount, rerender } = render(report, {
+    wrapper: ({ children }) => (
+      <MemoryRouter>
+        <Provider store={store}>
+          <QueryClientProvider client={client}>
+            <MantineProvider env="test">{children}</MantineProvider>
+          </QueryClientProvider>
+        </Provider>
+      </MemoryRouter>
+    ),
+  });
   return {
     setRole,
+    rerender,
     cleanup() {
       unmount();
       client.clear();
@@ -163,15 +177,7 @@ it.each(["workspace", "space"] as const)(
   async (scope) => {
     const getMembers =
       scope === "workspace" ? getWorkspaceMembers : getSpaceMembers;
-    vi.mocked(getMembers).mockResolvedValueOnce({
-      period,
-      items: [],
-      total: 0,
-      memberCount: 0,
-      activeCount: 0,
-      page: 1,
-      limit: 25,
-    });
+    vi.mocked(getMembers).mockResolvedValueOnce(emptyMembers);
     const { cleanup } = renderReport(
       <>
         <PagesTable
@@ -188,6 +194,78 @@ it.each(["workspace", "space"] as const)(
     cleanup();
   },
 );
+
+it("lets a failed report retry and shows the recovered results", async () => {
+  vi.mocked(getWorkspaceMembers)
+    .mockRejectedValueOnce(new Error("Unavailable"))
+    .mockResolvedValueOnce(emptyMembers);
+  const { cleanup } = renderReport(
+    <MembersTable period={params} scope="workspace" />,
+  );
+  await screen.findByRole("alert");
+  fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+  await screen.findByText("No members found");
+  expect(screen.queryByRole("alert")).toBeNull();
+  cleanup();
+});
+
+it("returns to the first members page when the period changes and keeps the sort", async () => {
+  vi.mocked(getSpaceMembers).mockImplementation(
+    async ({ days, page, limit }) => {
+      const total = days === 7 ? 1 : 26;
+      const start = (page - 1) * limit;
+      const items = Array.from(
+        { length: Math.min(limit, total - start) },
+        (_, i) => ({
+          user: {
+            id: String(start + i),
+            name: `Member ${start + i + 1}`,
+            email: null,
+            avatarUrl: null,
+            deleted: false,
+          },
+          role: null,
+          views: 1,
+          pagesViewed: 1,
+          edits: 0,
+          pagesEdited: 0,
+          pagesCreated: 0,
+          comments: 0,
+          lastActiveAt: period.from,
+        }),
+      );
+      return {
+        period: { ...period, days },
+        items,
+        total,
+        memberCount: total,
+        activeCount: total,
+        page,
+        limit,
+      };
+    },
+  );
+  const table = (days: 7 | 28) => (
+    <MembersTable
+      period={{ ...params, days }}
+      scope="space"
+      spaceId="engineering"
+    />
+  );
+  const { rerender, cleanup } = renderReport(table(28));
+  fireEvent.click(screen.getByRole("button", { name: "Member" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Next" }));
+  await screen.findByText("Member 26");
+  rerender(table(7));
+  await screen.findByText("Member 1");
+  expect(screen.queryByText("Prev")).toBeNull();
+  expect(
+    screen
+      .getByRole("columnheader", { name: "Member" })
+      .getAttribute("aria-sort"),
+  ).toBe("ascending");
+  cleanup();
+});
 
 it("links only joined spaces and drops owner-only rows when the role changes", async () => {
   vi.mocked(getWorkspaceSpaces)

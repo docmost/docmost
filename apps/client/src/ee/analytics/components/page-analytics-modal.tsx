@@ -25,6 +25,7 @@ import {
 import { IPageAnalytics } from "@/ee/analytics/types/analytics.types";
 import { usePageAnalyticsPeriod } from "@/ee/analytics/hooks/use-analytics-period";
 import { PeriodControl } from "@/ee/analytics/components/period-control";
+import { ReportContent } from "@/ee/analytics/components/report-content";
 import { MetricTabs } from "@/ee/analytics/components/metric-tabs";
 import { AnalyticsCard } from "@/ee/analytics/components/analytics-card";
 import { UserName } from "@/ee/analytics/components/user-name";
@@ -55,10 +56,7 @@ export default function PageAnalyticsModal({
   const isShort = useMediaQuery("(max-height: 820px)");
   const chartHeight = isShort ? 120 : isCompact ? 160 : 200;
   const { period, control } = usePageAnalyticsPeriod();
-  const { data, isPlaceholderData } = usePageAnalyticsQuery(
-    pageId ?? undefined,
-    period,
-  );
+  const report = usePageAnalyticsQuery(pageId ?? undefined, period);
 
   return (
     <Modal.Root
@@ -90,16 +88,18 @@ export default function PageAnalyticsModal({
           </Group>
         </Modal.Header>
         <Modal.Body className={classes.pageModalBody}>
-          {data ? (
-            <PageAnalyticsBody
-              pageId={pageId}
-              data={data}
-              isRefetching={isPlaceholderData}
-              chartHeight={chartHeight}
-            />
-          ) : (
-            <PageAnalyticsSkeleton chartHeight={chartHeight} />
-          )}
+          <ReportContent query={report}>
+            {report.data ? (
+              <PageAnalyticsBody
+                pageId={pageId}
+                data={report.data}
+                isRefetching={report.isPlaceholderData}
+                chartHeight={chartHeight}
+              />
+            ) : (
+              <PageAnalyticsSkeleton chartHeight={chartHeight} />
+            )}
+          </ReportContent>
         </Modal.Body>
       </Modal.Content>
     </Modal.Root>

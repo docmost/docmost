@@ -21,6 +21,7 @@ import {
 import { useAnalyticsDisabled } from "@/ee/analytics/hooks/use-analytics-disabled";
 import { useDashboardAnalyticsPeriod } from "@/ee/analytics/hooks/use-analytics-period";
 import { PeriodControl } from "@/ee/analytics/components/period-control";
+import { ReportPanel } from "@/ee/analytics/components/report-content";
 import { OverviewDashboard } from "@/ee/analytics/components/overview-dashboard";
 import { PagesTable } from "@/ee/analytics/components/pages-table";
 import { SpacesTable } from "@/ee/analytics/components/spaces-table";
@@ -97,36 +98,36 @@ function WorkspaceDashboard() {
         <PeriodControl {...control} />
       </Group>
 
-      <Tabs.Panel value="overview" pt="md">
+      <ReportPanel value="overview" query={overview}>
         <OverviewDashboard
           data={overview.data}
           isRefetching={overview.isPlaceholderData}
           scope="workspace"
         />
-      </Tabs.Panel>
-      <Tabs.Panel value="pages" pt="md">
+      </ReportPanel>
+      <ReportPanel value="pages" query={pages}>
         <PagesTable
           data={pages.data}
           isRefetching={pages.isPlaceholderData}
           scope="workspace"
           // exportName="page-analytics"
         />
-      </Tabs.Panel>
-      <Tabs.Panel value="spaces" pt="md">
+      </ReportPanel>
+      <ReportPanel value="spaces" query={spaces}>
         <SpacesTable
           data={spaces.data}
           isRefetching={spaces.isPlaceholderData}
         />
-      </Tabs.Panel>
+      </ReportPanel>
       <Tabs.Panel value="members" pt="md">
         <MembersTable period={period} scope="workspace" />
       </Tabs.Panel>
-      <Tabs.Panel value="search" pt="md">
+      <ReportPanel value="search" query={searches}>
         <SearchesPanel
           data={searches.data}
           isRefetching={searches.isPlaceholderData}
         />
-      </Tabs.Panel>
+      </ReportPanel>
     </Tabs>
   );
 }

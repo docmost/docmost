@@ -14,6 +14,7 @@ import {
   useSpaceMembersQuery,
   useWorkspaceMembersQuery,
 } from "@/ee/analytics/queries/analytics-query";
+import { ReportContent } from "@/ee/analytics/components/report-content";
 import { SortHeader } from "@/ee/analytics/components/sort-header";
 import { UserName } from "@/ee/analytics/components/user-name";
 import {
@@ -49,6 +50,13 @@ export function MembersTable({ period, scope, spaceId }: MembersTableProps) {
     order: "desc",
     status: "all",
   });
+  const reportKey = `${scope}:${spaceId}:${period.days}:${period.timezone}`;
+  const [previousReport, setPreviousReport] = useState(reportKey);
+  if (previousReport !== reportKey) {
+    setPreviousReport(reportKey);
+    setState({ ...state, page: 1 });
+  }
+
   const params: IMembersParams = {
     ...state,
     query: debouncedSearch.trim() || undefined,
@@ -64,8 +72,8 @@ export function MembersTable({ period, scope, spaceId }: MembersTableProps) {
     period,
     params,
   );
-  const { data, isPlaceholderData } =
-    scope === "workspace" ? workspaceQuery : spaceQuery;
+  const report = scope === "workspace" ? workspaceQuery : spaceQuery;
+  const { data, isPlaceholderData } = report;
 
   const pageCount = data ? Math.max(1, Math.ceil(data.total / data.limit)) : 1;
 
@@ -174,84 +182,86 @@ export function MembersTable({ period, scope, spaceId }: MembersTableProps) {
         </Button> */}
       </Group>
 
-      <Table.ScrollContainer minWidth={760}>
-        <Table>
-          <Table.Thead>
-            <Table.Tr>
-              <SortHeader label={t("Member")} align="left" {...sortProps("name", "asc")} />
-              {scope === "workspace" && <Table.Th>{t("Role")}</Table.Th>}
-              <SortHeader label={t("Views")} {...sortProps("views")} />
-              <SortHeader label={t("Pages viewed")} {...sortProps("pagesViewed")} />
-              <SortHeader label={t("Edits")} {...sortProps("edits")} />
-              <SortHeader label={t("Pages created")} {...sortProps("pagesCreated")} />
-              <SortHeader label={t("Comments")} {...sortProps("comments")} />
-              <SortHeader label={t("Last active")} {...sortProps("lastActiveAt")} />
-            </Table.Tr>
-          </Table.Thead>
-          <Table.Tbody>
-            {!data ? (
-              <TableSkeleton columns={columnCount} />
-            ) : data.items.length === 0 ? (
-              <NoTableResults colSpan={columnCount} text={t("No members found")} />
-            ) : (
-              data.items.map((row) => (
-                <Table.Tr key={row.user.id}>
-                  <Table.Td maw={280}>
-                    <Group gap="sm" wrap="nowrap">
-                      <CustomAvatar
-                        name={row.user.name || row.user.email}
-                        avatarUrl={row.user.avatarUrl}
-                        size={30}
-                      />
-                      <div style={{ minWidth: 0 }}>
-                        <UserName user={row.user} />
-                        <Text size="xs" c="dimmed" truncate>
-                          {row.user.email}
-                        </Text>
-                      </div>
-                    </Group>
-                  </Table.Td>
-                  {scope === "workspace" && (
-                    <Table.Td>
-                      <Tag>{roleLabel(row.role)}</Tag>
+      <ReportContent query={report}>
+        <Table.ScrollContainer minWidth={760}>
+          <Table>
+            <Table.Thead>
+              <Table.Tr>
+                <SortHeader label={t("Member")} align="left" {...sortProps("name", "asc")} />
+                {scope === "workspace" && <Table.Th>{t("Role")}</Table.Th>}
+                <SortHeader label={t("Views")} {...sortProps("views")} />
+                <SortHeader label={t("Pages viewed")} {...sortProps("pagesViewed")} />
+                <SortHeader label={t("Edits")} {...sortProps("edits")} />
+                <SortHeader label={t("Pages created")} {...sortProps("pagesCreated")} />
+                <SortHeader label={t("Comments")} {...sortProps("comments")} />
+                <SortHeader label={t("Last active")} {...sortProps("lastActiveAt")} />
+              </Table.Tr>
+            </Table.Thead>
+            <Table.Tbody>
+              {!data ? (
+                <TableSkeleton columns={columnCount} />
+              ) : data.items.length === 0 ? (
+                <NoTableResults colSpan={columnCount} text={t("No members found")} />
+              ) : (
+                data.items.map((row) => (
+                  <Table.Tr key={row.user.id}>
+                    <Table.Td maw={280}>
+                      <Group gap="sm" wrap="nowrap">
+                        <CustomAvatar
+                          name={row.user.name || row.user.email}
+                          avatarUrl={row.user.avatarUrl}
+                          size={30}
+                        />
+                        <div style={{ minWidth: 0 }}>
+                          <UserName user={row.user} />
+                          <Text size="xs" c="dimmed" truncate>
+                            {row.user.email}
+                          </Text>
+                        </div>
+                      </Group>
                     </Table.Td>
-                  )}
-                  <NumberCell value={formatCount(row.views)} />
-                  <NumberCell value={formatCount(row.pagesViewed)} />
-                  <NumberCell value={formatCount(row.edits)} />
-                  <NumberCell value={formatCount(row.pagesCreated)} />
-                  <NumberCell value={formatCount(row.comments)} />
-                  <DateCell value={row.lastActiveAt} />
-                </Table.Tr>
-              ))
-            )}
-          </Table.Tbody>
-        </Table>
-      </Table.ScrollContainer>
+                    {scope === "workspace" && (
+                      <Table.Td>
+                        <Tag>{roleLabel(row.role)}</Tag>
+                      </Table.Td>
+                    )}
+                    <NumberCell value={formatCount(row.views)} />
+                    <NumberCell value={formatCount(row.pagesViewed)} />
+                    <NumberCell value={formatCount(row.edits)} />
+                    <NumberCell value={formatCount(row.pagesCreated)} />
+                    <NumberCell value={formatCount(row.comments)} />
+                    <DateCell value={row.lastActiveAt} />
+                  </Table.Tr>
+                ))
+              )}
+            </Table.Tbody>
+          </Table>
+        </Table.ScrollContainer>
 
-      <Group justify="space-between" align="center" mt="xs">
-        <Text size="xs" c="dimmed">
-          {data &&
-            (scope === "workspace"
-              ? t("{{active}} of {{total}} active", {
-                  active: data.activeCount,
-                  total: data.memberCount,
-                })
-              : t("{{count}} active members", {
-                  count: data.activeCount,
-                }))}
-        </Text>
-        <Paginate
-          hasPrevPage={state.page > 1}
-          hasNextPage={state.page < pageCount}
-          onPrev={() =>
-            setState((current) => ({ ...current, page: current.page - 1 }))
-          }
-          onNext={() =>
-            setState((current) => ({ ...current, page: current.page + 1 }))
-          }
-        />
-      </Group>
+        <Group justify="space-between" align="center" mt="xs">
+          <Text size="xs" c="dimmed">
+            {data &&
+              (scope === "workspace"
+                ? t("{{active}} of {{total}} active", {
+                    active: data.activeCount,
+                    total: data.memberCount,
+                  })
+                : t("{{count}} active members", {
+                    count: data.activeCount,
+                  }))}
+          </Text>
+          <Paginate
+            hasPrevPage={state.page > 1}
+            hasNextPage={state.page < pageCount}
+            onPrev={() =>
+              setState((current) => ({ ...current, page: current.page - 1 }))
+            }
+            onNext={() =>
+              setState((current) => ({ ...current, page: current.page + 1 }))
+            }
+          />
+        </Group>
+      </ReportContent>
     </div>
   );
 }
