@@ -2587,6 +2587,7 @@
   "Your account has been deactivated. Contact your workspace admin.": "계정이 비활성화되었습니다. 워크스페이스 관리자에게 문의하세요.",
   "This email is linked to a different account at your identity provider. Contact your workspace admin.": "이 이메일은 ID 공급자의 다른 계정에 연결되어 있습니다. 워크스페이스 관리자에게 문의하세요.",
   "Your identity provider didn't share an email address. Contact your workspace admin.": "ID 공급자가 이메일 주소를 제공하지 않았습니다. 워크스페이스 관리자에게 문의하세요.",
+  "Your identity provider hasn't verified your email address. If you were invited, use the link in your invitation email. Otherwise, contact your workspace admin.": "Your identity provider hasn't verified your email address. If you were invited, use the link in your invitation email. Otherwise, contact your workspace admin.",
   "Single sign-on isn't available on this workspace's plan. Contact your workspace admin.": "이 워크스페이스의 요금제에서는 싱글 사인온을 사용할 수 없습니다. 워크스페이스 관리자에게 문의하세요.",
   "This workspace's license has expired. Contact your workspace admin.": "이 워크스페이스의 라이선스가 만료되었습니다. 워크스페이스 관리자에게 문의하세요.",
   "This workspace has no free seats. Contact your workspace admin.": "이 워크스페이스에는 사용 가능한 좌석이 없습니다. 워크스페이스 관리자에게 문의하세요.",
