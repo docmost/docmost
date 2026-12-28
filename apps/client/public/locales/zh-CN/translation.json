@@ -2587,6 +2587,7 @@
   "Your account has been deactivated. Contact your workspace admin.": "你的账号已被停用。请联系你的工作区管理员。",
   "This email is linked to a different account at your identity provider. Contact your workspace admin.": "此电子邮箱在你的身份提供商处关联到另一个账号。请联系你的工作区管理员。",
   "Your identity provider didn't share an email address. Contact your workspace admin.": "你的身份提供商未共享电子邮箱地址。请联系你的工作区管理员。",
+  "Your identity provider hasn't verified your email address. If you were invited, use the link in your invitation email. Otherwise, contact your workspace admin.": "Your identity provider hasn't verified your email address. If you were invited, use the link in your invitation email. Otherwise, contact your workspace admin.",
   "Single sign-on isn't available on this workspace's plan. Contact your workspace admin.": "此工作区当前套餐不提供单点登录。请联系你的工作区管理员。",
   "This workspace's license has expired. Contact your workspace admin.": "此工作区的许可证已过期。请联系您的工作区管理员。",
   "This workspace has no free seats. Contact your workspace admin.": "此工作区没有空余席位。请联系您的工作区管理员。",
