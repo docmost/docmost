@@ -7,8 +7,9 @@ import { LabelRepo } from '@docmost/db/repos/label/label.repo';
 import { PagePermissionRepo } from '@docmost/db/repos/page/page-permission.repo';
 import { SpaceMemberRepo } from '@docmost/db/repos/space/space-member.repo';
 import type { DbInterface } from '@docmost/db/types/db.interface';
-import type { Page } from '@docmost/db/types/entity.types';
+import type { Page, User, Workspace } from '@docmost/db/types/entity.types';
 import { EventName } from '../../common/events/event.contants';
+import { LabelController } from './label.controller';
 import { LabelService } from './label.service';
 
 const databaseUrl = process.env.TEST_DATABASE_URL;
@@ -19,6 +20,7 @@ const databaseUrl = process.env.TEST_DATABASE_URL;
   const ws = { emitPageEvent: jest.fn() };
   let db: Kysely<DbInterface>;
   let service: LabelService;
+  let controller: LabelController;
   let workspaceId: string;
   let userId: string;
   let spaceId: string;
@@ -34,6 +36,7 @@ const databaseUrl = process.env.TEST_DATABASE_URL;
       new PagePermissionRepo(db, null, null),
     );
     service = new LabelService(labels, events as any, ws as any, db);
+    controller = new LabelController(service, labels, null);
   });
 
   afterAll(() => db.destroy());
@@ -62,12 +65,21 @@ const databaseUrl = process.env.TEST_DATABASE_URL;
     jest.clearAllMocks();
   });
 
-  const createPage = (values: { isBase?: boolean } = {}): Promise<Page> =>
+  const createPage = (
+    values: { isBase?: boolean; parentPageId?: string } = {},
+  ): Promise<Page> =>
     db
       .insertInto('pages')
       .values({ workspaceId, spaceId, slugId: randomUUID(), ...values })
       .returningAll()
       .executeTakeFirstOrThrow() as Promise<Page>;
+
+  const restrictPage = ({ id: pageId }: Page) =>
+    db
+      .insertInto('pageAccess')
+      .values({ pageId, workspaceId, spaceId, accessLevel: 'restricted' })
+      .returning('id')
+      .executeTakeFirstOrThrow();
 
   const labelsOn = async (page: Page) =>
     (await service.getPageLabels(page.id, pagination)).items.map((l) => l.name);
@@ -153,6 +165,47 @@ const databaseUrl = process.env.TEST_DATABASE_URL;
 
       expect(await labelsOn(to)).toEqual(names);
       await service.removeLabelsFromPage(to, names);
+    }
+  });
+
+  it('lists only the labels of pages the user can open', async () => {
+    const open = await createPage();
+    const restricted = await createPage();
+    const subpage = await createPage({ parentPageId: restricted.id });
+    await service.addLabelsToPage(open, ['guide', 'shared']);
+    await service.addLabelsToPage(restricted, ['payroll', 'shared']);
+    await service.addLabelsToPage(subpage, ['salaries']);
+    const { id: pageAccessId } = await restrictPage(restricted);
+
+    expect(await labelsInUse()).toEqual(['guide', 'shared']);
+
+    await db
+      .insertInto('pagePermissions')
+      .values({ pageAccessId, userId, role: 'reader' })
+      .execute();
+
+    expect(await labelsInUse()).toEqual([
+      'guide',
+      'payroll',
+      'salaries',
+      'shared',
+    ]);
+  });
+
+  it('answers alike for a label the user cannot see and an unknown one', async () => {
+    const page = await createPage();
+    await service.addLabelsToPage(page, ['payroll']);
+    await restrictPage(page);
+
+    for (const name of ['payroll', 'unknown']) {
+      await expect(
+        controller.findPagesByLabel(
+          { name },
+          Object.assign(new PaginationOptions(), { cursor: 'broken' }),
+          { id: userId } as User,
+          { id: workspaceId } as Workspace,
+        ),
+      ).rejects.toThrow('Invalid cursor');
     }
   });
 

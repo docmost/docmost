@@ -9,6 +9,7 @@ import {
   Post,
   UseGuards,
 } from '@nestjs/common';
+import { NIL } from 'uuid';
 import { LabelService } from './label.service';
 import {
   FindPagesByLabelDto,
@@ -21,7 +22,6 @@ import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { User, Workspace } from '@docmost/db/types/entity.types';
 import { LabelRepo, LabelType } from '@docmost/db/repos/label/label.repo';
 import { PaginationOptions } from '@docmost/db/pagination/pagination-options';
-import { emptyCursorPaginationResult } from '@docmost/db/pagination/cursor-pagination';
 import SpaceAbilityFactory from '../casl/abilities/space-ability.factory';
 import {
   SpaceCaslAction,
@@ -79,10 +79,8 @@ export class LabelController {
         workspace.id,
         LabelType.PAGE,
       );
-      if (!label) {
-        return emptyCursorPaginationResult(pagination.limit);
-      }
-      labelId = label.id;
+      // an unknown label runs the same query, so the answer does not tell which labels exist
+      labelId = label?.id ?? NIL;
     } else {
       const label = await this.labelRepo.findById(labelId);
       if (!label) {
