@@ -155,6 +155,27 @@ export const MCP_TOOLS: readonly {
     description: 'Edit the connected user’s own comments.',
   },
   {
+    name: 'list_labels',
+    scope: 'read',
+    defaultEnabled: true,
+    group: 'Labels',
+    description: 'List the labels used on pages.',
+  },
+  {
+    name: 'add_page_labels',
+    scope: 'write',
+    defaultEnabled: true,
+    group: 'Labels',
+    description: 'Add labels to a page.',
+  },
+  {
+    name: 'remove_page_labels',
+    scope: 'write',
+    defaultEnabled: true,
+    group: 'Labels',
+    description: 'Remove labels from a page.',
+  },
+  {
     name: 'list_spaces',
     scope: 'read',
     defaultEnabled: true,

@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectKysely } from 'nestjs-kysely';
+import { sql } from 'kysely';
 import { KyselyDB, KyselyTransaction } from '../../types/kysely.types';
 import { Label } from '@docmost/db/types/entity.types';
 import { dbOrTx } from '@docmost/db/utils';
@@ -52,6 +53,28 @@ export class LabelRepo {
       .where('type', '=', type)
       .where('workspaceId', '=', workspaceId)
       .executeTakeFirst();
+  }
+
+  async findByNamesAndWorkspace(
+    names: string[],
+    workspaceId: string,
+    type: LabelType,
+    opts?: { withLock?: boolean; trx?: KyselyTransaction },
+  ): Promise<Label[]> {
+    if (names.length === 0) return [];
+    let query = dbOrTx(this.db, opts?.trx)
+      .selectFrom('labels')
+      .selectAll()
+      .where('name', 'in', names.map(normalizeLabelName))
+      .where('type', '=', type)
+      .where('workspaceId', '=', workspaceId);
+
+    if (opts?.withLock && opts?.trx) {
+      // same order as LabelService.addLabelsToPage, to avoid deadlocks
+      query = query.orderBy(sql`name collate "C"`).forUpdate();
+    }
+
+    return query.execute();
   }
 
   async findOrCreate(
@@ -292,6 +315,7 @@ export class LabelRepo {
         'pages.slugId',
         'pages.title',
         'pages.icon',
+        'pages.isBase',
         'pages.spaceId',
         'pages.createdAt',
         'pages.updatedAt',
