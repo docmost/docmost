@@ -1,9 +1,7 @@
-import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { useParams, useSearchParams } from "react-router-dom";
 import { useAtomValue } from "jotai";
 import { Box, Container, Group, Tabs, Text, Title } from "@mantine/core";
-import { useLocalStorage } from "@mantine/hooks";
 import { IconChartLine } from "@tabler/icons-react";
 import { EmptyState } from "@/components/ui/empty-state";
 import { useAnalyticsDisabled } from "@/ee/analytics/hooks/use-analytics-disabled";
@@ -19,12 +17,11 @@ import { entitlementAtom } from "@/ee/entitlement/entitlement-atom";
 import { Feature } from "@/ee/features";
 import { UpgradeAlert } from "@/ee/components/upgrade-alert";
 import classes from "@/ee/analytics/styles/analytics.module.css";
-import { AnalyticsPeriodDays } from "@/ee/analytics/types/analytics.types";
-import { browserTimezone } from "@/ee/analytics/lib/analytics-format";
 import {
   useSpaceOverviewQuery,
   useSpacePagesQuery,
 } from "@/ee/analytics/queries/analytics-query";
+import { useAnalyticsPeriod } from "@/ee/analytics/hooks/use-analytics-period";
 import { PeriodControl } from "@/ee/analytics/components/period-control";
 import { OverviewDashboard } from "@/ee/analytics/components/overview-dashboard";
 import { PagesTable } from "@/ee/analytics/components/pages-table";
@@ -40,11 +37,7 @@ export default function SpaceAnalytics() {
   const hasAnalytics = useHasFeature(Feature.ANALYTICS);
   const entitlements = useAtomValue(entitlementAtom);
   const [searchParams, setSearchParams] = useSearchParams();
-  const [days, setDays] = useLocalStorage<AnalyticsPeriodDays>({
-    key: "analytics-period",
-    defaultValue: 30,
-    getInitialValueInEffect: false,
-  });
+  const { period, control } = useAnalyticsPeriod();
 
   const requested = searchParams.get("tab") ?? "";
   const tab = TABS.includes(requested) ? requested : "overview";
@@ -59,7 +52,6 @@ export default function SpaceAnalytics() {
     space && canManage && hasAnalytics && !analyticsDisabled
       ? space.id
       : undefined;
-  const period = useMemo(() => ({ days, timezone: browserTimezone() }), [days]);
 
   const overview = useSpaceOverviewQuery(
     tab === "overview" ? spaceId : undefined,
@@ -110,7 +102,7 @@ export default function SpaceAnalytics() {
               <Tabs.Tab value="pages">{t("Pages")}</Tabs.Tab>
               <Tabs.Tab value="members">{t("Members")}</Tabs.Tab>
             </Tabs.List>
-            <PeriodControl value={days} onChange={setDays} />
+            <PeriodControl {...control} />
           </Group>
 
           <Tabs.Panel value="overview" pt="md">

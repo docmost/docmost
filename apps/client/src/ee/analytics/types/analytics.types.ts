@@ -1,11 +1,9 @@
-export type AnalyticsPeriodDays = 7 | 30 | 90 | 365;
-
 export interface IAnalyticsPeriod {
   from: string;
   to: string;
-  previousFrom: string;
-  previousTo: string;
-  days: AnalyticsPeriodDays;
+  previousFrom: string | null;
+  previousTo: string | null;
+  days: number;
   interval: "day" | "week";
   timezone: string;
 }
@@ -208,6 +206,6 @@ export interface IAnalyticsSearches {
 }
 
 export interface IPeriodParams {
-  days: AnalyticsPeriodDays;
+  days: number;
   timezone: string;
 }

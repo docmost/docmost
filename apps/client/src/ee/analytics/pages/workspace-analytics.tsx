@@ -1,10 +1,8 @@
-import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useSearchParams } from "react-router-dom";
 import { useAtomValue } from "jotai";
 import { Anchor, Group, Tabs } from "@mantine/core";
 import { IconChartLine } from "@tabler/icons-react";
-import { useLocalStorage } from "@mantine/hooks";
 import SettingsTitle from "@/components/settings/settings-title";
 import { DocumentTitle } from "@/components/ui/document-title";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -14,8 +12,6 @@ import { entitlementAtom } from "@/ee/entitlement/entitlement-atom";
 import { Feature } from "@/ee/features";
 import { UpgradeAlert } from "@/ee/components/upgrade-alert";
 import classes from "@/ee/analytics/styles/analytics.module.css";
-import { AnalyticsPeriodDays } from "@/ee/analytics/types/analytics.types";
-import { browserTimezone } from "@/ee/analytics/lib/analytics-format";
 import {
   useWorkspaceOverviewQuery,
   useWorkspacePagesQuery,
@@ -23,6 +19,7 @@ import {
   useWorkspaceSpacesQuery,
 } from "@/ee/analytics/queries/analytics-query";
 import { useAnalyticsDisabled } from "@/ee/analytics/hooks/use-analytics-disabled";
+import { useAnalyticsPeriod } from "@/ee/analytics/hooks/use-analytics-period";
 import { PeriodControl } from "@/ee/analytics/components/period-control";
 import { OverviewDashboard } from "@/ee/analytics/components/overview-dashboard";
 import { PagesTable } from "@/ee/analytics/components/pages-table";
@@ -71,15 +68,10 @@ export default function WorkspaceAnalytics() {
 function WorkspaceDashboard() {
   const { t } = useTranslation();
   const [searchParams, setSearchParams] = useSearchParams();
-  const [days, setDays] = useLocalStorage<AnalyticsPeriodDays>({
-    key: "analytics-period",
-    defaultValue: 30,
-    getInitialValueInEffect: false,
-  });
+  const { period, control } = useAnalyticsPeriod();
 
   const requested = searchParams.get("tab") as AnalyticsTab | null;
   const tab: AnalyticsTab = TABS.includes(requested) ? requested : "overview";
-  const period = useMemo(() => ({ days, timezone: browserTimezone() }), [days]);
 
   const overview = useWorkspaceOverviewQuery(period, tab === "overview");
   const pages = useWorkspacePagesQuery(period, tab === "pages");
@@ -102,7 +94,7 @@ function WorkspaceDashboard() {
           <Tabs.Tab value="members">{t("Members")}</Tabs.Tab>
           <Tabs.Tab value="search">{t("Search")}</Tabs.Tab>
         </Tabs.List>
-        <PeriodControl value={days} onChange={setDays} />
+        <PeriodControl {...control} />
       </Group>
 
       <Tabs.Panel value="overview" pt="md">

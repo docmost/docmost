@@ -12,7 +12,7 @@ import {
   Stack,
   Text,
 } from "@mantine/core";
-import { useLocalStorage, useMediaQuery } from "@mantine/hooks";
+import { useMediaQuery } from "@mantine/hooks";
 import { IconEye } from "@tabler/icons-react";
 import clsx from "clsx";
 import classes from "@/ee/analytics/styles/analytics.module.css";
@@ -21,10 +21,8 @@ import {
   usePageAnalyticsQuery,
   usePageViewersQuery,
 } from "@/ee/analytics/queries/analytics-query";
-import {
-  AnalyticsPeriodDays,
-  IPageAnalytics,
-} from "@/ee/analytics/types/analytics.types";
+import { IPageAnalytics } from "@/ee/analytics/types/analytics.types";
+import { useAnalyticsPeriod } from "@/ee/analytics/hooks/use-analytics-period";
 import { PeriodControl } from "@/ee/analytics/components/period-control";
 import { MetricTabs } from "@/ee/analytics/components/metric-tabs";
 import { AnalyticsCard } from "@/ee/analytics/components/analytics-card";
@@ -34,10 +32,7 @@ import { CustomAvatar } from "@/components/ui/custom-avatar";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ModalTitle } from "@/components/ui/modal-title";
 import { shortTimeAgo } from "@/lib/time";
-import {
-  browserTimezone,
-  formatDate,
-} from "@/ee/analytics/lib/analytics-format";
+import { formatDate } from "@/ee/analytics/lib/analytics-format";
 
 const VISIBLE_VIEWERS = 5;
 const VIEWER_ROW_HEIGHT = 38;
@@ -58,12 +53,7 @@ export default function PageAnalyticsModal({
   const isCompact = useMediaQuery("(max-height: 1000px)");
   const isShort = useMediaQuery("(max-height: 820px)");
   const chartHeight = isShort ? 120 : isCompact ? 160 : 200;
-  const [days, setDays] = useLocalStorage<AnalyticsPeriodDays>({
-    key: "analytics-period",
-    defaultValue: 30,
-    getInitialValueInEffect: false,
-  });
-  const period = useMemo(() => ({ days, timezone: browserTimezone() }), [days]);
+  const { period, control } = useAnalyticsPeriod();
   const { data, isPlaceholderData } = usePageAnalyticsQuery(
     pageId ?? undefined,
     period,
@@ -94,7 +84,7 @@ export default function PageAnalyticsModal({
             </ModalTitle>
           </Modal.Title>
           <Group gap="sm" wrap="nowrap">
-            <PeriodControl value={days} onChange={setDays} />
+            <PeriodControl {...control} />
             <Modal.CloseButton aria-label={t("Close")} />
           </Group>
         </Modal.Header>

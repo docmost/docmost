@@ -8,11 +8,13 @@ import {
   isObject,
   IsOptional,
   IsString,
+  Max,
   Min,
   ValidateBy,
   ValidateIf,
 } from 'class-validator';
 import {
+  MIN_ANALYTICS_RETENTION_DAYS,
   PAGE_ANALYTICS_ACCESS_LEVELS,
   PageAnalyticsAccessLevel,
   SUPPORTED_LOCALES,
@@ -44,6 +46,12 @@ export class UpdateWorkspaceDto extends PartialType(CreateWorkspaceDto) {
   @ValidateIf((_, value) => value !== undefined)
   @IsIn(PAGE_ANALYTICS_ACCESS_LEVELS)
   pageAnalyticsAccess?: PageAnalyticsAccessLevel;
+
+  @ValidateIf((_, value) => value !== undefined)
+  @IsInt()
+  @Min(MIN_ANALYTICS_RETENTION_DAYS)
+  @Max(Number.MAX_SAFE_INTEGER)
+  analyticsRetentionDays?: number;
 
   @IsOptional()
   @IsBoolean()

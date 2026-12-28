@@ -7,6 +7,7 @@ import ManageHostname from "@/ee/components/manage-hostname.tsx";
 import { Divider, Title } from "@mantine/core";
 import DisableAnalytics from "@/ee/analytics/components/disable-analytics";
 import PageAnalyticsAccess from "@/ee/analytics/components/page-analytics-access";
+import AnalyticsRetention from "@/ee/analytics/components/analytics-retention";
 import AllowMemberTemplates from "@/ee/security/components/allow-member-templates.tsx";
 import WorkspaceDefaultPageEditMode from "@/features/workspace/components/settings/components/workspace-default-page-edit-mode.tsx";
 import WorkspaceDefaultLanguage from "@/features/workspace/components/settings/components/workspace-default-language.tsx";
@@ -17,7 +18,7 @@ import useUserRole from "@/hooks/use-user-role.tsx";
 
 export default function WorkspaceSettings() {
   const { t } = useTranslation();
-  const { isAdmin } = useUserRole();
+  const { isAdmin, isOwner } = useUserRole();
 
   return (
     <>
@@ -62,6 +63,13 @@ export default function WorkspaceSettings() {
 
           <Divider my="lg" />
           <PageAnalyticsAccess />
+
+          {isOwner && (
+            <>
+              <Divider my="lg" />
+              <AnalyticsRetention />
+            </>
+          )}
         </>
       )}
     </>

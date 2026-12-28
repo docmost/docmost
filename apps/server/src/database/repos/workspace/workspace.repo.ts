@@ -210,8 +210,8 @@ export class WorkspaceRepo {
 
   async updateAnalyticsSettings(
     workspaceId: string,
-    prefKey: 'disabled' | 'pageAccess',
-    prefValue: boolean | string,
+    prefKey: 'disabled' | 'pageAccess' | 'retentionDays',
+    prefValue: boolean | string | number,
     trx?: KyselyTransaction,
   ) {
     const db = dbOrTx(this.db, trx);

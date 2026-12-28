@@ -1,4 +1,4 @@
-import { ForbiddenException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException } from '@nestjs/common';
 import { validate } from 'class-validator';
 import { UpdateWorkspaceDto } from '../dto/update-workspace.dto';
 import { WorkspaceService } from './workspace.service';
@@ -28,7 +28,10 @@ const buildService = (features: Set<string>) => {
   };
   service.auditService = { log: jest.fn() };
   service.eventEmitter = { emit: jest.fn() };
-  service.environmentService = { isBetaPublicSpaces: () => true };
+  service.environmentService = {
+    isBetaPublicSpaces: () => true,
+    isCloud: () => false,
+  };
   return service;
 };
 
@@ -53,10 +56,55 @@ describe('page analytics access validation', () => {
   });
 });
 
+describe('analytics retention validation', () => {
+  it.each([30, 47, 365, 730])(
+    'accepts %i days',
+    async (analyticsRetentionDays) => {
+      const dto = Object.assign(new UpdateWorkspaceDto(), {
+        analyticsRetentionDays,
+      });
+      expect(await validate(dto)).toHaveLength(0);
+    },
+  );
+
+  it.each([null, true, 0, 29, 30.5, '90'])(
+    'rejects %p',
+    async (analyticsRetentionDays) => {
+      const dto = Object.assign(new UpdateWorkspaceDto(), {
+        analyticsRetentionDays,
+      });
+      expect(await validate(dto)).toContainEqual(
+        expect.objectContaining({ property: 'analyticsRetentionDays' }),
+      );
+    },
+  );
+});
+
 describe('WorkspaceService.update analytics settings gate', () => {
+  it('allows 12 months on Cloud and rejects longer periods', async () => {
+    const service = buildService(new Set([Feature.ANALYTICS]));
+    service.environmentService.isCloud = () => true;
+    await service.update('ws-1', { analyticsRetentionDays: 365 });
+    await expect(
+      service.update('ws-1', { analyticsRetentionDays: 366 }),
+    ).rejects.toThrow(BadRequestException);
+    expect(
+      service.workspaceRepo.updateAnalyticsSettings,
+    ).not.toHaveBeenCalled();
+    expect(service.auditService.log).not.toHaveBeenCalled();
+    await service.update('ws-1', { analyticsRetentionDays: 30 });
+    expect(service.workspaceRepo.updateAnalyticsSettings).toHaveBeenCalledWith(
+      'ws-1',
+      'retentionDays',
+      30,
+      expect.anything(),
+    );
+  });
+
   it.each([
     [{ disableAnalytics: true }],
     [{ pageAnalyticsAccess: 'everyone' }],
+    [{ analyticsRetentionDays: 90 }],
   ])('refuses %o without the analytics feature', async (dto) => {
     const service = buildService(new Set([Feature.SECURITY_SETTINGS]));
     await expect(service.update('ws-1', dto as any)).rejects.toThrow(
@@ -71,6 +119,8 @@ describe('WorkspaceService.update analytics settings audit', () => {
     ['disableAnalytics', 'disabled', false, true],
     ['pageAnalyticsAccess', 'pageAccess', 'editors', 'everyone'],
     ['pageAnalyticsAccess', 'pageAccess', 'editors', 'admins'],
+    ['analyticsRetentionDays', 'retentionDays', 365, 45],
+    ['analyticsRetentionDays', 'retentionDays', 365, 730],
   ] as const)(
     'saves and audits %s (%s) from %s to %s',
     async (key, prefKey, previous, next) => {
