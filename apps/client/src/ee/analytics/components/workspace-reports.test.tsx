@@ -22,6 +22,7 @@ import type {
 } from "../types/analytics.types";
 import { SearchesPanel } from "./searches-panel";
 import { SpacesTable } from "./spaces-table";
+import { UserName } from "./user-name";
 
 vi.mock("../services/analytics-service", () => ({
   getWorkspaceSearches: vi.fn(),
@@ -123,6 +124,38 @@ function renderReport(report: ReactNode) {
     },
   };
 }
+
+it("keeps deactivated profiles linked and hides deleted links from members", () => {
+  const user = {
+    id: "former",
+    name: "Former member",
+    email: "former@example.com",
+    avatarUrl: null,
+    deleted: false,
+  };
+  const removed = {
+    ...user,
+    id: "removed",
+    name: "Deleted user",
+    email: null,
+    deleted: true,
+  };
+  const { setRole, cleanup } = renderReport(
+    <>
+      <UserName user={user} />
+      <UserName user={removed} />
+    </>,
+  );
+  expect(
+    screen.getByText(removed.name).closest("a")?.getAttribute("href"),
+  ).toBe("/people/removed");
+  act(() => setRole("member"));
+  expect(screen.getByText(user.name).closest("a")?.getAttribute("href")).toBe(
+    "/people/former",
+  );
+  expect(screen.getByText(removed.name).closest("a")).toBeNull();
+  cleanup();
+});
 
 it("links only joined spaces and drops owner-only rows when the role changes", async () => {
   vi.mocked(getWorkspaceSpaces)

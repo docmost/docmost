@@ -96,7 +96,7 @@ function viewerPage(id: string, nextCursor: string | null): IPageViewers {
           name: id,
           email: `${id}@example.com`,
           avatarUrl: null,
-          disabled: false,
+          deleted: false,
         },
         lastViewedAt: period.to,
         views: 1,

@@ -13,9 +13,9 @@ export interface IAnalyticsPeriod {
 export interface IAnalyticsUser {
   id: string;
   name: string | null;
-  email: string;
+  email: string | null;
   avatarUrl: string | null;
-  disabled: boolean;
+  deleted: boolean;
 }
 
 export interface IAnalyticsPage {
