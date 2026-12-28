@@ -210,11 +210,15 @@ describe('WsService.handleTreeEvent', () => {
     page = {},
     access = open,
     cachedAccess = access,
+    restrictedSpace = access.hasAnyRestriction,
+    role = 'writer',
     viewers = [],
   }: {
     page?: Record<string, unknown>;
     access?: typeof open;
     cachedAccess?: typeof open;
+    restrictedSpace?: boolean;
+    role?: string;
     viewers?: string[];
   } = {}) {
     const row = { ...savedPage, ...page };
@@ -245,10 +249,12 @@ describe('WsService.handleTreeEvent', () => {
       ),
     };
     const pagePermissionRepo = {
-      hasRestrictedPagesInSpace: async () => access.hasAnyRestriction,
+      hasRestrictedPagesInSpace: async () => restrictedSpace,
       canUserEditPage: jest.fn(
-        async (_user: string, _page: string, opts?: { skipCache?: boolean }) =>
-          opts?.skipCache ? access : cachedAccess,
+        async (user: string, _page: string, opts?: { skipCache?: boolean }) => {
+          const result = opts?.skipCache ? access : cachedAccess;
+          return { ...result, canEdit: result.canEdit && user === 'writer' };
+        },
       ),
       getUserIdsWithPageAccess: async (_page: string, userIds: string[]) =>
         userIds.filter((id) => viewers.includes(id)),
@@ -256,7 +262,7 @@ describe('WsService.handleTreeEvent', () => {
     const service = new WsService(
       pagePermissionRepo as any,
       { get: async () => undefined, set: async () => undefined } as any,
-      { getUserSpaceRoles: async () => [{ role: 'writer' }] } as any,
+      { getUserSpaceRoles: async () => [{ role }] } as any,
       {} as any,
       {} as any,
       {} as any,
@@ -279,8 +285,9 @@ describe('WsService.handleTreeEvent', () => {
     spaceId: 'team',
     entity: ['pages'],
     id: PAGE_ID,
-    payload: { title: 'Roadmap' },
+    payload: { title: 'Draft' },
   };
+  const savedUpdate = { ...update, payload: { title: 'Roadmap' } };
   const remove = {
     operation: 'deleteTreeNode',
     spaceId: 'team',
@@ -306,6 +313,7 @@ describe('WsService.handleTreeEvent', () => {
     await send({
       operation: 'updateOne',
       spaceId: 'team',
+      entity: ['drafts'],
       id: PAGE_ID,
       payload: { title: 'Draft', icon: null, draft: true },
     });
@@ -318,6 +326,30 @@ describe('WsService.handleTreeEvent', () => {
       payload: { title: 'Roadmap', icon: null },
     };
     expect(received).toEqual({ reader: [event], guest: [event] });
+  });
+
+  it('sends the saved value of every field an update can carry', async () => {
+    const { send, received } = makeRelay();
+    const payload = {
+      slugId: 'roadmap001',
+      title: 'Roadmap',
+      icon: null,
+      isBase: false,
+      parentPageId: PARENT_ID,
+      updatedAt,
+      coverPhoto: 'https://example.com/cover.jpg',
+      coverPosition: 40,
+      coverAttribution: null,
+    };
+
+    await send({
+      ...update,
+      payload: Object.fromEntries(
+        Object.keys(payload).map((field) => [field, 'draft']),
+      ),
+    });
+
+    expect(received.reader).toEqual([{ ...update, payload }]);
   });
 
   it('sends an added page as saved', async () => {
@@ -360,7 +392,7 @@ describe('WsService.handleTreeEvent', () => {
         oldParentId: OLD_PARENT_ID,
         index: 1,
         position: 'z9',
-        pageData: { id: PARENT_ID, title: 'Draft' },
+        pageData: { id: PARENT_ID, title: 'Draft', hasChildren: false },
       },
     });
 
@@ -397,7 +429,7 @@ describe('WsService.handleTreeEvent', () => {
     await send({
       operation: 'moveTreeNode',
       spaceId: 'team',
-      payload: { id: PAGE_ID, oldParentId: 'root', index: 'last' },
+      payload: { id: PAGE_ID, oldParentId: 'root', index: 1.5 },
     });
 
     expect(received.reader).toEqual([
@@ -452,12 +484,29 @@ describe('WsService.handleTreeEvent', () => {
       update,
       { access: { ...restricted, canEdit: false }, viewers: ['reader'] },
     ],
+    ['a change by a space reader', update, { role: 'reader' }],
   ])('skips %s', async (_name, event, state) => {
     const { send, received } = makeRelay(state);
 
     await send(event);
 
     expect(received).toEqual({});
+  });
+
+  it('sends a change by a space admin', async () => {
+    const { send, received } = makeRelay({ role: 'admin' });
+
+    await send(update);
+
+    expect(received).toEqual({ reader: [savedUpdate], guest: [savedUpdate] });
+  });
+
+  it('sends an open page to everyone in a space with restricted pages', async () => {
+    const { send, received } = makeRelay({ restrictedSpace: true });
+
+    await send(update);
+
+    expect(received).toEqual({ reader: [savedUpdate], guest: [savedUpdate] });
   });
 
   it('sends a restricted page to people with access', async () => {
@@ -468,7 +517,7 @@ describe('WsService.handleTreeEvent', () => {
 
     await send(update);
 
-    expect(received).toEqual({ reader: [update] });
+    expect(received).toEqual({ reader: [savedUpdate] });
   });
 
   it('respects a restriction added since the last save', async () => {
@@ -480,7 +529,7 @@ describe('WsService.handleTreeEvent', () => {
 
     await send(update);
 
-    expect(received).toEqual({ reader: [update] });
+    expect(received).toEqual({ reader: [savedUpdate] });
   });
 
   it('loads only the page for an update in a space without restricted pages', async () => {
