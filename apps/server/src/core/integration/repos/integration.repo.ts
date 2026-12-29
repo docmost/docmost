@@ -7,7 +7,7 @@ import {
   InsertableIntegration,
   UpdatableIntegration,
 } from '@docmost/db/types/entity.types';
-import { dbOrTx } from '@docmost/db/utils';
+import { dbOrTx, executeTx } from '@docmost/db/utils';
 import { IntegrationRegistry } from '../registry/integration-registry';
 
 @Injectable()
@@ -61,6 +61,27 @@ export class IntegrationRepo {
     integration: InsertableIntegration,
     trx?: KyselyTransaction,
   ): Promise<Integration> {
+    // A Slack installation ID also identifies its queued work and open dialogs.
+    if (integration.type === 'slack') {
+      return executeTx(
+        this.db,
+        async (tx) => {
+          await tx
+            .deleteFrom('integrations')
+            .where('workspaceId', '=', integration.workspaceId)
+            .where('type', '=', integration.type)
+            .where('deletedAt', 'is not', null)
+            .execute();
+          return tx
+            .insertInto('integrations')
+            .values(integration)
+            .returningAll()
+            .executeTakeFirstOrThrow();
+        },
+        trx,
+      );
+    }
+
     const db = dbOrTx(this.db, trx);
     return db
       .insertInto('integrations')
@@ -69,7 +90,7 @@ export class IntegrationRepo {
         oc.columns(['type', 'workspaceId']).doUpdateSet({
           deletedAt: null,
           installedById: integration.installedById,
-          // Stale settings could re-claim a tenant (slackTeamId) another workspace now holds.
+          // Stale settings could re-claim a tenant another workspace now holds.
           settings: null,
           updatedAt: new Date(),
         }),
@@ -110,9 +131,11 @@ export class IntegrationRepo {
     value: string,
     trx?: KyselyTransaction,
   ): Promise<Integration | undefined> {
-    return this.installed(trx)
+    const matches = await this.installed(trx)
       .where('type', '=', type)
       .where(sql<string>`settings->>${sql.lit(key)}`, '=', value)
-      .executeTakeFirst();
+      .limit(2)
+      .execute();
+    return matches.length === 1 ? matches[0] : undefined;
   }
 }

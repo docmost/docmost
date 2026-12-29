@@ -361,6 +361,7 @@ export class IntegrationConnectionRepo {
           .where(sql.ref('kind'), '=', 'user')
           .doUpdateSet({
             providerUserId: input.providerUserId,
+            invalidatedAt: null,
             metadata: this.mergedMetadata(),
             updatedAt: new Date(),
           }),

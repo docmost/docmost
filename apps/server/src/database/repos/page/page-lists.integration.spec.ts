@@ -309,6 +309,29 @@ const VISIBLE = [
     });
   });
 
+  it('requires current access to every distinct source page', async () => {
+    await run(async ({ db, pages, member, workspaceId, id, groupSpace }) => {
+      const open = id('open');
+      const other = id('group open');
+      const allowed = (...ids: string[]) =>
+        pages.canAccessAllPages(member, workspaceId, ids);
+      expect(await allowed(open, open, other, id('shared child'))).toBe(true);
+      expect(await allowed(open, id('closed grandchild'))).toBe(false);
+      expect(await allowed(open, id('elsewhere'))).toBe(false);
+      expect(await allowed(open, id('trashed open'))).toBe(false);
+      expect(await allowed(open, randomUUID())).toBe(false);
+      expect(await pages.canAccessAllPages(member, randomUUID(), [open])).toBe(
+        false,
+      );
+      await db
+        .updateTable('spaces')
+        .set({ archivedAt: new Date() })
+        .where('id', '=', groupSpace)
+        .execute();
+      expect(await allowed(open, other)).toBe(false);
+    });
+  });
+
   it('limits analytics to readable pages in the requested workspace and spaces', async () => {
     await run(async (seeded) => {
       const { permissions, member, workspaceId, space, groupSpace } = seeded;

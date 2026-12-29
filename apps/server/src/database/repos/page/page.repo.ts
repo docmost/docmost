@@ -537,7 +537,7 @@ export class PageRepo {
     });
   }
 
-  private accessiblePagesForVisits(userId: string, workspaceId: string) {
+  private accessiblePages(userId: string, workspaceId: string) {
     return this.db
       .selectFrom('pages')
       .where('pages.workspaceId', '=', workspaceId)
@@ -554,12 +554,26 @@ export class PageRepo {
       );
   }
 
+  async canAccessAllPages(
+    userId: string,
+    workspaceId: string,
+    pageIds: string[],
+  ): Promise<boolean> {
+    if (!pageIds.length) return true;
+    const ids = [...new Set(pageIds)];
+    const visible = await this.accessiblePages(userId, workspaceId)
+      .select('pages.id')
+      .where('pages.id', 'in', ids)
+      .execute();
+    return visible.length === ids.length;
+  }
+
   async recordPageVisit(userId: string, workspaceId: string, pageId: string) {
     await this.db
       .insertInto('pageVisits')
       .columns(['userId', 'pageId'])
       .expression(
-        this.accessiblePagesForVisits(userId, workspaceId)
+        this.accessiblePages(userId, workspaceId)
           .where('pages.id', '=', pageId)
           .select([
             sql<string>`${userId}::uuid`.as('userId'),
@@ -607,7 +621,7 @@ export class PageRepo {
   }
 
   async getRecentlyViewedPages(userId: string, workspaceId: string) {
-    return this.accessiblePagesForVisits(userId, workspaceId)
+    return this.accessiblePages(userId, workspaceId)
       .innerJoin('pageVisits', 'pageVisits.pageId', 'pages.id')
       .select([
         'pages.id',
