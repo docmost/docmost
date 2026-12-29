@@ -1,7 +1,7 @@
 import { Menu, Tooltip } from "@mantine/core";
-import { IconChartLine } from "@tabler/icons-react";
 import { useTranslation } from "react-i18next";
 import { useSetAtom } from "jotai";
+import { IconChartTrendingUp } from "@/components/icons/icon-chart-trending-up";
 import { useHasFeature } from "@/ee/hooks/use-feature";
 import { useUpgradeLabel } from "@/ee/hooks/use-upgrade-label";
 import { Feature } from "@/ee/features";
@@ -24,7 +24,7 @@ export function PageAnalyticsMenuItem({
   const menuItem = (
     <Menu.Item
       disabled={!hasAnalytics}
-      leftSection={<IconChartLine size={16} />}
+      leftSection={<IconChartTrendingUp size={16} />}
       onClick={hasAnalytics && pageId ? () => openAnalytics(pageId) : undefined}
     >
       {t("Page analytics")}

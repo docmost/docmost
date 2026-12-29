@@ -18,8 +18,8 @@ import {
   IconSettings,
   IconTemplate,
   IconTrash,
-  IconChartLine,
 } from "@tabler/icons-react";
+import { IconChartTrendingUp } from "@/components/icons/icon-chart-trending-up";
 import {
   useSpaceWatchStatusQuery,
   useWatchSpaceMutation,
@@ -433,7 +433,7 @@ function SpaceMenu({
                     component={Link}
                     to={`/s/${spaceSlug}/analytics`}
                     onClick={hasAnalytics ? undefined : (e) => e.preventDefault()}
-                    leftSection={<IconChartLine size={16} />}
+                    leftSection={<IconChartTrendingUp size={16} />}
                     data-disabled={!hasAnalytics || undefined}
                     aria-disabled={!hasAnalytics || undefined}
                   >

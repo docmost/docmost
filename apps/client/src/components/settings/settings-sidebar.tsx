@@ -17,11 +17,11 @@ import {
   IconHistory,
   IconShieldCheck,
   IconSpeakerphone,
-  IconChartLine,
 } from "@tabler/icons-react";
 import { Link, useLocation } from "react-router-dom";
 import classes from "./settings.module.css";
 import { useTranslation } from "react-i18next";
+import { IconChartTrendingUp } from "@/components/icons/icon-chart-trending-up";
 import { isCloud } from "@/lib/config.ts";
 import useUserRole from "@/hooks/use-user-role.tsx";
 import { useAtom } from "jotai";
@@ -116,7 +116,7 @@ const groupedData: DataGroup[] = [
       },
       {
         label: "Analytics",
-        icon: IconChartLine,
+        icon: IconChartTrendingUp,
         path: "/settings/analytics",
         feature: Feature.WORKSPACE_ANALYTICS,
         role: "admin",
