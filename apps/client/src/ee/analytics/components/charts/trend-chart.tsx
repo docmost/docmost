@@ -1,7 +1,7 @@
 import { KeyboardEvent, PointerEvent, useId, useMemo, useState } from "react";
 import { useElementSize } from "@mantine/hooks";
 import { useTranslation } from "react-i18next";
-import { IconChartLine } from "@tabler/icons-react";
+import { IconChartTrendingUp } from "@/components/icons/icon-chart-trending-up";
 import classes from "@/ee/analytics/styles/analytics.module.css";
 import { EmptyState } from "@/components/ui/empty-state";
 import {
@@ -126,7 +126,11 @@ export function TrendChart({
     <div ref={ref} className={classes.chartFrame} style={{ height }}>
       {isEmpty ? (
         <div className={classes.chartEmpty}>
-          <EmptyState compact icon={IconChartLine} title={t("No activity")} />
+          <EmptyState
+            compact
+            icon={IconChartTrendingUp}
+            title={t("No activity")}
+          />
         </div>
       ) : width > 0 && (
         <svg

@@ -2,7 +2,7 @@ import { useTranslation } from "react-i18next";
 import { Link, useSearchParams } from "react-router-dom";
 import { useAtomValue } from "jotai";
 import { Anchor, Group, Tabs } from "@mantine/core";
-import { IconChartLine } from "@tabler/icons-react";
+import { IconChartTrendingUp } from "@/components/icons/icon-chart-trending-up";
 import SettingsTitle from "@/components/settings/settings-title";
 import { DocumentTitle } from "@/components/ui/document-title";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -51,7 +51,7 @@ export default function WorkspaceAnalytics() {
         />
       ) : analyticsDisabled ? (
         <EmptyState
-          icon={IconChartLine}
+          icon={IconChartTrendingUp}
           title={t("Analytics is disabled in this workspace")}
           action={
             <Anchor component={Link} to="/settings/workspace" size="sm">
