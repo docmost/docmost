@@ -147,19 +147,15 @@
 
 .titleAction {
     opacity: 0;
+    pointer-events: none;
     transition: opacity 120ms ease;
-
-    &:focus-visible {
-        opacity: 1;
-    }
-
-    @media (hover: none) {
-        opacity: 1;
-    }
 }
 
-.titleArea:hover .titleAction {
+.titleArea[data-hovered] .titleAction,
+.titleArea[data-title-focused] .titleAction,
+.titleActions:focus-within .titleAction {
     opacity: 1;
+    pointer-events: auto;
 }
 
 .byline {
