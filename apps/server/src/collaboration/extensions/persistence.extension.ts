@@ -289,6 +289,7 @@ export class PersistenceExtension implements Extension {
 
       if (state.user && user) {
         state.user.id = user.id;
+        state.user.name = user.name;
         state.user.avatarUrl = user.avatarUrl ?? null;
       }
 
