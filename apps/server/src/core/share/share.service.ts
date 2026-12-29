@@ -56,17 +56,7 @@ export class ShareService {
   ) {}
 
   async getShares(userId: string, pagination: PaginationOptions) {
-    const result = await this.shareRepo.getShares(userId, pagination);
-    const accessiblePageIds = new Set(
-      await this.pagePermissionRepo.filterAccessiblePageIds({
-        pageIds: result.items.map((share) => share.pageId),
-        userId,
-      }),
-    );
-    result.items = result.items.filter((share) =>
-      accessiblePageIds.has(share.pageId),
-    );
-    return result;
+    return this.shareRepo.getShares(userId, pagination);
   }
 
   async getShareTree(shareId: string, workspaceId: string) {

@@ -57,7 +57,7 @@ const databaseUrl = process.env.SHARE_TEST_DATABASE_URL;
           { ...scope, id: pageId, slugId: randomUUID(), parentPageId: parent },
         ])
         .execute();
-      const shares = new ShareRepo(trx, null);
+      const shares = new ShareRepo(trx, null, null);
       const service = new ShareService(
         shares,
         null,
