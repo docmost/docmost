@@ -179,7 +179,7 @@ export function PageLoadingContent({
           <div className={classes.toolbarSpacer} aria-hidden />
         )}
         {preview?.editable && !preview.isBase && !hasCover && (
-          <div className={classes.coverRow} aria-hidden />
+          <div className={classes.titleActions} aria-hidden />
         )}
         <div className={classes.loadingContent}>
           {preview ? (
