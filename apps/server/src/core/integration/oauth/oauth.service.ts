@@ -257,7 +257,7 @@ export class OAuthService {
 
     const scope = oauthConfig.scopes
       .map((s) => encodeURIComponent(s))
-      .join('%20');
+      .join(oauthConfig.installScopeSeparator === ',' ? ',' : '%20');
 
     return {
       authorizationUrl: `${oauthConfig.authUrl}?${params.toString()}&scope=${scope}`,

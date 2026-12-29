@@ -24,9 +24,12 @@ export function useUnfurl(url: string, access?: StorageAccess, provider?: string
   const currentUser = useAtomValue(currentUserAtom);
   const isAuthenticated = Boolean(currentUser?.user);
 
+  // Slack access can change outside Docmost while the page is closed.
+  const isSlack = provider === "slack";
   const query = useQuery({
     queryKey: access ? ["cloud-storage", access.state === "ready" ? access.session.key : null, "unfurl", url] : ["unfurl", url],
-    gcTime: access ? 0 : undefined,
+    gcTime: access || isSlack ? 0 : undefined,
+    ...(isSlack && { refetchOnMount: "always" as const }),
     queryFn: () => unfurlUrl({ url }),
     enabled: isAuthenticated && Boolean(url) && (!access || access.state === "ready"),
     staleTime: UNFURL_STALE_TIME,
@@ -45,7 +48,7 @@ export function useUnfurl(url: string, access?: StorageAccess, provider?: string
     }
     return { state: access.state === "loading" ? "loading" : "anonymous" };
   }
-  if (query.isPending) {
+  if (query.isPending || (isSlack && query.isFetching)) {
     return { state: "loading" };
   }
   if (query.isError || !query.data) {

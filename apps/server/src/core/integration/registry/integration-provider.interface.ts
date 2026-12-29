@@ -16,6 +16,8 @@ export type OAuthConfig = {
   authUrl: string;
   tokenUrl: string;
   scopes: string[];
+  // Slack separates bot scopes with commas. OpenID scopes remain space-separated.
+  installScopeSeparator?: ',' | ' ';
   // 'workspace': one shared bot connection (Slack). 'user' (default): a token per Docmost user.
   connectionScope?: 'workspace' | 'user';
   // Env credential prefix shared by products on one authorization server (atlassian, google).
@@ -140,6 +142,9 @@ export type UnfurlOpts = {
   integrationId: string;
 };
 
+// Providers may also return data resolved during authorization for use on a cache miss.
+export type UnfurlAccess = { cacheKey: string };
+
 export type PublicUnfurlOpts = Pick<UnfurlOpts, 'url' | 'match' | 'patternType'>;
 
 // UnfurlService shows no card for it instead of logging an error.
@@ -222,7 +227,10 @@ export abstract class IntegrationProvider {
   // Reads which account a fresh token belongs to; a throw only skips storing it.
   resolveAccount?(opts: ResolveAccountOpts): Promise<ProviderAccount>;
 
-  unfurl?(opts: UnfurlOpts): Promise<UnfurlResult>;
+  // Check viewer access before any cache lookup when a token is shared.
+  authorizeUnfurl?(opts: UnfurlOpts): Promise<UnfurlAccess>;
+
+  unfurl?(opts: UnfurlOpts, access?: UnfurlAccess): Promise<UnfurlResult>;
 
   // For members without a connection; must only read public data, since every workspace shares the card.
   unfurlPublic?(opts: PublicUnfurlOpts): Promise<UnfurlResult>;

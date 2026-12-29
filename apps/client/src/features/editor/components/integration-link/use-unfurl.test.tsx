@@ -80,6 +80,21 @@ describe("useUnfurl", () => {
     expect(mockedUnfurlUrl).toHaveBeenCalledWith({ url: ISSUE_URL });
   });
 
+  it("rechecks Slack access when reopening a page after disconnecting in Slack", async () => {
+    const url = "https://acme.slack.com/archives/C1/p1754650230123456";
+    const wrapper = createWrapper(true);
+    mockedUnfurlUrl
+      .mockResolvedValueOnce({ ...loadedResult, url, provider: "slack" })
+      .mockResolvedValueOnce({ ...needsConnectionResult, integrationType: "slack" });
+    const first = renderHook(() => useUnfurl(url, undefined, "slack"), { wrapper });
+    await waitFor(() => expect(first.result.current.state).toBe("loaded"));
+    first.unmount();
+
+    const second = renderHook(() => useUnfurl(url, undefined, "slack"), { wrapper });
+    expect(second.result.current.state).toBe("loading");
+    await waitFor(() => expect(second.result.current.state).toBe("needsConnection"));
+  });
+
   it("maps a needsConnection response without treating it as an error", async () => {
     mockedUnfurlUrl.mockResolvedValue(needsConnectionResult);
 

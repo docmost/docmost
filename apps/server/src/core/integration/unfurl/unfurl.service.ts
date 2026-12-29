@@ -113,11 +113,7 @@ export class UnfurlService {
     try {
       // A cached card must not outlive a revoked or unrefreshable connection.
       const accessToken = await this.oauthService.getValidAccessToken(connection);
-      cacheKey = this.buildCacheKey(workspaceId, userId, connection, url, accessToken);
-      const cached = await this.redis.get(cacheKey);
-      if (cached) return JSON.parse(cached);
-
-      const unfurlResult = await provider.unfurl({
+      const opts = {
         url,
         accessToken,
         match,
@@ -125,7 +121,15 @@ export class UnfurlService {
         settings: (integration.settings as Record<string, any>) ?? {},
         userId,
         integrationId: integration.id,
-      });
+      };
+      const access = await provider.authorizeUnfurl?.(opts);
+      cacheKey = this.buildCacheKey(
+        workspaceId, userId, connection, url, accessToken, access?.cacheKey,
+      );
+      const cached = await this.redis.get(cacheKey);
+      if (cached) return JSON.parse(cached);
+
+      const unfurlResult = await provider.unfurl(opts, access);
 
       await this.redis.set(
         cacheKey,
@@ -313,8 +317,10 @@ export class UnfurlService {
     connection: Pick<IntegrationConnection, 'id' | 'updatedAt'>,
     url: string,
     accessToken: string,
+    viewerKey?: string,
   ): string {
-    const hash = crypto.createHash('sha256').update(url).update('\0').update(accessToken).digest('hex');
-    return `${UNFURL_CACHE_PREFIX}${workspaceId}:${userId}:${connection.id}:${connection.updatedAt.getTime()}:${hash}`;
+    const hash = crypto.createHash('sha256').update(url).update('\0').update(accessToken);
+    if (viewerKey) hash.update('\0').update(viewerKey);
+    return `${UNFURL_CACHE_PREFIX}${workspaceId}:${userId}:${connection.id}:${connection.updatedAt.getTime()}:${hash.digest('hex')}`;
   }
 }

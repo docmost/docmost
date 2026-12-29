@@ -183,7 +183,8 @@ describe('OAuthService', () => {
       scopes,
     });
     const chatOAuth = {
-      ...providerOAuth(['bot']),
+      ...providerOAuth(['bot', 'messages:read']),
+      installScopeSeparator: ',',
       authParams: { prompt: 'consent' },
       connectionScope: 'workspace' as const,
       identity: {
@@ -779,6 +780,7 @@ describe('OAuthService', () => {
 
       expect(url.origin + url.pathname).toBe(tokenEndpoint.url + '/oauth/authorize');
       expect(url.searchParams.get('prompt')).toBe('consent');
+      expect(url.searchParams.get('scope')).toBe('bot,messages:read');
       expect(service.verifySignedState(url.searchParams.get('state'))).toMatchObject({
         flow: 'install', integrationId: null, type: 'chat', userId, workspaceId, nonce,
       });
