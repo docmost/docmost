@@ -181,15 +181,16 @@ export class PageAccessService {
     page: Page,
     user: User,
     workspaceId: string,
+    opts?: PermissionQueryOptions,
   ): Promise<void> {
     try {
-      await this.validateCanEdit(page, user);
+      await this.validateCanEdit(page, user, opts);
       return;
     } catch {
       // User cannot edit — check if reader commenting is enabled
     }
 
-    await this.validateCanView(page, user);
+    await this.validateCanView(page, user, opts);
 
     const space = await this.spaceRepo.findById(page.spaceId, workspaceId);
     const settings = space?.settings as Record<string, any> | null;

@@ -6,6 +6,7 @@ import type { DbInterface } from '../../types/db.interface';
 import { PaginationOptions } from '../../pagination/pagination-options';
 import { CursorPaginationResult } from '../../pagination/cursor-pagination';
 import { SpaceMemberRepo } from '../space/space-member.repo';
+import { ShareRepo } from '../share/share.repo';
 import { LabelRepo } from '../label/label.repo';
 import { PageRepo } from './page.repo';
 import { PagePermissionRepo } from './page-permission.repo';
@@ -306,6 +307,27 @@ const VISIBLE = [
       expect(await names(permissions.canUserAccessPageExpression(member))).toEqual(
         [...VISIBLE].sort(),
       );
+    });
+  });
+
+  it('matches a live share to the page and its current space', async () => {
+    await run(async ({ db, workspaceId, space, groupSpace, id }) => {
+      const shares = new ShareRepo(db, null);
+      const folder = { workspaceId, spaceId: space, id: id('folder') };
+      const child = { ...folder, id: id('folder child') };
+      expect(await shares.hasShareForPage(folder)).toBe(false);
+      const share = await shares.insertShare({
+        workspaceId, spaceId: space, pageId: folder.id, key: randomUUID(),
+        includeSubPages: false,
+      });
+      expect(await shares.hasShareForPage(folder)).toBe(true);
+      expect(await shares.hasShareForPage(child)).toBe(false);
+      await shares.updateShare({ includeSubPages: true }, share.id);
+      expect(await shares.hasShareForPage(child)).toBe(true);
+      expect(await shares.hasShareForPage({ ...child, spaceId: groupSpace })).toBe(false);
+      expect(await shares.hasShareForPage({ ...child, workspaceId: randomUUID() })).toBe(false);
+      await shares.deleteShare(share.id);
+      expect(await shares.hasShareForPage(child)).toBe(false);
     });
   });
 

@@ -4,6 +4,7 @@ import { KyselyDB, KyselyTransaction } from '../../types/kysely.types';
 import { dbOrTx } from '../../utils';
 import {
   InsertableShare,
+  Page,
   Share,
   UpdatableShare,
 } from '@docmost/db/types/entity.types';
@@ -14,6 +15,7 @@ import { ExpressionBuilder, sql } from 'kysely';
 import { DB } from '@docmost/db/types/db';
 import { jsonObjectFrom } from 'kysely/helpers/postgres';
 import { SpaceMemberRepo } from '@docmost/db/repos/space/space-member.repo';
+import { pageShareQuery } from './page-share-query';
 
 @Injectable()
 export class ShareRepo {
@@ -68,6 +70,18 @@ export class ShareRepo {
     }
 
     return query.executeTakeFirst();
+  }
+
+  async hasShareForPage(
+    page: Pick<Page, 'id' | 'workspaceId' | 'spaceId'>,
+  ): Promise<boolean> {
+    const share = await pageShareQuery(this.db, page.id, page.workspaceId)
+      .select('s.id')
+      .where('s.spaceId', '=', page.spaceId)
+      .limit(1)
+      .executeTakeFirst();
+
+    return !!share;
   }
 
   async findByPageId(

@@ -88,6 +88,33 @@ describe('PageAccessService validateCanExport', () => {
   });
 });
 
+describe('PageAccessService comment permissions', () => {
+  it('can check current access for both editors and viewers', async () => {
+    const { can, build } = new AbilityBuilder(createMongoAbility);
+    can(SpaceCaslAction.Read, SpaceCaslSubject.Page);
+    const permissions = {
+      canUserEditPage: async (_user: string, _page: string, opts?: { skipCache?: boolean }) => ({
+        hasAnyRestriction: true,
+        canEdit: !opts?.skipCache,
+      }),
+      canUserAccessPage: async (_user: string, _page: string, opts?: { skipCache?: boolean }) =>
+        !opts?.skipCache,
+    };
+    const service = new PageAccessService(
+      permissions as any,
+      { createForUser: async () => build() } as any,
+      { findById: async () => ({ settings: { comments: { allowViewerComments: true } } }) } as any,
+      null,
+    );
+    const page = { id: 'page', spaceId: 'space' } as any;
+    const user = { id: 'user' } as any;
+    await expect(service.validateCanComment(page, user, 'ws')).resolves.toBeUndefined();
+    await expect(
+      service.validateCanComment(page, user, 'ws', { skipCache: true }),
+    ).rejects.toBeInstanceOf(ForbiddenException);
+  });
+});
+
 describe('PageAccessService analytics permission', () => {
   const page = {
     id: 'page-1',
