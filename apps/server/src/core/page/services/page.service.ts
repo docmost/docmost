@@ -2,6 +2,7 @@ import { isDeepStrictEqual } from 'node:util';
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   Injectable,
   Logger,
   NotFoundException,
@@ -735,6 +736,11 @@ export class PageService {
         trx,
       );
       const accessibleIds = new Set(accessiblePages.map((p) => p.id));
+      if (!accessibleIds.has(currentRootPage.id)) {
+        throw new ForbiddenException(
+          'You do not have permission to move this page',
+        );
+      }
       const pagesToOrphan = allPages.filter(
         (p) =>
           !accessibleIds.has(p.id) &&

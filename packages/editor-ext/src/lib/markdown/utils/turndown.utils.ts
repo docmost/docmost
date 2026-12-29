@@ -3,6 +3,7 @@ import * as TurndownPluginGfm from '@joplin/turndown-plugin-gfm';
 import { getBasename } from './basename';
 import { getFileNameFromUrl } from '../../media-utils';
 import { normalizeItemsByLabelAttributes } from '../../items-by-label';
+import { needsTexMark, TEX_MARK } from './math-to-html';
 
 // CJS/ESM interop: .default exists in Vite, not in NestJS
 const TurndownService = (_TurndownService as any).default || _TurndownService;
@@ -11,6 +12,7 @@ const TurndownService = (_TurndownService as any).default || _TurndownService;
 const NESTING_BLOCKS = ['details', 'ol.footnotes'];
 
 const CODE_BR_GUARD = '\uE000\uE001';
+const MATH_BAR_GUARD = '\uE000\uE002';
 
 function sanitizeMdLinkText(value: string): string {
   return value
@@ -106,11 +108,17 @@ export function htmlToMarkdown(html: string): string {
     /<code\b[^>]*>[\s\S]*?<\/code>/gi,
     (code) => code.replaceAll('&lt;br&gt;', `&lt;br${CODE_BR_GUARD}&gt;`),
   );
+  // turndown joins the lines of any text that is not in a <pre>
+  const htmlWithMathLines = guardedHtml.replace(
+    /(<div [^>]*data-type="mathBlock"[^>]*>)([^<]*)/g,
+    '$1<pre>$2</pre>',
+  );
   return turndownService
-    .turndown(guardedHtml)
+    .turndown(htmlWithMathLines)
     .replaceAll('<br>', ' ')
     .replaceAll(`<br${CODE_BR_GUARD}>`, '<br>')
-    .replaceAll(`&lt;br${CODE_BR_GUARD}&gt;`, '&lt;br&gt;');
+    .replaceAll(`&lt;br${CODE_BR_GUARD}&gt;`, '&lt;br&gt;')
+    .replaceAll(`|${MATH_BAR_GUARD}`, '|');
 }
 
 // domino, the server's DOM, silently matches nothing for :scope selectors
@@ -282,7 +290,9 @@ function preserveDetail(turndownService: _TurndownService) {
       let detailSummary = '';
 
       if (summary) {
-        detailSummary = `<summary>${convertAgain(turndownService, summary, summary.innerHTML)}</summary>`;
+        const title = convertAgain(turndownService, summary, summary.innerHTML);
+        // the title is HTML, where a "<" can start a tag
+        detailSummary = `<summary>${title.replace(/<(?!!)/g, '&lt;')}</summary>`;
       }
 
       const detailsContent = Array.from(node.childNodes)
@@ -304,6 +314,23 @@ function preserveDetail(turndownService: _TurndownService) {
   });
 }
 
+function inlineMath(node: HTMLElement): string {
+  let latex = node.textContent.replace(/[ \t\r\n]+/g, ' ').trim();
+  if (node.closest('td, th')) {
+    // bars are escaped in a table cell, which leaves no way to write "\|"
+    latex = latex
+      .replace(/\\\\|\\\|/g, (match) => (match === '\\|' ? '\\Vert ' : match))
+      .trim();
+  }
+  // a backslash at the end would escape the closing "$"
+  if (/(?<!\\)(\\\\)*\\$/.test(latex)) latex += ' {}';
+  // a "$" right before a digit is read as a price, not as the end of a formula
+  const isBeforeDigit = /^\d/.test(node.nextSibling?.textContent ?? '');
+  const mark = isBeforeDigit || needsTexMark(latex) ? TEX_MARK : '';
+  // the table rule would write "||" as a single bar
+  return `$${latex.replace(/\|(?=\|)/g, `|${MATH_BAR_GUARD}`)}$${mark}`;
+}
+
 function mathInline(turndownService: _TurndownService) {
   turndownService.addRule('mathInline', {
     filter: function (node: HTMLInputElement) {
@@ -312,8 +339,8 @@ function mathInline(turndownService: _TurndownService) {
         node.getAttribute('data-type') === 'mathInline'
       );
     },
-    replacement: function (content: string) {
-      return `$${content}$`;
+    replacement: function (_content: string, node: HTMLInputElement) {
+      return inlineMath(node);
     },
   });
 }
@@ -326,8 +353,13 @@ function mathBlock(turndownService: _TurndownService) {
         node.getAttribute('data-type') === 'mathBlock'
       );
     },
-    replacement: function (content: string) {
-      return `\n$$\n${content}\n$$\n`;
+    replacement: function (_content: string, node: HTMLInputElement) {
+      // a table cell cannot hold a block
+      if (node.closest('td, th')) return inlineMath(node);
+
+      const latex = node.textContent.trim();
+      const mark = needsTexMark(latex) ? `\n${TEX_MARK}` : '';
+      return `\n\n$$\n${latex}\n$$${mark}\n\n`;
     },
   });
 }

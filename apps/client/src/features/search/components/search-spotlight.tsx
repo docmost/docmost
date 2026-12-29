@@ -18,6 +18,7 @@ import { useAtomValue } from "jotai";
 import { workspaceAtom } from "@/features/user/atoms/current-user-atom.ts";
 import { hintVectorCache } from "@/ee/ai/services/ai-search-service.ts";
 import { getAiVectorDriver } from "@/lib/config.ts";
+import { isRateLimitError } from "@/lib/api-error";
 
 interface SearchSpotlightProps {
   spaceId?: string;
@@ -83,6 +84,7 @@ export function SearchSpotlight({ spaceId }: SearchSpotlightProps) {
   const {
     data: searchResults,
     isFetching,
+    error: searchError,
   } = useUnifiedSearch(
     searchParams,
     !isAiMode // Disable regular search when in AI mode
@@ -126,6 +128,9 @@ export function SearchSpotlight({ spaceId }: SearchSpotlightProps) {
     !!filters.verifiedOnly;
   // while the debounce is pending the empty list is not a settled "no results"
   const isQuerySettled = query === debouncedSearchQuery;
+  const rateLimitNote = isRateLimitError(searchError)
+    ? t("Too many searches. Wait a minute and try again.")
+    : null;
 
   const searchTracking = useSearchTracking();
   const { settle: settleSearch } = searchTracking;
@@ -246,7 +251,7 @@ export function SearchSpotlight({ spaceId }: SearchSpotlightProps) {
                 : ""
             : (query.length > 0 || isFilterBrowse) && !isFetching
               ? resultItems.length === 0
-                ? t("No results found")
+                ? (rateLimitNote ?? t("No results found"))
                 : t("{{count}} results found", { count: resultItems.length })
               : ""}
         </VisuallyHidden>
@@ -285,7 +290,9 @@ export function SearchSpotlight({ spaceId }: SearchSpotlightProps) {
                 !isFetching &&
                 isQuerySettled &&
                 resultItems.length === 0 && (
-                  <Spotlight.Empty>{t("No results found...")}</Spotlight.Empty>
+                  <Spotlight.Empty>
+                    {rateLimitNote ?? t("No results found...")}
+                  </Spotlight.Empty>
                 )}
 
               {resultItems.length > 0 && <>{resultItems}</>}

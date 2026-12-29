@@ -5,6 +5,7 @@ import {
   OrderByModifiers,
   ReferenceExpression,
   SelectQueryBuilder,
+  sql,
   StringReference,
 } from 'kysely';
 
@@ -172,10 +173,14 @@ export async function executeWithCursorPagination<
     return { ...field, key };
   });
 
+  // Postgres compares microseconds but a Date stops at milliseconds, so cursors
+  // carry timestamps as text. Every timestamp key ends in At.
+  const timestamps = fields.filter(({ key }) => key.endsWith('At'));
+
   function generateCursor(row: O): string {
     const cursorFieldValues = fields.map(({ key }) => [
       key,
-      row[key],
+      (row as any)[`$${key}`] ?? row[key],
     ]) as EncodeCursorValues<DB, TB, O, TFields>;
 
     return encodeCursor(cursorFieldValues);
@@ -204,7 +209,10 @@ export async function executeWithCursorPagination<
         const field = fields[i]!;
 
         const comparison = field.direction === defaultDirection ? '>' : '<';
-        const value = cursor[field.key as keyof typeof cursor];
+        const key = field.key as keyof typeof cursor;
+        const parsed: unknown = cursor[key];
+        const value =
+          parsed instanceof Date ? exactTime(parsed, decoded[key]) : parsed;
         const compareExpr = field.cursorExpression ?? field.expression;
 
         const conditions = [eb(compareExpr, comparison, value)];
@@ -237,6 +245,12 @@ export async function executeWithCursorPagination<
     );
   }
 
+  for (const { key, expression, cursorExpression } of timestamps) {
+    qb = qb.select((eb) =>
+      eb.cast(cursorExpression ?? expression, 'text').as(`$${key}`),
+    ) as typeof qb;
+  }
+
   const rows = await qb.limit(opts.perPage + 1).execute();
 
   const hasMore = rows.length > opts.perPage;
@@ -264,6 +278,8 @@ export async function executeWithCursorPagination<
         (row as any)[cursorKey] = generateCursor(row);
       }
 
+      for (const { key } of timestamps) delete (row as any)[`$${key}`];
+
       return row as CursorPaginationResultRow<O, TCursorKey>;
     }),
     meta: {
@@ -274,6 +290,16 @@ export async function executeWithCursorPagination<
       prevCursor,
     },
   };
+}
+
+/** The time in a cursor, with the microseconds its Date has lost. */
+function exactTime(date: Date, text: string) {
+  if (isNaN(date.getTime())) throw new BadRequestException('Invalid cursor');
+
+  const [, micros = ''] = /\.\d{3}(\d{1,3})/.exec(text) ?? [];
+
+  // a literal, because the driver cuts timestamp parameters to milliseconds
+  return sql.lit(date.toISOString().replace('Z', `${micros}Z`));
 }
 
 export function defaultEncodeCursor<
@@ -295,14 +321,6 @@ export function defaultEncodeCursor<
         cursor.set(key, value.toString(10));
         break;
 
-      case 'object': {
-        if (value instanceof Date) {
-          cursor.set(key, value.toISOString());
-          break;
-        }
-      }
-
-      // eslint-disable-next-line no-fallthrough
       default:
         throw new Error(`Unable to encode '${key.toString()}'`);
     }

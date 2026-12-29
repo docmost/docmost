@@ -1,4 +1,4 @@
-import { addUniqueIdsToDoc } from '@docmost/editor-ext';
+import { addUniqueIdsToDoc, markdownToHtml } from '@docmost/editor-ext';
 import { TiptapTransformer } from '@hocuspocus/transformer';
 import type { JSONContent } from '@tiptap/core';
 import { generateJSON } from '../common/helpers/prosemirror/html';
@@ -158,6 +158,106 @@ it('uses the HTML schema for linked prompts and preserves the link when a prompt
     marks: link(source),
   };
   expect(jsonToMarkdown(doc)).toContain(`[Sam](${source})`);
+});
+
+describe('importing an exported page with formulas', () => {
+  const formulas = [
+    'x < y',
+    'a<b>c',
+    '-x_1 * [0, 1]',
+    String.raw`\{1, 2\} \text{ for \$5}`,
+    String.raw`\begin{aligned} a &= b \\ c &= d \end{aligned}`,
+    String.raw`x = 1 \\ y = 2`,
+    String.raw`foo\_bar`,
+    String.raw`5\$ + \$x`,
+  ];
+  const page = {
+    type: 'doc',
+    content: formulas.flatMap((text) => [
+      { type: 'paragraph', content: [{ type: 'mathInline', attrs: { text } }] },
+      { type: 'mathBlock', attrs: { text } },
+    ]),
+  };
+
+  it('writes the formulas to Markdown as they are stored', () => {
+    const markdown = jsonToMarkdown(page);
+    formulas.forEach((text) => {
+      expect(markdown).toContain(`$${text}$`);
+      expect(markdown).toContain(`$$\n${text}\n$$`);
+    });
+  });
+
+  it.each([
+    ['HTML', jsonToHtml(page)],
+    ['Markdown', markdownToHtml(jsonToMarkdown(page)) as string],
+  ])('keeps the formulas through %s', (_, html) => {
+    const imported = nodesOfType(htmlToJson(html), ['mathInline', 'mathBlock']);
+    expect(imported.map((node) => node.attrs.text)).toEqual(
+      formulas.flatMap((text) => [text, text]),
+    );
+  });
+
+  it('keeps a formula between other characters through Markdown', () => {
+    const text = String.raw`\{1\,2\}`;
+    const content = [
+      { type: 'text', text: 'Text (' },
+      { type: 'mathInline', attrs: { text } },
+      { type: 'text', text: '2)' },
+    ];
+    const markdown = jsonToMarkdown({
+      type: 'doc',
+      content: [{ type: 'paragraph', content }],
+    });
+    const [paragraph] = htmlToJson(markdownToHtml(markdown) as string).content;
+    expect(paragraph.content).toMatchObject(content);
+  });
+
+  it('keeps the text after a formula that ends in a backslash through Markdown', () => {
+    const contentWith = (text: string) => [
+      { type: 'mathInline', attrs: { text } },
+      { type: 'text', text: ' and ' },
+      { type: 'mathInline', attrs: { text: 'y' } },
+    ];
+    const markdown = jsonToMarkdown({
+      type: 'doc',
+      content: [{ type: 'paragraph', content: contentWith('x\\') }],
+    });
+    const [paragraph] = htmlToJson(markdownToHtml(markdown) as string).content;
+    expect(paragraph.content).toMatchObject(contentWith('x\\ {}'));
+  });
+
+  it.each([
+    String.raw`\begin{aligned}
+  a &= b \\
+  c &= d
+\end{aligned}`,
+    String.raw`x = 1 \\
+y = 2`,
+  ])('keeps the lines of the block %j through Markdown', (text) => {
+    const markdown = jsonToMarkdown({
+      type: 'doc',
+      content: [{ type: 'mathBlock', attrs: { text } }],
+    });
+    expect(markdown).toBe(`$$\n${text}\n$$`);
+    const [block] = htmlToJson(markdownToHtml(markdown) as string).content;
+    expect(block).toMatchObject({ type: 'mathBlock', attrs: { text } });
+  });
+
+  it('keeps a block below the text of a list item through Markdown', () => {
+    const content = [
+      { type: 'paragraph', content: [{ type: 'text', text: 'Item' }] },
+      { type: 'mathBlock', attrs: { text: 'a\n=\nb' } },
+    ];
+    const markdown = jsonToMarkdown({
+      type: 'doc',
+      content: [
+        { type: 'bulletList', content: [{ type: 'listItem', content }] },
+      ],
+    });
+    expect(markdown).toBe('- Item\n\n  $$\n  a\n  =\n  b\n  $$');
+    const [list] = htmlToJson(markdownToHtml(markdown) as string).content;
+    expect(list.content[0].content).toMatchObject(content);
+  });
 });
 
 describe('addUniqueIdsToDoc', () => {

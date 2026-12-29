@@ -669,9 +669,8 @@ export class PageRepo {
           'activity',
         ),
       )
-      // truncated to the millisecond precision cursors carry
       .select(
-        sql<Date>`date_trunc('milliseconds', case when ${editedByUser} then pages.updated_at else pages.created_at end)`.as(
+        sql<Date>`case when ${editedByUser} then pages.updated_at else pages.created_at end`.as(
           'activityAt',
         ),
       )

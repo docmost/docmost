@@ -44,7 +44,7 @@ describe("markdownToHtml", () => {
         "Note\n",
       );
       expect(page.querySelector('[data-type="mathBlock"]').textContent).toBe(
-        "x+1\n",
+        "x+1",
       );
       expect(page.querySelector(".footnotes").textContent.trim()).toBe(
         "Source",
@@ -131,21 +131,126 @@ describe("markdownToHtml", () => {
     "a$ b$ $x$",
     "a\u2028b $x$",
     "It costs $5\u2028or $x$",
+    "**5$** or **$x$**",
   ])("finds the formula in %j", (markdown) => {
     const formulas = convert(markdown).querySelectorAll(
       '[data-type="mathInline"]',
     );
-    expect([...formulas].map((formula) => formula.textContent)).toEqual([
-      "x\n",
+    expect([...formulas].map((formula) => formula.textContent)).toEqual(["x"]);
+  });
+
+  it.each([
+    "a<b>c",
+    "x*y*z",
+    "f_*",
+    "f(",
+    "1 &not 2",
+    String.raw`\#A`,
+    String.raw`\{1, 2\}`,
+    String.raw`a &= \frac{1}{2} \\ b &= 3`,
+  ])("keeps the formula %j as it is written", (formula) => {
+    const page = convert(`Text $${formula}$\n\n$$\n${formula}\n$$`);
+    const [inline, block] = page.querySelectorAll("[data-katex]");
+    expect(inline.textContent).toBe(formula);
+    expect(block.textContent).toBe(formula);
+  });
+
+  it.each([
+    String.raw`\begin{aligned}
+a &= b \\
+c &= d
+\end{aligned}`,
+    String.raw`a = b \\
+c = d`,
+  ])("keeps the lines of the formula %j", (formula) => {
+    expect(convert(`$$\n${formula}\n$$`).textContent).toBe(formula);
+  });
+
+  it.each([String.raw`a \\ b`, String.raw`foo\_bar`, String.raw`5\$ + \$x`])(
+    "keeps the formula %j that a Markdown export marks as TeX",
+    (formula) => {
+      const page = convert(
+        `Text $${formula}$<!-- tex --> after\n\n$$\n${formula}\n$$\n<!-- tex -->\n\nAfter`,
+      );
+      expect([...page.children].map((block) => block.textContent)).toEqual([
+        `Text ${formula} after`,
+        formula,
+        "After",
+      ]);
+      expect(page.querySelectorAll("[data-katex]")).toHaveLength(2);
+    },
+  );
+
+  it.each([
+    "Text (FORMULA)",
+    "文字FORMULA文字",
+    "**Text FORMULA text**",
+    "_Text FORMULA text_",
+    "**FORMULA** and _FORMULA_",
+  ])("keeps all of the formula in %j", (markdown) => {
+    const formula = String.raw`\hat{x}_{1} + x_{2}^* = 5`;
+    const formulas = convert(
+      markdown.replaceAll("FORMULA", () => `$${formula}$`),
+    ).querySelectorAll('[data-type="mathInline"]');
+    expect(formulas.length).toBeGreaterThan(0);
+    formulas.forEach((found) => expect(found.textContent).toBe(formula));
+  });
+
+  it.each([
+    [String.raw`x\*y\*z\_1`, "x*y*z_1"],
+    [String.raw`\\{1, 2\\}`, String.raw`\{1, 2\}`],
+    [
+      String.raw`a &= \\frac{1}{2} \\\\ b &= 3`,
+      String.raw`a &= \frac{1}{2} \\ b &= 3`,
+    ],
+    ["a&lt;b&gt;c", "a<b>c"],
+  ])("reads the formula %j of a Markdown export", (exported, formula) => {
+    const page = convert(`Text $${exported}$\n\n$$\n${exported}\n$$`);
+    const [inline, block] = page.querySelectorAll("[data-katex]");
+    expect(inline.textContent).toBe(formula);
+    expect(block.textContent).toBe(formula);
+  });
+
+  it.each([
+    ["CO$_{2}$ and H$_{2}$O", "_{2}"],
+    [String.raw`CO$\_{2}$ and H$\_{2}$O`, "_{2}"],
+    [String.raw`Text $\alpha\$$ and $\alpha\$$`, String.raw`\alpha\$`],
+  ])("reads both formulas in %j", (markdown, formula) => {
+    const formulas = convert(markdown).querySelectorAll(
+      '[data-type="mathInline"]',
+    );
+    expect([...formulas].map((found) => found.textContent)).toEqual([
+      formula,
+      formula,
     ]);
   });
 
-  it.each(["It costs $5 or $6", "It costs $ 5$", "It costs5$ or 6$", "It costs $$$"])(
-    "finds no formula in %j",
-    (markdown) => {
-      expect(
-        convert(markdown).querySelector('[data-type="mathInline"]'),
-      ).toBeNull();
-    },
-  );
+  it.each([
+    ["**5$** and **10$**", ["5$", "10$"]],
+    ["**10$/month** or **100$/year**", ["10$/month", "100$/year"]],
+    ["_US$_ 5 or _CA$_ 7", ["US$", "CA$"]],
+    ["Set **$HOME** and **$PATH**", ["$HOME", "$PATH"]],
+    ["Set _$HOME_ and _$PATH_", ["$HOME", "$PATH"]],
+  ])("keeps the bold and italic text in %j", (markdown, texts) => {
+    const page = convert(markdown);
+    expect(
+      [...page.querySelectorAll("strong, em")].map((mark) => mark.textContent),
+    ).toEqual(texts);
+    expect(page.querySelector("[data-katex]")).toBeNull();
+  });
+
+  it.each([
+    "It costs $5 or $6",
+    "It costs $ 5$",
+    "It costs5$ or 6$",
+    "It costs $$$",
+    "Basic ($5) or Pro ($10)",
+    "Set ($HOME) and ($PATH)",
+    "价格（$）和成本（$）",
+    "设置$HOME和$PATH",
+  ])("finds no formula in %j", (markdown) => {
+    expect(
+      convert(markdown).querySelector('[data-type="mathInline"]'),
+    ).toBeNull();
+  });
 });
