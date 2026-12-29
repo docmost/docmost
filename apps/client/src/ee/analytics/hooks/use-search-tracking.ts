@@ -11,10 +11,10 @@ type PendingSearch = {
 };
 
 // track the final query on selection or close
-export function useSearchTracking(spaceDisabled = false) {
+export function useSearchTracking() {
   const hasSearchAnalytics = useHasFeature(Feature.WORKSPACE_ANALYTICS);
   const analyticsDisabled = useAnalyticsDisabled();
-  const enabled = hasSearchAnalytics && !analyticsDisabled && !spaceDisabled;
+  const enabled = hasSearchAnalytics && !analyticsDisabled;
   const pending = useRef<PendingSearch | null>(null);
 
   const settle = useCallback(

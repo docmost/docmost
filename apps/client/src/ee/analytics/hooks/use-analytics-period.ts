@@ -9,11 +9,9 @@ import type { AnalyticsDays } from "../types/analytics.types";
 const DEFAULT_DAYS = 28;
 
 export function useAnalyticsRetentionDays() {
-  const workspace = useAtomValue(workspaceAtom);
-  const { analyticsRetentionDays = 730 } = workspace ?? {};
-  return isCloud()
-    ? Math.min(analyticsRetentionDays ?? 365, 365)
-    : analyticsRetentionDays;
+  const days = useAtomValue(workspaceAtom)?.analyticsRetentionDays;
+  if (days === undefined) return;
+  return isCloud() ? Math.min(days ?? 365, 365) : days;
 }
 
 export function useDashboardAnalyticsPeriod() {
@@ -36,7 +34,7 @@ function usePeriodControl(
 ) {
   const maxDays = useAnalyticsRetentionDays();
   const options: AnalyticsDays[] = ([7, 28, 90, 365] as const).filter(
-    (days) => maxDays === null || days <= maxDays,
+    (days) => maxDays == null || days <= maxDays,
   );
   options.push("all");
   const days = options.includes(selected) ? selected : DEFAULT_DAYS;

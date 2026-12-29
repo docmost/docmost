@@ -16,8 +16,6 @@ import {
   PageAnalyticsAccess,
 } from './page-access.utils';
 
-type PageWithSpace = Page & { space?: { analyticsDisabled?: boolean } };
-
 @Injectable()
 export class PageAccessService {
   constructor(
@@ -143,8 +141,7 @@ export class PageAccessService {
     };
   }
 
-  async getPagePermissions(
-    page: PageWithSpace,
+  getPagePermissions(
     user: User,
     workspace: Workspace,
     access: PageAccessResult,
@@ -152,12 +149,7 @@ export class PageAccessService {
     return {
       canEdit: access.canEdit,
       hasRestriction: access.hasRestriction,
-      canViewAnalytics: await this.computeCanViewAnalytics(
-        page,
-        user,
-        workspace,
-        access,
-      ),
+      canViewAnalytics: this.computeCanViewAnalytics(user, workspace, access),
     };
   }
 
@@ -169,7 +161,7 @@ export class PageAccessService {
     const access = await this.validateCanViewWithPermissions(page, user, {
       skipCache: true,
     });
-    if (!(await this.computeCanViewAnalytics(page, user, workspace, access))) {
+    if (!this.computeCanViewAnalytics(user, workspace, access)) {
       throw new ForbiddenException();
     }
   }
@@ -229,21 +221,16 @@ export class PageAccessService {
     }
   }
 
-  private async computeCanViewAnalytics(
-    page: PageWithSpace,
+  private computeCanViewAnalytics(
     user: User,
     workspace: Workspace,
     { canEdit, isSpaceAdmin }: PageAccessResult,
-  ): Promise<boolean> {
-    if (page.space?.analyticsDisabled) {
-      return false;
-    }
-
+  ): boolean {
     const { analytics } = (workspace.settings ?? {}) as {
       analytics?: PageAnalyticsAccess['settings'];
     };
 
-    const allowed = canViewPageAnalytics({
+    return canViewPageAnalytics({
       canEdit,
       licensed: this.licenseCheckService.hasFeature(
         workspace.licenseKey,
@@ -254,15 +241,5 @@ export class PageAccessService {
       isSpaceAdmin,
       workspaceRole: user.role,
     });
-    if (!allowed || page.space?.analyticsDisabled === false) return allowed;
-
-    // new pages lack space settings
-    const settings = await this.spaceRepo.findSettingsWithWorkspace(
-      page.spaceId,
-      workspace.id,
-    );
-    return (
-      !!settings && settings.spaceSettings?.['analytics']?.['disabled'] !== true
-    );
   }
 }

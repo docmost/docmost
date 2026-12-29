@@ -34,13 +34,18 @@ function toDays(amount: number, unit: Unit): number {
 }
 
 export default function AnalyticsRetention() {
+  const saved = useAnalyticsRetentionDays();
+  if (saved === undefined) return null;
+  return <RetentionControl saved={saved} />;
+}
+
+function RetentionControl({ saved }: { saved: number | null }) {
   const { t } = useTranslation();
   const setWorkspace = useSetAtom(workspaceAtom);
   const hasAnalytics = useHasFeature(Feature.ANALYTICS);
   const upgradeLabel = useUpgradeLabel();
   const queryClient = useQueryClient();
   const cloud = isCloud();
-  const saved = useAnalyticsRetentionDays();
   const presets = [
     { value: "30", label: t("30 days") },
     { value: "90", label: t("90 days") },

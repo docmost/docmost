@@ -46,9 +46,7 @@ export default function SpaceAnalytics() {
     SpaceCaslAction.Manage,
     SpaceCaslSubject.Settings,
   );
-  const workspaceDisabled = useAnalyticsDisabled();
-  const analyticsDisabled =
-    workspaceDisabled || space?.settings?.analytics?.disabled === true;
+  const analyticsDisabled = useAnalyticsDisabled();
   const spaceId =
     space && canManage && hasAnalytics && !analyticsDisabled
       ? space.id
@@ -88,11 +86,7 @@ export default function SpaceAnalytics() {
         <Box mt="lg">
           <EmptyState
             icon={IconChartLine}
-            title={
-              workspaceDisabled
-                ? t("Analytics is disabled in this workspace")
-                : t("Analytics is disabled in this space")
-            }
+            title={t("Analytics is disabled in this workspace")}
           />
         </Box>
       ) : (

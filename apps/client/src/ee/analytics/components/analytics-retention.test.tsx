@@ -58,7 +58,7 @@ function ReportPicker() {
   );
 }
 
-function setup(cloud: boolean, retentionDays?: number | null) {
+function setup(cloud: boolean, retentionDays: number | null) {
   vi.stubGlobal("matchMedia", () => ({
     matches: false,
     addEventListener: vi.fn(),
@@ -149,15 +149,15 @@ it.each([
   },
 );
 
-it("uses 28 days when the saved page preset is unavailable", () => {
-  localStorage.setItem("analytics-period", "30");
-  setup(false);
+it("uses 28 days when retention drops below the saved page preset", () => {
+  localStorage.setItem("analytics-period", "90");
+  setup(false, 45);
   expect(screen.getByDisplayValue("Last 28 days")).toBeTruthy();
   expect(screen.getByText("28")).toBeTruthy();
 });
 
-it("defaults Cloud to 12 months and limits owners to 30–365 days", async () => {
-  const saved = setup(true);
+it("shows the Cloud default and limits owners to 30–365 days", async () => {
+  const saved = setup(true, 365);
   const picker = screen.getByLabelText("Analytics retention", {
     selector: "input",
   }) as HTMLInputElement;
@@ -186,7 +186,7 @@ it("defaults Cloud to 12 months and limits owners to 30–365 days", async () =>
 });
 
 it("saves Unlimited as null and confirms a return to finite retention", async () => {
-  const saved = setup(false);
+  const saved = setup(false, 730);
   expect(screen.getByDisplayValue("24 months")).toBeTruthy();
   select("Analytics retention", "Unlimited");
   await waitFor(() => expect(saved()).toBeNull());
@@ -216,7 +216,7 @@ it("keeps the custom period in settings and shows All time in reports", () => {
 });
 
 it("keeps Last 12 months selectable at the Cloud limit", () => {
-  setup(true);
+  setup(true, 365);
   select("Time period", "Last 12 months");
   expect(screen.getByText("365")).toBeTruthy();
   select("Time period", "All time");

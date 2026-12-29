@@ -80,7 +80,7 @@ export function SpaceSidebar() {
 
   const { spaceSlug } = useParams();
   const { data: space } = useGetSpaceBySlugQuery(spaceSlug);
-  const workspaceAnalyticsDisabled = useAnalyticsDisabled();
+  const analyticsDisabled = useAnalyticsDisabled();
 
   const spaceRules = space?.membership?.permissions;
   const spaceAbility = useSpaceAbility(spaceRules);
@@ -232,10 +232,7 @@ export function SpaceSidebar() {
             <Group gap="xs" wrap="nowrap">
               <SpaceMenu
                 spaceId={space.id}
-                analyticsDisabled={
-                  workspaceAnalyticsDisabled ||
-                  space.settings?.analytics?.disabled === true
-                }
+                analyticsDisabled={analyticsDisabled}
                 canManagePages={canManagePages}
                 canManageSettings={spaceAbility.can(
                   SpaceCaslAction.Manage,

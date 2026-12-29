@@ -90,10 +90,6 @@ export function SearchSpotlightFilters({
       )
     : null;
   const spaceArchived = !!selectedSpaceData?.archivedAt;
-  const spaceAnalyticsDisabled =
-    !!selectedSpaceId &&
-    (!selectedSpaceData ||
-      selectedSpaceData.settings?.analytics?.disabled === true);
 
   const contentTypeOptions = [
     { value: "page", label: t("Pages") },
@@ -108,7 +104,6 @@ export function SearchSpotlightFilters({
     onFiltersChange?.({
       spaceId: selectedSpaceId,
       spaceArchived,
-      spaceAnalyticsDisabled,
       contentType,
       creatorId: selectedCreatorId,
       labelIds: selectedLabelIds,
@@ -119,7 +114,6 @@ export function SearchSpotlightFilters({
   }, [
     selectedSpaceId,
     spaceArchived,
-    spaceAnalyticsDisabled,
     contentType,
     selectedCreatorId,
     selectedLabelIds,

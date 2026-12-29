@@ -241,7 +241,6 @@ function PageContent({ pageSlug }: { pageSlug: string | undefined }) {
             canViewAnalytics={
               hasAnalytics &&
               !analyticsDisabled &&
-              !space.settings?.analytics?.disabled &&
               !page.deletedAt &&
               page.permissions?.canViewAnalytics === true
             }

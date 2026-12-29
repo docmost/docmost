@@ -105,8 +105,7 @@ export class PageController {
       (await this.pageAccessService.validateCanViewWithPermissions(page, user, {
         skipCache: true,
       }));
-    const permissions = await this.pageAccessService.getPagePermissions(
-      page,
+    const permissions = this.pageAccessService.getPagePermissions(
       user,
       workspace,
       access,
@@ -259,8 +258,7 @@ export class PageController {
       page,
       user,
     );
-    const permissions = await this.pageAccessService.getPagePermissions(
-      page,
+    const permissions = this.pageAccessService.getPagePermissions(
       user,
       workspace,
       access,
@@ -302,9 +300,7 @@ export class PageController {
     @AuthUser() user: User,
     @AuthWorkspace() workspace: Workspace,
   ) {
-    const page = await this.pageRepo.findById(updatePageDto.pageId, {
-      includeSpace: true,
-    });
+    const page = await this.pageRepo.findById(updatePageDto.pageId);
 
     if (!page || page.deletedAt) {
       throw new NotFoundException('Page not found');
@@ -318,8 +314,7 @@ export class PageController {
       user,
     );
 
-    const permissions = await this.pageAccessService.getPagePermissions(
-      page,
+    const permissions = this.pageAccessService.getPagePermissions(
       user,
       workspace,
       access,

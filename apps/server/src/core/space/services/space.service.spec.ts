@@ -1,5 +1,3 @@
-import { validate } from 'class-validator';
-import { UpdateSpaceDto } from '../dto/update-space.dto';
 import { SpaceService } from './space.service';
 import { CollabAccessService } from '../../../collaboration/services/collab-access.service';
 import { COLLAB_ACCESS_RECHECK_CHANNEL } from '../../../collaboration/constants';
@@ -41,22 +39,6 @@ describe('SpaceService trashSpace', () => {
 });
 
 describe('SpaceService updateSpace', () => {
-  it.each([true, false])(
-    'strips disableAnalytics=%p and nested settings from space updates',
-    async (disableAnalytics) => {
-      const spaceId = '019a1f00-0000-7000-8000-000000000001';
-      const dto = Object.assign(new UpdateSpaceDto(), {
-        spaceId,
-        disableExport: true,
-        disableAnalytics,
-        settings: { analytics: { disabled: disableAnalytics } },
-      });
-
-      expect(await validate(dto, { whitelist: true })).toEqual([]);
-      expect(dto).toEqual({ spaceId, disableExport: true });
-    },
-  );
-
   it('ignores a null disableExport', async () => {
     const spaceRepo = {
       findById: jest.fn().mockResolvedValue({

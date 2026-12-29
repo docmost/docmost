@@ -36,7 +36,7 @@ export interface IWorkspace {
   restrictApiToAdmins?: boolean;
   disableAnalytics?: boolean;
   pageAnalyticsAccess?: PageAnalyticsAccessLevel;
-  analyticsRetentionDays?: number | null;
+  analyticsRetentionDays: number | null;
   allowMemberTemplates?: boolean;
   htmlBlocks?: boolean;
   allowPersonalSpaces?: boolean;

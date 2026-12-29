@@ -66,16 +66,9 @@ export async function up(db: Kysely<any>): Promise<void> {
     .on('search_queries')
     .columns(['workspace_id', 'created_at'])
     .execute();
-
-  await sql`
-    CREATE INDEX idx_spaces_analytics_disabled
-    ON spaces (workspace_id, id)
-    WHERE settings @> '{"analytics":{"disabled":true}}'::jsonb
-  `.execute(db);
 }
 
 export async function down(db: Kysely<any>): Promise<void> {
-  await db.schema.dropIndex('idx_spaces_analytics_disabled').execute();
   await db.schema.dropTable('search_queries').execute();
   await db.schema.dropTable('page_views').execute();
   await db.schema

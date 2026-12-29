@@ -92,7 +92,6 @@ describe('PageAccessService analytics permission', () => {
   const page = {
     id: 'page-1',
     spaceId: 'space-1',
-    space: { analyticsDisabled: false },
   } as any;
   const user = { id: 'user-1', role: 'member' } as any;
   const workspace = {
@@ -103,7 +102,6 @@ describe('PageAccessService analytics permission', () => {
   } as any;
 
   function makeAnalyticsService({
-    spaceDisabled = false,
     isSpaceAdmin = false,
     canEditSpacePages = true,
     restricted = false,
@@ -128,75 +126,55 @@ describe('PageAccessService analytics permission', () => {
     return new PageAccessService(
       pagePermissionRepo as any,
       spaceAbility as any,
-      {
-        findSettingsWithWorkspace: jest.fn(async () => ({
-          spaceSettings: { analytics: { disabled: spaceDisabled } },
-        })),
-      } as any,
+      {} as any,
       licenseCheckService as any,
     );
   }
 
-  it('hides analytics from space admins when tracking is disabled, including on page creation', async () => {
-    const service = makeAnalyticsService({
-      isSpaceAdmin: true,
-      spaceDisabled: true,
-    });
-    const hidden = { ...page, space: { analyticsDisabled: true } };
+  it('hides analytics from space admins when the workspace disables it', async () => {
+    const service = makeAnalyticsService({ isSpaceAdmin: true });
+    const disabled = {
+      ...workspace,
+      settings: { analytics: { disabled: true } },
+    };
     await expect(
-      service.validateCanViewAnalytics(hidden, user, workspace),
+      service.validateCanViewAnalytics(page, user, disabled),
     ).rejects.toBeInstanceOf(ForbiddenException);
-    await expect(
-      service.getPagePermissions(
-        hidden,
-        user,
-        workspace,
-        await service.validateCanEdit(hidden, user),
-      ),
-    ).resolves.toMatchObject({ canViewAnalytics: false });
-    const created = { ...page, space: undefined };
-    await expect(
-      service.getPagePermissions(
-        created,
-        user,
-        workspace,
-        await service.validateCanViewWithPermissions(created, user),
-      ),
-    ).resolves.toMatchObject({ canEdit: true, canViewAnalytics: false });
+    const access = await service.validateCanEdit(page, user);
+    expect(service.getPagePermissions(user, disabled, access)).toMatchObject({
+      canEdit: true,
+      canViewAnalytics: false,
+    });
   });
 
   it('returns analytics access after an edit without exposing the admin flag', async () => {
     const service = makeAnalyticsService();
     const access = await service.validateCanEdit(page, user);
-    await expect(
-      service.getPagePermissions(page, user, workspace, access),
-    ).resolves.toEqual({
+    expect(service.getPagePermissions(user, workspace, access)).toEqual({
       canEdit: true,
       hasRestriction: false,
       canViewAnalytics: true,
     });
   });
 
-  it('uses the space role from the property read for admin-only analytics', async () => {
+  it('uses the space role from the property read for admin-only analytics', () => {
     const service = makeAnalyticsService();
     const admins = {
       ...workspace,
       settings: { analytics: { pageAccess: 'admins' } },
     };
     const access = { canEdit: true, hasRestriction: false, isSpaceAdmin: true };
-    await expect(
-      service.getPagePermissions(page, user, admins, access),
-    ).resolves.toEqual({
+    expect(service.getPagePermissions(user, admins, access)).toEqual({
       canEdit: true,
       hasRestriction: false,
       canViewAnalytics: true,
     });
-    await expect(
-      service.getPagePermissions(page, user, admins, {
+    expect(
+      service.getPagePermissions(user, admins, {
         ...access,
         isSpaceAdmin: false,
       }),
-    ).resolves.toMatchObject({ canViewAnalytics: false });
+    ).toMatchObject({ canViewAnalytics: false });
   });
 
   it.each([
@@ -213,14 +191,13 @@ describe('PageAccessService analytics permission', () => {
         ...workspace,
         settings: { analytics: { pageAccess: 'everyone' } },
       };
-      await expect(
+      expect(
         service.getPagePermissions(
-          page,
           user,
           everyone,
           await service.validateCanViewWithPermissions(page, user),
         ),
-      ).resolves.toMatchObject({ canEdit: false, canViewAnalytics: true });
+      ).toMatchObject({ canEdit: false, canViewAnalytics: true });
       await expect(
         service.validateCanViewAnalytics(page, user, everyone),
       ).resolves.toBeUndefined();

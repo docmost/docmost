@@ -29,7 +29,7 @@ describe('PageController update', () => {
         hasRestriction: false,
         isSpaceAdmin: false,
       })),
-      getPagePermissions: jest.fn(async (_page, _user, _workspace, access) => ({
+      getPagePermissions: jest.fn((_user, _workspace, access) => ({
         canEdit: access.canEdit,
         hasRestriction: access.hasRestriction,
         canViewAnalytics: true,
@@ -80,7 +80,6 @@ describe('PageController update', () => {
         pageAccessService.validateCanViewWithPermissions,
       ).not.toHaveBeenCalled();
       expect(pageAccessService.getPagePermissions).toHaveBeenCalledWith(
-        page,
         user,
         workspace,
         { canEdit: false, hasRestriction: true, isSpaceAdmin: false },

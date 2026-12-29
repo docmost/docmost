@@ -125,9 +125,7 @@ export class PageRepo {
     }
 
     if (opts?.includeSpace) {
-      query = query.select((eb) =>
-        this.withSpace(eb, { includeAnalytics: true }),
-      );
+      query = query.select((eb) => this.withSpace(eb));
     }
 
     if (opts?.withLock && opts?.trx) {
@@ -764,19 +762,12 @@ export class PageRepo {
 
   withSpace(
     eb: ExpressionBuilder<DB, 'pages'>,
-    opts?: { includeArchivedAt?: boolean; includeAnalytics?: boolean },
+    opts?: { includeArchivedAt?: boolean },
   ) {
     return jsonObjectFrom(
       eb
         .selectFrom('spaces')
         .select(['spaces.id', 'spaces.name', 'spaces.slug'])
-        .$if(!!opts?.includeAnalytics, (qb) =>
-          qb.select(
-            sql<boolean>`coalesce(spaces.settings @> '{"analytics":{"disabled":true}}'::jsonb, false)`.as(
-              'analyticsDisabled',
-            ),
-          ),
-        )
         .$if(Boolean(opts?.includeArchivedAt), (qb) =>
           qb.select('spaces.archivedAt'),
         )
