@@ -58,7 +58,11 @@ function ReportPicker() {
   );
 }
 
-function setup(cloud: boolean, retentionDays: number | null) {
+function setup(
+  cloud: boolean,
+  retentionDays: number | null,
+  store = createStore(),
+) {
   vi.stubGlobal("matchMedia", () => ({
     matches: false,
     addEventListener: vi.fn(),
@@ -81,7 +85,6 @@ function setup(cloud: boolean, retentionDays: number | null) {
   vi.mocked(updateWorkspace).mockImplementation(async (data) =>
     workspace(data.analyticsRetentionDays),
   );
-  const store = createStore();
   store.set(currentUserAtom, {
     user: { role: "owner" },
     workspace: workspace(retentionDays),
@@ -117,6 +120,12 @@ function enter(value: string) {
 }
 
 it.each([
+  [1, "all"],
+  [6, "all"],
+  [7, 7],
+  [27, 7],
+  [28, 28],
+  [29, 28],
   [30, 28],
   [89, 28],
   [90, 90],
@@ -154,6 +163,43 @@ it("uses 28 days when retention drops below the saved page preset", () => {
   setup(false, 45);
   expect(screen.getByDisplayValue("Last 28 days")).toBeTruthy();
   expect(screen.getByText("28")).toBeTruthy();
+});
+
+it.each([
+  [14, "Last 7 days", "7"],
+  [3, "All time", "all"],
+] as const)(
+  "uses a valid page period with %s days retained",
+  (days, label, value) => {
+    localStorage.setItem("analytics-period", "90");
+    setup(false, days);
+    expect(screen.getByDisplayValue(label)).toBeTruthy();
+    expect(screen.getByText(value)).toBeTruthy();
+  },
+);
+
+it("displays a shorter stored period and requires 30 days for changes", async () => {
+  const store = createStore();
+  const saved = setup(false, 730, store);
+  act(() => {
+    store.set(workspaceAtom, {
+      ...store.get(workspaceAtom),
+      analyticsRetentionDays: 14,
+    });
+  });
+  const save = screen.getByRole<HTMLButtonElement>("button", { name: "Save" });
+  expect(screen.getByDisplayValue("14")).toBeTruthy();
+  expect(screen.queryByText("Enter at least 30 days.")).toBeNull();
+  expect(save.disabled).toBe(true);
+
+  enter("29");
+  expect(screen.getByText("Enter at least 30 days.")).toBeTruthy();
+  expect(save.disabled).toBe(true);
+  expect(updateWorkspace).not.toHaveBeenCalled();
+  enter("30");
+  fireEvent.click(save);
+  await waitFor(() => expect(saved()).toBe(30));
+  expect(screen.getByDisplayValue("Last 28 days")).toBeTruthy();
 });
 
 it("allows custom self-hosted retention of at least 30 days", async () => {

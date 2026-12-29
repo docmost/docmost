@@ -39,7 +39,7 @@ export default function AnalyticsRetention() {
   return (
     <>
       <Divider my="lg" />
-      <RetentionControl saved={saved} />
+      <RetentionControl key={saved} saved={saved} />
     </>
   );
 }
@@ -61,7 +61,8 @@ function RetentionControl({ saved }: { saved: number | null }) {
   const savedPreset = presets.find(
     ({ value }) => value === (saved === null ? "unlimited" : String(saved)),
   );
-  const showYears = !savedPreset && saved !== null && saved % 365 === 0;
+  const showYears =
+    !savedPreset && saved !== null && saved >= 365 && saved % 365 === 0;
   const [custom, setCustom] = useState(false);
   const [amount, setAmount] = useState<number | string>(
     savedPreset || saved === null ? "" : showYears ? saved / 365 : saved,
@@ -69,6 +70,7 @@ function RetentionControl({ saved }: { saved: number | null }) {
   const [unit, setUnit] = useState<Unit>(showYears ? "years" : "days");
   const days = typeof amount === "number" ? toDays(amount, unit) : NaN;
   const valid = Number.isSafeInteger(days) && days >= 30;
+  const showMinimum = !valid && days !== saved;
 
   const { mutate, isPending } = useMutation({
     mutationFn: (analyticsRetentionDays: number | null) =>
@@ -179,11 +181,14 @@ function RetentionControl({ saved }: { saved: number | null }) {
                 {t("Save")}
               </Button>
             </Group>
-            {(!valid || unit !== "days") && (
-              <Text size="xs" c={!valid && amount !== "" ? "red" : "dimmed"}>
-                {valid
-                  ? t("{{count}} days", { count: days })
-                  : t("Enter at least 30 days.")}
+            {(showMinimum || unit !== "days") && (
+              <Text
+                size="xs"
+                c={showMinimum && amount !== "" ? "red" : "dimmed"}
+              >
+                {showMinimum
+                  ? t("Enter at least 30 days.")
+                  : t("{{count}} days", { count: days })}
               </Text>
             )}
           </>

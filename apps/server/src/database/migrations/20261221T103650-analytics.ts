@@ -1,12 +1,9 @@
 import { type Kysely, sql } from 'kysely';
 
 export async function up(db: Kysely<any>): Promise<void> {
-  const retentionDays = process.env.CLOUD?.toLowerCase() === 'true' ? 365 : 730;
   await db.schema
     .alterTable('workspaces')
-    .addColumn('analytics_retention_days', 'int8', (col) =>
-      col.defaultTo(retentionDays).check(sql`analytics_retention_days >= 30`),
-    )
+    .addColumn('analytics_retention_days', 'int8', (col) => col.defaultTo(730))
     .execute();
 
   await db.schema

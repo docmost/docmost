@@ -41,6 +41,11 @@ type OverviewDashboardProps = {
   scope: "workspace" | "space";
 };
 
+const rankingColumns = {
+  space: { base: 1, sm: 2, lg: 3 },
+  workspace: { base: 1, sm: 2 },
+};
+
 export function OverviewDashboard({
   data,
   isRefetching,
@@ -50,7 +55,7 @@ export function OverviewDashboard({
   const getProfileUrl = useProfileUrl();
   const [metric, setMetric] = useState<TrendMetric>("views");
 
-  if (!data) return <OverviewSkeleton />;
+  if (!data) return <OverviewSkeleton scope={scope} />;
 
   const { totals, previousTotals, period } = data;
   const labels: Record<TrendMetric, string> = {
@@ -85,7 +90,11 @@ export function OverviewDashboard({
           key: row.page.id,
           label: getPageTitle(row.page.title, row.page.isBase, t),
           value: row.views,
-          href: buildPageUrl(row.page.spaceSlug, row.page.slugId, row.page.title),
+          href: buildPageUrl(
+            row.page.spaceSlug,
+            row.page.slugId,
+            row.page.title,
+          ),
           title:
             scope === "workspace"
               ? `${getPageTitle(row.page.title, row.page.isBase, t)} · ${row.page.spaceName ?? ""}`
@@ -274,10 +283,7 @@ export function OverviewDashboard({
         </AnalyticsCard>
       </SimpleGrid>
 
-      <SimpleGrid
-        cols={{ base: 1, sm: 2, lg: listCards.length === 3 ? 3 : 2 }}
-        spacing="md"
-      >
+      <SimpleGrid cols={rankingColumns[scope]} spacing="md">
         {listCards}
       </SimpleGrid>
 
@@ -298,7 +304,7 @@ export function OverviewDashboard({
   );
 }
 
-function OverviewSkeleton() {
+function OverviewSkeleton({ scope }: Pick<OverviewDashboardProps, "scope">) {
   const { t } = useTranslation();
   return (
     <Stack gap="md" role="status" aria-busy aria-label={t("Loading")}>
@@ -328,13 +334,15 @@ function OverviewSkeleton() {
           </AnalyticsCard>
         ))}
       </SimpleGrid>
-      <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="md">
-        {Array.from({ length: 2 }, (_, index) => (
+      <SimpleGrid cols={rankingColumns[scope]} spacing="md">
+        {Array.from({ length: scope === "space" ? 3 : 4 }, (_, index) => (
           <AnalyticsCard key={index}>
             <Skeleton height={12} width={120} mb="md" />
-            {Array.from({ length: 5 }, (_, row) => (
-              <Skeleton key={row} height={24} mb={8} width={`${90 - row * 12}%`} />
-            ))}
+            <div className={classes.barList}>
+              {Array.from({ length: 10 }, (_, row) => (
+                <Skeleton key={row} height={32} width={`${90 - row * 6}%`} />
+              ))}
+            </div>
           </AnalyticsCard>
         ))}
       </SimpleGrid>

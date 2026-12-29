@@ -36,7 +36,8 @@ function usePeriodControl(
     (days) => maxDays == null || days <= maxDays,
   );
   options.push("all");
-  const days = options.includes(selected) ? selected : DEFAULT_DAYS;
+  const fallback = options.includes(DEFAULT_DAYS) ? DEFAULT_DAYS : options[0];
+  const days = options.includes(selected) ? selected : fallback;
   const period = useMemo(() => ({ days, timezone: browserTimezone() }), [days]);
   return { period, control: { value: days, options, onChange } };
 }
