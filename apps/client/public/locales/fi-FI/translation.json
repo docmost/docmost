@@ -2364,6 +2364,7 @@
   "Edited {{time}}": "Muokattu {{time}}",
   "Created {{time}}": "Luotu {{time}}",
   "Starred {{time}}": "Merkitty tähdellä {{time}}",
+  "Viewed {{time}}": "Katsottu {{time}}",
   "No recent pages": "Ei viimeaikaisia sivuja",
   "Pages you create or edit will show up here.": "Luomasi tai muokkaamasi sivut näkyvät täällä.",
   "Pages they create or edit in your spaces will show up here.": "Heidän luomansa tai muokkaamansa sivut työtiloissasi näkyvät täällä.",

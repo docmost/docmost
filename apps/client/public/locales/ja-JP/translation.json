@@ -2364,6 +2364,7 @@
   "Edited {{time}}": "{{time}}に編集",
   "Created {{time}}": "{{time}}に作成",
   "Starred {{time}}": "{{time}}にスター付き",
+  "Viewed {{time}}": "{{time}}に閲覧",
   "No recent pages": "最近のページはありません",
   "Pages you create or edit will show up here.": "作成または編集したページがここに表示されます。",
   "Pages they create or edit in your spaces will show up here.": "他のユーザーがあなたのスペースで作成または編集したページがここに表示されます。",

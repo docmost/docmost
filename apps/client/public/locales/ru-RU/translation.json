@@ -2364,6 +2364,7 @@
   "Edited {{time}}": "Изменено {{time}}",
   "Created {{time}}": "Создано {{time}}",
   "Starred {{time}}": "Добавлено в избранное {{time}}",
+  "Viewed {{time}}": "Просмотрено {{time}}",
   "No recent pages": "Нет недавних страниц",
   "Pages you create or edit will show up here.": "Созданные или отредактированные вами страницы будут отображаться здесь.",
   "Pages they create or edit in your spaces will show up here.": "Созданные или отредактированные ими в ваших пространствах страницы будут отображаться здесь.",

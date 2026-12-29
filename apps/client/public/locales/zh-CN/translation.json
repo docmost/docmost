@@ -2364,6 +2364,7 @@
   "Edited {{time}}": "编辑于 {{time}}",
   "Created {{time}}": "创建于 {{time}}",
   "Starred {{time}}": "已加星标于 {{time}}",
+  "Viewed {{time}}": "查看于 {{time}}",
   "No recent pages": "暂无最近页面",
   "Pages you create or edit will show up here.": "您创建或编辑的页面将显示在此处。",
   "Pages they create or edit in your spaces will show up here.": "他们在您的空间中创建或编辑的页面将显示在此处。",
