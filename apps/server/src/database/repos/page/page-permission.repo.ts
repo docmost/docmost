@@ -858,6 +858,25 @@ export class PagePermissionRepo {
     return results.map((r) => r.id);
   }
 
+  getPagesInSpacesQuery(workspaceId: string, spaceIds: string[]) {
+    return this.db
+      .selectFrom('pages')
+      .select('pages.id')
+      .where('pages.workspaceId', '=', workspaceId)
+      .where(sql<SqlBool>`pages.space_id = ANY(${spaceIds}::uuid[])`)
+      .where('pages.deletedAt', 'is', null);
+  }
+
+  getAccessiblePagesQuery(
+    userId: string,
+    workspaceId: string,
+    spaceIds: string[],
+  ) {
+    return this.getPagesInSpacesQuery(workspaceId, spaceIds).where(
+      this.canUserAccessPagesExpression(userId, spaceIds),
+    );
+  }
+
   private lacksPageAccessGrant(
     userId: string,
     role?: PagePermissionRole,
@@ -938,7 +957,12 @@ export class PagePermissionRepo {
         qb
           .selectFrom('pageAccess as pa')
           .select('pa.pageId as id')
-          .where('pa.spaceId', 'in', spaceIds)
+          // Analytics can supply an empty scope or thousands of spaces.
+          .where((eb) =>
+            Array.isArray(spaceIds)
+              ? sql<SqlBool>`pa.space_id = ANY(${spaceIds}::uuid[])`
+              : eb('pa.spaceId', 'in', spaceIds),
+          )
           .where(this.lacksPageAccessGrant(userId))
           .union((eb) =>
             eb

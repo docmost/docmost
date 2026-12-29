@@ -708,7 +708,7 @@ export class PageService {
       spaceId,
     );
 
-    const result = await executeTx(this.db, async (trx) => {
+    const { pageIds, ...result } = await executeTx(this.db, async (trx) => {
       await this.pageRepo.lockPageHierarchySpaces(
         [rootPage.spaceId, spaceId],
         trx,
@@ -917,7 +917,13 @@ export class PageService {
         );
       }
 
-      return { childPageIds, deletedShares };
+      return { childPageIds, deletedShares, pageIds: allPageIdsToMove };
+    });
+
+    this.eventEmitter.emit(EventName.PAGE_MOVED_TO_SPACE, {
+      workspaceId: rootPage.workspaceId,
+      pageIds,
+      spaceId,
     });
 
     await this.collabAccessService.recheckAccess(

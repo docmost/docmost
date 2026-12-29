@@ -34,6 +34,7 @@ interface SearchResultItemProps {
   result: IPageSearch | IAttachmentSearch;
   isAttachmentResult: boolean;
   showSpace?: boolean;
+  onSelect?: (pageId: string) => void;
 }
 
 // Spotlight hardcodes tabIndex={-1} after spreading props; a ref wins and
@@ -48,6 +49,7 @@ export function SearchResultItem({
   result,
   isAttachmentResult,
   showSpace,
+  onSelect,
 }: SearchResultItemProps) {
   const { t } = useTranslation();
 
@@ -65,6 +67,7 @@ export function SearchResultItem({
       <Spotlight.Action
         component={Link}
         ref={makeActionTabbable}
+        onClick={() => onSelect?.(attachmentResult.pageId)}
         //@ts-ignore
         to={buildPageUrl(
           attachmentResult.space.slug,
@@ -142,6 +145,7 @@ export function SearchResultItem({
       <Spotlight.Action
         component={Link}
         ref={makeActionTabbable}
+        onClick={() => onSelect?.(pageResult.id)}
         //@ts-ignore
         to={buildPageUrl(
           pageResult.space.slug,

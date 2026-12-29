@@ -34,6 +34,9 @@ export interface IWorkspace {
   enforceMcpOauth?: boolean;
   trashRetentionDays?: number;
   restrictApiToAdmins?: boolean;
+  disableAnalytics?: boolean;
+  pageAnalyticsAccess?: PageAnalyticsAccessLevel;
+  analyticsRetentionDays: number | null;
   allowMemberTemplates?: boolean;
   htmlBlocks?: boolean;
   allowPersonalSpaces?: boolean;
@@ -47,6 +50,7 @@ export interface IWorkspaceSettings {
   sharing?: IWorkspaceSharingSettings;
   export?: IWorkspaceExportSettings;
   api?: IWorkspaceApiSettings;
+  analytics?: IWorkspaceAnalyticsSettings;
   templates?: IWorkspaceTemplateSettings;
   htmlBlocks?: IWorkspaceHtmlBlockSettings;
   spaces?: IWorkspaceSpaceSettings;
@@ -57,6 +61,13 @@ export interface IWorkspaceSettings {
 
 export interface IWorkspaceApiSettings {
   restrictToAdmins?: boolean;
+}
+
+export type PageAnalyticsAccessLevel = "everyone" | "editors" | "admins";
+
+export interface IWorkspaceAnalyticsSettings {
+  disabled?: boolean;
+  pageAccess?: PageAnalyticsAccessLevel;
 }
 
 export interface IWorkspaceAiSettings {

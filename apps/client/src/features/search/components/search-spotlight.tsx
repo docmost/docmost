@@ -10,6 +10,7 @@ import { SearchSpotlightFilters } from "./search-spotlight-filters.tsx";
 import { useUnifiedSearch } from "../hooks/use-unified-search.ts";
 import { useAiSearch } from "../../../ee/ai/hooks/use-ai-search.ts";
 import { SearchResultItem } from "./search-result-item.tsx";
+import { useSearchTracking } from "@/ee/analytics/hooks/use-search-tracking";
 import { AiSearchResult } from "../../../ee/ai/components/ai-search-result.tsx";
 import { useHasFeature } from "@/ee/hooks/use-feature";
 import { Feature } from "@/ee/features";
@@ -131,6 +132,25 @@ export function SearchSpotlight({ spaceId }: SearchSpotlightProps) {
     ? t("Too many searches. Wait a minute and try again.")
     : null;
 
+  const searchTracking = useSearchTracking();
+  const { settle: settleSearch } = searchTracking;
+  useEffect(() => {
+    if (isAiMode || !isQuerySettled || isFetching || !searchResults) return;
+    settleSearch(
+      debouncedSearchQuery,
+      searchResults.length,
+      filters.spaceId ?? undefined,
+    );
+  }, [
+    isAiMode,
+    isQuerySettled,
+    isFetching,
+    searchResults,
+    debouncedSearchQuery,
+    filters.spaceId,
+    settleSearch,
+  ]);
+
   // Determine result type for rendering
   const isAttachmentSearch =
     filters.contentType === "attachment" && hasAttachmentIndexing;
@@ -141,6 +161,7 @@ export function SearchSpotlight({ spaceId }: SearchSpotlightProps) {
       result={result}
       isAttachmentResult={isAttachmentSearch}
       showSpace={!filters.spaceId}
+      onSelect={searchTracking.select}
     />
   ));
 
@@ -173,6 +194,7 @@ export function SearchSpotlight({ spaceId }: SearchSpotlightProps) {
         size="xl"
         maxHeight={600}
         onSpotlightOpen={handleSpotlightOpen}
+        onSpotlightClose={searchTracking.close}
         store={searchSpotlightStore}
         query={query}
         onQueryChange={setQuery}

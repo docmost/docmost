@@ -34,4 +34,6 @@ export const Feature = {
   SIEM: 'siem',
   ANNOUNCEMENTS: 'announcements',
   ACCESS_OVERVIEW: 'access:overview',
+  ANALYTICS: 'analytics',
+  WORKSPACE_ANALYTICS: 'analytics:workspace',
 } as const;

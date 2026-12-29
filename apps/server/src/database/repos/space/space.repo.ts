@@ -92,6 +92,17 @@ export class SpaceRepo {
       .executeTakeFirst();
   }
 
+  async getWorkspaceSpaceIds(workspaceId: string): Promise<string[]> {
+    const rows = await this.db
+      .selectFrom('spaces')
+      .select('id')
+      .where('workspaceId', '=', workspaceId)
+      .where('deletedAt', 'is', null)
+      .orderBy('id')
+      .execute();
+    return rows.map((row) => row.id);
+  }
+
   async findPersonalSpace(
     userId: string,
     workspaceId: string,

@@ -128,6 +128,12 @@ export class AuthenticationExtension implements Extension {
     return {
       user,
       sessionId: jwtPayload.sessionId,
+      page: {
+        id: page.id,
+        spaceId: page.spaceId,
+        isBase: page.isBase,
+        deletedAt: page.deletedAt,
+      },
     };
   }
 

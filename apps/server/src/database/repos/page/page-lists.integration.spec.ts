@@ -1,6 +1,7 @@
+import { randomUUID } from 'node:crypto';
 import { CamelCasePlugin, Kysely } from 'kysely';
 import { PostgresJSDialect } from 'kysely-postgres-js';
-import postgres = require('postgres');
+import * as postgres from 'postgres';
 import type { DbInterface } from '../../types/db.interface';
 import { PaginationOptions } from '../../pagination/pagination-options';
 import { CursorPaginationResult } from '../../pagination/cursor-pagination';
@@ -305,6 +306,25 @@ const VISIBLE = [
       expect(await names(permissions.canUserAccessPageExpression(member))).toEqual(
         [...VISIBLE].sort(),
       );
+    });
+  });
+
+  it('limits analytics to readable pages in the requested workspace and spaces', async () => {
+    await run(async (seeded) => {
+      const { permissions, member, workspaceId, space, groupSpace } = seeded;
+      const readable = async (workspace: string, spaces: string[]) => {
+        const pages = await permissions
+          .getAccessiblePagesQuery(member, workspace, spaces)
+          .execute();
+        return pages.map((page) => seeded.name(page.id)).sort();
+      };
+
+      expect(await readable(workspaceId, [space, groupSpace])).toEqual(
+        [...VISIBLE].sort(),
+      );
+      expect(await readable(workspaceId, [groupSpace])).toEqual(['group open']);
+      expect(await readable(workspaceId, [])).toEqual([]);
+      expect(await readable(randomUUID(), [space, groupSpace])).toEqual([]);
     });
   });
 

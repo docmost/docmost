@@ -6,6 +6,8 @@ import {
   Logger,
   NotFoundException,
 } from '@nestjs/common';
+import { EventEmitter2 } from '@nestjs/event-emitter';
+import { EventName } from '../../../common/events/event.contants';
 import { LicenseCheckService } from '../../../integrations/environment/license-check.service';
 import { UserSessionRepo } from '@docmost/db/repos/session/user-session.repo';
 import { CreateWorkspaceDto } from '../dto/create-workspace.dto';
@@ -32,6 +34,7 @@ import { jsonArrayFrom } from 'kysely/helpers/postgres';
 import { addDays } from 'date-fns';
 import {
   DEFAULT_LOCALE,
+  DEFAULT_PAGE_ANALYTICS_ACCESS,
   DISALLOWED_HOSTNAMES,
   WorkspaceStatus,
   WorkspaceUserListStatus,
@@ -92,6 +95,7 @@ export class WorkspaceService {
     private wsService: WsService,
     private readonly collabAccessService: CollabAccessService,
     private readonly workspaceSeatService: WorkspaceSeatService,
+    private readonly eventEmitter: EventEmitter2,
   ) {}
 
   async findById(workspaceId: string) {
@@ -319,6 +323,15 @@ export class WorkspaceService {
   }
 
   async update(workspaceId: string, updateWorkspaceDto: UpdateWorkspaceDto) {
+    if (
+      updateWorkspaceDto.analyticsRetentionDays !== undefined &&
+      this.environmentService.isCloud()
+    ) {
+      throw new BadRequestException(
+        'Analytics retention can only be changed on self-hosted instances',
+      );
+    }
+
     if (updateWorkspaceDto.enforceSso) {
       const sso = await this.db
         .selectFrom('authProviders')
@@ -367,6 +380,10 @@ export class WorkspaceService {
     const updatesMcp =
       updateWorkspaceDto.mcpEnabled !== undefined ||
       mcpToolChanges !== undefined;
+    const updatesAnalytics =
+      updateWorkspaceDto.disableAnalytics !== undefined ||
+      updateWorkspaceDto.pageAnalyticsAccess !== undefined ||
+      updateWorkspaceDto.analyticsRetentionDays !== undefined;
 
     if (
       typeof updateWorkspaceDto.disablePublicSharing !== 'undefined' ||
@@ -374,6 +391,7 @@ export class WorkspaceService {
       typeof updateWorkspaceDto.trashRetentionDays !== 'undefined' ||
       updatesMcp ||
       typeof updateWorkspaceDto.restrictApiToAdmins !== 'undefined' ||
+      updatesAnalytics ||
       typeof updateWorkspaceDto.allowMemberTemplates !== 'undefined' ||
       typeof updateWorkspaceDto.htmlBlocks !== 'undefined' ||
       typeof updateWorkspaceDto.isScimEnabled !== 'undefined' ||
@@ -473,6 +491,17 @@ export class WorkspaceService {
         }
       }
 
+      if (
+        updatesAnalytics &&
+        !this.licenseCheckService.hasFeature(
+          ws.licenseKey,
+          Feature.ANALYTICS,
+          ws.plan,
+        )
+      ) {
+        throw new ForbiddenException('This feature requires a valid license');
+      }
+
       if (typeof updateWorkspaceDto.trashRetentionDays !== 'undefined') {
         if (
           !this.licenseCheckService.hasFeature(
@@ -542,6 +571,35 @@ export class WorkspaceService {
           workspaceId,
           'restrictToAdmins',
           updateWorkspaceDto.restrictApiToAdmins,
+          trx,
+        );
+      }
+
+      if (typeof updateWorkspaceDto.disableAnalytics !== 'undefined') {
+        const prev = settingsBefore?.analytics?.disabled ?? false;
+        if (prev !== updateWorkspaceDto.disableAnalytics) {
+          before.disableAnalytics = prev;
+          after.disableAnalytics = updateWorkspaceDto.disableAnalytics;
+        }
+        await this.workspaceRepo.updateAnalyticsSettings(
+          workspaceId,
+          'disabled',
+          updateWorkspaceDto.disableAnalytics,
+          trx,
+        );
+      }
+
+      if (typeof updateWorkspaceDto.pageAnalyticsAccess !== 'undefined') {
+        const prev =
+          settingsBefore.analytics?.pageAccess ?? DEFAULT_PAGE_ANALYTICS_ACCESS;
+        if (prev !== updateWorkspaceDto.pageAnalyticsAccess) {
+          before.pageAnalyticsAccess = prev;
+          after.pageAnalyticsAccess = updateWorkspaceDto.pageAnalyticsAccess;
+        }
+        await this.workspaceRepo.updateAnalyticsSettings(
+          workspaceId,
+          'pageAccess',
+          updateWorkspaceDto.pageAnalyticsAccess,
           trx,
         );
       }
@@ -809,7 +867,16 @@ export class WorkspaceService {
         );
       }
 
+      if (
+        updateWorkspaceDto.analyticsRetentionDays ===
+        current?.analyticsRetentionDays
+      ) {
+        delete updateWorkspaceDto.analyticsRetentionDays;
+      }
+
       delete updateWorkspaceDto.restrictApiToAdmins;
+      delete updateWorkspaceDto.disableAnalytics;
+      delete updateWorkspaceDto.pageAnalyticsAccess;
       delete updateWorkspaceDto.aiSearch;
       delete updateWorkspaceDto.generativeAi;
       delete updateWorkspaceDto.disablePublicSharing;
@@ -837,6 +904,14 @@ export class WorkspaceService {
       }
       return current;
     });
+
+    if (
+      after.disableAnalytics !== undefined ||
+      after.pageAnalyticsAccess !== undefined ||
+      updateWorkspaceDto.analyticsRetentionDays !== undefined
+    ) {
+      this.eventEmitter.emit(EventName.WORKSPACE_UPDATED, { workspaceId });
+    }
 
     if (after.aiSearch === true) {
       await this.aiQueue.add(QueueJob.WORKSPACE_CREATE_EMBEDDINGS, {
@@ -869,6 +944,7 @@ export class WorkspaceService {
         'enforceMfa',
         'emailDomains',
         'isScimEnabled',
+        'analyticsRetentionDays',
       ],
       updateWorkspaceDto,
       workspaceBefore,

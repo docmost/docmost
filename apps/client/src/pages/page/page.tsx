@@ -10,8 +10,8 @@ import { useGetSpaceBySlugQuery } from "@/features/space/queries/space-query.ts"
 import SpaceArchivedNotice from "@/features/space/components/space-archived-notice.tsx";
 import { useCommentDeepLink } from "@/features/comment/hooks/use-comment-deep-link";
 import { useTranslation } from "react-i18next";
-import React, { useEffect } from "react";
-import { useSetAtom } from "jotai";
+import React, { lazy, Suspense, useEffect } from "react";
+import { useAtom, useSetAtom } from "jotai";
 import { asideStateAtom } from "@/components/layouts/global/hooks/atoms/sidebar-atom";
 import { EmptyState } from "@/components/ui/empty-state.tsx";
 import { IconAlertTriangle } from "@tabler/icons-react";
@@ -33,10 +33,15 @@ import {
   PageLoadError,
   usePageLayout,
 } from "./page-loading";
+import { pageAnalyticsAtom } from "@/ee/analytics/atoms/page-analytics-atom";
+import { useAnalyticsDisabled } from "@/ee/analytics/hooks/use-analytics-disabled";
 const MemoizedFullEditor = React.memo(FullEditor);
 const MemoizedTitleEditor = React.memo(TitleEditor);
 const MemoizedPageHeader = React.memo(PageHeader);
 const MemoizedHistoryModal = React.memo(HistoryModal);
+const PageAnalyticsModal = lazy(
+  () => import("@/ee/analytics/components/page-analytics-modal"),
+);
 
 export default function Page() {
   const { t } = useTranslation();
@@ -86,7 +91,15 @@ function PageContent({ pageSlug }: { pageSlug: string | undefined }) {
 
   useCommentDeepLink(page?.id);
 
+  const [analyticsPageId, setAnalyticsPageId] = useAtom(pageAnalyticsAtom);
+
+  useEffect(() => {
+    setAnalyticsPageId(null);
+  }, [page?.id, setAnalyticsPageId]);
+
   const hasBases = useHasFeature(Feature.BASES);
+  const hasAnalytics = useHasFeature(Feature.ANALYTICS);
+  const analyticsDisabled = useAnalyticsDisabled();
   const canEdit = !page?.deletedAt && (page?.permissions?.canEdit ?? false);
   const canComment =
     canEdit ||
@@ -117,6 +130,12 @@ function PageContent({ pageSlug }: { pageSlug: string | undefined }) {
       />
     );
   }
+
+  const analyticsModal = analyticsPageId && (
+    <Suspense fallback={null}>
+      <PageAnalyticsModal pageTitle={page.title} />
+    </Suspense>
+  );
 
   if (page?.isBase) {
     return (
@@ -183,6 +202,7 @@ function PageContent({ pageSlug }: { pageSlug: string | undefined }) {
             />
           </div>
         </div>
+        {analyticsModal}
       </div>
     );
   }
@@ -218,11 +238,18 @@ function PageContent({ pageSlug }: { pageSlug: string | undefined }) {
             creator={page.creator}
             contributors={page.contributors}
             canComment={canComment}
+            canViewAnalytics={
+              hasAnalytics &&
+              !analyticsDisabled &&
+              !page.deletedAt &&
+              page.permissions?.canViewAnalytics === true
+            }
             hasCover={layout.hasCover}
             showPageProperties={!page.deletedAt}
             showToolbar={layout.showToolbar}
           />
           <MemoizedHistoryModal pageId={page.id} />
+          {analyticsModal}
         </div>
       </PagesByLabelContext.Provider>
     )

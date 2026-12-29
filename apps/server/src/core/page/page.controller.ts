@@ -100,12 +100,16 @@ export class PageController {
         ? undefined
         : await this.pageService.getPageProperties(page, user, workspace);
     // The field read already checked current page permissions in its transaction.
-    const { canEdit, hasRestriction } =
+    const access =
       fieldRead?.permissions ??
       (await this.pageAccessService.validateCanViewWithPermissions(page, user, {
         skipCache: true,
       }));
-    const permissions = { canEdit, hasRestriction };
+    const permissions = this.pageAccessService.getPagePermissions(
+      user,
+      workspace,
+      access,
+    );
     const properties = fieldRead?.properties;
 
     if (dto.format && dto.format !== 'json' && page.content) {
@@ -250,10 +254,15 @@ export class PageController {
       createPageDto,
     );
 
-    const { canEdit, hasRestriction } =
-      await this.pageAccessService.validateCanViewWithPermissions(page, user);
-
-    const permissions = { canEdit, hasRestriction };
+    const access = await this.pageAccessService.validateCanViewWithPermissions(
+      page,
+      user,
+    );
+    const permissions = this.pageAccessService.getPagePermissions(
+      user,
+      workspace,
+      access,
+    );
 
     this.auditService.log({
       event: AuditEvent.PAGE_CREATED,
@@ -286,17 +295,18 @@ export class PageController {
   @HttpCode(HttpStatus.OK)
   @Post('update')
   @OAuthScope('write')
-  async update(@Body() updatePageDto: UpdatePageDto, @AuthUser() user: User) {
+  async update(
+    @Body() updatePageDto: UpdatePageDto,
+    @AuthUser() user: User,
+    @AuthWorkspace() workspace: Workspace,
+  ) {
     const page = await this.pageRepo.findById(updatePageDto.pageId);
 
     if (!page || page.deletedAt) {
       throw new NotFoundException('Page not found');
     }
 
-    const { hasRestriction } = await this.pageAccessService.validateCanEdit(
-      page,
-      user,
-    );
+    const access = await this.pageAccessService.validateCanEdit(page, user);
 
     const updatedPage = await this.pageService.update(
       page,
@@ -304,7 +314,11 @@ export class PageController {
       user,
     );
 
-    const permissions = { canEdit: true, hasRestriction };
+    const permissions = this.pageAccessService.getPagePermissions(
+      user,
+      workspace,
+      access,
+    );
 
     if (
       updatePageDto.format &&

@@ -21,6 +21,7 @@ import {
 import { Link, useLocation } from "react-router-dom";
 import classes from "./settings.module.css";
 import { useTranslation } from "react-i18next";
+import { IconChartTrendingUp } from "@/components/icons/icon-chart-trending-up";
 import { isCloud } from "@/lib/config.ts";
 import useUserRole from "@/hooks/use-user-role.tsx";
 import { useAtom } from "jotai";
@@ -111,6 +112,13 @@ const groupedData: DataGroup[] = [
         label: "Spaces",
         icon: IconSpaces,
         path: "/settings/spaces",
+        role: "admin",
+      },
+      {
+        label: "Analytics",
+        icon: IconChartTrendingUp,
+        path: "/settings/analytics",
+        feature: Feature.WORKSPACE_ANALYTICS,
         role: "admin",
       },
       { label: "Public sharing", icon: IconWorld, path: "/settings/sharing" },

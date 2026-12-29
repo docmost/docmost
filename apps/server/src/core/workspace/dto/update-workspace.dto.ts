@@ -13,7 +13,12 @@ import {
   ValidateBy,
   ValidateIf,
 } from 'class-validator';
-import { SUPPORTED_LOCALES } from '../workspace.constants';
+import {
+  MIN_ANALYTICS_RETENTION_DAYS,
+  PAGE_ANALYTICS_ACCESS_LEVELS,
+  PageAnalyticsAccessLevel,
+  SUPPORTED_LOCALES,
+} from '../workspace.constants';
 import { MCP_TOOL_NAMES } from '../mcp-tools.constants';
 import { MAX_TRASH_RETENTION_DAYS } from '../../../common/helpers/constants';
 
@@ -34,6 +39,20 @@ export class UpdateWorkspaceDto extends PartialType(CreateWorkspaceDto) {
   @IsOptional()
   @IsBoolean()
   restrictApiToAdmins: boolean;
+
+  @IsOptional()
+  @IsBoolean()
+  disableAnalytics: boolean;
+
+  @ValidateIf((_, value) => value !== undefined)
+  @IsIn(PAGE_ANALYTICS_ACCESS_LEVELS)
+  pageAnalyticsAccess?: PageAnalyticsAccessLevel;
+
+  @IsOptional()
+  @IsInt()
+  @Min(MIN_ANALYTICS_RETENTION_DAYS)
+  @Max(Number.MAX_SAFE_INTEGER)
+  analyticsRetentionDays?: number | null;
 
   @IsOptional()
   @IsBoolean()

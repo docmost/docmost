@@ -79,6 +79,7 @@ function buildService(mcpTools?: string[]) {
     { disconnectUser: jest.fn() } as any,
     { recheckAccess: jest.fn() } as any,
     { refreshSeatUsage: jest.fn() } as any,
+    { emit: jest.fn() } as any,
   );
 
   return {
