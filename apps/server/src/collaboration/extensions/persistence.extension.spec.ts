@@ -1,4 +1,5 @@
 import {
+  type beforeHandleAwarenessPayload,
   type Connection,
   Document,
   Hocuspocus,
@@ -477,5 +478,28 @@ describe('PersistenceExtension document storage', () => {
     const error = new Error('Database unavailable');
     repo.saveYdocState.mockRejectedValueOnce(error);
     await expect(extension.onStoreDocument(payload)).rejects.toBe(error);
+  });
+});
+
+describe('PersistenceExtension awareness', () => {
+  it('shows the current user details on the caret', async () => {
+    const { extension } = setup();
+    const cursor = {
+      anchor: { type: null, tname: 'default', item: null, assoc: 0 },
+      head: { type: null, tname: 'default', item: null, assoc: 0 },
+    };
+    const states = new Map<number, Record<string, any>>([
+      [1, { user: { name: 'Old name', color: '#305500' }, cursor }],
+    ]);
+
+    await extension.beforeHandleAwareness({
+      states,
+      context: { user: { id: 'user-1', name: 'New name', avatarUrl: 'new.png' } },
+    } as beforeHandleAwarenessPayload);
+
+    expect(states.get(1)).toStrictEqual({
+      user: { id: 'user-1', name: 'New name', avatarUrl: 'new.png', color: '#305500' },
+      cursor,
+    });
   });
 });
