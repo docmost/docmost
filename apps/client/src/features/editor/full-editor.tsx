@@ -145,11 +145,34 @@ export function FullEditor({
           </Group>
         </Alert>
       )}
-      <div className={classes.titleArea}>
+      <div
+        className={classes.titleArea}
+        // CSS :hover also matches a touch tap, so only a mouse or pen counts
+        onPointerEnter={(event) => {
+          if (event.pointerType === "touch") return;
+          event.currentTarget.setAttribute("data-hovered", "true");
+        }}
+        onPointerLeave={(event) =>
+          event.currentTarget.removeAttribute("data-hovered")
+        }
+        // the title focuses itself on load, so only a click or tap counts
+        onClick={(event) => {
+          if (event.currentTarget.contains(document.activeElement)) {
+            event.currentTarget.setAttribute("data-title-focused", "true");
+          }
+        }}
+        onBlur={(event) => {
+          if (!event.currentTarget.contains(event.relatedTarget)) {
+            event.currentTarget.removeAttribute("data-title-focused");
+          }
+        }}
+      >
         {editable && (
           <div
             className={clsx("print-hide", classes.titleActions)}
             data-below-cover={hasCover || undefined}
+            // the title keeps focus, so the buttons stay visible while pressed
+            onMouseDown={(event) => event.preventDefault()}
           >
             {!hasCover && isEditMode && !isCheckingLock && (
               <AddCoverButton slugId={slugId} className={classes.titleAction} />
