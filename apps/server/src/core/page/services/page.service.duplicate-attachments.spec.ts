@@ -147,6 +147,7 @@ function makeService(pageContent: any = content, extraRows: any[] = []) {
     insertMany: jest.fn().mockResolvedValue(undefined),
   };
   const history = { enqueueNewPages: jest.fn() };
+  const ws = { emitPageEvent: jest.fn() };
 
   const service = new PageService(
     pageRepo as any,
@@ -162,7 +163,7 @@ function makeService(pageContent: any = content, extraRows: any[] = []) {
     {} as any,
     transclusionService as any,
     labelRepo as any,
-    {} as any,
+    ws as any,
     {} as any,
     {} as any,
     {} as any,
@@ -180,6 +181,7 @@ function makeService(pageContent: any = content, extraRows: any[] = []) {
     pagePermissionRepo,
     htmlBlockRepo,
     history,
+    ws,
     trx,
     setIsolationLevel,
   };
@@ -220,6 +222,42 @@ describe('PageService.duplicatePage', () => {
       trx,
     );
     expect(history.enqueueNewPages).toHaveBeenCalledWith([copy.id]);
+  });
+
+  it('adds only copies made by a tool to open page trees', async () => {
+    const { service, page, inserted, pageRepo, ws } = makeService();
+    const child = { ...page, id: CHILD_PAGE_ID, parentPageId: page.id };
+    pageRepo.getPageAndDescendants.mockResolvedValue([page, child]);
+    pageRepo.findById.mockImplementation(async (id?: string) =>
+      inserted[0].find((copy) => copy.id === id),
+    );
+
+    await service.duplicatePage(page, undefined, user);
+    expect(ws.emitPageEvent).not.toHaveBeenCalled();
+
+    inserted.length = 0;
+    await service.duplicatePage(page, undefined, user, { source: 'mcp' });
+
+    const [copy] = inserted[0];
+    expect(ws.emitPageEvent.mock.calls).toEqual([
+      [
+        SPACE_ID,
+        copy.id,
+        {
+          operation: 'addTreeNode',
+          spaceId: SPACE_ID,
+          payload: {
+            parentId: null,
+            data: expect.objectContaining({
+              id: copy.id,
+              name: copy.title,
+              position: copy.position,
+              hasChildren: true,
+            }),
+          },
+        },
+      ],
+    ]);
   });
 
   it('points file and image nodes at the copied attachments', async () => {

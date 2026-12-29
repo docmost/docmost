@@ -11,19 +11,37 @@ import {
 } from "@/features/page/tree/utils/utils.ts";
 import localEmitter from "@/lib/local-emitter.ts";
 
+function indexByPosition(siblings: SpaceTreeNode[], position: string) {
+  const index = siblings.findIndex((node) => node.position > position);
+  return index === -1 ? siblings.length : index;
+}
+
 function insertReceivedNode(
   roots: SpaceTreeNode[],
   parentId: string | null,
   node: SpaceTreeNode,
-  index: number,
+  // missing when the server sends the event itself
+  index?: number,
 ) {
-  if (!parentId) return treeModel.insert(roots, null, node, index);
+  if (!parentId) {
+    return treeModel.insert(
+      roots,
+      null,
+      node,
+      index ?? indexByPosition(roots, node.position),
+    );
+  }
 
   const parent = treeModel.find(roots, parentId);
   // A single child would suppress loading the full sibling list on expand.
   if (!parent || (parent.hasChildren && !parent.children?.length)) return roots;
 
-  const next = treeModel.insert(roots, parentId, node, index);
+  const next = treeModel.insert(
+    roots,
+    parentId,
+    node,
+    index ?? indexByPosition(parent.children ?? [], node.position),
+  );
   return parent.hasChildren
     ? next
     : treeModel.update(next, parentId, { hasChildren: true });

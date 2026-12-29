@@ -64,7 +64,7 @@ export function toTreeEvent(data: any, page: Page & { hasChildren?: boolean }) {
   };
   const { title: name, ...fields } = pageData;
   const node = { ...fields, name, children: [] };
-  const index = Number.isInteger(payload?.index) ? payload.index : 0;
+  const index = Number.isInteger(payload?.index) ? payload.index : undefined;
 
   switch (operation) {
     case 'updateOne':
