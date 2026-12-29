@@ -28,6 +28,7 @@ describe("markdownToHtml", () => {
     ["callout openings", ":::info\n".repeat(15_000)],
     ["dollar signs", "$$$".repeat(8_000)],
     ["formulas on one line", "$$x$$ and ".repeat(12_000)],
+    ["spaces on one line", `Some${" ".repeat(100_000)}text.`],
   ])("converts many %s quickly", (_, markdown) => {
     const start = performance.now();
     markdownToHtml(markdown);
