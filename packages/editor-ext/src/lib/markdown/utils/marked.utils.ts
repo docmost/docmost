@@ -1,4 +1,4 @@
-import { Tokenizer, marked } from "marked";
+import { Lexer, Tokenizer, marked } from "marked";
 import { calloutExtension } from "./callout.marked";
 import { mathBlockExtension } from "./math-block.marked";
 import { maskInlineMath, mathInlineExtension } from "./math-inline.marked";
@@ -71,6 +71,10 @@ marked.use({
     },
   },
 });
+
+// as in marked 18.4.5, so that a run of spaces is read once
+const { breaks } = Lexer.rules.inline;
+breaks.text = new RegExp(breaks.text.source.replace("| *\\n|", "|"));
 
 marked.setOptions({ breaks: true });
 

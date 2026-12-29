@@ -2,6 +2,7 @@ import type { Extensions } from '@tiptap/core';
 import { getDocumentSchema } from '../schema';
 import { type ParseOptions, DOMParser as PMDOMParser } from '@tiptap/pm/model';
 import { Window } from 'happy-dom';
+import './css-text-parser';
 
 /**
  * Generates a JSON object from the given HTML string and converts it into a Prosemirror node with content.
