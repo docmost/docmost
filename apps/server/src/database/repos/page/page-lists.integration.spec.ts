@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { CamelCasePlugin, Kysely } from 'kysely';
+import { CamelCasePlugin, CompiledQuery, Kysely, sql } from 'kysely';
 import { PostgresJSDialect } from 'kysely-postgres-js';
 import * as postgres from 'postgres';
 import type { DbInterface } from '../../types/db.interface';
@@ -28,6 +28,7 @@ const cursorId = (cursor: string | null) =>
 
 type Seeded = {
   db: Kysely<DbInterface>;
+  queries: CompiledQuery[];
   pages: PageRepo;
   permissions: PagePermissionRepo;
   labels: LabelRepo;
@@ -85,17 +86,21 @@ const VISIBLE = [
 
 (databaseUrl ? describe : describe.skip)('page lists in PostgreSQL', () => {
   const run = async (body: (seeded: Seeded) => Promise<void>) => {
+    const queries: CompiledQuery[] = [];
     const db = new Kysely<DbInterface>({
       dialect: new PostgresJSDialect({
         postgres: postgres(databaseUrl, { max: 1, onnotice: () => {} }),
       }),
       plugins: [new CamelCasePlugin()],
+      log: ({ query }) => {
+        queries.push(query);
+      },
     });
     try {
       await db
         .transaction()
         .execute(async (trx) => {
-          await body(await seed(trx as any));
+          await body({ ...(await seed(trx as any)), queries });
           throw new Rollback();
         })
         .catch((err) => {
@@ -106,7 +111,9 @@ const VISIBLE = [
     }
   };
 
-  const seed = async (db: Kysely<DbInterface>): Promise<Seeded> => {
+  const seed = async (
+    db: Kysely<DbInterface>,
+  ): Promise<Omit<Seeded, 'queries'>> => {
     const tag = Math.random().toString(36).slice(2, 8);
     const { id: workspaceId } = await db
       .insertInto('workspaces')
@@ -466,6 +473,21 @@ const VISIBLE = [
     });
   });
 
+  it('searches equal matches in one order', async () => {
+    await run(async ({ search, member, workspaceId }) => {
+      const ids: string[] = [];
+      for (let offset = 0; offset < VISIBLE.length; offset += 2) {
+        const { items } = await search.searchPage(
+          { query: 'roadmap', titleOnly: true, limit: 2, offset } as any,
+          { userId: member, workspaceId },
+        );
+        ids.push(...items.map((item) => item.id));
+      }
+      expect(ids).toHaveLength(VISIBLE.length);
+      expect(ids).toEqual([...ids].sort().reverse());
+    });
+  });
+
   it('suggests pages in full', async () => {
     await run(async (seeded) => {
       const { pages } = await seeded.search.searchSuggestions(
@@ -479,4 +501,152 @@ const VISIBLE = [
       }
     });
   });
+
+  it('suggests pages of the current space first', async () => {
+    await run(async (seeded) => {
+      const { pages } = await seeded.search.searchSuggestions(
+        {
+          query: 'roadmap',
+          includePages: true,
+          limit: 3,
+          spaceId: seeded.groupSpace,
+        } as any,
+        seeded.member,
+        seeded.workspaceId,
+      );
+      expect(pages).toHaveLength(3);
+      expect(seeded.name(pages[0].id)).toBe('group open');
+    });
+  });
+
+  const FOLDER_SIZE = 2000;
+
+  // Newest first, four subpages each, all with the same word, author and label.
+  const addClosedFolder = async (seeded: Seeded, restrictedPages = 0) => {
+    const { db, workspaceId, author, space, labelId } = seeded;
+    await sql`
+      with folder as (
+        insert into pages (id, slug_id, title, parent_page_id, space_id, workspace_id, creator_id, updated_at)
+        select md5(${workspaceId} || n)::uuid, md5(${labelId} || n), 'Archive ' || n,
+          case when n > 4 then md5(${workspaceId} || (n - 1) / 4)::uuid else ${seeded.id('closed')}::uuid end,
+          ${space}::uuid, ${workspaceId}::uuid, ${author}::uuid, now() + n * interval '1 second'
+        from generate_series(1, ${FOLDER_SIZE}::int) n
+        returning id, space_id, workspace_id
+      ), labeled as (
+        insert into page_labels (page_id, label_id)
+        select id, ${labelId}::uuid from folder
+      ), restricted as (
+        insert into page_access (page_id, space_id, workspace_id, access_level)
+        select id, space_id, workspace_id, 'restricted' from folder limit ${restrictedPages}::int
+        returning id
+      )
+      insert into page_permissions (page_access_id, user_id, role)
+      select id, ${author}::uuid, 'writer' from restricted
+    `.execute(db);
+    await sql`analyze pages, page_access, page_permissions, page_labels`.execute(db);
+  };
+
+  // The most rows any step of the queries goes through.
+  const rowsRead = async (
+    { db, queries }: Seeded,
+    load: () => Promise<unknown>,
+  ) => {
+    let most = 0;
+    const visit = (node: any) => {
+      most = Math.max(most, node['Actual Rows'] * node['Actual Loops']);
+      node.Plans?.forEach(visit);
+    };
+    queries.length = 0;
+    await load();
+    for (const query of queries.splice(0)) {
+      const { rows } = await db.executeQuery<any>(
+        CompiledQuery.raw(`explain (analyze, format json) ${query.sql}`, [
+          ...query.parameters,
+        ]),
+      );
+      visit(rows[0]['QUERY PLAN'][0].Plan);
+    }
+    return most;
+  };
+
+  const LISTS: Record<string, (seeded: Seeded) => Promise<unknown>> = {
+    suggestions: ({ search, member, workspaceId }) =>
+      search.searchSuggestions(
+        { query: 'archive', includePages: true, limit: 5 } as any,
+        member,
+        workspaceId,
+      ),
+    'suggestions from a space': ({ search, member, workspaceId, space }) =>
+      search.searchSuggestions(
+        { query: 'archive', includePages: true, limit: 5, spaceId: space } as any,
+        member,
+        workspaceId,
+      ),
+    'search by label': ({ search, member, workspaceId, space, labelId }) =>
+      search.searchPage(
+        { labelIds: [labelId], spaceId: space, limit: 5 } as any,
+        { userId: member, workspaceId },
+      ),
+    'search by author': ({ search, member, workspaceId, space, author }) =>
+      search.searchPage(
+        { creatorId: author, spaceId: space, limit: 5 } as any,
+        { userId: member, workspaceId },
+      ),
+    'labeled pages': ({ labels, member, space, labelId }) =>
+      labels.findPagesByLabelId(labelId, member, {
+        spaceId: space,
+        pagination: pageOf(5),
+      }),
+    'pages a user created': ({ pages, member, space, author }) =>
+      pages.getCreatedByPages(author, member, pageOf(5), space),
+  };
+
+  it.each(Object.entries(LISTS))(
+    'reads the pages of a large closed folder once for %s',
+    async (_name, list) => {
+      await run(async (seeded) => {
+        await addClosedFolder(seeded);
+        expect(await rowsRead(seeded, () => list(seeded))).toBeLessThan(
+          20 * FOLDER_SIZE,
+        );
+      });
+    },
+  );
+
+  it.each([0, FOLDER_SIZE])(
+    'reads the pages of a large closed folder once for new views, with %i restricted pages in it',
+    async (restrictedPages) => {
+      await run(async (seeded) => {
+        const { db, permissions, member, workspaceId, space } = seeded;
+        await addClosedFolder(seeded, restrictedPages);
+        await sql`
+          insert into page_views (page_id, space_id, workspace_id, user_id, created_at)
+          select id, space_id, workspace_id, ${member}::uuid, now() - n * interval '1 day'
+          from pages, generate_series(30, 90) n where id = ${seeded.id('open')}
+        `.execute(db);
+        await sql`analyze page_views`.execute(db);
+        await sql`
+          insert into page_views (page_id, space_id, workspace_id, user_id)
+          select id, space_id, workspace_id, ${member}::uuid from pages where space_id = ${space}
+        `.execute(db);
+
+        const views = () =>
+          db
+            .selectFrom('pageViews')
+            .select('pageId')
+            .where('createdAt', '>=', new Date(Date.now() - 86_400_000))
+            .where(
+              'pageId',
+              'in',
+              permissions.getAccessiblePagesQuery(member, workspaceId, [space]),
+            )
+            .execute();
+
+        expect((await views()).map((view) => seeded.name(view.pageId)).sort()).toEqual(
+          VISIBLE.filter((name) => name !== 'group open').sort(),
+        );
+        expect(await rowsRead(seeded, views)).toBeLessThan(20 * FOLDER_SIZE);
+      });
+    },
+  );
 });

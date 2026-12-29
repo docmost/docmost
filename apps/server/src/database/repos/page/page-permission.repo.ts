@@ -932,14 +932,13 @@ export class PagePermissionRepo {
     ), true)`;
   }
 
-  // For live pages in lists that sort every candidate: collects what the user can't open once.
+  // For counts and reports of live pages: collects what the user can't open once.
   canUserAccessPagesExpression(
     userId: string,
     spaceIds: PageSpaceScope,
   ): RawBuilder<SqlBool> {
-    return sql<SqlBool>`not exists (
-      select 1 from ${this.inaccessiblePages(userId, spaceIds)} as inaccessible
-      where inaccessible.id = pages.id
+    return sql<SqlBool>`pages.id not in (
+      select unnest(array${this.inaccessiblePages(userId, spaceIds)})
     )`;
   }
 

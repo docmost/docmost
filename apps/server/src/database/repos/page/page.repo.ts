@@ -660,18 +660,20 @@ export class PageRepo {
     const userSpaceIds = this.spaceMemberRepo.getUserSpaceIdsQuery(userId, {
       excludeArchived: true,
     });
-    const query = this.db
+    const direction = pagination.beforeCursor ? 'asc' : 'desc';
+    const recentPages = this.db
       .selectFrom('pages')
       .select(this.baseFields)
-      .select((eb) => [this.withSpace(eb), this.withLastUpdatedBy(eb)])
       .where('spaceId', 'in', userSpaceIds)
       .where('deletedAt', 'is', null)
-      .where(
-        this.pagePermissionRepo.canUserAccessPagesExpression(
-          userId,
-          userSpaceIds,
-        ),
-      );
+      .orderBy('updatedAt', direction)
+      .orderBy('id', direction);
+
+    const query = this.db
+      .selectFrom(recentPages.as('pages'))
+      .selectAll('pages')
+      .select((eb) => [this.withSpace(eb), this.withLastUpdatedBy(eb)])
+      .where(this.pagePermissionRepo.canUserAccessPageExpression(userId));
 
     return executeWithCursorPagination(query, {
       perPage: pagination.limit,
@@ -689,36 +691,32 @@ export class PageRepo {
   }
 
   async getCreatedByPages(creatorId: string, requestingUserId: string, pagination: PaginationOptions, spaceId?: string) {
-    let query = this.db
+    const direction = pagination.beforeCursor ? 'asc' : 'desc';
+    let createdPages = this.db
       .selectFrom('pages')
       .select(this.baseFields)
-      .select((eb) => this.withSpace(eb))
       .where('creatorId', '=', creatorId)
-      .where('deletedAt', 'is', null);
+      .where('deletedAt', 'is', null)
+      .orderBy('updatedAt', direction)
+      .orderBy('id', direction);
 
     if (spaceId) {
-      query = query
-        .where('spaceId', '=', spaceId)
-        .where(
-          this.pagePermissionRepo.canUserAccessPagesExpression(
-            requestingUserId,
-            [spaceId],
-          ),
-        );
+      createdPages = createdPages.where('spaceId', '=', spaceId);
     } else {
       const userSpaceIds = this.spaceMemberRepo.getUserSpaceIdsQuery(
         requestingUserId,
         { excludeArchived: true },
       );
-      query = query
-        .where('spaceId', 'in', userSpaceIds)
-        .where(
-          this.pagePermissionRepo.canUserAccessPagesExpression(
-            requestingUserId,
-            userSpaceIds,
-          ),
-        );
+      createdPages = createdPages.where('spaceId', 'in', userSpaceIds);
     }
+
+    const query = this.db
+      .selectFrom(createdPages.as('pages'))
+      .selectAll('pages')
+      .select((eb) => this.withSpace(eb))
+      .where(
+        this.pagePermissionRepo.canUserAccessPageExpression(requestingUserId),
+      );
 
     return executeWithCursorPagination(query, {
       perPage: pagination.limit,
