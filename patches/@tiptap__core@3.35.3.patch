@@ -1,8 +1,8 @@
 diff --git a/dist/index.cjs b/dist/index.cjs
-index fe286de11f15a02a110ff12dbe19b2371b833192..dea42c3b415585c5b12e74a1e3f1546c5d6eb82e 100644
+index 247ad8228a9660ea906e03f3bc10324b3abbe456..a25849fdf7078f91335e76fc781ebd186ccd3879 100644
 --- a/dist/index.cjs
 +++ b/dist/index.cjs
-@@ -5776,8 +5776,9 @@ var ExtensionManager = class {
+@@ -5573,8 +5573,9 @@ var ExtensionManager = class {
  	get nodeViews() {
  		const { editor } = this;
  		const { nodeExtensions } = splitExtensions(this.extensions);
@@ -13,7 +13,7 @@ index fe286de11f15a02a110ff12dbe19b2371b833192..dea42c3b415585c5b12e74a1e3f1546c
  			const addNodeView = getExtensionField(extension, "addNodeView", {
  				name: extension.name,
  				options: extension.options,
-@@ -5855,8 +5856,9 @@ var ExtensionManager = class {
+@@ -5652,8 +5653,9 @@ var ExtensionManager = class {
  	get markViews() {
  		const { editor } = this;
  		const { markExtensions } = splitExtensions(this.extensions);
@@ -24,15 +24,15 @@ index fe286de11f15a02a110ff12dbe19b2371b833192..dea42c3b415585c5b12e74a1e3f1546c
  			const addMarkView = getExtensionField(extension, "addMarkView", {
  				name: extension.name,
  				options: extension.options,
-@@ -6604,6 +6606,7 @@ img.ProseMirror-separator {
+@@ -6398,6 +6400,7 @@ img.ProseMirror-separator {
+   display: block;
  }`;
- //#endregion
- //#region src/Editor.ts
+ // src/Editor.ts
 +var styleUsers = Symbol.for("tiptap.styleUsers");
  var Editor = class extends EventEmitter {
  	constructor(options = {}) {
  		super();
-@@ -6715,7 +6718,8 @@ var Editor = class extends EventEmitter {
+@@ -6509,7 +6512,8 @@ var Editor = class extends EventEmitter {
  		}
  		this.editorView = null;
  		this.isInitialized = false;
@@ -42,7 +42,7 @@ index fe286de11f15a02a110ff12dbe19b2371b833192..dea42c3b415585c5b12e74a1e3f1546c
  			if (typeof this.css.remove === "function") this.css.remove();
  			else if (this.css.parentNode) this.css.parentNode.removeChild(this.css);
  		} catch (error) {
-@@ -6754,7 +6758,10 @@ var Editor = class extends EventEmitter {
+@@ -6548,7 +6552,10 @@ var Editor = class extends EventEmitter {
  	* Inject CSS styles.
  	*/
  	injectCSS() {
@@ -55,10 +55,10 @@ index fe286de11f15a02a110ff12dbe19b2371b833192..dea42c3b415585c5b12e74a1e3f1546c
  	/**
  	* Update editor options.
 diff --git a/dist/index.js b/dist/index.js
-index aff6848c6db9f0ef838d0e3ce6dca0ac047a1e86..0464bb377b684a928132467438bf6d98a5de1168 100644
+index d08e982d51f01c99c50437369abae28e584bc49d..1e6f3c685bd9554d34dab993f974f80a529665c7 100644
 --- a/dist/index.js
 +++ b/dist/index.js
-@@ -5764,8 +5764,9 @@ var ExtensionManager = class {
+@@ -5562,8 +5562,9 @@ var ExtensionManager = class {
  	get nodeViews() {
  		const { editor } = this;
  		const { nodeExtensions } = splitExtensions(this.extensions);
@@ -69,7 +69,7 @@ index aff6848c6db9f0ef838d0e3ce6dca0ac047a1e86..0464bb377b684a928132467438bf6d98
  			const addNodeView = getExtensionField(extension, "addNodeView", {
  				name: extension.name,
  				options: extension.options,
-@@ -5843,8 +5844,9 @@ var ExtensionManager = class {
+@@ -5641,8 +5642,9 @@ var ExtensionManager = class {
  	get markViews() {
  		const { editor } = this;
  		const { markExtensions } = splitExtensions(this.extensions);
@@ -80,15 +80,15 @@ index aff6848c6db9f0ef838d0e3ce6dca0ac047a1e86..0464bb377b684a928132467438bf6d98
  			const addMarkView = getExtensionField(extension, "addMarkView", {
  				name: extension.name,
  				options: extension.options,
-@@ -6592,6 +6594,7 @@ img.ProseMirror-separator {
+@@ -6387,6 +6389,7 @@ img.ProseMirror-separator {
+   display: block;
  }`;
- //#endregion
- //#region src/Editor.ts
+ // src/Editor.ts
 +var styleUsers = Symbol.for("tiptap.styleUsers");
  var Editor = class extends EventEmitter {
  	constructor(options = {}) {
  		super();
-@@ -6703,7 +6706,8 @@ var Editor = class extends EventEmitter {
+@@ -6498,7 +6501,8 @@ var Editor = class extends EventEmitter {
  		}
  		this.editorView = null;
  		this.isInitialized = false;
@@ -98,7 +98,7 @@ index aff6848c6db9f0ef838d0e3ce6dca0ac047a1e86..0464bb377b684a928132467438bf6d98
  			if (typeof this.css.remove === "function") this.css.remove();
  			else if (this.css.parentNode) this.css.parentNode.removeChild(this.css);
  		} catch (error) {
-@@ -6742,7 +6746,10 @@ var Editor = class extends EventEmitter {
+@@ -6537,7 +6541,10 @@ var Editor = class extends EventEmitter {
  	* Inject CSS styles.
  	*/
  	injectCSS() {
