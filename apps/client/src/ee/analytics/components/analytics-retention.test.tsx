@@ -156,20 +156,13 @@ it("uses 28 days when retention drops below the saved page preset", () => {
   expect(screen.getByText("28")).toBeTruthy();
 });
 
-it("shows the Cloud default and limits owners to 30–365 days", async () => {
-  const saved = setup(true, 365);
-  const picker = screen.getByLabelText("Analytics retention", {
-    selector: "input",
-  }) as HTMLInputElement;
-  expect(picker.value).toBe("12 months");
-  fireEvent.click(picker);
-  expect(screen.queryByRole("option", { name: "24 months" })).toBeNull();
-  expect(screen.queryByRole("option", { name: "Unlimited" })).toBeNull();
-  fireEvent.click(screen.getByRole("option", { name: "Custom" }));
+it("allows custom self-hosted retention of at least 30 days", async () => {
+  const saved = setup(false, 30);
+  select("Analytics retention", "Custom");
   const save = screen.getByRole("button", {
     name: "Save",
   }) as HTMLButtonElement;
-  for (const invalid of ["29", "366", ""]) {
+  for (const invalid of ["29", ""]) {
     enter(invalid);
     expect(save.disabled).toBe(true);
   }
@@ -215,8 +208,9 @@ it("keeps the custom period in settings and shows All time in reports", () => {
   expect(screen.getByText("all")).toBeTruthy();
 });
 
-it("keeps Last 12 months selectable at the Cloud limit", () => {
-  setup(true, 365);
+it("hides retention and ignores the workspace period on Cloud", () => {
+  setup(true, 30);
+  expect(screen.queryByLabelText("Analytics retention")).toBeNull();
   select("Time period", "Last 12 months");
   expect(screen.getByText("365")).toBeTruthy();
   select("Time period", "All time");

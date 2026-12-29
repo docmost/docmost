@@ -10,8 +10,7 @@ const DEFAULT_DAYS = 28;
 
 export function useAnalyticsRetentionDays() {
   const days = useAtomValue(workspaceAtom)?.analyticsRetentionDays;
-  if (days === undefined) return;
-  return isCloud() ? Math.min(days ?? 365, 365) : days;
+  return isCloud() ? undefined : days;
 }
 
 export function useDashboardAnalyticsPeriod() {

@@ -36,7 +36,6 @@ import {
   DEFAULT_LOCALE,
   DEFAULT_PAGE_ANALYTICS_ACCESS,
   DISALLOWED_HOSTNAMES,
-  MAX_CLOUD_ANALYTICS_RETENTION_DAYS,
   WorkspaceStatus,
   WorkspaceUserListStatus,
 } from '../workspace.constants';
@@ -324,6 +323,15 @@ export class WorkspaceService {
   }
 
   async update(workspaceId: string, updateWorkspaceDto: UpdateWorkspaceDto) {
+    if (
+      updateWorkspaceDto.analyticsRetentionDays !== undefined &&
+      this.environmentService.isCloud()
+    ) {
+      throw new BadRequestException(
+        'Analytics retention can only be changed on self-hosted instances',
+      );
+    }
+
     if (updateWorkspaceDto.enforceSso) {
       const sso = await this.db
         .selectFrom('authProviders')
@@ -483,26 +491,15 @@ export class WorkspaceService {
         }
       }
 
-      if (updatesAnalytics) {
-        const days = updateWorkspaceDto.analyticsRetentionDays;
-        if (
-          days !== undefined &&
-          (days === null || days > MAX_CLOUD_ANALYTICS_RETENTION_DAYS) &&
-          this.environmentService.isCloud()
-        ) {
-          throw new BadRequestException(
-            `Cloud analytics retention cannot exceed ${MAX_CLOUD_ANALYTICS_RETENTION_DAYS} days`,
-          );
-        }
-        if (
-          !this.licenseCheckService.hasFeature(
-            ws.licenseKey,
-            Feature.ANALYTICS,
-            ws.plan,
-          )
-        ) {
-          throw new ForbiddenException('This feature requires a valid license');
-        }
+      if (
+        updatesAnalytics &&
+        !this.licenseCheckService.hasFeature(
+          ws.licenseKey,
+          Feature.ANALYTICS,
+          ws.plan,
+        )
+      ) {
+        throw new ForbiddenException('This feature requires a valid license');
       }
 
       if (typeof updateWorkspaceDto.trashRetentionDays !== 'undefined') {

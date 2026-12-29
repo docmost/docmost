@@ -64,12 +64,7 @@ export default function WorkspaceSettings() {
           <Divider my="lg" />
           <PageAnalyticsAccess />
 
-          {isOwner && (
-            <>
-              <Divider my="lg" />
-              <AnalyticsRetention />
-            </>
-          )}
+          {isOwner && <AnalyticsRetention />}
         </>
       )}
     </>

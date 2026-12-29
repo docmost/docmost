@@ -1,6 +1,7 @@
 import { useState } from "react";
 import {
   Button,
+  Divider,
   Group,
   NumberInput,
   Select,
@@ -20,7 +21,6 @@ import { useUpgradeLabel } from "@/ee/hooks/use-upgrade-label";
 import { workspaceAtom } from "@/features/user/atoms/current-user-atom";
 import { updateWorkspace } from "@/features/workspace/services/workspace-service";
 import { getApiErrorMessage } from "@/lib/api-error";
-import { isCloud } from "@/lib/config";
 import { useAnalyticsRetentionDays } from "../hooks/use-analytics-period";
 
 type Unit = "days" | "months" | "years";
@@ -36,7 +36,12 @@ function toDays(amount: number, unit: Unit): number {
 export default function AnalyticsRetention() {
   const saved = useAnalyticsRetentionDays();
   if (saved === undefined) return null;
-  return <RetentionControl saved={saved} />;
+  return (
+    <>
+      <Divider my="lg" />
+      <RetentionControl saved={saved} />
+    </>
+  );
 }
 
 function RetentionControl({ saved }: { saved: number | null }) {
@@ -45,32 +50,25 @@ function RetentionControl({ saved }: { saved: number | null }) {
   const hasAnalytics = useHasFeature(Feature.ANALYTICS);
   const upgradeLabel = useUpgradeLabel();
   const queryClient = useQueryClient();
-  const cloud = isCloud();
   const presets = [
     { value: "30", label: t("30 days") },
     { value: "90", label: t("90 days") },
     { value: "180", label: t("180 days") },
     { value: "365", label: t("12 months") },
-    ...(!cloud
-      ? [
-          { value: "730", label: t("24 months") },
-          { value: "unlimited", label: t("Unlimited") },
-        ]
-      : []),
+    { value: "730", label: t("24 months") },
+    { value: "unlimited", label: t("Unlimited") },
   ];
   const savedPreset = presets.find(
     ({ value }) => value === (saved === null ? "unlimited" : String(saved)),
   );
-  const showYears =
-    !cloud && !savedPreset && saved !== null && saved % 365 === 0;
+  const showYears = !savedPreset && saved !== null && saved % 365 === 0;
   const [custom, setCustom] = useState(false);
   const [amount, setAmount] = useState<number | string>(
     savedPreset || saved === null ? "" : showYears ? saved / 365 : saved,
   );
   const [unit, setUnit] = useState<Unit>(showYears ? "years" : "days");
   const days = typeof amount === "number" ? toDays(amount, unit) : NaN;
-  const valid =
-    Number.isSafeInteger(days) && days >= 30 && (!cloud || days <= 365);
+  const valid = Number.isSafeInteger(days) && days >= 30;
 
   const { mutate, isPending } = useMutation({
     mutationFn: (analyticsRetentionDays: number | null) =>
@@ -94,7 +92,7 @@ function RetentionControl({ saved }: { saved: number | null }) {
       setCustom(false);
       return;
     }
-    if (next === null || (saved !== null && next > saved) || cloud) {
+    if (next === null || (saved !== null && next > saved)) {
       mutate(next);
       return;
     }
@@ -121,13 +119,11 @@ function RetentionControl({ saved }: { saved: number | null }) {
     <SettingsRow
       label={label}
       description={
-        cloud
-          ? t("Limits report history. Older data is kept.")
-          : saved === null
-            ? t(
-                "Keep analytics indefinitely. Storage usage may increase over time.",
-              )
-            : t("Older analytics data is permanently deleted.")
+        saved === null
+          ? t(
+              "Keep analytics indefinitely. Storage usage may increase over time.",
+            )
+          : t("Older analytics data is permanently deleted.")
       }
     >
       <Stack w={300} maw="100%" gap="xs">
@@ -154,31 +150,27 @@ function RetentionControl({ saved }: { saved: number | null }) {
                 value={amount}
                 onChange={setAmount}
                 min={unit === "days" ? 30 : 1}
-                max={cloud ? 365 : undefined}
                 clampBehavior="none"
                 allowDecimal={false}
                 allowNegative={false}
                 hideControls
                 disabled={disabled}
-                suffix={cloud ? ` ${t("days")}` : undefined}
                 flex={1}
                 miw={0}
               />
-              {!cloud && (
-                <Select<Unit>
-                  aria-label={t("Retention unit")}
-                  data={[
-                    { value: "days", label: t("days") },
-                    { value: "months", label: t("months") },
-                    { value: "years", label: t("years") },
-                  ]}
-                  value={unit}
-                  onChange={(value) => value && setUnit(value)}
-                  allowDeselect={false}
-                  disabled={disabled}
-                  w={114}
-                />
-              )}
+              <Select<Unit>
+                aria-label={t("Retention unit")}
+                data={[
+                  { value: "days", label: t("days") },
+                  { value: "months", label: t("months") },
+                  { value: "years", label: t("years") },
+                ]}
+                value={unit}
+                onChange={(value) => value && setUnit(value)}
+                allowDeselect={false}
+                disabled={disabled}
+                w={114}
+              />
               <Button
                 onClick={() => save(days)}
                 loading={isPending}
@@ -191,9 +183,7 @@ function RetentionControl({ saved }: { saved: number | null }) {
               <Text size="xs" c={!valid && amount !== "" ? "red" : "dimmed"}>
                 {valid
                   ? t("{{count}} days", { count: days })
-                  : cloud
-                    ? t("Enter 30 to 365 days.")
-                    : t("Enter at least 30 days.")}
+                  : t("Enter at least 30 days.")}
               </Text>
             )}
           </>

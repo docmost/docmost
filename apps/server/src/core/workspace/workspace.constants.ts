@@ -23,7 +23,6 @@ export type PageAnalyticsAccessLevel =
 export const DEFAULT_PAGE_ANALYTICS_ACCESS: PageAnalyticsAccessLevel =
   'editors';
 export const MIN_ANALYTICS_RETENTION_DAYS = 30;
-export const MAX_CLOUD_ANALYTICS_RETENTION_DAYS = 365;
 
 export const INVITATION_EXPIRY_DAYS = 7;
 

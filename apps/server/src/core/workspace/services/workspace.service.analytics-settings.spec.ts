@@ -87,22 +87,34 @@ describe('analytics retention validation', () => {
 });
 
 describe('WorkspaceService.update analytics settings gate', () => {
-  it('allows 12 months on Cloud and rejects longer or unlimited retention', async () => {
+  it.each([30, 45, 365, 366, null])(
+    'rejects retention %p on Cloud before changing any settings',
+    async (analyticsRetentionDays) => {
+      const service = buildService(new Set([Feature.ANALYTICS]));
+      service.environmentService.isCloud = () => true;
+      await expect(
+        service.update('ws-1', {
+          analyticsRetentionDays,
+          disableAnalytics: true,
+        }),
+      ).rejects.toThrow(BadRequestException);
+      expect(service.workspaceRepo.updateWorkspace).not.toHaveBeenCalled();
+      expect(
+        service.workspaceRepo.updateAnalyticsSettings,
+      ).not.toHaveBeenCalled();
+      expect(service.auditService.log).not.toHaveBeenCalled();
+      expect(service.eventEmitter.emit).not.toHaveBeenCalled();
+    },
+  );
+
+  it('allows other analytics settings on Cloud', async () => {
     const service = buildService(new Set([Feature.ANALYTICS]));
     service.environmentService.isCloud = () => true;
-    await service.update('ws-1', { analyticsRetentionDays: 365 });
-    await expect(
-      service.update('ws-1', { analyticsRetentionDays: 366 }),
-    ).rejects.toThrow(BadRequestException);
-    await expect(
-      service.update('ws-1', { analyticsRetentionDays: null }),
-    ).rejects.toThrow(BadRequestException);
-    expect(service.workspaceRepo.updateWorkspace).not.toHaveBeenCalled();
-    expect(service.auditService.log).not.toHaveBeenCalled();
-    await service.update('ws-1', { analyticsRetentionDays: 30 });
-    expect(service.workspaceRepo.updateWorkspace).toHaveBeenCalledWith(
-      { analyticsRetentionDays: 30 },
+    await service.update('ws-1', { pageAnalyticsAccess: 'admins' });
+    expect(service.workspaceRepo.updateAnalyticsSettings).toHaveBeenCalledWith(
       'ws-1',
+      'pageAccess',
+      'admins',
       expect.anything(),
     );
   });
