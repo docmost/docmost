@@ -1,7 +1,7 @@
 import { Tooltip, UnstyledButton } from "@mantine/core";
-import { IconChartLine } from "@tabler/icons-react";
 import { useSetAtom } from "jotai";
 import { useTranslation } from "react-i18next";
+import { IconChartTrendingUp } from "@/components/icons/icon-chart-trending-up";
 import { pageAnalyticsAtom } from "@/ee/analytics/atoms/page-analytics-atom";
 import { formatCount } from "@/ee/analytics/lib/analytics-format";
 import { usePageAnalyticsSummaryQuery } from "@/ee/analytics/queries/analytics-query";
@@ -13,19 +13,23 @@ export function PageViewsBadge({ pageId }: { pageId: string }) {
 
   if (isError || !data?.viewers) return null;
 
+  const formattedCount = formatCount(data.viewers);
+  const viewerLabel = t("{{count}} viewers", {
+    count: data.viewers,
+    formattedCount,
+  });
+
   return (
-    <Tooltip label={t("Open page analytics")} withArrow openDelay={250}>
+    <Tooltip label={t("Unique viewers")} withArrow openDelay={250}>
       <UnstyledButton
+        aria-label={`${viewerLabel}. ${t("Open page analytics")}`}
         onClick={() => openAnalytics(pageId)}
         c="dimmed"
         fz="sm"
         style={{ display: "inline-flex", alignItems: "center", gap: 4 }}
       >
-        <IconChartLine size={16} stroke={1.5} aria-hidden />
-        {t("{{count}} viewers", {
-          count: data.viewers,
-          formattedCount: formatCount(data.viewers),
-        })}
+        <IconChartTrendingUp size={16} stroke={1.5} aria-hidden />
+        {formattedCount}
       </UnstyledButton>
     </Tooltip>
   );
