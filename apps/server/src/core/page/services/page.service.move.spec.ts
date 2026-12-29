@@ -7,6 +7,7 @@ import {
   PostgresIntrospector,
   PostgresQueryCompiler,
 } from 'kysely';
+import { EventName } from '../../../common/events/event.contants';
 import { PageService } from './page.service';
 
 const SPACE_ID = '019a1f00-0000-7000-8000-000000000001';
@@ -213,6 +214,7 @@ describe('PageService movePageToSpace', () => {
       filterAccessiblePageIds: jest.fn(async () => [ROOT_ID, CHILD_ID]),
     };
     const aiQueue = { add: jest.fn(async () => undefined) };
+    const eventEmitter = { emit: jest.fn() };
     const shareService = {
       isSharingAllowed: jest.fn(
         async (workspaceId: string, spaceId: string) =>
@@ -230,7 +232,7 @@ describe('PageService movePageToSpace', () => {
       {} as any,
       aiQueue as any,
       {} as any,
-      {} as any,
+      eventEmitter as any,
       {} as any,
       { movePageWatchersToSpace: jest.fn(async () => undefined) } as any,
       {} as any,
@@ -274,6 +276,7 @@ describe('PageService movePageToSpace', () => {
       pageAccessQueries,
       pageRepo,
       aiQueue,
+      eventEmitter,
     };
   }
 
@@ -299,8 +302,8 @@ describe('PageService movePageToSpace', () => {
     ]);
   });
 
-  it('moves shares with their pages when the target space allows public sharing', async () => {
-    const { service, sharesQueries } = makeService();
+  it('moves allowed shares and emits the IDs of the moved pages', async () => {
+    const { service, sharesQueries, eventEmitter } = makeService();
 
     const result = await service.movePageToSpace(
       rootPage as any,
@@ -317,6 +320,14 @@ describe('PageService movePageToSpace', () => {
       }),
     ]);
     expect(result.deletedShares).toEqual([]);
+    expect(eventEmitter.emit).toHaveBeenCalledWith(
+      EventName.PAGE_MOVED_TO_SPACE,
+      {
+        workspaceId: WORKSPACE_ID,
+        pageIds: [ROOT_ID, CHILD_ID],
+        spaceId: OPEN_SPACE_ID,
+      },
+    );
   });
 
   it('clears the space home when its page moves to another space', async () => {
@@ -332,10 +343,26 @@ describe('PageService movePageToSpace', () => {
   });
 
   it('moves trashed sub-pages and their restrictions with the root, keeping their parents', async () => {
-    const { service, pageUpdateQueries, pageAccessQueries, pageRepo, aiQueue } =
-      makeService({ trashedPageIds: [TRASHED_ID] });
+    const {
+      service,
+      pageUpdateQueries,
+      pageAccessQueries,
+      pageRepo,
+      aiQueue,
+      eventEmitter,
+    } = makeService({ trashedPageIds: [TRASHED_ID] });
 
-    await service.movePageToSpace(rootPage as any, OPEN_SPACE_ID, USER_ID);
+    const result = await service.movePageToSpace(
+      rootPage as any,
+      OPEN_SPACE_ID,
+      USER_ID,
+    );
+
+    expect(result.childPageIds).toEqual([CHILD_ID]);
+    expect(eventEmitter.emit).toHaveBeenCalledWith(
+      EventName.PAGE_MOVED_TO_SPACE,
+      expect.objectContaining({ pageIds: [ROOT_ID, CHILD_ID, TRASHED_ID] }),
+    );
 
     expect(pageUpdateQueries()).toEqual([
       expect.objectContaining({
