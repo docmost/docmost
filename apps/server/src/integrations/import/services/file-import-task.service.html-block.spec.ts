@@ -116,6 +116,7 @@ async function buildService(
     { emit: jest.fn() } as any,
     { logBatchWithContext: jest.fn() } as any,
     htmlBlockRepo as any,
+    null,
   );
   const fileTask = {
     id: 'file-task-1',

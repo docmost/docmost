@@ -48,6 +48,7 @@ import {
 } from '../../../integrations/audit/audit.service';
 import { HtmlBlockRepo } from '@docmost/db/repos/html-block/html-block.repo';
 import { convertImportedHtmlBlocks } from '../../../common/helpers/prosemirror/html-block.utils';
+import { WsService } from '../../../ws/ws.service';
 
 @Injectable()
 export class FileImportTaskService {
@@ -64,6 +65,7 @@ export class FileImportTaskService {
     private eventEmitter: EventEmitter2,
     @Inject(AUDIT_SERVICE) private readonly auditService: IAuditService,
     private readonly htmlBlockRepo: HtmlBlockRepo,
+    private readonly wsService: WsService,
   ) {}
 
   async processZIpImport(fileTaskId: string): Promise<void> {
@@ -145,6 +147,10 @@ export class FileImportTaskService {
       }
       try {
         await this.updateTaskStatus(fileTaskId, FileTaskStatus.Success, null);
+        this.wsService.emitToSpace(fileTask.spaceId, {
+          operation: 'refetchRootTreeNodeEvent',
+          spaceId: fileTask.spaceId,
+        });
         await cleanupTmpFile();
         await cleanupTmpDir();
         // delete stored file on success

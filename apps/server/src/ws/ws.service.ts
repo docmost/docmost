@@ -91,14 +91,6 @@ export class WsService {
       return;
     }
 
-    if (data.operation === 'refetchRootTreeNodeEvent') {
-      client.broadcast.to(room).emit('message', {
-        operation: data.operation,
-        spaceId: data.spaceId,
-      });
-      return;
-    }
-
     const pageId = this.extractPageId(data);
     if (!isValidUUID(pageId)) {
       return;

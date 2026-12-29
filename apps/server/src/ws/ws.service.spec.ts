@@ -462,26 +462,17 @@ describe('WsService.handleTreeEvent', () => {
     ]);
   });
 
-  it('sends a root refresh with only the space', async () => {
-    const { send, received } = makeRelay();
-
-    await send({
-      operation: 'refetchRootTreeNodeEvent',
-      spaceId: 'team',
-      draft: true,
-    });
-
-    expect(received.reader).toEqual([
-      { operation: 'refetchRootTreeNodeEvent', spaceId: 'team' },
-    ]);
-  });
-
   it.each([
     ['a page from another space', update, { page: { spaceId: 'sales' } }],
     ['an update of a deleted page', update, { page: { deletedAt: updatedAt } }],
     ['the removal of a page that still exists', remove, {}],
     ['an unknown page', { ...update, id: OLD_PARENT_ID }, {}],
     ['a page named by its slug', { ...update, id: 'roadmap001' }, {}],
+    [
+      'a root refresh, which only the server sends',
+      { operation: 'refetchRootTreeNodeEvent', spaceId: 'team' },
+      {},
+    ],
     [
       'a page the sender cannot edit',
       update,

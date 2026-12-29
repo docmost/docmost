@@ -121,7 +121,7 @@ export function updatePageData(data: IPage) {
     queryClient.setQueryData(["pages", data.id], { ...pageById, ...data });
   }
 
-  invalidateOnUpdatePage(
+  updateCacheOnUpdatePage(
     data.spaceId,
     data.parentPageId,
     data.id,
@@ -129,6 +129,7 @@ export function updatePageData(data: IPage) {
     data.icon,
     data.updatedAt,
   );
+  refreshPageLists(data.spaceId);
 }
 
 export function useUpdateTitlePageMutation(pageId: string) {
@@ -400,6 +401,11 @@ function getChildrenCacheKeys(
 }
 
 export function invalidateOnCreatePage(data: Partial<IPage>) {
+  updateCacheOnCreatePage(data);
+  refreshPageLists(data.spaceId);
+}
+
+export function updateCacheOnCreatePage(data: Partial<IPage>) {
   const newPage: Partial<IPage> = {
     creatorId: data.creatorId,
     hasChildren: data.hasChildren,
@@ -483,14 +489,9 @@ export function invalidateOnCreatePage(data: Partial<IPage>) {
       });
     });
   }
-
-  //update recent changes
-  queryClient.invalidateQueries({
-    queryKey: ["recent-changes", data.spaceId],
-  });
 }
 
-export function invalidateOnUpdatePage(
+export function updateCacheOnUpdatePage(
   spaceId: string,
   parentPageId: string,
   id: string,
@@ -522,11 +523,6 @@ export function invalidateOnUpdatePage(
         };
       },
     );
-  });
-
-  //update recent changes
-  queryClient.invalidateQueries({
-    queryKey: ["recent-changes", spaceId],
   });
 }
 
@@ -668,7 +664,19 @@ export async function refreshPageTrashQueries(spaceId?: string) {
   ]);
 }
 
+export function refreshPageLists(spaceId?: string, trashChanged = false) {
+  queryClient.invalidateQueries({
+    queryKey: trashChanged ? ["recent-changes"] : ["recent-changes", spaceId],
+  });
+  if (trashChanged) return refreshPageTrashQueries(spaceId);
+}
+
 export function invalidateOnDeletePage(pageId: string, spaceId?: string) {
+  updateCacheOnDeletePage(pageId);
+  return refreshPageLists(spaceId, true);
+}
+
+export function updateCacheOnDeletePage(pageId: string) {
   //update all sidebar pages
   const allSideBarMatches = queryClient.getQueriesData({
     predicate: (query) =>
@@ -690,10 +698,4 @@ export function invalidateOnDeletePage(pageId: string, spaceId?: string) {
       };
     });
   });
-
-  //update recent changes
-  queryClient.invalidateQueries({
-    queryKey: ["recent-changes"],
-  });
-  return refreshPageTrashQueries(spaceId);
 }

@@ -1,8 +1,10 @@
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
+import { Readable } from 'node:stream';
+import * as JSZip from 'jszip';
 import type { FileTask, InsertablePage } from '@docmost/db/types/entity.types';
-import { FileImportSource } from '../utils/file.utils';
+import { FileImportSource, FileTaskStatus } from '../utils/file.utils';
 import { FileImportTaskService } from './file-import-task.service';
 import { ImportAttachmentService } from './import-attachment.service';
 import { ImportService } from './import.service';
@@ -74,6 +76,7 @@ async function importArchive(
     { emit: () => true } as any,
     { logBatchWithContext: () => undefined } as any,
     { insertMany: jest.fn() } as any,
+    null,
   );
 
   try {
@@ -175,5 +178,71 @@ describe('importing an archive whose subpage folders lack the Notion id', () => 
     expect(child.parentPageId).toBe(parent.id);
     expect(mentionedPageIds(parent.content)).toEqual([child.id]);
     expect(mentionedPageIds(child.content)).toEqual([parent.id]);
+  });
+});
+
+describe('processing an uploaded archive', () => {
+  const REFETCH = [
+    'space',
+    { operation: 'refetchRootTreeNodeEvent', spaceId: 'space' },
+  ];
+
+  async function processUpload(savePages: () => Promise<void>) {
+    const steps: unknown[] = [];
+    const archive = await new JSZip()
+      .file('Notes.md', '# Notes')
+      .generateAsync({ type: 'nodebuffer' });
+    const db = {
+      selectFrom: () => ({
+        selectAll: () => ({
+          where: () => ({
+            executeTakeFirst: async () => ({
+              source: FileImportSource.Generic,
+              spaceId: 'space',
+            }),
+          }),
+        }),
+      }),
+      updateTable: () => ({
+        set: ({ status }) => ({
+          where: () => ({ execute: async () => steps.push(status) }),
+        }),
+      }),
+    };
+    const service = new FileImportTaskService(
+      {
+        readStream: async () => Readable.from(archive),
+        delete: async () => undefined,
+      } as any,
+      null,
+      null,
+      null,
+      db as any,
+      null,
+      null,
+      null,
+      null,
+      null,
+      { emitToSpace: (...args: unknown[]) => steps.push(args) } as any,
+    );
+    jest.spyOn(service, 'processGenericImport').mockImplementation(savePages);
+
+    await service.processZIpImport('file-task').catch(() => undefined);
+    return steps;
+  }
+
+  it('has open tabs reload the page list once the pages are saved', async () => {
+    expect(await processUpload(async () => undefined)).toEqual([
+      FileTaskStatus.Success,
+      REFETCH,
+    ]);
+  });
+
+  it('tells open tabs nothing when the import fails', async () => {
+    const steps = await processUpload(async () => {
+      throw new Error('Import failed');
+    });
+
+    expect(steps).toEqual([]);
   });
 });

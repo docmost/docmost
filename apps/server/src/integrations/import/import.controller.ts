@@ -24,6 +24,7 @@ import { FileInterceptor } from '../../common/interceptors/file.interceptor';
 import * as bytes from 'bytes';
 import * as path from 'path';
 import { ImportService } from './services/import.service';
+import { PageService } from '../../core/page/services/page.service';
 import { AuthWorkspace } from '../../common/decorators/auth-workspace.decorator';
 import { EnvironmentService } from '../environment/environment.service';
 import { AuditEvent, AuditResource } from '../../common/events/audit-events';
@@ -41,6 +42,7 @@ export class ImportController {
     private readonly spaceAbility: SpaceAbilityFactory,
     private readonly environmentService: EnvironmentService,
     @Inject(AUDIT_SERVICE) private readonly auditService: IAuditService,
+    private readonly pageService: PageService,
   ) {}
 
   @UseInterceptors(FileInterceptor)
@@ -118,6 +120,8 @@ export class ImportController {
     };
 
     if (createdPage) {
+      // browsers do not send this themselves
+      this.pageService.emitTreeEvent('addTreeNode', createdPage);
       this.auditService.log({
         event: AuditEvent.PAGE_CREATED,
         resourceType: AuditResource.PAGE,

@@ -268,15 +268,43 @@ export class PageService {
   emitTreeEvent(
     operation: 'addTreeNode' | 'moveTreeNode' | 'updateOne',
     page: Page & { hasChildren?: boolean },
-    oldParentId?: string,
+    payload: object = page,
   ): void {
     const { id, spaceId } = page;
-    const payload = { ...page, oldParentId };
     void this.wsService.emitPageEvent(
       spaceId,
       id,
       toTreeEvent({ operation, spaceId, payload }, page),
     );
+  }
+
+  emitPageUpdated(
+    page: Page,
+    {
+      title,
+      icon,
+      coverPhoto,
+      coverPosition,
+    }: Pick<UpdatePageDto, 'title' | 'icon' | 'coverPhoto' | 'coverPosition'>,
+  ): void {
+    const changes = [title, icon, coverPhoto, coverPosition];
+    if (changes.some((value) => value !== undefined)) {
+      // an unchanged title would replace one that is being typed
+      this.emitTreeEvent('updateOne', page, { ...page, title });
+    }
+  }
+
+  // only ids, this also reaches people who could not open the page
+  emitPageRemoved({
+    id,
+    parentPageId,
+    spaceId,
+  }: Pick<Page, 'id' | 'parentPageId' | 'spaceId'>): void {
+    this.wsService.emitToSpace(spaceId, {
+      operation: 'deleteTreeNode',
+      spaceId,
+      payload: { node: { id, parentPageId } },
+    });
   }
 
   async nextPagePosition(
@@ -958,14 +986,8 @@ export class PageService {
     await this.wsService.removeBaseSubscribersWithoutAccess([rootPage.id]);
 
     // browsers do not send this move themselves
-    const { id, parentPageId } = rootPage;
-    // only ids, this also reaches people who could not open the page
-    this.wsService.emitToSpace(rootPage.spaceId, {
-      operation: 'deleteTreeNode',
-      spaceId: rootPage.spaceId,
-      payload: { node: { id, parentPageId } },
-    });
-    for (const pageId of [id, ...result.orphanedPageIds]) {
+    this.emitPageRemoved(rootPage);
+    for (const pageId of [rootPage.id, ...result.orphanedPageIds]) {
       const page = await this.pageRepo.findById(pageId, {
         includeHasChildren: true,
       });
@@ -1388,11 +1410,7 @@ export class PageService {
     };
   }
 
-  async movePage(
-    dto: MovePageDto,
-    movedPage: Page,
-    editSource?: PageEditSource,
-  ) {
+  async movePage(dto: MovePageDto, movedPage: Page, emitEvent = false) {
     // validate position value by attempting to generate a key
     try {
       generateJitteredKeyBetween(dto.position, null);
@@ -1475,11 +1493,13 @@ export class PageService {
       await this.wsService.removeBaseSubscribersWithoutAccess([movedPage.id]);
     }
 
-    if (editSource) {
+    if (emitEvent) {
       const page = await this.pageRepo.findById(movedPage.id, {
         includeHasChildren: true,
       });
-      this.emitTreeEvent('moveTreeNode', page, move.oldParentId);
+      this.emitTreeEvent('moveTreeNode', page, {
+        oldParentId: move.oldParentId,
+      });
     }
 
     return { updatedAt: move.updatedAt };

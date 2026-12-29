@@ -64,7 +64,7 @@ describe('PageController.duplicatePage', () => {
       const { controller } = makeController();
       const actor = authenticate('write').user;
       expect(
-        await controller.duplicatePage({ pageId: source.id }, actor),
+        await controller.duplicatePage({ pageId: source.id }, actor, false),
       ).toEqual(copy);
     },
   );
@@ -78,7 +78,7 @@ describe('PageController.duplicatePage', () => {
     async (denied, spaceId) => {
       const { controller, duplicatePage } = makeController(denied);
       await expect(
-        controller.duplicatePage({ pageId: source.id, spaceId }, user),
+        controller.duplicatePage({ pageId: source.id, spaceId }, user, false),
       ).rejects.toThrow(ForbiddenException);
       expect(duplicatePage).not.toHaveBeenCalled();
     },
@@ -90,7 +90,7 @@ describe('PageController.duplicatePage', () => {
       'elsewhere',
     );
     await expect(
-      controller.duplicatePage({ pageId: source.id }, user),
+      controller.duplicatePage({ pageId: source.id }, user, false),
     ).rejects.toThrow(NotFoundException);
     expect(duplicatePage).not.toHaveBeenCalled();
   });

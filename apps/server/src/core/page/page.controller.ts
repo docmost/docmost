@@ -26,6 +26,7 @@ import {
 import { PageHistoryService } from './services/page-history.service';
 import { AuthUser } from '../../common/decorators/auth-user.decorator';
 import { AuthWorkspace } from '../../common/decorators/auth-workspace.decorator';
+import { IsApiRequest } from '../../common/decorators/is-api-request.decorator';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { RequireSessionAuth } from '../../common/decorators/require-session-auth.decorator';
 import { OAuthScope } from '../../common/decorators/oauth-scope.decorator';
@@ -225,6 +226,7 @@ export class PageController {
     @Body() createPageDto: CreatePageDto,
     @AuthUser() user: User,
     @AuthWorkspace() workspace: Workspace,
+    @IsApiRequest() isApiRequest: boolean,
   ) {
     if (createPageDto.parentPageId) {
       // Creating under a parent page - check edit permission on parent
@@ -255,6 +257,7 @@ export class PageController {
       workspace.id,
       createPageDto,
     );
+    if (isApiRequest) this.pageService.emitTreeEvent('addTreeNode', page);
 
     const access = await this.pageAccessService.validateCanViewWithPermissions(
       page,
@@ -301,6 +304,7 @@ export class PageController {
     @Body() updatePageDto: UpdatePageDto,
     @AuthUser() user: User,
     @AuthWorkspace() workspace: Workspace,
+    @IsApiRequest() isApiRequest: boolean,
   ) {
     const page = await this.pageRepo.findById(updatePageDto.pageId);
 
@@ -315,6 +319,9 @@ export class PageController {
       updatePageDto,
       user,
     );
+    if (isApiRequest) {
+      this.pageService.emitPageUpdated(updatedPage, updatePageDto);
+    }
 
     const permissions = this.pageAccessService.getPagePermissions(
       user,
@@ -343,6 +350,7 @@ export class PageController {
     @Body() deletePageDto: DeletePageDto,
     @AuthUser() user: User,
     @AuthWorkspace() workspace: Workspace,
+    @IsApiRequest() isApiRequest: boolean,
   ) {
     const page = await this.pageRepo.findById(deletePageDto.pageId);
 
@@ -396,6 +404,7 @@ export class PageController {
         },
       });
     }
+    if (isApiRequest) this.pageService.emitPageRemoved(page);
   }
 
   @HttpCode(HttpStatus.OK)
@@ -404,6 +413,7 @@ export class PageController {
     @Body() pageIdDto: PageIdDto,
     @AuthUser() user: User,
     @AuthWorkspace() workspace: Workspace,
+    @IsApiRequest() isApiRequest: boolean,
   ) {
     const page = await this.pageRepo.findById(pageIdDto.pageId);
 
@@ -435,9 +445,15 @@ export class PageController {
       },
     });
 
-    return this.pageRepo.findById(pageIdDto.pageId, {
+    const restoredPage = await this.pageRepo.findById(pageIdDto.pageId, {
       includeHasChildren: true,
     });
+    if (isApiRequest && page.deletedAt) {
+      this.pageService.emitTreeEvent('addTreeNode', restoredPage, {
+        restored: true,
+      });
+    }
+    return restoredPage;
   }
 
   @RequireSessionAuth()
@@ -698,6 +714,7 @@ export class PageController {
   async duplicatePage(
     @Body() dto: DuplicatePageDto,
     @AuthUser() user: User,
+    @IsApiRequest() isApiRequest: boolean,
   ) {
     const copiedPage = await this.pageRepo.findById(dto.pageId);
     if (!copiedPage || copiedPage.workspaceId !== user.workspaceId) {
@@ -776,6 +793,10 @@ export class PageController {
         },
       });
     }
+    // browsers only send copies within the space themselves
+    if (isApiRequest || dto.spaceId) {
+      this.pageService.emitTreeEvent('addTreeNode', result);
+    }
 
     return result;
   }
@@ -783,7 +804,11 @@ export class PageController {
   @HttpCode(HttpStatus.OK)
   @Post('move')
   @OAuthScope('write')
-  async movePage(@Body() dto: MovePageDto, @AuthUser() user: User) {
+  async movePage(
+    @Body() dto: MovePageDto,
+    @AuthUser() user: User,
+    @IsApiRequest() isApiRequest: boolean,
+  ) {
     const movedPage = await this.pageRepo.findById(dto.pageId);
     if (!movedPage) {
       throw new NotFoundException('Moved page not found');
@@ -810,7 +835,7 @@ export class PageController {
       await this.pageAccessService.validateCanEdit(targetParent, user);
     }
 
-    return this.pageService.movePage(dto, movedPage);
+    return this.pageService.movePage(dto, movedPage, isApiRequest);
   }
 
   @ApiKeyScope('read')

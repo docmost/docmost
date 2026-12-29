@@ -139,7 +139,7 @@ describe('PageService movePage', () => {
     ]);
   });
 
-  it('sends only a move by a tool to open tabs', async () => {
+  it('sends a move to open tabs only when asked to', async () => {
     const { service, pageRepo, wsService } = makeService();
     const dto = {
       pageId: MOVED_ID,
@@ -161,7 +161,7 @@ describe('PageService movePage', () => {
       if (id === NEW_PARENT_ID) return newParent;
       return opts?.trx ? movedPage : saved;
     });
-    await service.movePage(dto, movedPage as any, { source: 'mcp' });
+    await service.movePage(dto, movedPage as any, true);
 
     expect(wsService.emitPageEvent.mock.calls).toEqual([
       [

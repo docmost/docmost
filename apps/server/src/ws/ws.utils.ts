@@ -21,7 +21,6 @@ export const TREE_EVENTS = new Set([
   'addTreeNode',
   'moveTreeNode',
   'deleteTreeNode',
-  'refetchRootTreeNodeEvent',
 ]);
 
 export function getBaseRoomName(pageId: string): string {

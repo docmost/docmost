@@ -130,7 +130,7 @@ describe('PageController update', () => {
     const page = { id: PAGE_ID, spaceId: SPACE_ID, deletedAt: null };
     const { controller, pageService, pageAccessService } = makeController(page);
 
-    const result = await controller.update(dto, user, workspace);
+    const result = await controller.update(dto, user, workspace, false);
 
     expect(pageAccessService.validateCanEdit).toHaveBeenCalledWith(page, user);
     expect(pageService.update).toHaveBeenCalledWith(page, dto, user);
@@ -150,7 +150,7 @@ describe('PageController update', () => {
     const { controller, pageService } = makeController(page);
 
     await expect(
-      controller.update(dto, user, workspace),
+      controller.update(dto, user, workspace, false),
     ).rejects.toBeInstanceOf(NotFoundException);
     expect(pageService.update).not.toHaveBeenCalled();
   });

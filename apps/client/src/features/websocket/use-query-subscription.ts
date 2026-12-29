@@ -11,16 +11,17 @@ import { WebSocketEvent } from "@/features/websocket/types";
 import { IPage } from "../page/types/page.types";
 import { IPagination } from "@/lib/types";
 import {
-  invalidateOnCreatePage,
-  invalidateOnDeletePage,
   RECENTLY_VIEWED_PAGES_KEY,
-  refreshPageTrashQueries,
+  refreshPageLists,
+  updateCacheOnCreatePage,
+  updateCacheOnDeletePage,
   updateCacheOnMovePage,
-  invalidateOnUpdatePage,
+  updateCacheOnUpdatePage,
 } from "../page/queries/page-query";
 import { RQ_KEY } from "../comment/queries/comment-query";
 import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
+import { useThrottledCallback } from "@mantine/hooks";
 import { notifications } from "@mantine/notifications";
 import APP_ROUTE from "@/lib/app-route";
 import { isInsideSpace } from "../space/space.utils";
@@ -31,6 +32,8 @@ import {
   DELETE_SPACE_MUTATION_KEY,
 } from "../space/queries/space-query";
 import { IComment } from "@/features/comment/types/comment.types";
+
+const PAGE_LISTS_REFRESH_INTERVAL_MS = 2000;
 
 export const useQuerySubscription = () => {
   const queryClient = useQueryClient();
@@ -43,6 +46,14 @@ export const useQuerySubscription = () => {
     navigateRef.current = navigate;
     tRef.current = t;
   }, [navigate, t]);
+  const changedSpaces = React.useRef(new Map<string, boolean>());
+  // a script can change many pages in a row
+  const refreshChangedSpaces = useThrottledCallback(() => {
+    changedSpaces.current.forEach((trashChanged, spaceId) => {
+      void refreshPageLists(spaceId, trashChanged);
+    });
+    changedSpaces.current.clear();
+  }, PAGE_LISTS_REFRESH_INTERVAL_MS);
 
   React.useEffect(() => {
     const refreshAccess = (resetAnalytics = true) => {
@@ -63,6 +74,11 @@ export const useQuerySubscription = () => {
     const onConnect = () => {
       refreshAccess(hasConnected);
       hasConnected = true;
+    };
+    const onPageChange = (spaceId: string, trashChanged = false) => {
+      const changed = changedSpaces.current;
+      changed.set(spaceId, trashChanged || !!changed.get(spaceId));
+      refreshChangedSpaces();
     };
     const onMessage = (data: WebSocketEvent) => {
       let entity = null;
@@ -157,11 +173,11 @@ export const useQuerySubscription = () => {
           break;
         }
         case "addTreeNode":
-          invalidateOnCreatePage({
+          updateCacheOnCreatePage({
             ...data.payload.data,
             title: data.payload.data.name,
           });
-          if (data.payload.restored) refreshPageTrashQueries(data.spaceId);
+          onPageChange(data.spaceId, data.payload.restored);
           break;
         case "moveTreeNode":
           updateCacheOnMovePage(
@@ -173,7 +189,8 @@ export const useQuerySubscription = () => {
           );
           break;
         case "deleteTreeNode":
-          invalidateOnDeletePage(data.payload.node.id, data.spaceId);
+          updateCacheOnDeletePage(data.payload.node.id);
+          onPageChange(data.spaceId, true);
           break;
         case "updateOne": {
           entity = data.entity[0];
@@ -195,7 +212,7 @@ export const useQuerySubscription = () => {
           }
 
           if (entity === "pages") {
-            invalidateOnUpdatePage(
+            updateCacheOnUpdatePage(
               data.spaceId,
               data.payload.parentPageId,
               data.id,
@@ -203,6 +220,7 @@ export const useQuerySubscription = () => {
               data.payload.icon,
               data.payload.updatedAt,
             );
+            onPageChange(data.spaceId);
           }
           break;
         }
@@ -279,5 +297,5 @@ export const useQuerySubscription = () => {
       socket?.off("message", onMessage);
       socket?.off("connect", onConnect);
     };
-  }, [queryClient, socket]);
+  }, [queryClient, socket, refreshChangedSpaces]);
 };

@@ -37,6 +37,7 @@ describe('ImportController uploads', () => {
   const pageRepo = { insertPage: jest.fn() };
   const fileTaskQueue = { add: jest.fn() };
   const auditService = { log: jest.fn() };
+  const pageService = { emitTreeEvent: jest.fn() };
   const insertFileTask = jest.fn();
 
   // only the two chains the import service runs
@@ -103,6 +104,7 @@ describe('ImportController uploads', () => {
       { createForUser: async () => ({ cannot: () => false }) } as any,
       { getFileImportSizeLimit: () => IMPORT_LIMIT } as any,
       auditService as any,
+      pageService as any,
     );
 
     app = await createMultipartApp({
@@ -139,6 +141,14 @@ describe('ImportController uploads', () => {
       expect(response.statusCode).toBe(200);
       expect(response.json().title).toBe('Notes');
       expect(pageRepo.insertPage).toHaveBeenCalledTimes(1);
+    });
+
+    it('shows the imported page in open tabs', async () => {
+      await post('/pages/import', 'notes.md', Buffer.from('# Notes'));
+
+      expect(pageService.emitTreeEvent.mock.calls).toEqual([
+        ['addTreeNode', expect.objectContaining({ title: 'Notes' })],
+      ]);
     });
 
     it('rejects a file over the limit', async () => {
