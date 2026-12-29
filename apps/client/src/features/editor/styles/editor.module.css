@@ -163,6 +163,12 @@
     margin-block: -0.5em var(--mantine-spacing-md);
     padding-left: 3rem;
 
+    /* Reserve the shield's space until we know whether it has a status label. */
+    & > [data-verification-pending],
+    & > [data-verification-pending] ~ [data-page-views] {
+        visibility: hidden;
+    }
+
     @media (max-width: $mantine-breakpoint-sm) {
         padding-left: 1rem;
     }

@@ -22,6 +22,7 @@ export function PageViewsBadge({ pageId }: { pageId: string }) {
   return (
     <Tooltip label={t("Unique viewers")} withArrow openDelay={250}>
       <UnstyledButton
+        data-page-views
         aria-label={`${viewerLabel}. ${t("Open page analytics")}`}
         onClick={() => openAnalytics(pageId)}
         c="dimmed"
