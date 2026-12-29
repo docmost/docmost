@@ -19,6 +19,7 @@ import {
   movePage,
   getPageBreadcrumbs,
   getRecentChanges,
+  getRecentlyViewedPages,
   getCreatedByPages,
   getAllSidebarPages,
   getDeletedPages,
@@ -316,6 +317,17 @@ export async function fetchAllAncestorChildren(params: SidebarPagesParams) {
 
   const allItems = response.pages.flatMap((page) => page.items);
   return buildTree(allItems);
+}
+
+export const RECENTLY_VIEWED_PAGES_KEY = ["recently-viewed-pages"];
+
+export function useRecentlyViewedPagesQuery() {
+  return useQuery({
+    queryKey: RECENTLY_VIEWED_PAGES_KEY,
+    queryFn: ({ signal }) => getRecentlyViewedPages(signal),
+    gcTime: 0,
+    refetchOnMount: "always",
+  });
 }
 
 const recentChangesQuery = (spaceId?: string) =>

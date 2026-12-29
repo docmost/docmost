@@ -1,0 +1,51 @@
+.group {
+  margin-top: 12px;
+
+  &::before {
+    margin-bottom: 4px;
+    font-weight: 600;
+    line-height: 22px;
+    text-transform: none;
+  }
+}
+
+.page {
+  min-height: 38px;
+  padding-block: 0;
+  gap: 10px;
+}
+
+.space {
+  flex-shrink: 0;
+  max-width: 35%;
+  font-size: 13px;
+
+  &::before {
+    content: "—";
+    margin-inline-end: 6px;
+  }
+}
+
+.time {
+  flex-shrink: 0;
+  max-width: 30%;
+  opacity: 0;
+}
+
+.page:is(:hover, :focus-visible, [data-selected]) .time {
+  opacity: 1;
+}
+
+@media (width < $mantine-breakpoint-sm) {
+  .group {
+    margin-top: 10px;
+  }
+
+  .page {
+    min-height: 44px;
+  }
+
+  .space {
+    max-width: 51%;
+  }
+}

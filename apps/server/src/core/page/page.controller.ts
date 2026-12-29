@@ -21,11 +21,13 @@ import {
   PageHistoryIdDto,
   PageIdDto,
   PageInfoDto,
+  PageVisitDto,
 } from './dto/page.dto';
 import { PageHistoryService } from './services/page-history.service';
 import { AuthUser } from '../../common/decorators/auth-user.decorator';
 import { AuthWorkspace } from '../../common/decorators/auth-workspace.decorator';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
+import { RequireSessionAuth } from '../../common/decorators/require-session-auth.decorator';
 import { OAuthScope } from '../../common/decorators/oauth-scope.decorator';
 import { PaginationOptions } from '@docmost/db/pagination/pagination-options';
 import { Page, User, Workspace } from '@docmost/db/types/entity.types';
@@ -436,6 +438,20 @@ export class PageController {
     return this.pageRepo.findById(pageIdDto.pageId, {
       includeHasChildren: true,
     });
+  }
+
+  @RequireSessionAuth()
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @Post('visit')
+  async recordPageVisit(@Body() dto: PageVisitDto, @AuthUser() user: User) {
+    await this.pageRepo.recordPageVisit(user.id, user.workspaceId, dto.pageId);
+  }
+
+  @RequireSessionAuth()
+  @HttpCode(HttpStatus.OK)
+  @Post('recently-viewed')
+  async getRecentlyViewedPages(@AuthUser() user: User) {
+    return this.pageRepo.getRecentlyViewedPages(user.id, user.workspaceId);
   }
 
   @ApiKeyScope('read')

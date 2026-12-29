@@ -50,8 +50,9 @@ api.interceptors.response.use(
           ) {
             break;
           }
-          // the banner poll runs in the background; an idle reader stays on the page
-          if (url === "/api/announcements/visible") break;
+          // background requests should leave the reader on the page
+          if (url === "/api/announcements/visible" || url === "/api/pages/visit")
+            break;
 
           // Handle unauthorized error
           redirectToLogin();

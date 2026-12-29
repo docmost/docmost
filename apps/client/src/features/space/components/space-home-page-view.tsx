@@ -10,6 +10,7 @@ import { PagesByLabelContext } from "@/features/editor/components/pages-by-label
 import { SpaceHomeContext } from "@/features/editor/components/subpages/space-home-context";
 import { BaseView } from "@/ee/base/components/base-view";
 import { usePageQuery } from "@/features/page/queries/page-query.ts";
+import { usePageVisit } from "@/features/page/hooks/use-page-visit";
 import { buildPageUrl } from "@/features/page/page.utils.ts";
 import { userAtom } from "@/features/user/atoms/current-user-atom.ts";
 import { DocumentTitle } from "@/components/ui/document-title.tsx";
@@ -38,9 +39,15 @@ export default function SpaceHomePageView({
     data: page,
     isLoading,
     isError,
+    isFetchedAfterMount,
   } = usePageQuery(
     { pageId: homePage.id },
     { staleTime: 0, refetchOnMount: true },
+  );
+  usePageVisit(
+    homePage.id,
+    isFetchedAfterMount && !isError ? page : undefined,
+    space,
   );
 
   const fullPageWidth = user?.settings?.preferences?.fullPageWidth;

@@ -36,6 +36,8 @@ type HistoryEdit = { pendingHistoryAttributions?: PageAttribution[] };
 
 @Injectable()
 export class PageRepo {
+  private static readonly PAGE_VISIT_LIMIT = 25;
+
   constructor(
     @InjectKysely() private readonly db: KyselyDB,
     private spaceMemberRepo: SpaceMemberRepo,
@@ -533,6 +535,94 @@ export class PageRepo {
         id: cursor.id,
       }),
     });
+  }
+
+  private accessiblePagesForVisits(userId: string, workspaceId: string) {
+    return this.db
+      .selectFrom('pages')
+      .where('pages.workspaceId', '=', workspaceId)
+      .where('pages.deletedAt', 'is', null)
+      .where(
+        'pages.spaceId',
+        'in',
+        this.spaceMemberRepo.getUserSpaceIdsQuery(userId, {
+          excludeArchived: true,
+        }),
+      )
+      .where(
+        this.pagePermissionRepo.canUserAccessPageExpression(userId, workspaceId),
+      );
+  }
+
+  async recordPageVisit(userId: string, workspaceId: string, pageId: string) {
+    await this.db
+      .insertInto('pageVisits')
+      .columns(['userId', 'pageId'])
+      .expression(
+        this.accessiblePagesForVisits(userId, workspaceId)
+          .where('pages.id', '=', pageId)
+          .select([
+            sql<string>`${userId}::uuid`.as('userId'),
+            'pages.id as pageId',
+          ]),
+      )
+      .onConflict((oc) =>
+        oc.columns(['userId', 'pageId']).doUpdateSet((eb) => ({
+          visitedAt: eb.ref('excluded.visitedAt'),
+        })),
+      )
+      .execute();
+  }
+
+  async trimPageVisits(since?: Date): Promise<Date> {
+    // Without a saved cutoff, catch up on overflow across all users.
+    const users = since
+      ? sql`SELECT DISTINCT user_id FROM page_visits WHERE visited_at >= ${since}`
+      : sql`SELECT user_id FROM page_visits
+            GROUP BY user_id HAVING count(*) > ${PageRepo.PAGE_VISIT_LIMIT}`;
+
+    // Lock only excess visits. Skip rows held by another worker or a revisit.
+    const { rows } = await sql<{ nextSince: Date }>`
+      WITH excess AS (
+        SELECT v.user_id, v.page_id
+        FROM (${users}) u
+        CROSS JOIN LATERAL (
+          SELECT page_id, visited_at
+          FROM page_visits
+          WHERE user_id = u.user_id
+          ORDER BY visited_at DESC, page_id DESC
+          OFFSET ${PageRepo.PAGE_VISIT_LIMIT}
+        ) stale
+        JOIN page_visits v USING (user_id, page_id, visited_at)
+        FOR UPDATE OF v SKIP LOCKED
+      ), trimmed AS (
+        DELETE FROM page_visits v USING excess e
+        WHERE v.user_id = e.user_id AND v.page_id = e.page_id
+      )
+      SELECT statement_timestamp() - interval '1 minute' AS next_since
+    `.execute(this.db);
+
+    // Overlap runs to include visits still committing when the query started.
+    return rows[0].nextSince;
+  }
+
+  async getRecentlyViewedPages(userId: string, workspaceId: string) {
+    return this.accessiblePagesForVisits(userId, workspaceId)
+      .innerJoin('pageVisits', 'pageVisits.pageId', 'pages.id')
+      .select([
+        'pages.id',
+        'pages.slugId',
+        'pages.title',
+        'pages.icon',
+        'pages.isBase',
+        'pageVisits.visitedAt',
+      ])
+      .select((eb) => this.withSpace(eb))
+      .where('pageVisits.userId', '=', userId)
+      .orderBy('pageVisits.visitedAt', 'desc')
+      .orderBy('pageVisits.pageId', 'desc')
+      .limit(PageRepo.PAGE_VISIT_LIMIT)
+      .execute();
   }
 
   async getRecentlyUpdatedPages(userId: string, workspaceId: string, options: RecentlyUpdatedDto) {

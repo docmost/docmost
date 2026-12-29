@@ -1,5 +1,6 @@
 import { useParams } from "react-router-dom";
 import { usePageQuery } from "@/features/page/queries/page-query";
+import { usePageVisit } from "@/features/page/hooks/use-page-visit";
 import { FullEditor } from "@/features/editor/full-editor";
 import { PagesByLabelContext } from "@/features/editor/components/pages-by-label/pages-by-label-context";
 import { TitleEditor } from "@/features/editor/title-editor";
@@ -80,6 +81,7 @@ function PageContent({ pageSlug }: { pageSlug: string | undefined }) {
   usePageEditLockCheck(page?.id ?? pageId);
   const spaceQuery = useGetSpaceBySlugQuery(page?.space?.slug ?? spaceSlug);
   const { data: space } = spaceQuery;
+  usePageVisit(pageId, pageError || spaceQuery.error ? undefined : page, space);
   const { exportDisabledLabel } = useExportDisabled(page?.space?.slug);
   useDisablePrint(exportDisabledLabel);
   const setAsideState = useSetAtom(asideStateAtom);
