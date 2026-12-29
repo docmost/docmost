@@ -755,6 +755,12 @@ export interface PageViews {
   workspaceId: string;
 }
 
+export interface PageVisits {
+  pageId: string;
+  userId: string;
+  visitedAt: Generated<Timestamp>;
+}
+
 export interface PageVerifiers {
   id: Generated<string>;
   pageVerificationId: string;
@@ -943,6 +949,7 @@ export interface DB {
   pageVerifications: PageVerifications;
   pageVerifiers: PageVerifiers;
   pageViews: PageViews;
+  pageVisits: PageVisits;
   pages: Pages;
   publicSpaces: PublicSpaces;
   scimTokens: ScimTokens;

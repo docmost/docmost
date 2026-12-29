@@ -34,7 +34,10 @@ import { notifications } from "@mantine/notifications";
 import { IPagination, QueryParams } from "@/lib/types.ts";
 import { useTranslation } from "react-i18next";
 import { queryClient } from "@/main.tsx";
-import { prefetchRecentChanges } from "@/features/page/queries/page-query.ts";
+import {
+  prefetchRecentChanges,
+  RECENTLY_VIEWED_PAGES_KEY,
+} from "@/features/page/queries/page-query.ts";
 import { useEffect } from "react";
 import { getApiErrorMessage } from "@/lib/api-error.ts";
 import { validate as isValidUuid } from "uuid";
@@ -305,6 +308,9 @@ export function applySpaceArchiveChange(
   queryClient.setQueriesData<ISpace>({ queryKey: ["space"] }, (cached) =>
     cached?.id === spaceId ? { ...cached, archivedAt, archivedBy } : undefined,
   );
+
+  // Invalidation alone can reuse an in-flight first read from before the archive.
+  void queryClient.resetQueries({ queryKey: RECENTLY_VIEWED_PAGES_KEY });
 
   // refetchOnMount is off app-wide, so inactive copies are dropped to load fresh
   const refreshed = (item: { queryKey: readonly unknown[] }) =>

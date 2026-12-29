@@ -13,7 +13,7 @@ vi.mock("@/main", async () => ({
   queryClient: new (await import("@tanstack/react-query")).QueryClient(),
 }));
 
-it("clears cached analytics on access changes and reconnects", () => {
+it("clears cached analytics and recent pages on access changes and reconnects", () => {
   const store = createStore();
   const socket = mitt<{ message: WebSocketEvent; connect: void }>();
   store.set(socketAtom, socket as unknown as Socket);
@@ -29,13 +29,17 @@ it("clears cached analytics on access changes and reconnects", () => {
   });
 
   const key = ["analytics", "workspace-pages", { days: 90 }];
-  client.setQueryData(key, { items: ["restricted"] });
-  act(() => socket.emit("message", { operation: "accessChanged" }));
-  expect(client.getQueryData(key)).toBeUndefined();
-
-  client.setQueryData(key, { items: ["restricted"] });
-  act(() => socket.emit("connect"));
-  expect(client.getQueryData(key)).toBeUndefined();
+  const recent = ["recently-viewed-pages"];
+  for (const refresh of [
+    () => socket.emit("message", { operation: "accessChanged" }),
+    () => socket.emit("connect"),
+  ]) {
+    client.setQueryData(key, { items: ["restricted"] });
+    client.setQueryData(recent, [{ title: "restricted" }]);
+    act(refresh);
+    expect(client.getQueryData(key)).toBeUndefined();
+    expect(client.getQueryData(recent)).toBeUndefined();
+  }
 
   unmount();
   client.clear();

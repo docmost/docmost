@@ -35,6 +35,13 @@ export interface IPage {
   };
 }
 
+export type IRecentlyViewedPage = Pick<IPage, "id" | "slugId" | "isBase"> & {
+  title: string | null;
+  icon: string | null;
+  visitedAt: string;
+  space: Pick<ISpace, "id" | "name" | "slug">;
+};
+
 export interface IContributor {
   id: string;
   name: string;

@@ -1,0 +1,12 @@
+.body {
+  display: flex;
+  flex-direction: column;
+  max-height: min(
+    var(--spotlight-max-height),
+    100dvh - 2 * var(--modal-y-offset)
+  );
+}
+
+.actionsList :global(.mantine-ScrollArea-content) {
+  min-width: 0;
+}

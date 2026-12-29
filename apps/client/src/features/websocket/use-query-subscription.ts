@@ -13,6 +13,7 @@ import { IPagination } from "@/lib/types";
 import {
   invalidateOnCreatePage,
   invalidateOnDeletePage,
+  RECENTLY_VIEWED_PAGES_KEY,
   refreshPageTrashQueries,
   updateCacheOnMovePage,
   invalidateOnUpdatePage,
@@ -45,6 +46,7 @@ export const useQuerySubscription = () => {
 
   React.useEffect(() => {
     const refreshAccess = () => {
+      void queryClient.resetQueries({ queryKey: RECENTLY_VIEWED_PAGES_KEY });
       void queryClient.resetQueries({ queryKey: ["analytics"] });
       void queryClient.resetQueries({ queryKey: ["page-properties"] });
       void queryClient.resetQueries({
