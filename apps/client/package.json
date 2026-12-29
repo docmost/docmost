@@ -45,7 +45,7 @@
     "@tanstack/react-table": "8.21.3",
     "@tanstack/react-virtual": "3.14.3",
     "alfaaz": "1.1.0",
-    "axios": "1.20.0",
+    "axios": "1.23.0",
     "blueimp-load-image": "5.16.0",
     "clsx": "2.1.1",
     "dayjs": "1.11.21",
