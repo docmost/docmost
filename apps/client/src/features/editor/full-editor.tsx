@@ -146,11 +146,18 @@ export function FullEditor({
         </Alert>
       )}
       <div className={classes.titleArea}>
-        {editable && !hasCover && (
-          <div className={clsx("print-hide", classes.coverRow)}>
-            {isEditMode && !isCheckingLock && (
-              <AddCoverButton slugId={slugId} className={classes.addCover} />
+        {editable && (
+          <div
+            className={clsx("print-hide", classes.titleActions)}
+            data-below-cover={hasCover || undefined}
+          >
+            {!hasCover && isEditMode && !isCheckingLock && (
+              <AddCoverButton slugId={slugId} className={classes.titleAction} />
             )}
+            <AddPagePropertyButton
+              pageId={pageId}
+              className={classes.titleAction}
+            />
           </div>
         )}
         <MemoizedTitleEditor
@@ -307,7 +314,6 @@ function PageByline({
       </Tooltip>
 
       <PageVerificationBadge readOnly={readOnly} />
-      {!readOnly && <AddPagePropertyButton pageId={pageId} />}
     </Group>
   );
 }

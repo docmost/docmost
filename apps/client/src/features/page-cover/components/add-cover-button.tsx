@@ -55,6 +55,7 @@ function AddCoverAction({ page, className }: { page: IPage; className?: string }
       ref={buttonRef}
       variant="subtle"
       color="gray"
+      c="dimmed"
       size="compact-sm"
       fw={500}
       className={className}
