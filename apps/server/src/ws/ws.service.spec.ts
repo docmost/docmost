@@ -423,7 +423,7 @@ describe('WsService.handleTreeEvent', () => {
     ]);
   });
 
-  it('places a moved page first when the event has no usable place', async () => {
+  it('leaves out an old parent and place it cannot use', async () => {
     const { send, received } = makeRelay();
 
     await send({
@@ -434,7 +434,10 @@ describe('WsService.handleTreeEvent', () => {
 
     expect(received.reader).toEqual([
       expect.objectContaining({
-        payload: expect.objectContaining({ oldParentId: null, index: 0 }),
+        payload: expect.objectContaining({
+          oldParentId: null,
+          index: undefined,
+        }),
       }),
     ]);
   });
