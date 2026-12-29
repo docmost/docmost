@@ -132,7 +132,10 @@ export function PageVerificationBadge({
       </Tooltip>
     );
   }
-  if (isLoading || !verificationInfo) return null;
+  if (isLoading) {
+    return <ActionIcon component="span" data-verification-pending aria-hidden />;
+  }
+  if (!verificationInfo) return null;
 
   const status = verificationInfo?.status ?? "none";
 

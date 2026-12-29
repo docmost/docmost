@@ -45,9 +45,11 @@ export const useQuerySubscription = () => {
   }, [navigate, t]);
 
   React.useEffect(() => {
-    const refreshAccess = () => {
+    const refreshAccess = (resetAnalytics = true) => {
       void queryClient.resetQueries({ queryKey: RECENTLY_VIEWED_PAGES_KEY });
-      void queryClient.resetQueries({ queryKey: ["analytics"] });
+      if (resetAnalytics) {
+        void queryClient.resetQueries({ queryKey: ["analytics"] });
+      }
       void queryClient.resetQueries({ queryKey: ["page-properties"] });
       void queryClient.resetQueries({
         queryKey: ["page-verification-revision"],
@@ -55,6 +57,12 @@ export const useQuerySubscription = () => {
       void queryClient.resetQueries({
         queryKey: ["page-verification-changes"],
       });
+    };
+    // The initial connection can finish after the page has loaded its analytics.
+    let hasConnected = socket?.connected ?? false;
+    const onConnect = () => {
+      refreshAccess(hasConnected);
+      hasConnected = true;
     };
     const onMessage = (data: WebSocketEvent) => {
       let entity = null;
@@ -266,10 +274,10 @@ export const useQuerySubscription = () => {
       }
     };
     socket?.on("message", onMessage);
-    socket?.on("connect", refreshAccess);
+    socket?.on("connect", onConnect);
     return () => {
       socket?.off("message", onMessage);
-      socket?.off("connect", refreshAccess);
+      socket?.off("connect", onConnect);
     };
   }, [queryClient, socket]);
 };
