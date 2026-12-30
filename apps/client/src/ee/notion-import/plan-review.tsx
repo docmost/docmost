@@ -1,12 +1,15 @@
 import { useState } from "react";
 import { useAtomValue } from "jotai";
-import { Accordion, Alert, Box, Button, Divider, Group, List, SimpleGrid, Stack, Table, Tabs, Text, Title } from "@mantine/core";
+import { Accordion, Alert, Anchor, Box, Button, Divider, Group, List, SimpleGrid, Stack, Table, Tabs, Text, Title } from "@mantine/core";
 import { modals } from "@mantine/modals";
 import { useTranslation } from "react-i18next";
+import Paginate from "@/components/common/paginate";
+import { SearchInput } from "@/components/ui/search-input";
 import { SettingsRow } from "@/components/ui/settings-row";
 import { userAtom } from "@/features/user/atoms/current-user-atom";
 import { savePlan, start, applyAccess } from "./notion-import.service";
-import { accountLabel, initialPlan, planError, stageLabel, subjectKey, summaryCounts } from "./notion-plan";
+import { accountLabel, initialPlan, planError, stageLabel, summaryCounts } from "./notion-plan";
+import { planPageSize, usePlanItems } from "./notion-queries";
 import { SpaceMapping } from "./space-mapping";
 import { PeopleMapping, EveryoneAccess } from "./people-mapping";
 import { PlanAccess } from "./plan-access";
@@ -19,9 +22,26 @@ function Limitations({ beforeStart = false }: { beforeStart?: boolean }) {
       <Text component="h3" size="sm" fw={600}>{beforeStart ? t("Before you migrate") : t("Import limitations")}</Text>
       <List size="sm" spacing="xs">
         <List.Item>{t("This migration skips Notion comments.")}</List.Item>
-        <List.Item>{t("Formula results stay in Base cells. Rows with document content link to editable pages. A row with a separate audience keeps its Base private to the migration administrators.")}</List.Item>
+        <List.Item>{t("Notion teamspace roles and page restrictions are unavailable. Space members can view every page without a Docmost restriction.")}</List.Item>
+        <List.Item>{t("A row with a separate audience keeps its Base private to the migration administrators.")}</List.Item>
         <List.Item>{t("Review the inventory and issues for inaccessible content, approximations and skipped items.")}</List.Item>
       </List>
+    </Stack>
+  );
+}
+
+function ReviewDetails({ entries }: { entries: string[] }) {
+  const { t } = useTranslation();
+  const page = usePlanItems(entries, (label) => label);
+  return (
+    <Stack gap="sm" style={{ overflowWrap: "anywhere" }}>
+      {page.searchable && (
+        <SearchInput aria-label={t("Search")} placeholder={t("Search")} value={page.search}
+          onChange={(event) => page.onSearch(event.currentTarget.value)} />
+      )}
+      {!page.items.length && <Text size="sm" c="dimmed">{t("No results found")}</Text>}
+      {page.items.map((entry, index) => <Text key={index} size="sm">{entry}</Text>)}
+      {page.pagination}
     </Stack>
   );
 }
@@ -32,17 +52,28 @@ export function PlanSummary({ run, plan }: { run: RunInfo; plan: ImportPlan }) {
   const names = run.userLabels || {};
   const groups = new Map(plan.groups.map((group) => [group.id, group.name]));
   const [opened, setOpened] = useState<string | null>("spaces");
+  const [offset, setOffset] = useState(0);
+  const visible = <T,>(items: T[]) => items.slice(offset, offset + planPageSize);
 
-  function grants(entries: Grant[]) {
-    return entries.map((grant) => {
-      const name = grant.userId ? names[grant.userId] || grant.userId : t("Group · {{name}}", { name: groups.get(grant.groupId) || grant.groupId });
-      return <Text key={subjectKey(grant)} size="sm">{name} · {t(stageLabel(grant.role))}</Text>;
-    });
+  function details(title: string, label: string, entries: () => string[]) {
+    return (
+      <Anchor component="button" type="button" size="sm" aria-label={title}
+        onClick={() => modals.open({ title, centered: true, children: <ReviewDetails entries={entries()} /> })}>
+        {label}
+      </Anchor>
+    );
   }
 
-  function sourcePage(id: string) {
-    const name = run.rootTitles?.[id];
-    return name ? <Text key={id} size="sm">{name}</Text> : <Text key={id} size="xs" c="dimmed">{id}</Text>;
+  function grants(entries: Grant[], target: string) {
+    const describe = (grant: Grant) => {
+      const name = grant.userId ? names[grant.userId] || grant.userId : t("Group · {{name}}", { name: groups.get(grant.groupId) || grant.groupId });
+      return name + " · " + t(stageLabel(grant.role));
+    };
+    if (entries.length > 3) {
+      return details(t("Access to {{name}}", { name: target }), t("Grants ({{total}})", { total: entries.length }),
+        () => entries.map(describe));
+    }
+    return entries.map((grant, index) => <Text key={index} size="sm">{describe(grant)}</Text>);
   }
 
   const sections = [
@@ -53,13 +84,19 @@ export function PlanSummary({ run, plan }: { run: RunInfo; plan: ImportPlan }) {
       summary: t("Selected pages and databases: {{roots}} · Space grants: {{spaceGrants}}", counts),
       empty: t("No spaces"),
       columns: [t("Space"), t("Notion content"), t("Space access")],
-      rows: () => plan.spaces.map((space, index) => [
-        <><Text size="sm" fw={500}>{space.name || t("Space {{number}}", { number: index + 1 })}</Text>
-          <Text size="xs" c="dimmed">/s/{space.slug}</Text>
-          {space.description && <Text size="xs" c="dimmed">{space.description}</Text>}</>,
-        <Stack gap="xs">{space.roots.map(sourcePage)}</Stack>,
-        space.grants.length ? grants(space.grants) : <Text size="sm">{t("Migration administrators only")}</Text>,
-      ]),
+      rows: () => visible(plan.spaces).map((space, index) => {
+        const name = space.name || t("Space {{number}}", { number: offset + index + 1 });
+        return [
+          <><Text size="sm" fw={500}>{name}</Text>
+            <Text size="xs" c="dimmed">/s/{space.slug}</Text>
+            {space.description && <Text size="xs" c="dimmed">{space.description}</Text>}</>,
+          space.roots.length
+            ? details(t("Selected content in {{name}}", { name }), t("{{count}} selected items", { count: space.roots.length }),
+                () => space.roots.map((id) => run.rootTitles?.[id] || id))
+            : <Text size="sm">{t("No selected content")}</Text>,
+          space.grants.length ? grants(space.grants, name) : <Text size="sm">{t("Migration administrators only")}</Text>,
+        ];
+      }),
     },
     {
       value: "accounts",
@@ -68,7 +105,7 @@ export function PlanSummary({ run, plan }: { run: RunInfo; plan: ImportPlan }) {
       summary: t("{{matched}} matched · {{provisioned}} new active · {{inactive}} new deactivated", counts),
       empty: t("No accounts to match or create"),
       columns: [t("Person"), t("Account mapping")],
-      rows: () => plan.users.map((user) => [
+      rows: () => visible(plan.users).map((user) => [
         <Text size="sm" fw={500}>{names[user.sourceId] || user.sourceId}</Text>,
         t(accountLabel(user.mode)),
       ]),
@@ -80,9 +117,12 @@ export function PlanSummary({ run, plan }: { run: RunInfo; plan: ImportPlan }) {
       summary: t("Group memberships: {{memberships}}", counts),
       empty: t("No groups"),
       columns: [t("Group"), t("Members")],
-      rows: () => plan.groups.map((group) => [
+      rows: () => visible(plan.groups).map((group) => [
         <Text size="sm" fw={500}>{group.name}</Text>,
-        group.memberIds.length ? group.memberIds.map((id) => <Text key={id} size="sm">{names[id] || id}</Text>) : t("No members"),
+        group.memberIds.length
+          ? details(t("Members of {{name}}", { name: group.name }), t("Members ({{total}})", { total: group.memberIds.length }),
+              () => group.memberIds.map((id) => names[id] || id))
+          : t("No members"),
       ]),
     },
     {
@@ -90,19 +130,21 @@ export function PlanSummary({ run, plan }: { run: RunInfo; plan: ImportPlan }) {
       name: t("Reviewed page access"),
       count: plan.pagePermissions.length,
       summary: t("Restricted pages: {{restrictions}} · Page grants: {{pageGrants}}", counts),
-      empty: t("No page rules"),
       columns: [t("Page"), t("Page access")],
-      rows: () => plan.pagePermissions.map((rule) => [
-        sourcePage(rule.pageId),
-        <><Text size="sm" fw={500}>{rule.access === "inherit" ? t("Inherit") : t("Restricted")}</Text>{grants(rule.grants)}</>,
-      ]),
+      rows: () => visible(plan.pagePermissions).map((rule) => {
+        const title = run.rootTitles?.[rule.pageId] || rule.pageId;
+        return [
+          <Text size="sm">{title}</Text>,
+          <><Text size="sm" fw={500}>{rule.access === "inherit" ? t("Inherit") : t("Restricted")}</Text>{grants(rule.grants, title)}</>,
+        ];
+      }),
     },
   ];
 
   return (
     <Stack gap="md" miw={0}>
-      <Accordion value={opened} onChange={setOpened} keepMounted={false} order={3}>
-        {sections.map((section) => (
+      <Accordion value={opened} onChange={(value) => { setOpened(value); setOffset(0); }} keepMounted={false} order={3}>
+        {sections.filter((section) => section.value !== "pages" || section.count > 0).map((section) => (
           <Accordion.Item value={section.value} key={section.value}>
             {section.count === 0 ? (
               <Box px="md" py="sm">
@@ -136,6 +178,10 @@ export function PlanSummary({ run, plan }: { run: RunInfo; plan: ImportPlan }) {
                       ))}
                     </Stack>
                   ) : <Table aria-label={section.name} data={{ head: section.columns, body: section.rows() }} />
+                )}
+                {opened === section.value && (
+                  <Paginate hasPrevPage={offset > 0} hasNextPage={offset + planPageSize < section.count}
+                    onPrev={() => setOffset(offset - planPageSize)} onNext={() => setOffset(offset + planPageSize)} />
                 )}
               </Accordion.Panel>
             </>}

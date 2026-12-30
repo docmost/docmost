@@ -10,7 +10,7 @@ import { SettingsRow } from "@/components/ui/settings-row";
 import { workspaceAtom } from "@/features/user/atoms/current-user-atom";
 import { listPeople } from "./notion-import.service";
 import type { PlannedUser, RunInfo } from "./notion-import.types";
-import { accountLabel, sourceIdentityTypeLabel, stageLabel } from "./notion-plan";
+import { accountLabel, stageLabel } from "./notion-plan";
 import { useRunPage } from "./notion-queries";
 
 export function EveryoneAccess({ run }: { run: RunInfo }) {
@@ -60,8 +60,8 @@ export function PeopleMapping({ run, users }: PeopleMappingProps) {
       )}
       {users.some(user => user.mode === "provision") && <EveryoneAccess run={run} />}
       <SearchInput
-        placeholder={t("Search people and bots")}
-        aria-label={t("Search people and bots")}
+        placeholder={t("Search people")}
+        aria-label={t("Search people")}
         value={search}
         w={260}
         maw="100%"
@@ -72,15 +72,15 @@ export function PeopleMapping({ run, users }: PeopleMappingProps) {
           <Skeleton w={200} h={32} maw="100%" />
         </SettingsRow>
       )}
-      {page.query.isError && <Alert color="red">{t("Could not load people and bots.")}</Alert>}
-      {page.query.data?.items.length === 0 && <EmptyState compact icon={IconUsers} title={t("No people or bots found.")} />}
+      {page.query.isError && <Alert color="red">{t("Could not load people.")}</Alert>}
+      {page.query.data?.items.length === 0 && <EmptyState compact icon={IconUsers} title={t("No people found.")} />}
       {page.query.data?.items.map((person, index) => {
         const user = selected.get(person.sourceId);
         const name = person.name || person.sourceId;
         return (
           <Stack key={person.sourceId} gap="sm">
             {index > 0 && <Divider />}
-            <SettingsRow label={name} description={[t(sourceIdentityTypeLabel(person.userType)), person.email].filter(Boolean).join(" · ")}>
+            <SettingsRow label={name} description={person.email}>
               <Text size="sm" c={user ? undefined : "dimmed"}>
                 {t(accountLabel(user?.mode))}
               </Text>

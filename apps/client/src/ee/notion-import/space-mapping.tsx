@@ -1,4 +1,5 @@
 import {
+  Accordion,
   Button,
   Divider,
   Group,
@@ -12,10 +13,12 @@ import {
 } from "@mantine/core";
 import { IconPlus } from "@tabler/icons-react";
 import { useTranslation } from "react-i18next";
+import { SearchInput } from "@/components/ui/search-input";
 import { SettingsRow } from "@/components/ui/settings-row";
 import { computeSpaceSlug } from "@/lib/utils";
 import type { PlannedSpace, RunInfo } from "./notion-import.types";
 import { newSpace } from "./notion-plan";
+import { planPageSize, usePlanItems } from "./notion-queries";
 
 interface SpaceMappingProps {
   run: RunInfo;
@@ -29,6 +32,18 @@ export function SpaceMapping({ run, spaces, onChange }: SpaceMappingProps) {
     value: space.id,
     label: space.name || t("Space {{number}}", { number: index + 1 }),
   }));
+  const sourceNames = new Map(run.teamspaces?.flatMap((team) => team.roots.map((id) => [id, team.name] as const)));
+  const assigned = new Map(spaces.flatMap((space) => space.roots.map((id) => [id, space.id] as const)));
+  const skippedMembers = run.teamspaces?.reduce((sum, team) => sum + team.skippedMembers, 0);
+  const manualViewers = run.teamspaces?.filter((team) => team.manualViewers) ?? [];
+  const hasViewers = run.teamspaces?.some((team) => team.memberIds.length);
+  const pending = run.roots.length - assigned.size;
+  const orderedRoots = sourceNames.size
+    ? [...run.roots.filter((id) => !sourceNames.has(id)), ...run.roots.filter((id) => sourceNames.has(id))]
+    : run.roots;
+  const assignments = usePlanItems(orderedRoots, (id) =>
+    [run.rootTitles?.[id], id, sourceNames.get(id)].join(" "),
+  );
 
   function update(id: string, patch: Partial<PlannedSpace>) {
     onChange(spaces.map((space) => (space.id === id ? { ...space, ...patch } : space)));
@@ -40,7 +55,7 @@ export function SpaceMapping({ run, spaces, onChange }: SpaceMappingProps) {
   }
 
   function assign(root: string, destination: string | null) {
-    if (!destination || spaces.find((space) => space.roots.includes(root))?.id === destination) return;
+    if (!destination || assigned.get(root) === destination) return;
     onChange(
       spaces.map((space) => {
         const roots = space.roots.filter((id) => id !== root);
@@ -51,7 +66,35 @@ export function SpaceMapping({ run, spaces, onChange }: SpaceMappingProps) {
 
   return (
     <Stack gap="lg">
-      <Title order={3} size="h5">{t("Destination spaces")}</Title>
+      <Stack gap={4}>
+        <Title order={3} size="h5">{t("Destination spaces")}</Title>
+        {run.teamspaces && (
+          <Text size="sm" c="dimmed">
+            {sourceNames.size
+              ? t("Matched {{matched}} of {{total}} selected items to {{count}} Notion teamspaces. Check for duplicate names before sharing.", {
+                  matched: sourceNames.size, total: run.roots.length, count: run.teamspaces.length,
+                })
+              : t("No teamspace matches were available. Assign the selected content manually.")}
+          </Text>
+        )}
+        {sourceNames.size > 0 && (hasViewers || !manualViewers.length) && (
+          <Text size="sm" c="dimmed">
+            {hasViewers
+              ? t("Matched members start as viewers. Review their space roles in Access.")
+              : t("No members were matched. Add people in Access or keep the spaces private.")}
+          </Text>
+        )}
+        {manualViewers.map((team) => (
+          <Text key={team.slug} size="sm" fw={500}>
+            {t("The viewer list for {{name}} was too large to include in the plan. Add viewers manually in Access or keep the space private.", { name: team.name })}
+          </Text>
+        ))}
+        {skippedMembers > 0 && (
+          <Text size="sm" c="dimmed">
+            {t("Unmatched teamspace memberships ({{total}})", { total: skippedMembers })}
+          </Text>
+        )}
+      </Stack>
 
       {spaces.map((space, index) => (
         <Stack key={space.id} gap="sm" role="group" aria-label={destinations[index].label}>
@@ -106,34 +149,53 @@ export function SpaceMapping({ run, spaces, onChange }: SpaceMappingProps) {
         </Button>
       </Group>
 
-      <Stack gap="sm" style={{ overflowWrap: "anywhere" }}>
-        <Title order={3} size="h5">{t("Assign content to spaces")}</Title>
-        <Text size="sm" c="dimmed">
-          {t("Choose a space for each selected page or database. Nested content follows its parent unless you assign it separately.")}
-        </Text>
-        {run.roots.map((root, index) => {
-          const title = run.rootTitles?.[root] || root;
-          return (
-            <Stack key={root} gap="sm">
-              {index > 0 && <Divider />}
-              <SettingsRow label={title}>
-                <Select
-                  variant="inline"
-                  size="sm"
-                  aria-label={t("Destination for {{name}}", { name: title })}
-                  placeholder={t("Choose a destination space")}
-                  value={spaces.find((space) => space.roots.includes(root))?.id || null}
-                  data={destinations}
-                  allowDeselect={false}
-                  w={220}
-                  maw="100%"
-                  onChange={(destination) => assign(root, destination)}
-                />
-              </SettingsRow>
+      <Accordion order={3} keepMounted={false} defaultValue={pending > 0 || run.roots.length <= planPageSize ? "assignments" : null}>
+        <Accordion.Item value="assignments">
+          <Accordion.Control>
+            {t("Content assignments ({{total}})", { total: run.roots.length })}
+            {pending > 0 && (
+              <Text component="span" display="block" size="sm" c="orange">
+                {t("Unassigned selections ({{total}})", { total: pending })}
+              </Text>
+            )}
+          </Accordion.Control>
+          <Accordion.Panel>
+            <Stack gap="sm" style={{ overflowWrap: "anywhere" }}>
+              <Text size="sm" c="dimmed">
+                {t("Nested content follows its parent unless you assign it separately.")}
+              </Text>
+              {assignments.searchable && (
+                <SearchInput aria-label={t("Search assignments")} placeholder={t("Search assignments")}
+                  value={assignments.search} onChange={(event) => assignments.onSearch(event.currentTarget.value)} />
+              )}
+              {!assignments.items.length && <Text size="sm" c="dimmed">{t("No results found")}</Text>}
+              {assignments.items.map((root, index) => {
+                const title = run.rootTitles?.[root] || root;
+                return (
+                  <Stack key={root} gap="sm">
+                    {index > 0 && <Divider />}
+                    <SettingsRow label={title} description={sourceNames.has(root) && t("Notion teamspace · {{name}}", { name: sourceNames.get(root) })}>
+                      <Select
+                        variant="inline"
+                        size="sm"
+                        aria-label={t("Destination for {{name}}", { name: title })}
+                        placeholder={t("Choose a destination space")}
+                        value={assigned.get(root) || null}
+                        data={destinations}
+                        allowDeselect={false}
+                        w={220}
+                        maw="100%"
+                        onChange={(destination) => assign(root, destination)}
+                      />
+                    </SettingsRow>
+                  </Stack>
+                );
+              })}
+              {assignments.pagination}
             </Stack>
-          );
-        })}
-      </Stack>
+          </Accordion.Panel>
+        </Accordion.Item>
+      </Accordion>
     </Stack>
   );
 }

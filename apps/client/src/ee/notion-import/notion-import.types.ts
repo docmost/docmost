@@ -56,6 +56,9 @@ export type RunInfo = ImportRun & {
   unavailableRoots: { ids: string[]; canExclude: boolean } | null;
   userLabels?: Record<string, string>;
   defaultUsers?: PlannedUser[];
+  checkingTeamspaces?: boolean;
+  canBrowseTeamspaces?: boolean;
+  teamspaces?: { name: string; slug: string; roots: string[]; memberIds: string[]; skippedMembers: number; manualViewers?: boolean }[];
 };
 export type ImportItem = {
   id: string;
@@ -94,6 +97,10 @@ export type ImportIssue = {
   acknowledgedAt: string | null;
 };
 export type SearchRoot = { id: string; title: string; type: string };
+export type TeamspacePreview =
+  | { status: "searching" | "reporting"; count: number }
+  | { status: "failed" }
+  | { status: "ready"; teams: { name: string; roots: SearchRoot[] }[]; unmatched: number; incomplete: boolean };
 export type Page<T> = { items: T[]; hasMore: boolean };
 export type PageFilters = { offset?: number; limit?: number; type?: string; stage?: string; query?: string };
 export type RunActions = {

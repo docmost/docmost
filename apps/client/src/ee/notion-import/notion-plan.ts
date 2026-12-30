@@ -1,5 +1,4 @@
 import { nanoid } from "nanoid";
-import { z } from "zod";
 import { computeSpaceSlug } from "@/lib/utils";
 import type { Grant, ImportPlan, PlannedSpace, PlannedUser, RunInfo, RunStatus } from "./notion-import.types";
 
@@ -25,12 +24,6 @@ const stageLabels: Record<string, string> = {
   reader: "Can view", writer: "Can edit", admin: "Space admin", warning: "Warning", error: "Error", info: "Information",
 };
 export const stageLabel = (value: string) => stageLabels[value] ?? value;
-
-export function sourceIdentityTypeLabel(type: string) {
-  if (type === "person") return "Person";
-  if (type === "bot") return "Bot";
-  return "Unknown type";
-}
 
 export function rootId(input: string): string | null {
   let path = input.trim();
@@ -63,9 +56,15 @@ export function initialPlan(run: RunInfo): ImportPlan {
     return { ...run.plan, users: run.defaultUsers };
   }
   const name = (run.sourceName || "Notion").slice(0, 100);
+  const spaces = run.teamspaces?.map(({ name, slug, roots, memberIds }) => ({
+    ...newSpace(name, [...roots]),
+    slug,
+    grants: memberIds.map((userId) => ({ userId, role: "reader" as const })),
+  }));
   return {
     version: 1, sourceWorkspaceId: run.sourceWorkspaceId,
-    spaces: [newSpace(name, run.roots)], users: run.defaultUsers ?? [], groups: [], pagePermissions: [],
+    spaces: spaces?.length ? spaces : [newSpace(name, run.roots)],
+    users: run.defaultUsers ?? [], groups: [], pagePermissions: [],
   };
 }
 
@@ -81,20 +80,6 @@ export const summaryCounts = (plan: ImportPlan) => ({
   restrictions: plan.pagePermissions.filter((p) => p.access === "restricted").length,
   pageGrants: plan.pagePermissions.reduce((sum, p) => sum + p.grants.length, 0),
 });
-
-const sourceId = z.string().trim().min(1).max(256);
-const pageGrant = z.object({
-  userId: sourceId.optional(), groupId: sourceId.optional(), role: z.enum(["reader", "writer"]),
-}).strict().refine((g) => Boolean(g.userId) !== Boolean(g.groupId));
-const manifestSchema = z.object({
-  version: z.literal(1), sourceWorkspaceId: sourceId.optional(),
-  groups: z.array(z.object({
-    id: sourceId, name: z.string().trim().min(1).max(100), memberIds: z.array(sourceId).max(50000),
-  }).strict()).max(5000).default([]),
-  pagePermissions: z.array(z.object({
-    pageId: sourceId, access: z.enum(["inherit", "restricted"]), grants: z.array(pageGrant).max(10000).default([]),
-  }).strict()).max(50000).default([]),
-}).strict();
 
 const duplicates = (values: string[]) => new Set(values).size !== values.length;
 
@@ -124,23 +109,4 @@ export function planError(plan: ImportPlan, roots: string[]): string | undefined
       return "Review the account or group for each grant.";
     }
   }
-}
-
-export function readManifest(text: string, plan: ImportPlan, workspaceId: string): ImportPlan {
-  let json: unknown;
-  try { json = JSON.parse(text); } catch { throw new Error("Enter a valid JSON access manifest."); }
-  const parsed = manifestSchema.safeParse(json);
-  if (!parsed.success) throw new Error("Use a version 1 manifest with valid groups, page rules and roles.");
-  const manifest = parsed.data;
-  if (manifest.sourceWorkspaceId && manifest.sourceWorkspaceId !== workspaceId) {
-    throw new Error("This manifest belongs to a different Notion workspace.");
-  }
-  if (duplicates(manifest.groups.map((g) => g.id)) || duplicates(manifest.pagePermissions.map((p) => p.pageId))) {
-    throw new Error("The manifest contains a duplicate group or page rule.");
-  }
-  const groups = new Map(plan.groups.map((g) => [g.id, g]));
-  const rules = new Map(plan.pagePermissions.map((r) => [r.pageId, r]));
-  for (const group of manifest.groups) groups.set(group.id, group);
-  for (const rule of manifest.pagePermissions) rules.set(rule.pageId, rule);
-  return { ...plan, groups: [...groups.values()], pagePermissions: [...rules.values()] };
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { initialPlan, planError, readManifest, rootId } from "./notion-plan";
+import { initialPlan, planError, rootId } from "./notion-plan";
 import type { ImportPlan, RunInfo } from "./notion-import.types";
 
 const id = "abcdefab-cdef-4abc-8def-abcdefabcdef";
@@ -17,6 +17,29 @@ describe("Notion migration planning", () => {
     const users = [{ sourceId: "alex", mode: "match" }, { sourceId: "sam", mode: "provision" }] as const;
     expect(initialPlan({ ...run, defaultUsers: [...users] })).toMatchObject({ spaces: [{ roots: [id], grants: [] }], groups: [], users, pagePermissions: [] });
   });
+  it("leaves unmatched selections unassigned and keeps manual edits after review", () => {
+    const discovery: RunInfo = {
+      ...run, roots: [id, "other", "unknown"],
+      defaultUsers: [{ sourceId: "alex", mode: "match" }, { sourceId: "sam", mode: "provision" }],
+      teamspaces: [
+        { name: "Projects", slug: "projects-2", roots: [id], memberIds: ["alex", "sam"], skippedMembers: 0 },
+        { name: "Research", slug: "research", roots: ["other"], memberIds: ["sam"], skippedMembers: 1 },
+      ],
+    };
+    const draft = initialPlan(discovery);
+    expect(draft.spaces).toMatchObject([
+      { name: "Projects", slug: "projects-2", roots: [id], grants: [{ userId: "alex", role: "reader" }, { userId: "sam", role: "reader" }] },
+      { name: "Research", roots: ["other"], grants: [{ userId: "sam", role: "reader" }] },
+    ]);
+    expect(planError(draft, discovery.roots)).toMatch(/each selected page/);
+    draft.spaces[1].roots.push("unknown");
+    draft.spaces[1].grants = [];
+    expect(planError(draft, discovery.roots)).toBeUndefined();
+    expect(initialPlan({ ...discovery, plan: draft })).toBe(draft);
+    expect(initialPlan({ ...discovery, teamspaces: [] }).spaces).toMatchObject([
+      { name: "Editorial", roots: discovery.roots, grants: [] },
+    ]);
+  });
   it("requires a fresh review when an account appears before the migration starts", () => {
     const saved = plan();
     saved.users = [{ sourceId: "alex", mode: "provision" }];
@@ -24,21 +47,14 @@ describe("Notion migration planning", () => {
     expect(current).not.toBe(saved);
     expect(current.users).toEqual([{ sourceId: "alex", mode: "match" }]);
   });
-  it("rejects broadening roles, unknown formats, foreign workspaces and duplicate references", () => {
-    for (const data of [
-      { version: 2 }, { version: 1, sourceWorkspaceId: "other" }, { version: 1, users: [] },
-      { version: 1, pagePermissions: [{ pageId: id, access: "restricted", grants: [{ userId: "alex", role: "commenter" }] }] },
-      { version: 1, pagePermissions: [{ pageId: id, access: "restricted", grants: [{ userId: "alex", groupId: "g", role: "reader" }] }] },
-      { version: 1, groups: [{ id: "g", name: "G", memberIds: [] }, { id: "g", name: "H", memberIds: [] }] },
-    ]) expect(() => readManifest(JSON.stringify(data), plan(), "notion-a")).toThrow();
-    const unknown = readManifest(JSON.stringify({ version: 1, groups: [{ id: "g", name: "Team", memberIds: ["unreviewed"] }] }), plan(), "notion-a");
-    expect(planError(unknown, run.roots)).toMatch(/reviewed account/);
-  });
   it("validates that every selected root is placed once and referenced people and groups were reviewed", () => {
     const draft = plan();
     draft.spaces[0].roots = [id, id];
     expect(planError(draft, [id, "other"])).toMatch(/each selected page or database/);
     draft.spaces[0].roots = [id];
+    draft.groups = [{ id: "g", name: "Team", memberIds: ["unreviewed"] }];
+    expect(planError(draft, [id])).toMatch(/reviewed account/);
+    draft.groups = [];
     draft.spaces[0].grants = [{ groupId: "unknown", role: "writer" }];
     expect(planError(draft, [id])).toMatch(/account or group/);
   });

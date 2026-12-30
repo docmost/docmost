@@ -7,6 +7,7 @@ import {
   Button,
   Divider,
   Group,
+  Loader,
   Menu,
   Select,
   Skeleton,
@@ -65,6 +66,17 @@ const statusColors: Record<RunStatus, StatusPillProps["color"]> = {
   failed: "red",
   canceled: "neutral",
 };
+
+function MigrationStatus({ status }: { status: RunStatus }) {
+  const { t } = useTranslation();
+  const label = t(statusLabels[status]);
+  return (
+    <Group gap={6} wrap="nowrap">
+      <StatusPill color={statusColors[status]}>{label}</StatusPill>
+      {working(status) && <Loader type="oval" size={14} role="progressbar" aria-label={label} />}
+    </Group>
+  );
+}
 
 function RunList({ licensed }: { licensed: boolean }) {
   const { t } = useTranslation();
@@ -183,9 +195,7 @@ function RunList({ licensed }: { licensed: boolean }) {
                         </Text>
                       </Table.Td>
                       <Table.Td>
-                        <StatusPill color={statusColors[run.status]}>
-                          {t(statusLabels[run.status])}
-                        </StatusPill>
+                        <MigrationStatus status={run.status} />
                       </Table.Td>
                       <Table.Td visibleFrom="xs">
                         <Text component="time" dateTime={run.createdAt} size="sm" c="dimmed">
@@ -398,7 +408,7 @@ function RunDetail({ importId, licensed }: { importId: string; licensed: boolean
                 {run.sourceName || t("Notion migration")}
               </Title>
               <Group gap="xs">
-                <StatusPill color={statusColors[run.status]}>{t(statusLabels[run.status])}</StatusPill>
+                <MigrationStatus status={run.status} />
                 <Text size="sm" c="dimmed">
                   {finished(run.status) || run.status === "draft"
                     ? t("Created {{time}}", { time: formatFullDateTime(new Date(run.createdAt)) })
@@ -427,7 +437,7 @@ function RunDetail({ importId, licensed }: { importId: string; licensed: boolean
           )}
           {working(run.status) && (
             <Text size="sm" c="dimmed">
-              {t(
+              {run.checkingTeamspaces ? t("Waiting for Notion’s teamspace reports. Discovery will continue automatically.") : t(
                 "Migration continues when you close this page. Pausing stops processing after the current work unit.",
               )}
             </Text>

@@ -2,7 +2,7 @@ import api from "@/lib/api-client";
 import { saveAs } from "file-saver";
 import type {
   ImportIssue, ImportItem, ImportPlan, ImportRun, Page, PageFilters, RunInfo,
-  RunStatus, RunSummary, SearchRoot, SourcePerson,
+  RunStatus, RunSummary, SearchRoot, SourcePerson, TeamspacePreview,
 } from "./notion-import.types";
 
 const base = "/imports/notion";
@@ -16,10 +16,12 @@ export const listRuns = (offset: number, status?: RunStatus) =>
   post<Page<RunSummary>>("", { offset, limit: 20, status });
 export const createRun = () => post<ImportRun>("/create", {});
 export const getRun = (importId: string) => post<RunInfo>("/info", { importId });
-export const connect = (importId: string, token: string, adminToken?: string) =>
-  post<ImportRun>("/connect", { importId, token, adminToken });
+export const connect = (importId: string, token: string, adminToken?: string, mapTeamspaces?: boolean) =>
+  post<ImportRun>("/connect", { importId, token, adminToken, mapTeamspaces });
 export const searchRoots = (importId: string, query: string, cursor?: string, signal?: AbortSignal) =>
   post<{ items: SearchRoot[]; nextCursor: string | null }>("/search", { importId, query, cursor }, signal);
+export const getTeamspaces = (importId: string, refresh: boolean, signal?: AbortSignal) =>
+  post<TeamspacePreview>("/teamspaces", { importId, refresh }, signal);
 export const discover = (importId: string, planVersion: number, roots: string[]) =>
   post<ImportRun>("/discover", { importId, planVersion, roots });
 export const excludeUnavailable = (importId: string, planVersion: number, roots: string[]) =>

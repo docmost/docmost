@@ -17,7 +17,7 @@ import { getSpaceUrl } from "@/lib/config";
 import type { DocmostStatusColor } from "@/theme/tokens";
 import { acknowledge, downloadReport, getSnapshot, listIssues, listItems, listPeople, resolveConflict } from "./notion-import.service";
 import { useRunPage } from "./notion-queries";
-import { accountLabel, sourceIdentityTypeLabel, stageLabel } from "./notion-plan";
+import { accountLabel, stageLabel } from "./notion-plan";
 import type { ImportItem, RunActions, RunInfo } from "./notion-import.types";
 
 type Props = { run: RunInfo; actions: RunActions; licensed: boolean };
@@ -259,20 +259,20 @@ function ReportPeople({ run }: { run: RunInfo }) {
   return (
     <Stack gap="md" miw={0}>
       <Text size="sm" c="dimmed">{t("People without a mapped account have no Docmost byline. Their mentions stay as text.")}</Text>
-      <SearchInput aria-label={t("Search people and bots")} placeholder={t("Search people and bots")}
+      <SearchInput aria-label={t("Search people")} placeholder={t("Search people")}
         value={search} onChange={(event) => setSearch(event.currentTarget.value)} />
-      {page.query.isError && <Alert color="red">{t("Could not load people and bots.")}</Alert>}
-      {page.query.data?.items.length === 0 && <EmptyState compact icon={IconUsers} title={t("No people or bots found.")} />}
+      {page.query.isError && <Alert color="red">{t("Could not load people.")}</Alert>}
+      {page.query.data?.items.length === 0 && <EmptyState compact icon={IconUsers} title={t("No people found.")} />}
       {(page.query.isLoading || Boolean(page.query.data?.items.length)) && (
         <Table.ScrollContainer minWidth={0}>
-          <Table aria-label={t("People and bots")} aria-busy={page.query.isLoading}>
+          <Table aria-label={t("Notion users")} aria-busy={page.query.isLoading}>
             <Table.Thead><Table.Tr><Table.Th>{t("Name")}</Table.Th><Table.Th>{t("Docmost account")}</Table.Th></Table.Tr></Table.Thead>
             <Table.Tbody>
               {page.query.isLoading ? reportLoadingRows : page.query.data.items.map((person) => (
                 <Table.Tr key={person.sourceId}>
                   <Table.Td style={{ overflowWrap: "anywhere" }}>
                     <Text size="sm" fw={500}>{person.name}</Text>
-                    <Text size="xs" c="dimmed">{t(sourceIdentityTypeLabel(person.userType))} · {person.email || person.sourceId}</Text>
+                    <Text size="xs" c="dimmed">{person.email || person.sourceId}</Text>
                   </Table.Td>
                   <Table.Td>
                     <StatusPill color={person.destinationId || person.provisioned ? "green" : "neutral"}>
@@ -334,7 +334,7 @@ export function RunReport({ headingVisible = true, ...props }: Props & { heading
         <Tabs.List aria-label={t("Migration report")}>
           <Tabs.Tab value="issues">{t("Issues")} ({issueCount})</Tabs.Tab>
           <Tabs.Tab value="inventory">{t("Inventory")}</Tabs.Tab>
-          <Tabs.Tab value="people">{t("People and bots")}</Tabs.Tab>
+          <Tabs.Tab value="people">{t("Notion users")}</Tabs.Tab>
           <Tabs.Tab value="counts">{t("Progress")}</Tabs.Tab>
           {(conflicts > 0 || tab === "conflicts") && <Tabs.Tab value="conflicts">{t("Conflicts")} ({conflicts})</Tabs.Tab>}
         </Tabs.List>

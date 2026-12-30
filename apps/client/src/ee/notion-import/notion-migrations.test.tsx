@@ -45,9 +45,10 @@ function fixture(initial: Partial<RunInfo> = {}) {
   const people: SourcePerson[] = [
     { sourceId: "alex", name: "Alex", email: "alex@example.test", userType: "person", destinationId: null, provisioned: false },
     { sourceId: "sam", name: "Sam", email: "sam@example.test", userType: "person", destinationId: null, provisioned: false },
-    { sourceId: "bot", name: "Calendar bot", email: null, userType: "bot", destinationId: null, provisioned: false },
+    { sourceId: "guest", name: "Guest", email: null, userType: "person", destinationId: null, provisioned: false },
   ];
   const items: ImportItem[] = [];
+  const previews: unknown[] = [];
   const issues: ImportIssue[] = [];
   const requests: { action: string; body: Record<string, any> }[] = [];
   let discoveryReads = 0;
@@ -65,7 +66,19 @@ function fixture(initial: Partial<RunInfo> = {}) {
           if (run.status === "discovering" && ++discoveryReads > 1) run.status = "awaiting_review";
           return run;
         case "/create": return run;
-        case "/connect": run.connected = true; run.sourceName = "Editorial team"; return run;
+        case "/connect":
+          run.connected = true;
+          run.canBrowseTeamspaces = Boolean(body.adminToken && body.mapTeamspaces);
+          run.sourceName = "Editorial team";
+          return run;
+        case "/teamspaces":
+          return previews.shift() ?? {
+            status: "ready", unmatched: 1, incomplete: false,
+            teams: [
+              { name: "Engineering", roots: [{ id: rootA, title: "Handbook", type: "page" }, { id: rootB, title: "Projects", type: "database" }] },
+              { name: "Support", roots: [{ id: rootC, title: "Playbooks", type: "page" }] },
+            ],
+          };
         case "/search":
           if (!body.query) {
             if (!body.cursor) return { items: [], nextCursor: "past-nested" };
@@ -108,7 +121,7 @@ function fixture(initial: Partial<RunInfo> = {}) {
     };
     return { data: structuredClone(data()) };
   });
-  return { run, runs, items, issues, requests };
+  return { run, runs, items, issues, requests, previews };
 }
 
 function open(path = runPath, role = "admin", licensed = true) {
@@ -162,6 +175,18 @@ describe("Workspace Notion migrations", () => {
     expect(requests).toEqual([]);
   });
 
+  it("shows activity only on queued, discovering and running migrations", async () => {
+    const { run, runs } = fixture();
+    for (const status of ["queued", "discovering", "running", "draft", "paused", "needs_attention", "failed", "completed", "canceled"] as const) {
+      runs.push({ ...run, id: status, status });
+    }
+    open("/settings/migrations");
+    expect(await screen.findByRole("progressbar", { name: "Queued" })).toBeTruthy();
+    expect(screen.getByRole("progressbar", { name: "Discovering content" })).toBeTruthy();
+    expect(screen.getByRole("progressbar", { name: "Running" })).toBeTruthy();
+    expect(screen.getAllByRole("progressbar")).toHaveLength(3);
+  });
+
   it("filters migrations by status and returns to the first page when the selection changes", async () => {
     const { run, runs, requests } = fixture();
     runs.push(...Array.from({ length: 20 }, (_, i) => ({ ...run, id: String(i), sourceName: `Migration ${i}` })));
@@ -201,7 +226,10 @@ describe("Workspace Notion migrations", () => {
     const client = open("/settings/migrations", "owner");
     fireEvent.click(button("New migration"));
     fireEvent.change(await screen.findByLabelText("Notion connection token", { exact: false }), { target: { value: "private-content-token" } });
-    fireEvent.change(screen.getByLabelText("Organization token (optional)"), { target: { value: "private-org-token" } });
+    fireEvent.change(screen.getByLabelText("Notion Enterprise admin token (optional)"), { target: { value: "private-org-token" } });
+    const useTeams = screen.getByRole("checkbox", { name: "Map Notion teamspaces" }) as HTMLInputElement;
+    expect(useTeams.checked).toBe(true);
+    fireEvent.click(useTeams);
     fireEvent.click(button("Connect"));
     fireEvent.change(await screen.findByLabelText("Search Notion"), { target: { value: "team" } });
     fireEvent.click(button("Search"));
@@ -214,13 +242,77 @@ describe("Workspace Notion migrations", () => {
     expect(screen.getByText("Selected content (3)")).toBeTruthy();
     fireEvent.click(button("Discover content"));
     expect(await screen.findByText("Discovering content")).toBeTruthy();
+    expect(screen.getByRole("progressbar", { name: "Discovering content" })).toBeTruthy();
     expect(await screen.findByRole("heading", { name: "Review migration plan" }, { timeout: 6000 })).toBeTruthy();
-    expect(requests.find((r) => r.action === "/connect")?.body).toEqual({ importId: id, token: "private-content-token", adminToken: "private-org-token" });
+    expect(screen.queryByRole("progressbar")).toBeNull();
+    expect(requests.find((r) => r.action === "/connect")?.body).toEqual({
+      importId: id, token: "private-content-token", adminToken: "private-org-token", mapTeamspaces: false,
+    });
     expect(requests.filter((r) => r.action === "/search" && r.body.query).map((r) => r.body.cursor)).toEqual([undefined, "next-roots"]);
+    expect(requests.some((r) => r.action === "/teamspaces")).toBe(false);
     expect(requests.find((r) => r.action === "/discover")?.body).toEqual({ importId: id, planVersion: 0, roots: [rootA, rootB, rootC] });
     expect(JSON.stringify([client.getQueryCache().getAll().map((q) => [q.queryKey, q.state]), client.getMutationCache().getAll(), localStorage, document.body.textContent, run]))
       .not.toContain("private-content-token");
   }, 12000);
+
+  it("opens teamspaces with both tokens and discovers only the chosen team's pages and databases", async () => {
+    const { requests, previews } = fixture({ status: "draft", connected: false, roots: [], generation: 0, planVersion: 0 });
+    previews.push({ status: "searching", count: 3 });
+    open();
+    const content = await screen.findByLabelText("Notion connection token", { exact: false });
+    fireEvent.change(content, { target: { value: "adm_fixture" } });
+    fireEvent.click(button("Connect"));
+    expect(requests.some((r) => r.action === "/connect")).toBe(false);
+    fireEvent.change(content, { target: { value: "private-content-token" } });
+    fireEvent.change(screen.getByLabelText("Notion Enterprise admin token (optional)"), { target: { value: "adm_fixture" } });
+    fireEvent.click(button("Connect"));
+    expect(await screen.findByText(/Scanning Notion/)).toBeTruthy();
+    const team = await screen.findByRole("checkbox", { name: "Engineering" }, { timeout: 4000 });
+    expect(button("Discover content").disabled).toBe(true);
+    expect(screen.getByText(/couldn’t be matched/)).toBeTruthy();
+    expect(screen.getByText("Teamspaces with selected content (0 of 2)")).toBeTruthy();
+    fireEvent.click(team);
+    expect(screen.getByText("Teamspaces with selected content (1 of 2)")).toBeTruthy();
+    expect(screen.getByText("Selected content (2)")).toBeTruthy();
+    expect(requests.some((r) => ["/search", "/discover"].includes(r.action))).toBe(false);
+    fireEvent.click(button("Discover content"));
+    await waitFor(() => expect(requests.find((r) => r.action === "/discover")?.body)
+      .toEqual({ importId: id, planVersion: 0, roots: [rootA, rootB] }));
+  }, 8000);
+
+  it("lets admins narrow a teamspace and add individual pages without duplicates", async () => {
+    const { requests } = fixture({ status: "draft", canBrowseTeamspaces: true, roots: [], generation: 0, planVersion: 0 });
+    open();
+    const engineering = await screen.findByRole("checkbox", { name: "Engineering" });
+    fireEvent.click(engineering);
+    fireEvent.click(button("Show content in Engineering"));
+    fireEvent.click(await screen.findByRole("checkbox", { name: "Handbook" }));
+    expect(engineering.getAttribute("data-indeterminate")).toBeTruthy();
+    expect(screen.getByText("Teamspaces with selected content (1 of 2)")).toBeTruthy();
+    fireEvent.click(screen.getByRole("tab", { name: "Pages and databases" }));
+    expect((await screen.findByRole("checkbox", { name: "Projects" }) as HTMLInputElement).checked).toBe(true);
+    fireEvent.click(button("Load more"));
+    fireEvent.click(await screen.findByRole("checkbox", { name: "Playbooks" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Teamspaces" }));
+    const support = await screen.findByRole("checkbox", { name: "Support" });
+    expect((support as HTMLInputElement).checked).toBe(true);
+    fireEvent.click(support);
+    fireEvent.click(button("Discover content"));
+    await waitFor(() => expect(requests.find((r) => r.action === "/discover")?.body.roots).toEqual([rootB]));
+  });
+
+  it("offers manual selection and a retry if the teamspace report fails or has no matches", async () => {
+    const { requests, previews } = fixture({ status: "draft", canBrowseTeamspaces: true, roots: [], generation: 0 });
+    previews.push({ status: "failed" }, { status: "ready", teams: [], unmatched: 5, incomplete: false });
+    open();
+    expect(await screen.findByText(/Couldn’t load teamspaces/)).toBeTruthy();
+    fireEvent.click(button("Refresh teamspaces"));
+    expect(await screen.findByText("No matching teamspaces")).toBeTruthy();
+    expect(requests.filter((r) => r.action === "/teamspaces").at(-1)?.body.refresh).toBe(true);
+    fireEvent.click(screen.getByRole("tab", { name: "Pages and databases" }));
+    expect(await screen.findByRole("checkbox", { name: "Projects" })).toBeTruthy();
+    expect(requests.some((r) => r.action === "/discover")).toBe(false);
+  });
 
   it("browses top-level content by default, skips nested-only batches and keeps selections across search", async () => {
     const { requests } = fixture({ status: "draft", roots: [], rootTitles: {}, generation: 0, planVersion: 0 });
@@ -242,6 +334,37 @@ describe("Workspace Notion migrations", () => {
     expect(requests.some((r) => r.action === "/discover")).toBe(false);
     fireEvent.click(button("Discover content"));
     await waitFor(() => expect(requests.find((r) => r.action === "/discover")?.body.roots).toEqual([rootB, rootC, rootA]));
+  });
+
+  it("waits for Change selected content and keeps choices across a teamspace search", async () => {
+    const { requests, previews, run } = fixture({ canBrowseTeamspaces: true, roots: [rootA] });
+    previews.push({
+      status: "ready", unmatched: 0, incomplete: true,
+      teams: ["Engineering", "Support", "Design", "Sales", "Research", "Marketing"].map((name, index) => ({
+        name, roots: [{ id: index === 0 ? rootA : rootB.slice(0, -1) + index, title: name + " home", type: "page" }],
+      })),
+    });
+    const client = open();
+    const panel = await screen.findByRole("button", { name: "Change selected content" });
+    expect(requests.some((r) => r.action === "/teamspaces")).toBe(false);
+    fireEvent.click(panel);
+    const search = await screen.findByLabelText("Search teamspaces");
+    expect(screen.getByText(/incomplete report/)).toBeTruthy();
+    fireEvent.change(search, { target: { value: "des" } });
+    expect(screen.queryByRole("checkbox", { name: "Engineering" })).toBeNull();
+    fireEvent.click(screen.getByRole("checkbox", { name: "Design" }));
+    expect(screen.getByText("Teamspaces with selected content (2 of 6)")).toBeTruthy();
+    fireEvent.change(search, { target: { value: "" } });
+    expect((screen.getByRole("checkbox", { name: "Engineering" }) as HTMLInputElement).checked).toBe(true);
+    expect(screen.getByText("Selected content (2)")).toBeTruthy();
+    expect(requests.filter((r) => r.action === "/teamspaces")).toHaveLength(1);
+    expect(requests.some((r) => ["/search", "/discover"].includes(r.action))).toBe(false);
+
+    fireEvent.change(search, { target: { value: "des" } });
+    run.updatedAt = "2026-11-18T07:01:00Z";
+    await client.invalidateQueries({ queryKey: ["notion-migrations"] });
+    expect(await screen.findByRole("checkbox", { name: "Engineering" })).toBeTruthy();
+    expect(screen.queryByLabelText("Search teamspaces")).toBeNull();
   });
 
   it("only loads top-level content when the selection panel opens and supports refreshing shared items", async () => {
@@ -290,7 +413,7 @@ describe("Workspace Notion migrations", () => {
     expect(requests.filter((r) => r.action === "/exclude-unavailable")).toEqual([
       { action: "/exclude-unavailable", body: { importId: id, planVersion: 1, roots: [rootC] } },
     ]);
-    expect(screen.queryByLabelText("Remove " + rootC)).toBeNull();
+    await waitFor(() => expect(screen.queryByLabelText("Remove " + rootC)).toBeNull());
     fireEvent.click(button("Save plan"));
     await waitFor(() => expect(requests.find((r) => r.action === "/update-plan")?.body.plan.spaces[0].roots)
       .toEqual([rootA, rootB]));
@@ -347,9 +470,149 @@ describe("Workspace Notion migrations", () => {
     fireEvent.click(report);
     const filter = await screen.findByRole("combobox", { name: "Type" });
     expect((filter as HTMLInputElement).value).toBe("Database");
+    fireEvent.click(screen.getByRole("tab", { name: "Notion users" }));
+    const users = await screen.findByRole("table", { name: "Notion users" });
+    expect(await within(users).findByText("alex@example.test")).toBeTruthy();
   });
 
-  it("reviews roots, user effects and a manifest before starting, then allows private finalization", async () => {
+  it("identifies oversized teamspace audiences and keeps their pages assigned without viewers", async () => {
+    const { run } = fixture({
+      teamspaces: [{ name: "Product", slug: "product", roots: [rootA, rootB, rootC],
+        memberIds: [], skippedMembers: 0, manualViewers: true }],
+    });
+    open();
+    expect(await screen.findByText(/The viewer list for Product was too large/)).toBeTruthy();
+    expect(screen.getByText(/Matched 3 of 3 selected items to 1 Notion teamspaces?\b/)).toBeTruthy();
+    expect(screen.queryByText(/No members were matched/)).toBeNull();
+    fireEvent.click(button("Save plan"));
+    await waitFor(() => expect(run.plan?.spaces).toMatchObject([
+      { name: "Product", roots: [rootA, rootB, rootC], grants: [] },
+    ]));
+  });
+
+  it("pages and searches large teams without editing the wrong member or dropping hidden viewers", async () => {
+    const memberIds = Array.from({ length: 30 }, (_, i) => "user-" + i);
+    const { run } = fixture({
+      defaultUsers: memberIds.map((sourceId) => ({ sourceId, mode: "match" })),
+      userLabels: Object.fromEntries(memberIds.map((id, i) => [id, "Person " + i])),
+      teamspaces: [{ name: "Product", slug: "product", roots: [rootA, rootB, rootC], memberIds, skippedMembers: 0 }],
+    });
+    open();
+    fireEvent.click(await screen.findByRole("tab", { name: "Access" }));
+    expect(screen.queryByRole("combobox", { name: "Access role for Person 28 in Product" })).toBeNull();
+    fireEvent.click(button("Next"));
+    await chooseOption(screen.getByRole("combobox", { name: "Access role for Person 28 in Product" }), "Can edit");
+    fireEvent.change(screen.getByLabelText("Search access in Product"), { target: { value: "person 12" } });
+    fireEvent.click(button("Remove access for Person 12 in Product"));
+    fireEvent.click(button("Save plan"));
+    await waitFor(() => expect(run.plan?.spaces[0].grants).toEqual(
+      memberIds.filter((id) => id !== "user-12").map((userId) => ({
+        userId, role: userId === "user-28" ? "writer" : "reader",
+      })),
+    ));
+  });
+
+  it("lets admins place unmatched content and change suggested teamspace access before saving", async () => {
+    const { run, requests } = fixture({
+      defaultUsers: [{ sourceId: "alex", mode: "match" }],
+      userLabels: { alex: "Alex" },
+      teamspaces: [{ name: "Product", slug: "product", roots: [rootA, rootB], memberIds: ["alex"], skippedMembers: 0 }],
+    });
+    open();
+    const other = await screen.findByRole("combobox", { name: "Destination for Playbooks" });
+    expect((other as HTMLInputElement).value).toBe("");
+    expect((screen.getByRole("combobox", { name: "Destination for Projects" }) as HTMLInputElement).value).toBe("Product");
+    fireEvent.click(button("Save plan"));
+    expect(await screen.findByText(/Choose a space for each selected page or database and assign/)).toBeTruthy();
+    await chooseOption(other, "Product");
+    fireEvent.click(screen.getByRole("tab", { name: "Access" }));
+    const grant = await screen.findByRole("combobox", { name: "Access role for Alex in Product" });
+    expect((grant as HTMLInputElement).value).toBe("Can view");
+    await chooseOption(grant, "Can edit");
+    fireEvent.click(button("Save plan"));
+    await waitFor(() => expect(run.plan?.spaces).toMatchObject([
+      { name: "Product", roots: [rootA, rootB, rootC], grants: [{ userId: "alex", role: "writer" }] },
+    ]));
+    expect(requests.some(({ action }) => action === "/start" || action === "/apply-access")).toBe(false);
+  });
+
+  it("keeps large assignments and review details collapsed, searchable and paginated", async () => {
+    const roots = Array.from({ length: 1000 }, (_, i) => "source-" + i);
+    const { run } = fixture({
+      roots, rootTitles: Object.fromEntries(roots.map((id, i) => [id, "Page " + (i + 1)])),
+      teamspaces: [{ name: "Product", slug: "product", roots, memberIds: [], skippedMembers: 0 }],
+    });
+    open();
+    const assignments = await screen.findByRole("button", { name: /Content assignments/ });
+    expect(screen.queryByRole("combobox", { name: /Destination for/ })).toBeNull();
+    fireEvent.click(assignments);
+    expect(await screen.findAllByRole("combobox", { name: /Destination for/ })).toHaveLength(10);
+    fireEvent.click(button("Next"));
+    expect(screen.getByRole("combobox", { name: "Destination for Page 11" })).toBeTruthy();
+    fireEvent.change(screen.getByLabelText("Search assignments"), { target: { value: "page 1000" } });
+    expect(screen.getAllByRole("combobox", { name: /Destination for/ })).toHaveLength(1);
+    expect(screen.getByRole("combobox", { name: "Destination for Page 1000" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("tab", { name: "Review" }));
+    expect(screen.queryByText("Page 1")).toBeNull();
+    const content = screen.getByRole("button", { name: "Selected content in Product" });
+    expect(content.textContent).toContain("1000");
+    fireEvent.click(content);
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByText("Page 1")).toBeTruthy();
+    expect(within(dialog).queryByText("Page 11")).toBeNull();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Next" }));
+    expect(within(dialog).getByText("Page 11")).toBeTruthy();
+    fireEvent.change(within(dialog).getByLabelText("Search"), { target: { value: "PAGE 1000" } });
+    expect(within(dialog).getByText("Page 1000")).toBeTruthy();
+    expect(within(dialog).queryByRole("button", { name: "Next" })).toBeNull();
+    fireEvent.keyDown(dialog, { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    fireEvent.click(button("Save plan"));
+    await waitFor(() => expect(run.plan?.spaces[0].roots).toEqual(roots));
+  });
+
+  it("shows unassigned items first even when the other assignments span many pages", async () => {
+    const matched = Array.from({ length: 40 }, (_, i) => "matched-" + i);
+    fixture({
+      roots: [...matched, rootC], rootTitles: { [rootC]: "Playbooks" },
+      teamspaces: [{ name: "Product", slug: "product", roots: matched, memberIds: [], skippedMembers: 0 }],
+    });
+    open();
+    expect(await screen.findByText("Unassigned selections (1)")).toBeTruthy();
+    expect(screen.getByRole("combobox", { name: "Destination for Playbooks" })).toBeTruthy();
+    expect(screen.getAllByRole("combobox", { name: /Destination for/ })).toHaveLength(10);
+  });
+
+  it("pages the account review and keeps large grants and group memberships available on demand", async () => {
+    const { run, requests } = fixture({ phase: "verification" });
+    const ids = Array.from({ length: 24 }, (_, index) => "user-" + index);
+    run.userLabels = Object.fromEntries(ids.map((id, index) => [id, "Member " + index]));
+    run.plan = initialPlan(run);
+    run.plan.users = ids.map((sourceId) => ({ sourceId, mode: "match" }));
+    run.plan.groups = [{ id: "team", name: "Editorial", memberIds: ids }];
+    run.plan.spaces[0].grants = ids.map((userId) => ({ userId, role: "reader" }));
+    open();
+    const access = await screen.findByRole("button", { name: "Access to Editorial team" });
+    expect(screen.queryByText("Member 0 · Can view")).toBeNull();
+    fireEvent.click(access);
+    const grants = await screen.findByRole("dialog");
+    expect(within(grants).getByText("Member 0 · Can view")).toBeTruthy();
+    fireEvent.keyDown(grants, { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    fireEvent.click(screen.getByRole("button", { name: /Reviewed accounts/ }));
+    expect(await screen.findByText("Member 0")).toBeTruthy();
+    expect(screen.queryByText("Member 10")).toBeNull();
+    fireEvent.click(button("Next"));
+    expect(screen.getByText("Member 10")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /Reviewed groups/ }));
+    fireEvent.click(await screen.findByRole("button", { name: "Members of Editorial" }));
+    const group = await screen.findByRole("dialog");
+    fireEvent.change(within(group).getByLabelText("Search"), { target: { value: "Member 23" } });
+    expect(within(group).getByText("Member 23")).toBeTruthy();
+    expect(requests.some((request) => request.action === "/apply-access")).toBe(false);
+  });
+
+  it("reviews roots, user effects and space grants before starting, then allows private finalization", async () => {
     const { run, requests } = fixture({
       defaultUsers: [{ sourceId: "alex", mode: "match" }, { sourceId: "sam", mode: "provision" }],
       userLabels: { alex: "Alex · alex@example.test", sam: "Sam · sam@example.test" },
@@ -360,18 +623,16 @@ describe("Workspace Notion migrations", () => {
     await chooseOption(screen.getByRole("combobox", { name: "Destination for Projects" }), "Delivery");
     fireEvent.click(screen.getByRole("tab", { name: "People" }));
     expect(await screen.findByText("Match exact email")).toBeTruthy();
+    expect(screen.getByLabelText("Search people")).toBeTruthy();
     expect(screen.getByText("Create active member")).toBeTruthy();
     expect(screen.getByText("No account")).toBeTruthy();
     expect(screen.queryByRole("checkbox", { name: /Activate Sam/ })).toBeNull();
     expect(screen.getByText("Existing knowledge · Can view")).toBeTruthy();
     fireEvent.click(screen.getByRole("tab", { name: "Access" }));
-    fireEvent.click(button("Access manifest"));
-    fireEvent.change(screen.getByLabelText("Or paste manifest JSON"), { target: { value: JSON.stringify({
-      version: 1, sourceWorkspaceId: "notion-source", groups: [{ id: "editors", name: "Editors", memberIds: ["alex"] }],
-      pagePermissions: [{ pageId: rootA, access: "restricted", grants: [{ groupId: "editors", role: "reader" }] }],
-    }) } });
-    fireEvent.click(await screen.findByRole("button", { name: "Load into draft" }));
-    expect(screen.getByRole("status").textContent).toContain("Manifest loaded");
+    expect(screen.queryByRole("button", { name: "Access manifest" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Page rules" })).toBeNull();
+    await chooseOption(screen.getAllByRole("combobox", { name: "Person or group" })[0], "Alex · alex@example.test");
+    fireEvent.click(button("Add grant to Editorial team"));
     expect(requests.some((r) => r.action === "/update-plan" || r.action === "/start")).toBe(false);
     fireEvent.click(screen.getByRole("tab", { name: "Review" }));
     expect(button("Start migration").disabled).toBe(true);
@@ -380,11 +641,11 @@ describe("Workspace Notion migrations", () => {
     fireEvent.click(button("Save plan"));
     await waitFor(() => expect(button("Start migration").disabled).toBe(false));
     expect(run.plan.spaces.map((s) => [s.name, s.roots, s.grants])).toEqual([
-      ["Editorial team", [rootA, rootC], []], ["Delivery", [rootB], []],
+      ["Editorial team", [rootA, rootC], [{ userId: "alex", role: "reader" }]], ["Delivery", [rootB], []],
     ]);
     expect(run.plan.users).toEqual([{ sourceId: "alex", mode: "match" }, { sourceId: "sam", mode: "provision" }]);
-    expect(run.plan.groups[0].memberIds).toEqual(["alex"]);
-    expect(run.plan.pagePermissions[0].grants).toEqual([{ groupId: "editors", role: "reader" }]);
+    expect(screen.queryByText("Reviewed page access")).toBeNull();
+    expect(run.plan.pagePermissions).toEqual([]);
     await confirm("Start migration");
     expect(await screen.findByRole("heading", { name: "Verify and finish" })).toBeTruthy();
     expect(button("Apply reviewed access").disabled).toBe(false);
@@ -450,21 +711,20 @@ describe("Workspace Notion migrations", () => {
     await waitFor(() => expect(run.plan.groups).toEqual([{ id: "contributors", name: "Contributors", memberIds: [] }]));
   });
 
-  it("adds a manual space grant and page restriction without granting access when the plan is saved", async () => {
-    const { run, items, requests } = fixture();
+  it("preserves existing restrictions when saving space access and shows them in review", async () => {
+    const { run, requests } = fixture();
     run.plan = initialPlan(run);
     run.plan.users = [{ sourceId: "alex", mode: "match" }];
+    run.plan.pagePermissions = [{ pageId: rootA, access: "restricted", grants: [] }];
     run.userLabels = { alex: "Alex · alex@example.test" };
-    items.push({ id: "page-item", sourceId: rootA, sourceType: "page", title: "Handbook" } as ImportItem);
     open();
     fireEvent.click(await screen.findByRole("tab", { name: "Access" }));
     await chooseOption(await screen.findByRole("combobox", { name: "Person or group" }), "Alex · alex@example.test");
     await chooseOption(screen.getByRole("combobox", { name: "Access role" }), "Can edit");
     fireEvent.click(button("Add grant to Editorial team"));
-    fireEvent.click(button("Page rules"));
-    fireEvent.click(await screen.findByRole("button", { name: "Choose a page" }));
-    fireEvent.click(await screen.findByRole("button", { name: "Add page rule for Handbook" }));
-    expect((screen.getByRole("combobox", { name: "Page access for Handbook" }) as HTMLInputElement).value).toBe("Restricted");
+    fireEvent.click(screen.getByRole("tab", { name: "Review" }));
+    fireEvent.click(screen.getByRole("button", { name: /Reviewed page access/ }));
+    expect(await screen.findByText("Restricted")).toBeTruthy();
     fireEvent.click(button("Save plan"));
     await waitFor(() => expect(run.plan.spaces[0].grants).toEqual([{ userId: "alex", role: "writer" }]));
     expect(run.plan.pagePermissions).toEqual([{ pageId: rootA, access: "restricted", grants: [] }]);

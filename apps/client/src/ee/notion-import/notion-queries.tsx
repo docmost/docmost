@@ -6,11 +6,58 @@ import { isAxiosError } from "axios";
 import Paginate from "@/components/common/paginate";
 import { workspaceAtom } from "@/features/user/atoms/current-user-atom";
 import { getApiErrorMessage } from "@/lib/api-error";
-import { searchRoots } from "./notion-import.service";
+import { getTeamspaces, searchRoots } from "./notion-import.service";
 import type { Page, PageFilters, RunActions, RunInfo } from "./notion-import.types";
 import { working } from "./notion-plan";
 
 export const useMigrationKey = () => ["notion-migrations", useAtomValue(workspaceAtom)?.id];
+
+export const planPageSize = 10;
+
+// The editable plan is already local. Search the entire selection before slicing the visible page.
+export function usePlanItems<T>(items: T[], label: (item: T) => string) {
+  const [search, setSearch] = useState("");
+  const [page, setPage] = useState(0);
+  const term = search.trim().toLowerCase();
+  const matches = term ? items.filter((item) => label(item).toLowerCase().includes(term)) : items;
+  const current = Math.min(page, Math.max(0, Math.ceil(matches.length / planPageSize) - 1));
+  const offset = current * planPageSize;
+  return {
+    items: matches.slice(offset, offset + planPageSize),
+    search,
+    searchable: items.length > planPageSize || Boolean(search),
+    onSearch: (value: string) => { setSearch(value); setPage(0); },
+    pagination: (
+      <Paginate hasPrevPage={current > 0} hasNextPage={offset + planPageSize < matches.length}
+        onPrev={() => setPage(current - 1)} onNext={() => setPage(current + 1)} />
+    ),
+  };
+}
+
+export function useTeamspacePreview(run: RunInfo, enabled: boolean) {
+  const refresh = useRef(false);
+  const query = useQuery({
+    queryKey: ["notion-teamspaces", useAtomValue(workspaceAtom)?.id, run.id, run.updatedAt],
+    enabled,
+    queryFn: ({ signal }) => {
+      const restart = refresh.current;
+      refresh.current = false;
+      return getTeamspaces(run.id, restart, signal);
+    },
+    refetchInterval: ({ state }) =>
+      !state.error && ["searching", "reporting"].includes(state.data?.status) ? 2000 : false,
+    retry: false,
+    gcTime: 0,
+    staleTime: Infinity,
+  });
+  return {
+    ...query,
+    refresh: () => {
+      refresh.current = true;
+      return query.refetch();
+    },
+  };
+}
 
 export function useRootList(run: RunInfo, term: string, enabled: boolean) {
   const client = useQueryClient();

@@ -1,33 +1,27 @@
-import { useId, useState } from "react";
+import { useState } from "react";
 import {
   Accordion,
   ActionIcon,
-  Alert,
   Button,
   Divider,
   Group,
   MultiSelect,
   Select,
-  Skeleton,
   Stack,
   Text,
   TextInput,
   Title,
   Tooltip,
 } from "@mantine/core";
-import { useDebouncedValue } from "@mantine/hooks";
-import { IconFile, IconPlus, IconTrash } from "@tabler/icons-react";
+import { IconPlus, IconTrash } from "@tabler/icons-react";
 import { nanoid } from "nanoid";
 import { useTranslation } from "react-i18next";
-import { EmptyState } from "@/components/ui/empty-state";
+import Paginate from "@/components/common/paginate";
 import { SearchInput } from "@/components/ui/search-input";
 import { SettingsRow } from "@/components/ui/settings-row";
-import { AccessManifest } from "./access-manifest";
 import { GroupSuggestions } from "./group-suggestions";
-import { listItems } from "./notion-import.service";
-import type { Grant, ImportPlan, PageRule, PlannedGroup, RunInfo } from "./notion-import.types";
+import type { Grant, ImportPlan, PlannedGroup, RunInfo } from "./notion-import.types";
 import { stageLabel, subjectKey } from "./notion-plan";
-import { useRunPage } from "./notion-queries";
 
 type Option = { value: string; label: string };
 
@@ -35,40 +29,56 @@ interface GrantsProps {
   grants: Grant[];
   subjects: Option[];
   target: string;
-  space?: boolean;
   onChange: (grants: Grant[]) => void;
 }
 
-function Grants({ grants, subjects, target, space, onChange }: GrantsProps) {
+function Grants({ grants, subjects, target, onChange }: GrantsProps) {
   const { t } = useTranslation();
   const [selected, setSelected] = useState<string | null>(null);
   const [role, setRole] = useState<Grant["role"]>("reader");
-  const roleValues: Grant["role"][] = space ? ["reader", "writer", "admin"] : ["reader", "writer"];
+  const [search, setSearch] = useState("");
+  const [page, setPage] = useState(0);
+  const roleValues: Grant["role"][] = ["reader", "writer", "admin"];
   const roles = roleValues.map((value) => ({ value, label: t(stageLabel(value)) }));
   const used = new Set(grants.map(subjectKey));
   const available = subjects.filter((subject) => !used.has(subject.value));
   const selectedSubject = available.find((subject) => subject.value === selected);
   const names = new Map(subjects.map((subject) => [subject.value, subject.label]));
+  const limit = 25;
+  const query = search.trim().toLowerCase();
+  const matches = query
+    ? grants.filter((grant) => (names.get(subjectKey(grant)) || subjectKey(grant)).toLowerCase().includes(query))
+    : grants;
+  const current = Math.min(page, Math.max(0, Math.ceil(matches.length / limit) - 1));
 
   function addGrant() {
     if (!selectedSubject) return;
     const value = selectedSubject.value;
     const subject = value.startsWith("group/") ? { groupId: value.slice(6) } : { userId: value.slice(5) };
     onChange([...grants, { ...subject, role }]);
+    setSearch("");
+    setPage(Math.floor(grants.length / limit));
     setSelected(null);
     setRole("reader");
   }
 
   return (
     <Stack gap="sm">
-      {grants.map((grant, index) => {
+      {(grants.length > limit || search) && (
+        <SearchInput
+          aria-label={t("Search access in {{target}}", { target })}
+          placeholder={t("Search members")}
+          value={search}
+          onChange={(event) => { setSearch(event.currentTarget.value); setPage(0); }}
+          w={260}
+          maw="100%"
+        />
+      )}
+      {query && !matches.length && <Text size="sm" c="dimmed">{t("No results found")}</Text>}
+      {matches.slice(current * limit, (current + 1) * limit).map((grant) => {
         const key = subjectKey(grant);
         const name = names.get(key) || grant.userId || grant.groupId;
         const removeLabel = t("Remove access for {{name}} in {{target}}", { name, target });
-        const grantRoles = roleValues.includes(grant.role) ? roles : [
-          ...roles, { value: grant.role, label: t(stageLabel(grant.role)), disabled: true },
-        ];
-
         return (
           <SettingsRow key={key} label={name}>
             <Group gap="xs" wrap="nowrap">
@@ -77,12 +87,12 @@ function Grants({ grants, subjects, target, space, onChange }: GrantsProps) {
                 size="sm"
                 aria-label={t("Access role for {{name}} in {{target}}", { name, target })}
                 value={grant.role}
-                data={grantRoles}
+                data={roles}
                 allowDeselect={false}
                 w={140}
                 onChange={(nextRole) => {
                   if (!nextRole || nextRole === grant.role) return;
-                  onChange(grants.map((entry, i) => (i === index ? { ...entry, role: nextRole } : entry)));
+                  onChange(grants.map((entry) => (entry === grant ? { ...entry, role: nextRole } : entry)));
                 }}
               />
               <Tooltip label={removeLabel}>
@@ -90,7 +100,7 @@ function Grants({ grants, subjects, target, space, onChange }: GrantsProps) {
                   variant="subtle"
                   color="red"
                   aria-label={removeLabel}
-                  onClick={() => onChange(grants.filter((_, i) => i !== index))}
+                  onClick={() => onChange(grants.filter((entry) => entry !== grant))}
                 >
                   <IconTrash size={16} aria-hidden />
                 </ActionIcon>
@@ -99,6 +109,12 @@ function Grants({ grants, subjects, target, space, onChange }: GrantsProps) {
           </SettingsRow>
         );
       })}
+      <Paginate
+        hasPrevPage={current > 0}
+        hasNextPage={(current + 1) * limit < matches.length}
+        onPrev={() => setPage(current - 1)}
+        onNext={() => setPage(current + 1)}
+      />
       {available.length > 0 && (
         <Group gap="sm" align="flex-end" role="group" aria-label={target}>
           <Select<string>
@@ -136,78 +152,6 @@ function Grants({ grants, subjects, target, space, onChange }: GrantsProps) {
   );
 }
 
-interface PagePickerProps {
-  run: RunInfo;
-  rules: PageRule[];
-  onAdd: (id: string, title: string | null) => void;
-}
-
-function PagePicker({ run, rules, onAdd }: PagePickerProps) {
-  const { t } = useTranslation();
-  const [type, setType] = useState("page");
-  const [search, setSearch] = useState("");
-  const [query] = useDebouncedValue(search.trim(), 250);
-  const page = useRunPage(run, "items", listItems, { type, query });
-  const selected = new Set(rules.map((rule) => rule.pageId));
-  const available = page.query.data?.items.filter((item) => !selected.has(item.sourceId));
-
-  return (
-    <Stack gap="sm">
-      <Group gap="sm">
-        <SearchInput
-          flex="1 1 14rem"
-          miw={0}
-          placeholder={t("Find a page by title or source ID")}
-          aria-label={t("Find a page by title or source ID")}
-          value={search}
-          onChange={(event) => setSearch(event.currentTarget.value)}
-        />
-        <Select
-          size="xs"
-          w={140}
-          aria-label={t("Type")}
-          value={type}
-          allowDeselect={false}
-          onChange={(value) => { if (value) setType(value); }}
-          data={["page", "database", "data_source"].map((value) => ({ value, label: t(stageLabel(value)) }))}
-        />
-      </Group>
-      {page.query.isLoading && (
-        <SettingsRow label={<Skeleton w={140} h={14} />} description={<Skeleton w={180} h={12} maw="100%" />}>
-          <Skeleton w={110} h={32} />
-        </SettingsRow>
-      )}
-      {page.query.isError && <Alert color="red">{t("Could not load pages.")}</Alert>}
-      {available?.length === 0 && (
-        <EmptyState
-          compact
-          icon={IconFile}
-          title={page.query.data.items.length ? t("These pages already have rules.") : t("No matching pages")}
-        />
-      )}
-      {available?.map((item, index) => {
-        const name = item.title || item.sourceId;
-        return (
-          <Stack gap="sm" key={item.id}>
-            {index > 0 && <Divider />}
-            <SettingsRow label={name}>
-              <Button
-                variant="default"
-                size="xs"
-                aria-label={t("Add page rule for {{name}}", { name })}
-                onClick={() => onAdd(item.sourceId, item.title)}
-              >
-                {t("Add page rule")}
-              </Button>
-            </SettingsRow>
-          </Stack>
-        );
-      })}
-      {page.pagination}
-    </Stack>
-  );
-}
-
 interface PlanAccessProps {
   run: RunInfo;
   plan: ImportPlan;
@@ -218,9 +162,6 @@ interface PlanAccessProps {
 export function PlanAccess({ run, plan, labels, onChange }: PlanAccessProps) {
   const { t } = useTranslation();
   const [section, setSection] = useState<string | null>("spaces");
-  const [pageNames, setPageNames] = useState<Record<string, string>>(run.rootTitles || {});
-  const [showPicker, setShowPicker] = useState(false);
-  const pickerId = useId();
   const people = plan.users.map((user) => ({ value: user.sourceId, label: labels[user.sourceId] || user.sourceId }));
   const mappedPeople = new Set(people.map((person) => person.value));
   const subjects = [
@@ -233,13 +174,6 @@ export function PlanAccess({ run, plan, labels, onChange }: PlanAccessProps) {
 
   function changeGroup(id: string, patch: Partial<PlannedGroup>) {
     onChange({ ...plan, groups: plan.groups.map((group) => (group.id === id ? { ...group, ...patch } : group)) });
-  }
-
-  function changeRule(id: string, patch: Partial<PageRule>) {
-    onChange({
-      ...plan,
-      pagePermissions: plan.pagePermissions.map((rule) => (rule.pageId === id ? { ...rule, ...patch } : rule)),
-    });
   }
 
   return (
@@ -260,7 +194,6 @@ export function PlanAccess({ run, plan, labels, onChange }: PlanAccessProps) {
                     <Title order={4} size="h5">{name}</Title>
                     {!space.grants.length && <Text size="sm" c="dimmed">{t("Migration administrators only")}</Text>}
                     <Grants
-                      space
                       target={name}
                       grants={space.grants}
                       subjects={subjects}
@@ -353,96 +286,6 @@ export function PlanAccess({ run, plan, labels, onChange }: PlanAccessProps) {
                 }}
               />
             )}
-          </Accordion.Panel>
-        </Accordion.Item>
-
-        <Accordion.Item value="pages">
-          <Accordion.Control>{t("Page rules")}</Accordion.Control>
-          <Accordion.Panel>
-            <Stack gap="md">
-              <Text size="sm" c="dimmed">
-                {t("Pages inherit access unless restricted. Page editors can manage page access. A page grant also requires access to its space.")}
-              </Text>
-              {plan.pagePermissions.map((rule, index) => {
-                const name = pageNames[rule.pageId] || rule.pageId;
-                const removeLabel = t("Remove page rule for {{name}}", { name });
-                return (
-                  <Stack key={rule.pageId} gap="sm">
-                    {index > 0 && <Divider />}
-                    <SettingsRow label={name}>
-                      <Group gap="xs" wrap="nowrap">
-                        <Select<PageRule["access"]>
-                          variant="inline"
-                          size="sm"
-                          w={140}
-                          aria-label={t("Page access for {{name}}", { name })}
-                          value={rule.access}
-                          allowDeselect={false}
-                          data={[
-                            { value: "inherit", label: t("Inherit"), disabled: rule.grants.length > 0 },
-                            { value: "restricted", label: t("Restricted") },
-                          ]}
-                          onChange={(access) => {
-                            if (access && access !== rule.access) changeRule(rule.pageId, { access });
-                          }}
-                        />
-                        <Tooltip label={removeLabel}>
-                          <ActionIcon
-                            variant="subtle"
-                            color="red"
-                            aria-label={removeLabel}
-                            onClick={() => onChange({
-                              ...plan, pagePermissions: plan.pagePermissions.filter((entry) => entry.pageId !== rule.pageId),
-                            })}
-                          >
-                            <IconTrash size={16} aria-hidden />
-                          </ActionIcon>
-                        </Tooltip>
-                      </Group>
-                    </SettingsRow>
-                    {rule.access === "restricted" && (
-                      <Grants
-                        target={name}
-                        grants={rule.grants}
-                        subjects={subjects}
-                        onChange={(grants) => changeRule(rule.pageId, { grants })}
-                      />
-                    )}
-                  </Stack>
-                );
-              })}
-              <Group>
-                <Button
-                  variant="default"
-                  size="xs"
-                  aria-expanded={showPicker}
-                  aria-controls={showPicker ? pickerId : undefined}
-                  onClick={() => setShowPicker(!showPicker)}
-                >
-                  {showPicker ? t("Close page picker") : t("Choose a page")}
-                </Button>
-              </Group>
-              {section === "pages" && showPicker && (
-                <div id={pickerId}>
-                  <PagePicker
-                    run={run}
-                    rules={plan.pagePermissions}
-                    onAdd={(id, title) => {
-                      onChange({ ...plan, pagePermissions: [...plan.pagePermissions, { pageId: id, access: "restricted", grants: [] }] });
-                      if (title) setPageNames((names) => ({ ...names, [id]: title }));
-                      setShowPicker(false);
-                    }}
-                  />
-                </div>
-              )}
-            </Stack>
-          </Accordion.Panel>
-        </Accordion.Item>
-
-        <Accordion.Item value="manifest">
-          <Accordion.Control>{t("Access manifest")}</Accordion.Control>
-          <Accordion.Panel>
-            {section === "manifest" && <AccessManifest run={run} plan={plan} onChange={onChange} />}
           </Accordion.Panel>
         </Accordion.Item>
       </Accordion>

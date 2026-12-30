@@ -10,20 +10,21 @@ import {
   Pill,
   Skeleton,
   Stack,
-  Table,
+  Tabs,
   Text,
   Textarea,
   Title,
 } from "@mantine/core";
 import { modals } from "@mantine/modals";
-import { IconExternalLink, IconRefresh, IconSearch } from "@tabler/icons-react";
+import { IconRefresh, IconSearch } from "@tabler/icons-react";
 import { useTranslation } from "react-i18next";
 import { EmptyState } from "@/components/ui/empty-state";
 import { SearchInput } from "@/components/ui/search-input";
 import { getApiErrorMessage } from "@/lib/api-error";
 import * as api from "./notion-import.service";
-import { useRootList } from "./notion-queries";
-import { rootId, stageLabel } from "./notion-plan";
+import { RootTable, TeamspacePicker } from "./notion-picker";
+import { usePlanItems, useRootList } from "./notion-queries";
+import { rootId } from "./notion-plan";
 import type { RunActions, RunInfo, SearchRoot } from "./notion-import.types";
 
 export function SourceConnection({
@@ -40,6 +41,8 @@ export function SourceConnection({
   const [saving, setSaving] = useState(false);
   const token = useRef<HTMLInputElement>(null);
   const adminToken = useRef<HTMLInputElement>(null);
+  const [hasOrganizationToken, setHasOrganizationToken] = useState(false);
+  const [mapTeamspaces, setMapTeamspaces] = useState(true);
   const connected = run.connected;
   return (
     <form
@@ -50,13 +53,18 @@ export function SourceConnection({
         const content = token.current.value.trim();
         const organization = adminToken.current.value.trim();
         if (!content) return;
+        if (content.startsWith("adm_")) {
+          setError(t("Enter the admin token in the Enterprise field and use a Notion connection token in the first field."));
+          return;
+        }
         event.currentTarget.reset();
+        setHasOrganizationToken(false);
         setSaving(true);
         setError("");
         // Credentials only live in this request. Never pass them to React Query or persistent state.
         const saved = await actions.execute(async () => {
           try {
-            return await api.connect(run.id, content, organization || undefined);
+            return await api.connect(run.id, content, organization || undefined, organization ? mapTeamspaces : undefined);
           } catch {
             setError(
               t("Connection failed. Check the tokens and use the same source workspace when reconnecting."),
@@ -80,6 +88,7 @@ export function SourceConnection({
         </Stack>
         <PasswordInput
           label={t("Notion connection token")}
+          placeholder="ntn_…"
           ref={token}
           required
           autoFocus={connected}
@@ -87,16 +96,26 @@ export function SourceConnection({
           maxLength={4096}
         />
         <PasswordInput
-          label={t("Organization token (optional)")}
+          label={t("Notion Enterprise admin token (optional)")}
+          placeholder="adm_…"
           ref={adminToken}
+          onChange={(event) => setHasOrganizationToken(Boolean(event.currentTarget.value.trim()))}
           autoComplete="off"
           maxLength={4096}
           description={
             connected
-              ? t("Leave this blank to remove the saved organization token.")
-              : t("Used to find people and groups in your Notion organization.")
+              ? t("Leave this blank to remove the saved admin token.")
+              : t("Add an admin token to select teamspaces and find people and groups.")
           }
         />
+        {hasOrganizationToken && run.phase === "preflight" && (
+          <Checkbox
+            label={t("Map Notion teamspaces")}
+            description={t("Selecting teamspaces requires content-analytics:read. Suggesting viewers also requires user-analytics:read.")}
+            checked={mapTeamspaces}
+            onChange={(event) => setMapTeamspaces(event.currentTarget.checked)}
+          />
+        )}
         {error && <Alert color="red">{error}</Alert>}
         <Group>
           <Button type="submit" loading={saving} disabled={actions.busy}>
@@ -182,10 +201,13 @@ export function RootSelection({
   const [addingLinks, setAddingLinks] = useState(false);
   const [error, setError] = useState("");
   const [confirm, setConfirm] = useState(false);
-  const results = useRootList(run, submitted, active);
+  const [tab, setTab] = useState("teamspaces");
+  const showTeams = run.canBrowseTeamspaces && tab === "teamspaces";
+  const results = useRootList(run, submitted, active && !showTeams);
+  const selection = usePlanItems(roots, (id) => [titles[id], id].join(" "));
   const heading = submitted ? t("Results for “{{query}}”", { query: submitted }) : t("Top-level pages and databases");
   const selected = new Set(roots);
-  const selectedCount = results.items.filter((item) => selected.has(item.id)).length;
+
 
   function select(items: SearchRoot[], checked: boolean) {
     const ids = new Set(items.map((item) => item.id));
@@ -211,13 +233,8 @@ export function RootSelection({
     setError("");
     setConfirm(false);
   }
-  return (
+  const pages = (
     <Stack gap="md">
-      <Text size="sm" c="dimmed">
-        {t(
-          "Choose content to group into Docmost spaces. Each selection includes accessible subpages and database rows.",
-        )}
-      </Text>
       <form
         onSubmit={(e) => {
           e.preventDefault();
@@ -290,54 +307,7 @@ export function RootSelection({
           />
         )}
         {results.items.length > 0 && (
-          <Table.ScrollContainer minWidth={0} maxHeight={360}>
-            <Table stickyHeader aria-label={heading} aria-busy={results.loading} horizontalSpacing="xs">
-              <Table.Thead>
-                <Table.Tr>
-                  <Table.Th>
-                    <Checkbox
-                      label={t("Select all shown")}
-                      checked={selectedCount === results.items.length}
-                      indeterminate={selectedCount > 0 && selectedCount < results.items.length}
-                      onChange={(event) => select(results.items, event.currentTarget.checked)}
-                    />
-                  </Table.Th>
-                  <Table.Th>{t("Type")}</Table.Th>
-                  <Table.Th aria-label={t("Link")} />
-                </Table.Tr>
-              </Table.Thead>
-              <Table.Tbody>
-                {results.items.map((item) => (
-                  <Table.Tr key={item.id}>
-                    <Table.Td style={{ overflowWrap: "anywhere" }}>
-                      <Checkbox
-                        checked={selected.has(item.id)}
-                        label={item.title || t("Untitled")}
-                        onChange={(event) => select([item], event.currentTarget.checked)}
-                      />
-                    </Table.Td>
-                    <Table.Td w={1} style={{ whiteSpace: "nowrap" }}>
-                      <Text size="sm" c="dimmed">{t(stageLabel(item.type))}</Text>
-                    </Table.Td>
-                    <Table.Td w={1} px="xs">
-                      <ActionIcon
-                        component="a"
-                        size="sm"
-                        variant="subtle"
-                        color="gray"
-                        href={"https://www.notion.so/" + item.id.replace(/-/g, "")}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        aria-label={t("Open {{name}} in Notion", { name: item.title || t("Untitled") })}
-                      >
-                        <IconExternalLink size={16} />
-                      </ActionIcon>
-                    </Table.Td>
-                  </Table.Tr>
-                ))}
-              </Table.Tbody>
-            </Table>
-          </Table.ScrollContainer>
+          <RootTable items={results.items} selected={selected} select={select} heading={heading} loading={results.loading} />
         )}
         {results.hasNextPage && (
           <Group>
@@ -383,13 +353,45 @@ export function RootSelection({
         </Group>
       )}
       {error && <Alert color="red">{error}</Alert>}
-      {roots.length > 0 && (
+    </Stack>
+  );
+
+  return (
+    <Stack gap="md">
+      <Text size="sm" c="dimmed">
+        {showTeams
+          ? t("Select teamspaces or expand one to choose specific content. Each selection includes accessible subpages and database rows.")
+          : t("Choose content to group into Docmost spaces. Each selection includes accessible subpages and database rows.")}
+      </Text>
+      {run.canBrowseTeamspaces ? (
+        <Tabs value={tab} onChange={setTab}>
+          <Tabs.List aria-label={t("Choose content")}>
+            <Tabs.Tab value="teamspaces">{t("Teamspaces")}</Tabs.Tab>
+            <Tabs.Tab value="pages">{t("Pages and databases")}</Tabs.Tab>
+          </Tabs.List>
+          <Tabs.Panel value="teamspaces" pt="md">
+            <TeamspacePicker run={run} active={active && showTeams} selected={selected} select={select} />
+          </Tabs.Panel>
+          <Tabs.Panel value="pages" pt="md">{pages}</Tabs.Panel>
+        </Tabs>
+      ) : pages}
+      {showTeams && links.trim() && (
+        <Text size="sm" c="dimmed">
+          {t("Add or discard the links under Pages and databases before continuing.")}
+        </Text>
+      )}
+      {active && roots.length > 0 && (
         <Stack gap="xs">
           <Text size="sm" fw={500}>
             {t("Selected content ({{total}})", { total: roots.length })}
           </Text>
+          {selection.searchable && (
+            <SearchInput aria-label={t("Search selected content")} placeholder={t("Search selected content")}
+              value={selection.search} onChange={(event) => selection.onSearch(event.currentTarget.value)} />
+          )}
+          {!selection.items.length && <Text size="sm" c="dimmed">{t("No results found")}</Text>}
           <Pill.Group mah={112} style={{ overflowY: "auto" }}>
-            {roots.map((id) => (
+            {selection.items.map((id) => (
               <Pill
                 key={id}
                 withRemoveButton
@@ -404,6 +406,7 @@ export function RootSelection({
               </Pill>
             ))}
           </Pill.Group>
+          {selection.pagination}
         </Stack>
       )}
       {confirm && (
