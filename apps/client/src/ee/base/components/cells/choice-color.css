@@ -1,0 +1,60 @@
+/* Choice colors per scheme. Inline light-dark() would drop them in Safari before 17.5. */
+:root {
+  --choice-gray-bg: #f1f3f5;
+  --choice-gray-text: #495057;
+  --choice-red-bg: #ffe3e3;
+  --choice-red-text: #bf2020;
+  --choice-pink-bg: #ffdeeb;
+  --choice-pink-text: #a61e4d;
+  --choice-grape-bg: #f3d9fa;
+  --choice-grape-text: #862e9c;
+  --choice-violet-bg: #e5dbff;
+  --choice-violet-text: #5f3dc4;
+  --choice-indigo-bg: #dbe4ff;
+  --choice-indigo-text: #364fc7;
+  --choice-blue-bg: #d0ebff;
+  --choice-blue-text: #1864ab;
+  --choice-cyan-bg: #c5f6fa;
+  --choice-cyan-text: #0b7285;
+  --choice-teal-bg: #c3fae8;
+  --choice-teal-text: #066649;
+  --choice-green-bg: #d3f9d8;
+  --choice-green-text: #1b5e20;
+  --choice-lime-bg: #e9fac8;
+  --choice-lime-text: #44700a;
+  --choice-yellow-bg: #fff3bf;
+  --choice-yellow-text: #8a5200;
+  --choice-orange-bg: #ffe8cc;
+  --choice-orange-text: #a63508;
+  --choice-no-color-dot: var(--mantine-color-gray-4);
+}
+
+:root[data-mantine-color-scheme="dark"] {
+  --choice-gray-bg: #373a40;
+  --choice-gray-text: #ced4da;
+  --choice-red-bg: #4a1a1a;
+  --choice-red-text: #ffa8a8;
+  --choice-pink-bg: #4a1a2e;
+  --choice-pink-text: #faa2c1;
+  --choice-grape-bg: #3b1a4a;
+  --choice-grape-text: #e599f7;
+  --choice-violet-bg: #2b1a4a;
+  --choice-violet-text: #b197fc;
+  --choice-indigo-bg: #1a2b4a;
+  --choice-indigo-text: #91a7ff;
+  --choice-blue-bg: #1a2e4a;
+  --choice-blue-text: #74c0fc;
+  --choice-cyan-bg: #1a3a3a;
+  --choice-cyan-text: #66d9e8;
+  --choice-teal-bg: #1a3a2e;
+  --choice-teal-text: #63e6be;
+  --choice-green-bg: #1a3a1a;
+  --choice-green-text: #69db7c;
+  --choice-lime-bg: #2e3a1a;
+  --choice-lime-text: #a9e34b;
+  --choice-yellow-bg: #3a351a;
+  --choice-yellow-text: #ffd43b;
+  --choice-orange-bg: #3a2a1a;
+  --choice-orange-text: #ffa94d;
+  --choice-no-color-dot: var(--mantine-color-dark-3);
+}

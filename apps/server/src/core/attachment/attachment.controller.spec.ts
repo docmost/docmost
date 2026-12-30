@@ -906,7 +906,6 @@ describe.each([
         expect.anything(),
         expect.anything(),
         FILE,
-        'private',
       );
     });
 
@@ -1385,27 +1384,220 @@ describe.each([
 describe('AttachmentController public files', () => {
   const fileId = '0195f9d2-7d3e-7b1a-9c3f-1a2b3c4d5e6f';
   const workspace = { id: 'workspace-id' };
+  const pageShare = {
+    type: 'page-share',
+    shareId: '0195f9d2-7d3e-7b1a-9c3f-1a2b3c4d5e70',
+  };
 
-  function buildController(spaceRepo: { findById: jest.Mock }) {
+  function buildController(
+    spaceRepo: { findById: jest.Mock },
+    source: object = pageShare,
+    publicSpacesEnabled = true,
+  ) {
     const stubs = Array(15).fill({});
+    stubs[1] = {
+      readStream: async () => Readable.from(['file']),
+      readRangeStream: async () => Readable.from(['fi']),
+    };
     stubs[5] = {
       findById: async () => ({
         id: fileId,
+        fileName: 'a.png',
+        filePath: 'a.png',
+        fileExt: '.png',
+        mimeType: 'image/png',
+        fileSize: '4',
         workspaceId: workspace.id,
         pageId: 'page-id',
         spaceId: 'space-1',
       }),
     };
+    stubs[6] = { isBetaPublicSpaces: () => publicSpacesEnabled };
     stubs[7] = {
       verifyJwt: async () => ({
         attachmentId: fileId,
         workspaceId: workspace.id,
         pageId: 'page-id',
+        source,
       }),
     };
     stubs[14] = spaceRepo;
     return new (AttachmentController as any)(...stubs) as AttachmentController;
   }
+
+  const disabled = { sharing: { disabled: true } };
+  const published = { ...disabled, publicSpaces: { enabled: true } };
+  const publicSpace = { type: 'public-space', spaceId: 'space-1' };
+
+  it.each([null, { type: 'page-share' }, { type: 'unknown' }])(
+    'rejects a link without an identifiable source (%p)',
+    async (source) => {
+      const controller = buildController(
+        {
+          findById: jest.fn().mockResolvedValue({ id: 'space-1' }),
+        },
+        source,
+      );
+      const send = jest
+        .spyOn(controller as any, 'sendFileResponse')
+        .mockResolvedValue(undefined);
+      await expect(
+        controller.getPublicFile(
+          {} as any,
+          {} as any,
+          workspace as any,
+          fileId,
+          'a.png',
+          'token',
+        ),
+      ).rejects.toBeInstanceOf(NotFoundException);
+      expect(send).not.toHaveBeenCalled();
+    },
+  );
+
+  it('checks the signed share in the file lookup before serving a byte range', async () => {
+    const spaceRepo = {
+      findById: jest.fn().mockResolvedValue({ id: 'space-1' }),
+    };
+    const controller = buildController(spaceRepo);
+    const find = jest
+      .spyOn((controller as any).attachmentRepo, 'findById')
+      .mockResolvedValue(undefined);
+    await expect(
+      controller.getPublicFile(
+        { headers: { range: 'bytes=0-1' } } as any,
+        {} as any,
+        workspace as any,
+        fileId,
+        'a.png',
+        'token',
+      ),
+    ).rejects.toBeInstanceOf(NotFoundException);
+    expect(find).toHaveBeenCalledTimes(1);
+    expect(find).toHaveBeenCalledWith(fileId, {
+      pageShareId: pageShare.shareId,
+    });
+    expect(spaceRepo.findById).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    { name: 'workspace sharing disabled', settings: disabled },
+    { name: 'space sharing disabled', spaceSettings: disabled },
+    {
+      name: 'MCP link with sharing disabled',
+      source: { type: 'mcp' },
+      settings: disabled,
+    },
+    { name: 'ordinary share in a published space', settings: published },
+    {
+      name: 'unpublished space',
+      source: publicSpace,
+      settings: published,
+      isPublished: false,
+    },
+    { name: 'public spaces disabled', source: publicSpace, settings: {} },
+    {
+      name: 'public spaces off on server',
+      source: publicSpace,
+      settings: published,
+      enabled: false,
+    },
+    {
+      name: 'other published space',
+      source: { ...publicSpace, spaceId: 'other' },
+      settings: published,
+    },
+  ])(
+    'refuses an issued file link with $name',
+    async ({
+      settings,
+      spaceSettings,
+      source,
+      isPublished = true,
+      enabled = true,
+    }) => {
+      const spaceRepo = {
+        findById: jest
+          .fn()
+          .mockResolvedValue({
+            id: 'space-1',
+            settings: spaceSettings,
+            isPublished,
+          }),
+      };
+      const controller = buildController(spaceRepo, source, enabled);
+      const send = jest
+        .spyOn(controller as any, 'sendFileResponse')
+        .mockResolvedValue(undefined);
+
+      await expect(
+        controller.getPublicFile(
+          {} as any,
+          {} as any,
+          { ...workspace, settings } as any,
+          fileId,
+          'a.png',
+          'token',
+        ),
+      ).rejects.toBeInstanceOf(NotFoundException);
+      expect(send).not.toHaveBeenCalled();
+      expect(spaceRepo.findById).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  it.each([
+    { name: 'ordinary share', settings: null, source: pageShare },
+    {
+      name: 'range request',
+      settings: null,
+      source: pageShare,
+      range: 'bytes=0-1',
+    },
+    { name: 'MCP download', settings: null, source: { type: 'mcp' } },
+    { name: 'published space', settings: published, source: publicSpace },
+    {
+      name: 'PDF renderer',
+      settings: disabled,
+      source: { type: 'pdf-render' },
+    },
+  ])(
+    'serves files with private caching for an authorized $name',
+    async ({ settings, source, range }) => {
+      const spaceRepo = {
+        findById: jest.fn().mockResolvedValue({
+          id: 'space-1',
+          settings:
+            source === publicSpace || source.type === 'pdf-render'
+              ? disabled
+              : null,
+          isPublished: true,
+        }),
+      };
+      const controller = buildController(spaceRepo, source);
+      const res = {
+        header: jest.fn(),
+        headers: jest.fn(),
+        status: jest.fn(),
+        send: jest.fn(),
+      };
+      await controller.getPublicFile(
+        { headers: { range } } as any,
+        res as any,
+        { ...workspace, settings } as any,
+        fileId,
+        'a.png',
+        'token',
+      );
+      expect(spaceRepo.findById).toHaveBeenCalledTimes(1);
+      expect(res.send).toHaveBeenCalledTimes(1);
+      if (range) expect(res.status).toHaveBeenCalledWith(206);
+      expect(res.headers).toHaveBeenCalledWith(
+        expect.objectContaining({
+          'Cache-Control': 'private, max-age=3600',
+        }),
+      );
+    },
+  );
 
   it('refuses a public file whose space is trashed', async () => {
     const spaceRepo = { findById: jest.fn().mockResolvedValue(undefined) };

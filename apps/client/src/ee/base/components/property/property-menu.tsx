@@ -50,6 +50,7 @@ import {
   DATE_FORMAT_LABELS,
   type DateFormat,
 } from "@/ee/base/utils/date-format";
+import cx from "clsx";
 import cellClasses from "@/ee/base/styles/cells.module.css";
 import classes from "@/ee/base/styles/property.module.css";
 
@@ -551,9 +552,11 @@ export function MenuItem({
 }) {
   return (
     <UnstyledButton
-      className={cellClasses.menuItem}
+      className={cx(cellClasses.menuItem, color === "red" && cellClasses.menuItemDanger)}
       onClick={onClick}
-      style={{ color: color ? `var(--mantine-color-${color}-6)` : undefined }}
+      style={{
+        color: color && color !== "red" ? `var(--mantine-color-${color}-6)` : undefined,
+      }}
     >
       <Group gap={8} wrap="nowrap" style={{ flex: 1 }}>
         {icon}

@@ -9,6 +9,7 @@ import { Editor } from "@tiptap/core";
 import { Collaboration } from "@tiptap/extension-collaboration";
 import { TableKit } from "@tiptap/extension-table";
 import { StarterKit } from "@tiptap/starter-kit";
+import { Fragment, Slice } from "@tiptap/pm/model";
 import { TextSelection } from "@tiptap/pm/state";
 import { CellSelection, TableMap } from "@tiptap/pm/tables";
 import {
@@ -159,6 +160,56 @@ it("applies the editor's column insert and delete at their displayed positions a
   expect(values(editor)).toEqual(["Cccccccc", "Aaa", "Bbbbb"]);
 });
 
+it("keeps cells selected when a remote reorder moves their columns", () => {
+  const { doc, editor, row } = setup();
+  const peerDoc = replica(doc);
+  const cells = TableMap.get(editor.state.doc.firstChild!).map;
+  editor.view.dispatch(
+    editor.state.tr.setSelection(
+      CellSelection.create(editor.state.doc, 1 + cells[0], 1 + cells[1]),
+    ),
+  );
+  reorder(
+    (peerDoc.getXmlFragment("default").get(0) as Y.XmlElement).get(
+      0,
+    ) as Y.XmlElement,
+  );
+  Y.applyUpdate(doc, Y.encodeStateAsUpdate(peerDoc));
+  expect(values(editor)).toEqual(["Cccccccc", "Aaa", "Bbbbb"]);
+  expect(row.toArray()).toHaveLength(3);
+  const selected: string[] = [];
+  (editor.state.selection as CellSelection).forEachCell?.((cell) => {
+    selected.push(cell.textContent);
+  });
+  expect(selected).toEqual(["Aaa", "Bbbbb"]);
+});
+
+it("saves columns that are set back to their stored order", () => {
+  const { doc, editor, row } = setup();
+  const original = editor.getJSON();
+  reorder(row);
+  expect(values(editor)).toEqual(["Cccccccc", "Aaa", "Bbbbb"]);
+  editor.commands.setContent(original);
+  expect(values(editor)).toEqual(["Aaa", "Bbbbb", "Cccccccc"]);
+  expect(values(mount(replica(doc)))).toEqual(["Aaa", "Bbbbb", "Cccccccc"]);
+});
+
+it("keeps a reordered cell's paragraph on its own text when blocks are pasted before it", () => {
+  const { editor, row, cells, texts } = setup();
+  reorder(row);
+  const { paragraph } = editor.schema.nodes;
+  const pasted = ["First", "Second"].map((text) =>
+    paragraph.create(null, editor.schema.text(text)),
+  );
+  editor.view.dispatch(
+    editor.state.tr.replace(4, 4, new Slice(Fragment.from(pasted), 1, 1)),
+  );
+  expect(values(editor)).toEqual(["FirstSecondCccccccc", "Aaa", "Bbbbb"]);
+  const last = cells[2].get(1) as Y.XmlElement;
+  expect(last.get(0)).toBe(texts[2]);
+  expect(texts[2].toString()).toBe("SecondCccccccc");
+});
+
 it("keeps online and disconnected typing attached to the same cells in either delivery order", () => {
   const { doc, editor, row, cells, texts } = setup();
   const baseline = replica(doc);
@@ -248,6 +299,36 @@ function addRow(editor: Editor, labels: string[]) {
     editor.commands.insertContentAt(positions[3 + col], labels[col]);
   }
 }
+
+it("reads only the cell spans browsers accept", () => {
+  const { doc, row, cells } = setup();
+  const attributes = () => {
+    const json: any = yDocToProsemirrorJSON(doc, "default");
+    return json.content[0].content[0].content.map(({ attrs }: any) => [
+      attrs?.colspan,
+      attrs?.rowspan,
+    ]);
+  };
+  const [wide, broken, merged] = cells as Y.XmlElement<any>[];
+  doc.transact(() => {
+    wide.setAttribute("colspan", 1_000_000_000);
+    broken.setAttribute("colspan", 0);
+    broken.setAttribute("rowspan", "2 rows");
+    merged.setAttribute("colspan", 2);
+    merged.setAttribute("rowspan", 3);
+  });
+  expect(attributes()).toEqual([
+    [undefined, 1],
+    [undefined, undefined],
+    [2, 3],
+  ]);
+  expect(
+    mount(replica(doc)).state.doc.firstChild!.firstChild!.children.map(
+      (cell) => cell.attrs.colspan,
+    ),
+  ).toEqual([1, 1, 2]);
+  expect(row.length).toBe(3);
+});
 
 it.each([true, false])(
   "keeps a new row aligned when its editor has seen the reorder (%s)",

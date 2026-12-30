@@ -934,12 +934,6 @@
     background-color: #fff !important;
   }
 
-  :global(html[data-docs-print-color-scheme="dark"])
-    .root.root
-    :global(.codeBlock svg) {
-    filter: invert(1) hue-rotate(180deg);
-  }
-
   .header,
   .sidebar,
   .toc,

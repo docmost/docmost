@@ -14,6 +14,12 @@ import { Transform } from 'class-transformer';
 import { LabelType } from '@docmost/db/repos/label/label.repo';
 import { PageIdDto } from '../../page/dto/page.dto';
 import { normalizeLabelName } from '../utils';
+import {
+  INVALID_LABEL_NAME,
+  LABEL_NAME_MAX_LENGTH,
+  LABEL_NAME_PATTERN,
+  MAX_LABELS_PER_REQUEST,
+} from '../label.constants';
 
 //TODO: We may support SPACE/TEMPLATE labels in the future
 const SUPPORTED_LABEL_TYPES: LabelType[] = [LabelType.PAGE];
@@ -21,18 +27,14 @@ const SUPPORTED_LABEL_TYPES: LabelType[] = [LabelType.PAGE];
 export class AddLabelsDto extends PageIdDto {
   @IsArray()
   @ArrayMinSize(1)
-  @ArrayMaxSize(25)
+  @ArrayMaxSize(MAX_LABELS_PER_REQUEST)
   @IsString({ each: true })
   @IsNotEmpty({ each: true })
   @Transform(({ value }) =>
     Array.isArray(value) ? value.map(normalizeLabelName) : value,
   )
-  @MaxLength(100, { each: true })
-  @Matches(/^[a-z0-9_-][a-z0-9_~-]*$/, {
-    each: true,
-    message:
-      'Label names can only contain letters, numbers, hyphens, underscores, and tildes, and cannot start with a tilde',
-  })
+  @MaxLength(LABEL_NAME_MAX_LENGTH, { each: true })
+  @Matches(LABEL_NAME_PATTERN, { each: true, message: INVALID_LABEL_NAME })
   names: string[];
 }
 
@@ -51,7 +53,7 @@ export class FindPagesByLabelDto {
   @Transform(({ value }) =>
     typeof value === 'string' ? normalizeLabelName(value) : value,
   )
-  @MaxLength(100)
+  @MaxLength(LABEL_NAME_MAX_LENGTH)
   name?: string;
 
   @IsOptional()
@@ -65,7 +67,7 @@ export class LabelInfoDto {
   @Transform(({ value }) =>
     typeof value === 'string' ? normalizeLabelName(value) : value,
   )
-  @MaxLength(100)
+  @MaxLength(LABEL_NAME_MAX_LENGTH)
   name: string;
 
   @IsString()

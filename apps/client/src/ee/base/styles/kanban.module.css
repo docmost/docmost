@@ -40,7 +40,7 @@
   flex-shrink: 0;
   width: 280px;
   min-height: 0;
-  background: light-dark(var(--mantine-color-gray-0), var(--mantine-color-dark-7));
+  background: light-dark(var(--mantine-color-gray-0), var(--dds-canvas));
   border-radius: 10px;
 }
 

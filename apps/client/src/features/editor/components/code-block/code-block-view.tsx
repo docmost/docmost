@@ -1,4 +1,4 @@
-import { NodeViewContent, NodeViewProps, NodeViewWrapper, useEditorState } from "@tiptap/react";
+import { type EditorEvents, NodeViewContent, NodeViewProps, NodeViewWrapper, useEditorState } from "@tiptap/react";
 import { ActionIcon, Group, Select, Text, Tooltip } from "@mantine/core";
 import clsx from "clsx";
 import { CopyButton } from "@/components/common/copy-button";
@@ -49,9 +49,32 @@ export default function CodeBlockView(props: NodeViewProps) {
     if (!wasMermaid.current) updateSelection();
     wasMermaid.current = true;
 
+    const showAtCaret = () => {
+      // an unfocused page has its selection at the start, and a dropped block is selected whole
+      if (editor.isFocused && editor.state.selection.empty) updateSelection();
+    };
+
+    // menus and the title focus the editor without moving the caret, then scroll to it
+    const onScrollToCaret = ({ transaction }: EditorEvents["transaction"]) => {
+      const { scrolledIntoView, selectionSet, docChanged } = transaction;
+      if (scrolledIntoView && !selectionSet && !docChanged) showAtCaret();
+    };
+
+    // Tab focuses the page without even a scroll
+    const onKeyUp = (event: KeyboardEvent) => {
+      if (event.key === "Tab") showAtCaret();
+    };
+
+    // a new block mounts after the caret moved into it
+    showAtCaret();
+
     editor.on("selectionUpdate", updateSelection);
+    editor.on("transaction", onScrollToCaret);
+    document.addEventListener("keyup", onKeyUp);
     return () => {
       editor.off("selectionUpdate", updateSelection);
+      editor.off("transaction", onScrollToCaret);
+      document.removeEventListener("keyup", onKeyUp);
     };
   }, [editor, isMermaid, getPos(), node.nodeSize]);
 

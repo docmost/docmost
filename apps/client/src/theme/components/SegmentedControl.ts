@@ -3,7 +3,7 @@ import cx from "clsx";
 import { isDocmostCompactSize } from "./Combobox";
 import classes from "./SegmentedControl.module.css";
 
-// The selected item's shadow; Mantine's dark rule draws none, and a color prop keeps its flat colored indicator.
+// The selected item's ring and shadow; a color prop keeps its flat colored indicator.
 export const DOCMOST_SEGMENT_SHADOW = "var(--dds-shadow-selected, var(--mantine-shadow-xs))";
 
 // Radius 9 track with radius 6 items unless a radius prop is set, then Mantine derives the items from it.

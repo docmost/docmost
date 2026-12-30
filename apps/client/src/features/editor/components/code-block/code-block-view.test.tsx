@@ -1,7 +1,17 @@
 import { MantineProvider } from "@mantine/core";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
-import type { NodeViewProps } from "@tiptap/react";
+import { CustomCodeBlock } from "@docmost/editor-ext";
+import { NodeSelection } from "@tiptap/pm/state";
+import {
+  Editor,
+  EditorContent,
+  type JSONContent,
+  type NodeViewProps,
+} from "@tiptap/react";
+import { StarterKit } from "@tiptap/starter-kit";
+import { createLowlight } from "lowlight";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { focusPageEditorStart } from "../../title-editor.utils";
 import CodeBlockView from "./code-block-view";
 
 vi.mock("react-i18next", async (importOriginal) => ({
@@ -93,6 +103,54 @@ function renderView(language: string | null, { editable = true } = {}) {
   };
 }
 
+const paragraph: JSONContent = {
+  type: "paragraph",
+  content: [{ type: "text", text: "after" }],
+};
+const diagram: JSONContent = {
+  type: "codeBlock",
+  attrs: { language: "mermaid" },
+  content: [{ type: "text", text: "graph TD; A-->B" }],
+};
+
+async function nextFrame() {
+  await act(
+    () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve())),
+  );
+}
+
+async function renderEditor(content: JSONContent[]) {
+  const editor = new Editor({
+    extensions: [
+      StarterKit.configure({ codeBlock: false }),
+      CustomCodeBlock.configure({
+        view: CodeBlockView,
+        lowlight: createLowlight(),
+      }),
+    ],
+    content: { type: "doc", content },
+  });
+  const { container } = render(
+    <MantineProvider>
+      <EditorContent editor={editor} />
+    </MantineProvider>,
+  );
+  await nextFrame();
+  return { editor, source: () => container.querySelector("pre") };
+}
+
+// what the slash menu and the toolbar run
+async function insertDiagram(editor: Editor) {
+  await act(async () => {
+    editor
+      .chain()
+      .focus()
+      .setCodeBlock({ language: "mermaid" })
+      .insertContent("flowchart LR\n    A --> B")
+      .run();
+  });
+}
+
 describe("CodeBlockView", () => {
   beforeAll(() => {
     vi.stubGlobal("ResizeObserver", class {
@@ -101,6 +159,8 @@ describe("CodeBlockView", () => {
       disconnect() {}
     });
     Element.prototype.scrollIntoView ??= () => {};
+    Range.prototype.getBoundingClientRect ??= () => new DOMRect();
+    Range.prototype.getClientRects ??= () => [] as unknown as DOMRectList;
   });
   beforeEach(setMediaMatch);
   afterEach(cleanup);
@@ -140,6 +200,82 @@ describe("CodeBlockView", () => {
     editor.select(BLOCK_POS + BLOCK_SIZE + 5);
 
     setLanguage("mermaid");
+
+    expect(source().hidden).toBe(true);
+  });
+
+  it("shows the source of a mermaid block created at the caret", async () => {
+    const { editor, source } = await renderEditor([{ type: "paragraph" }]);
+    act(() => editor.view.focus());
+
+    await insertDiagram(editor);
+
+    expect(source().hidden).toBe(false);
+  });
+
+  it("shows the source of a mermaid block created from a menu that has the focus", async () => {
+    const { editor, source } = await renderEditor([{ type: "paragraph" }]);
+    expect(editor.isFocused).toBe(false);
+
+    await insertDiagram(editor);
+    await nextFrame();
+
+    expect(editor.isFocused).toBe(true);
+    expect(source().hidden).toBe(false);
+  });
+
+  it("keeps the source hidden when a page starts with a mermaid block", async () => {
+    const { editor, source } = await renderEditor([diagram, paragraph]);
+
+    expect(editor.state.selection.$from.parent.type.name).toBe("codeBlock");
+    expect(source().hidden).toBe(true);
+  });
+
+  it("shows the source when the title moves the caret into a leading mermaid block", async () => {
+    const { editor, source } = await renderEditor([diagram, paragraph]);
+
+    act(() => focusPageEditorStart(editor));
+    await nextFrame();
+
+    expect(source().hidden).toBe(false);
+  });
+
+  it("shows the source when Tab moves into a page that starts with a mermaid block", async () => {
+    const { editor, source } = await renderEditor([diagram, paragraph]);
+
+    // the focus moves on key down, so the key comes up in the page
+    fireEvent.focus(editor.view.dom);
+    fireEvent.keyUp(editor.view.dom, { key: "Tab" });
+    await nextFrame();
+
+    expect(source().hidden).toBe(false);
+  });
+
+  it("keeps the source hidden while a click focuses a page that starts with a mermaid block", async () => {
+    const { editor, source } = await renderEditor([diagram, paragraph]);
+
+    // the browser moves the caret to the click only after this event
+    fireEvent.focus(editor.view.dom);
+    await nextFrame();
+
+    expect(editor.isFocused).toBe(true);
+    expect(source().hidden).toBe(true);
+  });
+
+  it("keeps the source hidden when a mermaid block is dropped", async () => {
+    const { editor, source } = await renderEditor([diagram, paragraph]);
+    act(() => editor.view.focus());
+
+    await act(async () => {
+      const { tr, doc } = editor.state;
+      const block = doc.firstChild;
+      const target = doc.content.size - block.nodeSize;
+      tr.delete(0, block.nodeSize).insert(target, block);
+      editor.view.dispatch(
+        tr.setSelection(NodeSelection.create(tr.doc, target)),
+      );
+    });
+    await nextFrame();
 
     expect(source().hidden).toBe(true);
   });

@@ -1,4 +1,4 @@
-/* Settings rows: a label and description, with the control beside them. Colors are light only. */
+/* Settings rows: a label and description, with the control beside them. */
 
 .root {
   min-width: 0;
@@ -44,32 +44,18 @@
   font-weight: var(--dds-body-weight);
   line-height: var(--dds-body-line-height);
 
-  @mixin where-light {
-    color: var(--dds-text);
-  }
+  color: var(--dds-text);
 }
 
 .root[data-disabled] .label {
-  @mixin where-light {
-    color: var(--dds-disabled-text);
-  }
-
-  @mixin where-dark {
-    color: var(--mantine-color-disabled-color);
-  }
+  color: var(--dds-disabled-text);
 }
 
 .description {
   font-size: var(--dds-description-size);
   line-height: var(--dds-description-line-height);
 
-  @mixin where-light {
-    color: var(--dds-text-tertiary);
-  }
-
-  @mixin where-dark {
-    color: var(--mantine-color-dimmed);
-  }
+  color: var(--dds-text-tertiary);
 }
 
 .dependents {
@@ -82,14 +68,8 @@
   padding: var(--dds-settings-row-card-padding-y) var(--dds-settings-row-card-padding-x);
   border-radius: var(--dds-radius-card);
 
-  @mixin where-light {
-    background-color: var(--dds-panel);
-    box-shadow: var(--dds-shadow-card);
-  }
-
-  @mixin where-dark {
-    box-shadow: 0 0 0 rem(1px) var(--mantine-color-default-border);
-  }
+  background-color: var(--dds-panel);
+  box-shadow: var(--dds-shadow-card);
 }
 
 /* The dependent fields sit below a divider, spaced like the card padding. */
@@ -98,11 +78,5 @@
   padding-top: var(--dds-settings-row-card-padding-y);
   border-top: rem(1px) solid transparent;
 
-  @mixin where-light {
-    border-top-color: var(--dds-line-row);
-  }
-
-  @mixin where-dark {
-    border-top-color: var(--mantine-color-default-border);
-  }
+  border-top-color: var(--dds-line-row);
 }

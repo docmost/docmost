@@ -119,6 +119,22 @@ describe('htmlToMarkdown', () => {
     ]);
   });
 
+  it('keeps the bars of formulas in the cells of a table', () => {
+    const markdown = htmlToMarkdown(
+      `<table>${colgroup}<tbody>` +
+        '<tr><th><p>Inline</p></th><th><p>Block</p></th></tr>' +
+        '<tr><td><p><span data-type="mathInline" data-katex="true">|x| = ||y||</span></p></td>' +
+        '<td><div data-type="mathBlock" data-katex="true">\\|x\\|_2</div></td></tr>' +
+        '</tbody></table>',
+    );
+
+    expect(markdown.trim().split('\n')).toEqual([
+      '| Inline | Block |',
+      '| --- | --- |',
+      '| $\\|x\\| = \\|\\|y\\|\\|$ | $\\Vert x\\Vert _2$ |',
+    ]);
+  });
+
   it('adds an empty header when the table has no header row', () => {
     const markdown = htmlToMarkdown(
       `<table>${colgroup}<tbody>` +
@@ -150,6 +166,15 @@ describe('htmlToMarkdown', () => {
       '',
       '</details>',
     ]);
+  });
+
+  it('keeps a formula with "<" inside the title of a details block', () => {
+    const markdown = htmlToMarkdown(
+      '<details><summary data-type="detailsSummary">If <span data-type="mathInline" data-katex="true">x&lt;y</span></summary>' +
+        '<div data-type="detailsContent"><p>Body</p></div></details>',
+    );
+
+    expect(markdown).toContain('<summary>If $x&lt;y$</summary>');
   });
 
   it('exports each tab as a level 4 heading followed by its content', () => {

@@ -16,4 +16,7 @@ export const LANGUAGE_OPTIONS = [
   { value: "uk-UA", label: "Українська (Ukrainian)" },
   { value: "ru-RU", label: "Русский (Russian)" },
   { value: "zh-CN", label: "中文 (简体)" },
+  { value: "fi-FI", label: "Suomi (Finnish)" },
+  { value: "sv-SE", label: "Svenska (Swedish)" },
+  { value: "da-DK", label: "Dansk (Danish)" },
 ];

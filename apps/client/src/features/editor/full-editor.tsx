@@ -12,6 +12,7 @@ import {
   Divider,
   Group,
   Popover,
+  ScrollArea,
   Stack,
   Text,
   Tooltip,
@@ -22,6 +23,7 @@ import { useAtom, useSetAtom } from "jotai";
 import { userAtom } from "@/features/user/atoms/current-user-atom.ts";
 import { CustomAvatar } from "@/components/ui/custom-avatar.tsx";
 import { UserProfilePopover } from "@/features/user/components/user-profile-popover";
+import { PageViewsBadge } from "@/ee/analytics/components/page-views-badge";
 import {
   PageVerificationBadge,
   usePageEditLockSync,
@@ -68,6 +70,7 @@ export interface FullEditorProps {
   creator?: PageUser;
   contributors?: IContributor[];
   canComment?: boolean;
+  canViewAnalytics: boolean;
   hasCover?: boolean;
   showPageProperties?: boolean;
   showToolbar: boolean;
@@ -84,6 +87,7 @@ export function FullEditor({
   creator,
   contributors,
   canComment,
+  canViewAnalytics,
   hasCover,
   showPageProperties,
   showToolbar,
@@ -145,12 +149,42 @@ export function FullEditor({
           </Group>
         </Alert>
       )}
-      <div className={classes.titleArea}>
-        {editable && !hasCover && (
-          <div className={clsx("print-hide", classes.coverRow)}>
-            {isEditMode && !isCheckingLock && (
-              <AddCoverButton slugId={slugId} className={classes.addCover} />
+      <div
+        className={classes.titleArea}
+        // CSS :hover also matches a touch tap, so only a mouse or pen counts
+        onPointerEnter={(event) => {
+          if (event.pointerType === "touch") return;
+          event.currentTarget.setAttribute("data-hovered", "true");
+        }}
+        onPointerLeave={(event) =>
+          event.currentTarget.removeAttribute("data-hovered")
+        }
+        // the title focuses itself on load, so only a click or tap counts
+        onClick={(event) => {
+          if (event.currentTarget.contains(document.activeElement)) {
+            event.currentTarget.setAttribute("data-title-focused", "true");
+          }
+        }}
+        onBlur={(event) => {
+          if (!event.currentTarget.contains(event.relatedTarget)) {
+            event.currentTarget.removeAttribute("data-title-focused");
+          }
+        }}
+      >
+        {editable && (
+          <div
+            className={clsx("print-hide", classes.titleActions)}
+            data-below-cover={hasCover || undefined}
+            // the title keeps focus, so the buttons stay visible while pressed
+            onMouseDown={(event) => event.preventDefault()}
+          >
+            {!hasCover && isEditMode && !isCheckingLock && (
+              <AddCoverButton slugId={slugId} className={classes.titleAction} />
             )}
+            <AddPagePropertyButton
+              pageId={pageId}
+              className={classes.titleAction}
+            />
           </div>
         )}
         <MemoizedTitleEditor
@@ -166,6 +200,7 @@ export function FullEditor({
         creator={creator}
         contributors={contributors}
         readOnly={!editable}
+        canViewAnalytics={canViewAnalytics}
       />
       {showPageProperties && (
         <PagePropertiesPanel
@@ -200,6 +235,7 @@ type PageBylineProps = {
   creator?: PageUser;
   contributors?: IContributor[];
   readOnly?: boolean;
+  canViewAnalytics: boolean;
 };
 
 function PageByline({
@@ -207,6 +243,7 @@ function PageByline({
   creator,
   contributors,
   readOnly,
+  canViewAnalytics,
 }: PageBylineProps) {
   const { t } = useTranslation();
   const detailsTriggerProps = useAsideTriggerProps("details");
@@ -221,7 +258,13 @@ function PageByline({
       className={clsx("print-hide", classes.byline, classes.documentReveal)}
     >
       {creator && (
-        <Popover position="bottom-start" shadow="md" width={280} withArrow>
+        <Popover
+          position="bottom-start"
+          shadow="md"
+          width={280}
+          withArrow
+          middlewares={{ shift: { crossAxis: true, padding: 8 } }}
+        >
           <Popover.Target>
             <UnstyledButton
               aria-label={t("Created by {{name}}", { name: creator.name })}
@@ -269,26 +312,36 @@ function PageByline({
                   <Text size="xs" fw={500} c="dimmed">
                     {t("Contributors")}
                   </Text>
-                  <Stack gap={0}>
-                    {otherContributors.map((contributor) => (
-                      <UserProfilePopover
-                        key={contributor.id}
-                        userId={contributor.id}
-                        withinPortal={false}
-                      >
-                        <UnstyledButton className={classes.bylinePerson}>
-                          <Group gap="sm" wrap="nowrap">
-                            <CustomAvatar
-                              avatarUrl={contributor.avatarUrl}
-                              name={contributor.name}
-                              size={28}
-                            />
-                            <Text size="sm">{contributor.name}</Text>
-                          </Group>
-                        </UnstyledButton>
-                      </UserProfilePopover>
-                    ))}
-                  </Stack>
+                  <ScrollArea.Autosize
+                    mah="min(216px, 28dvh)"
+                    mx={-6}
+                    type="auto"
+                    scrollbars="y"
+                    offsetScrollbars="present"
+                    scrollbarSize={6}
+                    overscrollBehavior="contain"
+                  >
+                    <Stack gap={0} px={6}>
+                      {otherContributors.map((contributor) => (
+                        <UserProfilePopover
+                          key={contributor.id}
+                          userId={contributor.id}
+                          withinPortal={false}
+                        >
+                          <UnstyledButton className={classes.bylinePerson}>
+                            <Group gap="sm" wrap="nowrap">
+                              <CustomAvatar
+                                avatarUrl={contributor.avatarUrl}
+                                name={contributor.name}
+                                size={28}
+                              />
+                              <Text size="sm">{contributor.name}</Text>
+                            </Group>
+                          </UnstyledButton>
+                        </UserProfilePopover>
+                      ))}
+                    </Stack>
+                  </ScrollArea.Autosize>
                 </>
               )}
             </Stack>
@@ -307,7 +360,7 @@ function PageByline({
       </Tooltip>
 
       <PageVerificationBadge readOnly={readOnly} />
-      {!readOnly && <AddPagePropertyButton pageId={pageId} />}
+      {canViewAnalytics && <PageViewsBadge pageId={pageId} />}
     </Group>
   );
 }

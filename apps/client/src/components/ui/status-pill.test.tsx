@@ -17,7 +17,7 @@ const renderPill = (node: ReactNode) => render(<MantineProvider env="test">{node
 
 const rootOf = (label: string) => screen.getByText(label).closest(`.${classes.root}`) as HTMLElement;
 
-// Each status color and the Mantine color of the light Badge it replaces, which dark mode keeps.
+// Each status color and the Mantine color of the light Badge it replaces.
 const MANTINE_FALLBACKS: Record<DocmostStatusColor, string> = {
   neutral: "gray",
   blue: "blue",
@@ -50,7 +50,7 @@ describe("StatusPill", () => {
   });
 
   it.each(Object.entries(MANTINE_FALLBACKS))(
-    "colors %s from its Docmost status color, falling back to the light %s Badge in dark",
+    "colors %s from its Docmost status color, falling back to the light %s Badge",
     (color, mantine) => {
       renderPill(<StatusPill color={color as DocmostStatusColor}>Status</StatusPill>);
       const root = rootOf("Status");
@@ -77,7 +77,7 @@ describe("StatusPill", () => {
 });
 
 describe("statusPillColors", () => {
-  it("builds the light value with the dark fallback for each color", () => {
+  it("builds the Docmost value with the Badge fallback for each color", () => {
     expect(statusPillColors("neutral")).toEqual({
       background: "var(--dds-status-neutral-bg, var(--mantine-color-gray-light))",
       color: "var(--dds-status-neutral-text, var(--mantine-color-gray-light-color))",

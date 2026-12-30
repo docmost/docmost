@@ -5,8 +5,8 @@ import {
   HTML_BLOCK_ALLOW,
   HTML_BLOCK_LOADING_HEIGHT,
   HTML_BLOCK_MIN_HEIGHT,
+  HTML_BLOCK_PDF_SANDBOX,
   HTML_BLOCK_PROBE_MS,
-  HTML_BLOCK_SANDBOX,
 } from "@/ee/html-block/html-block.constants";
 import { buildHtmlBlockSrcdoc } from "@/ee/html-block/utils/html-block-srcdoc";
 import { buildHtmlBlockSandbox } from "@/ee/html-block/utils/html-block-sandbox";
@@ -37,9 +37,9 @@ export function HtmlBlockFrame({ html, height, title }: HtmlBlockFrameProps) {
   const [fitController] = useState(() => createFitController());
   const fit = height === null;
   const { preloaded } = useHtmlBlockScope();
-  // the PDF render page runs blocks on the server, so it keeps the default
+  // the PDF render page runs blocks on the server, so they get scripts only
   const sandbox = preloaded
-    ? HTML_BLOCK_SANDBOX
+    ? HTML_BLOCK_PDF_SANDBOX
     : buildHtmlBlockSandbox(getHtmlBlocksSandbox());
   const sameOrigin = sandbox.split(" ").includes("allow-same-origin");
 

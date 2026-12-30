@@ -188,7 +188,7 @@
   .row:hover .cell {
     background-color: light-dark(
       var(--mantine-color-gray-0),
-      var(--mantine-color-dark-7)
+      var(--dds-surface-subtle)
     );
   }
 }
@@ -234,7 +234,7 @@
   .row:hover .cellPinned {
     background-color: light-dark(
       var(--mantine-color-gray-0),
-      var(--mantine-color-dark-7)
+      var(--dds-surface-subtle)
     );
   }
 }
@@ -651,7 +651,7 @@
   padding: 4px 10px;
   border: none;
   background: transparent;
-  color: var(--mantine-color-red-4);
+  color: light-dark(var(--mantine-color-red-4), var(--dds-error));
   font-size: var(--mantine-font-size-sm);
   font-weight: 500;
   border-radius: 999px;

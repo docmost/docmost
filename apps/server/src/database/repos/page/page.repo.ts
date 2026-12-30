@@ -9,9 +9,17 @@ import {
   User,
 } from '@docmost/db/types/entity.types';
 import { PaginationOptions } from '@docmost/db/pagination/pagination-options';
-import { executeWithCursorPagination } from '@docmost/db/pagination/cursor-pagination';
+import {
+  executeWithCursorPagination,
+  limitToCursorPage,
+} from '@docmost/db/pagination/cursor-pagination';
 import { validate as isValidUUID } from 'uuid';
-import { ExpressionBuilder, sql } from 'kysely';
+import {
+  ExpressionBuilder,
+  OperationNodeSource,
+  sql,
+  UpdateResult,
+} from 'kysely';
 import { DB } from '@docmost/db/types/db';
 import { jsonArrayFrom, jsonObjectFrom } from 'kysely/helpers/postgres';
 import { SpaceMemberRepo } from '@docmost/db/repos/space/space-member.repo';
@@ -22,9 +30,18 @@ import type { RecentlyUpdatedDto } from '../../../core/page/dto/recently-updated
 import { recentlyUpdatedFilter } from './recently-updated-filter';
 import { PagePermissionRepo } from './page-permission.repo';
 import { UserRecentPageActivity } from '../../../core/user/user.types';
+import {
+  mergeAttributions,
+  type PageAttribution,
+} from '../../../collaboration/page-edit-source';
+
+// Only this write's credits. The database merges them with earlier saves.
+type HistoryEdit = { pendingHistoryAttributions?: PageAttribution[] };
 
 @Injectable()
 export class PageRepo {
+  private static readonly PAGE_VISIT_LIMIT = 25;
+
   constructor(
     @InjectKysely() private readonly db: KyselyDB,
     private spaceMemberRepo: SpaceMemberRepo,
@@ -58,6 +75,7 @@ export class PageRepo {
     pageId: string,
     opts?: {
       includeContent?: boolean;
+      includeRevision?: boolean;
       includeContentForEditCheck?: boolean;
       includeTextContent?: boolean;
       includeYdoc?: boolean;
@@ -70,13 +88,17 @@ export class PageRepo {
       withLock?: boolean;
       trx?: KyselyTransaction;
     },
-  ): Promise<Page & { hasStoredYdoc?: boolean }> {
+  ): Promise<Page & { hasStoredYdoc?: boolean; revision?: string }> {
     const db = dbOrTx(this.db, opts?.trx);
 
     let query = db
       .selectFrom('pages')
       .select(this.baseFields)
       .$if(opts?.includeContent, (qb) => qb.select('content'))
+      // Short-lived comparison token. Even writes that preserve updatedAt change xmin.
+      .$if(opts?.includeRevision, (qb) =>
+        qb.select(sql<string>`pages.xmin::text`.as('revision')),
+      )
       .$if(opts?.includeContentForEditCheck, (qb) =>
         qb.select(sql<boolean>`ydoc is not null`.as('hasStoredYdoc'))
           .$if(!opts.includeContent, (qb) =>
@@ -150,11 +172,86 @@ export class PageRepo {
   }
 
   async updatePage(
-    updatablePage: UpdatablePage,
+    updatablePage: UpdatablePage & HistoryEdit,
     pageId: string,
     trx?: KyselyTransaction,
   ) {
     return this.updatePages(updatablePage, [pageId], trx);
+  }
+
+  async findOverdueHistory(opts: {
+    fastCutoff: Date;
+    cutoff: Date;
+    fastThreshold: number;
+    after?: { id: string; updatedAt: Date };
+    limit: number;
+  }) {
+    const { after } = opts;
+    return this.db
+      .selectFrom('pageHistoryPending')
+      .select(['pageId as id', 'updatedAt'])
+      .where('updatedAt', '<=', opts.fastCutoff)
+      .where((eb) =>
+        eb.or([
+          eb('updatedAt', '<=', opts.cutoff),
+          sql<boolean>`updated_at - page_created_at < ${opts.fastThreshold} * interval '1 millisecond'`,
+        ]),
+      )
+      .$if(!!after, (qb) =>
+        qb.where(
+          sql<boolean>`(updated_at, page_id) > (${after.updatedAt}, ${after.id})`,
+        ),
+      )
+      .orderBy('updatedAt')
+      .orderBy('pageId')
+      .limit(opts.limit)
+      .execute();
+  }
+
+  // The recorder holds the page lock until the snapshot and this delete commit.
+  async takePendingAttributions(
+    pageId: string,
+    trx: KyselyTransaction,
+  ): Promise<PageAttribution[]> {
+    const pending = await trx
+      .deleteFrom('pageHistoryPending')
+      .where('pageId', '=', pageId)
+      .returning('attributions')
+      .executeTakeFirst();
+    return (pending?.attributions as PageAttribution[]) ?? [];
+  }
+
+  // Both writers and recorders lock the page before its pending row. Use the
+  // actual saved timestamps and merge distinct credits in first-seen order.
+  private writeWithAttributions(
+    write: OperationNodeSource,
+    edits: PageAttribution[],
+    db: KyselyDB,
+    returnPage = false,
+  ) {
+    const credits = edits.length > 1 ? mergeAttributions(null, edits) : edits;
+    const pending = sql`
+      insert into page_history_pending (page_id, attributions, page_created_at, updated_at)
+      select id, ${JSON.stringify(credits)}::text::jsonb, created_at, updated_at from saved
+      on conflict (page_id) do update set
+        updated_at = excluded.updated_at,
+        attributions = case
+          when page_history_pending.attributions = excluded.attributions then excluded.attributions
+          else (
+            select jsonb_agg(entry order by first_seen) from (
+              select entry, min(pos) as first_seen
+              from jsonb_array_elements(page_history_pending.attributions || excluded.attributions)
+                with ordinality as edits(entry, pos)
+              group by entry
+            ) unique_edits
+          )
+        end
+    `;
+    return returnPage
+      ? sql<Page>`with saved as (${write}), pending as (${pending}) select * from saved`.execute(
+          db,
+        )
+      : sql<Page>`with saved as (${write}) ${pending}`.execute(db);
   }
 
   async saveYdocState(pageId: string, ydoc: Buffer, trx?: KyselyTransaction) {
@@ -167,11 +264,13 @@ export class PageRepo {
   }
 
   async updatePages(
-    updatePageData: UpdatablePage,
+    data: UpdatablePage & HistoryEdit,
     pageIds: string[],
     trx?: KyselyTransaction,
   ) {
-    const result = await dbOrTx(this.db, trx)
+    const db = dbOrTx(this.db, trx);
+    const { pendingHistoryAttributions, ...updatePageData } = data;
+    const update = db
       .updateTable('pages')
       // a caller's updatedAt wins, so saves that aren't edits can keep it
       .set({ updatedAt: new Date(), ...updatePageData })
@@ -179,8 +278,19 @@ export class PageRepo {
         pageIds.some((pageId) => !isValidUUID(pageId)) ? 'slugId' : 'id',
         'in',
         pageIds,
-      )
-      .executeTakeFirst();
+      );
+
+    let result: UpdateResult;
+    if (pendingHistoryAttributions) {
+      const saved = await this.writeWithAttributions(
+        update.returning(['id', 'createdAt', 'updatedAt']),
+        pendingHistoryAttributions,
+        db,
+      );
+      result = new UpdateResult(saved.numAffectedRows, undefined);
+    } else {
+      result = await update.executeTakeFirst();
+    }
 
     this.eventEmitter.emit(EventName.PAGE_UPDATED, {
       pageIds: pageIds,
@@ -207,15 +317,27 @@ export class PageRepo {
   }
 
   async insertPage(
-    insertablePage: InsertablePage,
+    data: InsertablePage & HistoryEdit,
     trx?: KyselyTransaction,
   ): Promise<Page> {
     const db = dbOrTx(this.db, trx);
-    const result = await db
+    const { pendingHistoryAttributions, ...insertablePage } = data;
+    const insert = db
       .insertInto('pages')
       .values(insertablePage)
-      .returning(this.baseFields)
-      .executeTakeFirst();
+      .returning(this.baseFields);
+    let result: Page;
+    if (pendingHistoryAttributions) {
+      const saved = await this.writeWithAttributions(
+        insert,
+        pendingHistoryAttributions,
+        db,
+        true,
+      );
+      result = saved.rows[0];
+    } else {
+      result = await insert.executeTakeFirstOrThrow();
+    }
 
     this.eventEmitter.emit(EventName.PAGE_CREATED, {
       pageIds: [result.id],
@@ -223,6 +345,29 @@ export class PageRepo {
     });
 
     return result;
+  }
+
+  async insertPageCopies(
+    pages: InsertablePage[],
+    edit: PageAttribution | undefined,
+    trx: KyselyTransaction,
+  ) {
+    // Keep each statement below PostgreSQL's parameter limit, even for large trees.
+    const batchSize = 1000;
+    for (let i = 0; i < pages.length; i += batchSize) {
+      const insert = trx
+        .insertInto('pages')
+        .values(pages.slice(i, i + batchSize));
+      if (edit) {
+        await this.writeWithAttributions(
+          insert.returning(['id', 'createdAt', 'updatedAt']),
+          [edit],
+          trx,
+        );
+      } else {
+        await insert.execute();
+      }
+    }
   }
 
   async deletePage(pageId: string): Promise<void> {
@@ -363,13 +508,23 @@ export class PageRepo {
     }
   }
 
-  async getRecentPagesInSpace(spaceId: string, pagination: PaginationOptions) {
+  async getRecentPagesInSpace(
+    spaceId: string,
+    userId: string,
+    pagination: PaginationOptions,
+  ) {
+    const hasRestrictions =
+      await this.pagePermissionRepo.hasRestrictedPagesInSpace(spaceId);
+
     const query = this.db
       .selectFrom('pages')
       .select(this.baseFields)
       .select((eb) => [this.withSpace(eb), this.withLastUpdatedBy(eb)])
       .where('spaceId', '=', spaceId)
-      .where('deletedAt', 'is', null);
+      .where('deletedAt', 'is', null)
+      .$if(hasRestrictions, (qb) =>
+        qb.where(this.pagePermissionRepo.canUserAccessPageExpression(userId)),
+      );
 
     return executeWithCursorPagination(query, {
       perPage: pagination.limit,
@@ -384,6 +539,94 @@ export class PageRepo {
         id: cursor.id,
       }),
     });
+  }
+
+  private accessiblePagesForVisits(userId: string, workspaceId: string) {
+    return this.db
+      .selectFrom('pages')
+      .where('pages.workspaceId', '=', workspaceId)
+      .where('pages.deletedAt', 'is', null)
+      .where(
+        'pages.spaceId',
+        'in',
+        this.spaceMemberRepo.getUserSpaceIdsQuery(userId, {
+          excludeArchived: true,
+        }),
+      )
+      .where(
+        this.pagePermissionRepo.canUserAccessPageExpression(userId, workspaceId),
+      );
+  }
+
+  async recordPageVisit(userId: string, workspaceId: string, pageId: string) {
+    await this.db
+      .insertInto('pageVisits')
+      .columns(['userId', 'pageId'])
+      .expression(
+        this.accessiblePagesForVisits(userId, workspaceId)
+          .where('pages.id', '=', pageId)
+          .select([
+            sql<string>`${userId}::uuid`.as('userId'),
+            'pages.id as pageId',
+          ]),
+      )
+      .onConflict((oc) =>
+        oc.columns(['userId', 'pageId']).doUpdateSet((eb) => ({
+          visitedAt: eb.ref('excluded.visitedAt'),
+        })),
+      )
+      .execute();
+  }
+
+  async trimPageVisits(since?: Date): Promise<Date> {
+    // Without a saved cutoff, catch up on overflow across all users.
+    const users = since
+      ? sql`SELECT DISTINCT user_id FROM page_visits WHERE visited_at >= ${since}`
+      : sql`SELECT user_id FROM page_visits
+            GROUP BY user_id HAVING count(*) > ${PageRepo.PAGE_VISIT_LIMIT}`;
+
+    // Lock only excess visits. Skip rows held by another worker or a revisit.
+    const { rows } = await sql<{ nextSince: Date }>`
+      WITH excess AS (
+        SELECT v.user_id, v.page_id
+        FROM (${users}) u
+        CROSS JOIN LATERAL (
+          SELECT page_id, visited_at
+          FROM page_visits
+          WHERE user_id = u.user_id
+          ORDER BY visited_at DESC, page_id DESC
+          OFFSET ${PageRepo.PAGE_VISIT_LIMIT}
+        ) stale
+        JOIN page_visits v USING (user_id, page_id, visited_at)
+        FOR UPDATE OF v SKIP LOCKED
+      ), trimmed AS (
+        DELETE FROM page_visits v USING excess e
+        WHERE v.user_id = e.user_id AND v.page_id = e.page_id
+      )
+      SELECT statement_timestamp() - interval '1 minute' AS next_since
+    `.execute(this.db);
+
+    // Overlap runs to include visits still committing when the query started.
+    return rows[0].nextSince;
+  }
+
+  async getRecentlyViewedPages(userId: string, workspaceId: string) {
+    return this.accessiblePagesForVisits(userId, workspaceId)
+      .innerJoin('pageVisits', 'pageVisits.pageId', 'pages.id')
+      .select([
+        'pages.id',
+        'pages.slugId',
+        'pages.title',
+        'pages.icon',
+        'pages.isBase',
+        'pageVisits.visitedAt',
+      ])
+      .select((eb) => this.withSpace(eb))
+      .where('pageVisits.userId', '=', userId)
+      .orderBy('pageVisits.visitedAt', 'desc')
+      .orderBy('pageVisits.pageId', 'desc')
+      .limit(PageRepo.PAGE_VISIT_LIMIT)
+      .execute();
   }
 
   async getRecentlyUpdatedPages(userId: string, workspaceId: string, options: RecentlyUpdatedDto) {
@@ -418,20 +661,10 @@ export class PageRepo {
   }
 
   async getRecentPages(userId: string, pagination: PaginationOptions) {
-    const query = this.db
-      .selectFrom('pages')
-      .select(this.baseFields)
-      .select((eb) => [this.withSpace(eb), this.withLastUpdatedBy(eb)])
-      .where(
-        'spaceId',
-        'in',
-        this.spaceMemberRepo.getUserSpaceIdsQuery(userId, {
-          excludeArchived: true,
-        }),
-      )
-      .where('deletedAt', 'is', null);
-
-    return executeWithCursorPagination(query, {
+    const userSpaceIds = this.spaceMemberRepo.getUserSpaceIdsQuery(userId, {
+      excludeArchived: true,
+    });
+    const paging = {
       perPage: pagination.limit,
       cursor: pagination.cursor,
       beforeCursor: pagination.beforeCursor,
@@ -439,32 +672,70 @@ export class PageRepo {
         { expression: 'updatedAt', direction: 'desc' },
         { expression: 'id', direction: 'desc' },
       ],
-      parseCursor: (cursor) => ({
+      parseCursor: (cursor: { updatedAt: string; id: string }) => ({
         updatedAt: new Date(cursor.updatedAt),
         id: cursor.id,
       }),
-    });
+    } as const;
+
+    // Enough pages from each space to fill the list on its own.
+    const recentPageIds = this.db
+      .selectFrom(
+        sql<{ id: string }>`unnest(array${userSpaceIds})`.as<'space'>(
+          sql`space(id)`,
+        ),
+      )
+      .innerJoinLateral(
+        (eb) =>
+          limitToCursorPage(
+            eb
+              .selectFrom('pages')
+              .select(['pages.id', 'pages.updatedAt'])
+              .whereRef('pages.spaceId', '=', 'space.id')
+              .where('pages.deletedAt', 'is', null)
+              .where(this.pagePermissionRepo.canUserAccessPageExpression(userId)),
+            paging,
+          ).as('recent'),
+        (join) => join.onTrue(),
+      )
+      .select('recent.id');
+
+    const query = this.db
+      .selectFrom('pages')
+      .select(this.baseFields)
+      .select((eb) => [this.withSpace(eb), this.withLastUpdatedBy(eb)])
+      .where('id', 'in', recentPageIds);
+
+    return executeWithCursorPagination(query, paging);
   }
 
   async getCreatedByPages(creatorId: string, requestingUserId: string, pagination: PaginationOptions, spaceId?: string) {
-    let query = this.db
+    const direction = pagination.beforeCursor ? 'asc' : 'desc';
+    let createdPages = this.db
       .selectFrom('pages')
       .select(this.baseFields)
-      .select((eb) => this.withSpace(eb))
       .where('creatorId', '=', creatorId)
-      .where('deletedAt', 'is', null);
+      .where('deletedAt', 'is', null)
+      .orderBy('updatedAt', direction)
+      .orderBy('id', direction);
 
     if (spaceId) {
-      query = query.where('spaceId', '=', spaceId);
+      createdPages = createdPages.where('spaceId', '=', spaceId);
     } else {
-      query = query.where(
-        'spaceId',
-        'in',
-        this.spaceMemberRepo.getUserSpaceIdsQuery(requestingUserId, {
-          excludeArchived: true,
-        }),
+      const userSpaceIds = this.spaceMemberRepo.getUserSpaceIdsQuery(
+        requestingUserId,
+        { excludeArchived: true },
       );
+      createdPages = createdPages.where('spaceId', 'in', userSpaceIds);
     }
+
+    const query = this.db
+      .selectFrom(createdPages.as('pages'))
+      .selectAll('pages')
+      .select((eb) => this.withSpace(eb))
+      .where(
+        this.pagePermissionRepo.canUserAccessPageExpression(requestingUserId),
+      );
 
     return executeWithCursorPagination(query, {
       perPage: pagination.limit,
@@ -505,9 +776,8 @@ export class PageRepo {
           'activity',
         ),
       )
-      // truncated to the millisecond precision cursors carry
       .select(
-        sql<Date>`date_trunc('milliseconds', case when ${editedByUser} then pages.updated_at else pages.created_at end)`.as(
+        sql<Date>`case when ${editedByUser} then pages.updated_at else pages.created_at end`.as(
           'activityAt',
         ),
       )
@@ -545,7 +815,14 @@ export class PageRepo {
     });
   }
 
-  async getDeletedPagesInSpace(spaceId: string, pagination: PaginationOptions) {
+  async getDeletedPagesInSpace(
+    spaceId: string,
+    userId: string,
+    pagination: PaginationOptions,
+  ) {
+    const hasRestrictions =
+      await this.pagePermissionRepo.hasRestrictedPagesInSpace(spaceId);
+
     const query = this.db
       .selectFrom('pages')
       .select(this.baseFields)
@@ -569,6 +846,9 @@ export class PageRepo {
             ),
           ),
         ]),
+      )
+      .$if(hasRestrictions, (qb) =>
+        qb.where(this.pagePermissionRepo.canUserAccessPageExpression(userId)),
       );
 
     return executeWithCursorPagination(query, {
@@ -639,19 +919,15 @@ export class PageRepo {
 
   withHasChildren(eb: ExpressionBuilder<DB, 'pages'>) {
     return eb
-      .selectFrom('pages as child')
-      .select((eb) =>
+      .exists(
         eb
-          .case()
-          .when(eb.fn.countAll(), '>', 0)
-          .then(true)
-          .else(false)
-          .end()
-          .as('count'),
+          .selectFrom('pages as child')
+          .select(sql`1`.as('one'))
+          .whereRef('child.parentPageId', '=', 'pages.id')
+          .where('child.deletedAt', 'is', null)
+          .offset(0),
       )
-      .whereRef('child.parentPageId', '=', 'pages.id')
-      .where('child.deletedAt', 'is', null)
-      .limit(1)
+      .$castTo<boolean>()
       .as('hasChildren');
   }
 

@@ -35,7 +35,7 @@ const databaseUrl = process.env.PAGE_HISTORY_TEST_DATABASE_URL;
           await sql`create temporary table page_history (
           id text primary key, page_id text, slug_id text, title text,
           icon text, cover_photo text, last_updated_by_id text,
-          contributor_ids text[], space_id text, workspace_id text,
+          contributor_ids text[], attributions jsonb, space_id text, workspace_id text,
           created_at timestamptz, version integer, content jsonb
         ) on commit drop`.execute(trx);
           await sql`insert into users (id, name) values ('author', 'Source Author')`.execute(

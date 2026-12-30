@@ -5,7 +5,6 @@ import { PageRepo } from '@docmost/db/repos/page/page.repo';
 import { PaginationOptions } from '@docmost/db/pagination/pagination-options';
 import { CursorPaginationResult } from '@docmost/db/pagination/cursor-pagination';
 import { User } from '@docmost/db/types/entity.types';
-import { isUserDisabled } from '../../common/helpers/utils';
 import {
   ProfileViewer,
   UserProfile,
@@ -84,7 +83,7 @@ export class UserProfileService {
   ): Promise<User> {
     const user = await this.userRepo.findById(targetUserId, viewer.workspaceId);
 
-    if (!user || (isUserDisabled(user) && !viewer.canManageMembers)) {
+    if (!user || (user.deletedAt && !viewer.canManageMembers)) {
       throw new NotFoundException('User not found');
     }
 

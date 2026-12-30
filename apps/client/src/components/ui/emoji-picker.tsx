@@ -133,7 +133,7 @@ function EmojiPicker({
         </ActionIcon>
       </Popover.Target>
       <Suspense fallback={null}>
-        <Popover.Dropdown bg="000" style={{ border: "none", boxShadow: "none" }} ref={setDropdown}>
+        <Popover.Dropdown style={{ border: "none", boxShadow: "none" }} ref={setDropdown}>
           <Picker
             onEmojiSelect={handleEmojiSelect}
             perLine={8}

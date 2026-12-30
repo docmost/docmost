@@ -193,7 +193,7 @@ export function CellFile({
                 style={{
                   color: uploading
                     ? "var(--mantine-color-gray-5)"
-                    : "var(--mantine-primary-color-6)",
+                    : "var(--dds-accent-text)",
                 }}
               >
                 <IconUpload size={14} />

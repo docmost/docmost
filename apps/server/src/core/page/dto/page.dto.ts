@@ -16,6 +16,11 @@ export class PageIdDto {
   pageId: string;
 }
 
+export class PageVisitDto {
+  @IsUUID()
+  pageId: string;
+}
+
 export class SpaceIdDto {
   @IsUUID()
   spaceId: string;

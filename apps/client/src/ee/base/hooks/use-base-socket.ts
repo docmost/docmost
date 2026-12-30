@@ -3,6 +3,7 @@ import { useAtomValue, getDefaultStore } from "jotai";
 import { useQueryClient, InfiniteData, QueryClient } from "@tanstack/react-query";
 import type { Socket } from "socket.io-client";
 import { socketAtom } from "@/features/websocket/atoms/socket-atom";
+import { useFirstPageVisibility } from "@/hooks/use-first-page-visibility";
 import {
   IBase,
   IBaseProperty,
@@ -237,6 +238,7 @@ type BaseRelationsUpdated = {
 };
 
 type BaseSubscriptionState = {
+  standaloneCount: number;
   missedEvents: boolean;
   relationRefresh?: {
     timer: ReturnType<typeof setTimeout>;
@@ -768,6 +770,7 @@ export function retainBaseSubscription(
   socket: Socket,
   pageId: string,
   queryClient: QueryClient,
+  { standalone = false, missedEvents = false } = {},
 ): () => void {
   const subscriptions =
     baseSubscriptions.get(socket) ?? new Map<string, BaseSubscription>();
@@ -776,14 +779,19 @@ export function retainBaseSubscription(
   let subscription = subscriptions.get(pageId);
   if (!subscription) {
     const state: BaseSubscriptionState = {
-      missedEvents: false,
+      standaloneCount: 0,
+      missedEvents,
     };
     subscription = {
       count: 0,
       state,
       handler: createBaseEventHandler(pageId, queryClient, state),
       subscribe: () => {
-        socket.emit("message", { operation: "base:subscribe", pageId });
+        socket.emit("message", {
+          operation: "base:subscribe",
+          pageId,
+          ...(state.standaloneCount > 0 && { standalone: true }),
+        });
       },
       markMissedEvents: () => {
         state.missedEvents = true;
@@ -793,17 +801,29 @@ export function retainBaseSubscription(
     socket.on("message", subscription.handler);
     socket.on("connect", subscription.subscribe);
     socket.on("disconnect", subscription.markMissedEvents);
-    if (socket.connected) subscription.subscribe();
   }
-  subscription.count += 1;
 
   const retained = subscription;
+  const { state } = retained;
+  const firstStandalone = standalone && state.standaloneCount === 0;
+  retained.count += 1;
+  if (standalone) state.standaloneCount += 1;
+  if (socket.connected && (retained.count === 1 || firstStandalone)) {
+    retained.subscribe();
+  }
+
   return () => {
     retained.count -= 1;
-    if (retained.count > 0) return;
+    if (standalone) state.standaloneCount -= 1;
+    if (retained.count > 0) {
+      if (standalone && state.standaloneCount === 0 && socket.connected) {
+        retained.subscribe();
+      }
+      return;
+    }
     subscriptions.delete(pageId);
     cancelRowsRefresh(pageId);
-    clearTimeout(retained.state.relationRefresh?.timer);
+    clearTimeout(state.relationRefresh?.timer);
     socket.off("message", retained.handler);
     socket.off("connect", retained.subscribe);
     socket.off("disconnect", retained.markMissedEvents);
@@ -812,12 +832,21 @@ export function retainBaseSubscription(
 }
 
 // Realtime bridge for a base: reconciles React Query caches on inbound events.
-export function useBaseSocket(pageId: string | undefined): void {
+export function useBaseSocket(
+  pageId: string | undefined,
+  { standalone = false } = {},
+): void {
   const socket = useAtomValue(socketAtom);
   const queryClient = useQueryClient();
+  const { ready, initiallyHidden } = useFirstPageVisibility(
+    standalone ? pageId : undefined,
+  );
 
   useEffect(() => {
-    if (!socket || !pageId) return;
-    return retainBaseSubscription(socket, pageId, queryClient);
-  }, [socket, pageId, queryClient]);
+    if (!socket || !pageId || !ready) return;
+    return retainBaseSubscription(socket, pageId, queryClient, {
+      standalone,
+      missedEvents: initiallyHidden,
+    });
+  }, [socket, pageId, queryClient, standalone, ready, initiallyHidden]);
 }

@@ -1,5 +1,10 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { NotFoundException } from '@nestjs/common';
+import { ExecutionContext, NotFoundException } from '@nestjs/common';
+import { GUARDS_METADATA } from '@nestjs/common/constants';
+import { Reflector } from '@nestjs/core';
+import { ThrottlerException, ThrottlerStorageService } from '@nestjs/throttler';
+import { UserThrottlerGuard } from '../../integrations/throttle/user-throttler.guard';
+import { ALL_NAMED_THROTTLERS_SKIPPED } from '../../integrations/throttle/throttler-names';
 import { SearchController } from './search.controller';
 
 describe('SearchController', () => {
@@ -203,5 +208,114 @@ describe('SearchController share-search gate', () => {
       { query: 'orbital', shareId: 'openkey' },
       { workspaceId: 'ws1' },
     );
+  });
+});
+
+describe('SearchController rate limits', () => {
+  type Route =
+    | 'pageSearch'
+    | 'searchSuggestions'
+    | 'searchShare'
+    | 'searchPublicSpace';
+  type Client = { ip?: string; userId?: string };
+
+  let storage: ThrottlerStorageService;
+  let guard: UserThrottlerGuard;
+  let header: jest.Mock;
+
+  beforeEach(async () => {
+    storage = new ThrottlerStorageService();
+    header = jest.fn();
+    // Every throttler defaults to one request a second, so only the route's own limit allows more.
+    guard = new UserThrottlerGuard(
+      {
+        throttlers: Object.keys(ALL_NAMED_THROTTLERS_SKIPPED).map((name) => ({
+          name,
+          ttl: 1_000,
+          limit: 1,
+        })),
+      },
+      storage,
+      new Reflector(),
+    );
+    await guard.onModuleInit();
+  });
+
+  afterEach(() => storage.onApplicationShutdown());
+
+  // Runs the throttler only when the route binds it, as Nest would.
+  async function request(route: Route, { ip = '10.0.0.1', userId }: Client) {
+    const handler = SearchController.prototype[route];
+    const guards = [
+      ...(Reflect.getMetadata(GUARDS_METADATA, SearchController) ?? []),
+      ...(Reflect.getMetadata(GUARDS_METADATA, handler) ?? []),
+    ];
+    if (!guards.includes(UserThrottlerGuard)) return true;
+
+    const user = userId ? { user: { id: userId } } : undefined;
+    const req = { ip, headers: {}, user };
+    return guard.canActivate({
+      getHandler: () => handler,
+      getClass: () => SearchController,
+      switchToHttp: () => ({
+        getRequest: () => req,
+        getResponse: () => ({ header }),
+      }),
+    } as unknown as ExecutionContext);
+  }
+
+  async function hit(route: Route, client: Client, times: number) {
+    for (let i = 0; i < times; i++) {
+      await request(route, client);
+    }
+  }
+
+  it('allows 120 in-app searches per user and rejects the next one', async () => {
+    await hit('pageSearch', { userId: 'user-a' }, 120);
+    await expect(request('pageSearch', { userId: 'user-a' })).rejects.toThrow(
+      ThrottlerException,
+    );
+  });
+
+  it('tracks signed-in users separately when they share an IP', async () => {
+    await hit('pageSearch', { userId: 'user-a' }, 120);
+    await expect(request('pageSearch', { userId: 'user-b' })).resolves.toBe(
+      true,
+    );
+  });
+
+  it.each(['searchShare', 'searchPublicSpace'] as const)(
+    'allows 120 anonymous %s calls per IP and rejects the next one',
+    async (route) => {
+      await hit(route, { ip: '203.0.113.7' }, 120);
+      await expect(request(route, { ip: '203.0.113.7' })).rejects.toThrow(
+        ThrottlerException,
+      );
+      await expect(request(route, { ip: '203.0.113.8' })).resolves.toBe(true);
+    },
+  );
+
+  it.each([
+    ['pageSearch', 120],
+    ['searchShare', 120],
+    ['searchPublicSpace', 120],
+    ['searchSuggestions', 600],
+  ] as const)('counts %s over 60 seconds', async (route, limit) => {
+    await request(route, {});
+    expect(header.mock.calls).toEqual([
+      ['X-RateLimit-Limit-search', limit],
+      ['X-RateLimit-Remaining-search', limit - 1],
+      ['X-RateLimit-Reset-search', 60],
+    ]);
+  });
+
+  it('allows 600 suggestions per user and rejects the next one', async () => {
+    await hit('searchSuggestions', { userId: 'user-a' }, 600);
+    await expect(
+      request('searchSuggestions', { userId: 'user-a' }),
+    ).rejects.toThrow(ThrottlerException);
+    await expect(
+      request('searchSuggestions', { userId: 'user-b' }),
+    ).resolves.toBe(true);
   });
 });

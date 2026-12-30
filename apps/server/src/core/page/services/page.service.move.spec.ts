@@ -1,3 +1,4 @@
+import { ForbiddenException } from '@nestjs/common';
 import {
   CamelCasePlugin,
   CompiledQuery,
@@ -7,6 +8,7 @@ import {
   PostgresIntrospector,
   PostgresQueryCompiler,
 } from 'kysely';
+import { EventName } from '../../../common/events/event.contants';
 import { PageService } from './page.service';
 
 const SPACE_ID = '019a1f00-0000-7000-8000-000000000001';
@@ -58,6 +60,7 @@ describe('PageService movePage', () => {
     const wsService = {
       notifyAccessChanged: jest.fn(),
       removeBaseSubscribersWithoutAccess: jest.fn(async () => undefined),
+      emitPageEvent: jest.fn(async () => undefined),
     };
     const collabAccessService = {
       recheckAccess: jest.fn(async () => undefined),
@@ -82,6 +85,7 @@ describe('PageService movePage', () => {
       {} as any,
       {} as any,
       {} as any,
+      { enqueuePageHistory: jest.fn() } as any,
       {} as any,
       undefined,
     );
@@ -134,6 +138,52 @@ describe('PageService movePage', () => {
       MOVED_ID,
     ]);
   });
+
+  it('sends only a move by a tool to open tabs', async () => {
+    const { service, pageRepo, wsService } = makeService();
+    const dto = {
+      pageId: MOVED_ID,
+      parentPageId: NEW_PARENT_ID,
+      position: POSITION,
+    };
+
+    await service.movePage(dto, movedPage as any);
+    expect(wsService.emitPageEvent).not.toHaveBeenCalled();
+
+    const saved = {
+      ...movedPage,
+      title: 'Roadmap',
+      parentPageId: NEW_PARENT_ID,
+      position: POSITION,
+      hasChildren: true,
+    };
+    pageRepo.findById.mockImplementation(async (id: string, opts?: any) => {
+      if (id === NEW_PARENT_ID) return newParent;
+      return opts?.trx ? movedPage : saved;
+    });
+    await service.movePage(dto, movedPage as any, { source: 'mcp' });
+
+    expect(wsService.emitPageEvent.mock.calls).toEqual([
+      [
+        SPACE_ID,
+        MOVED_ID,
+        {
+          operation: 'moveTreeNode',
+          spaceId: SPACE_ID,
+          payload: {
+            id: MOVED_ID,
+            parentId: NEW_PARENT_ID,
+            oldParentId: OLD_PARENT_ID,
+            position: POSITION,
+            pageData: expect.objectContaining({
+              title: 'Roadmap',
+              hasChildren: true,
+            }),
+          },
+        },
+      ],
+    ]);
+  });
 });
 
 describe('PageService movePageToSpace', () => {
@@ -146,6 +196,7 @@ describe('PageService movePageToSpace', () => {
   const CHILD_ID = '019a1f00-0000-7000-8000-000000000016';
   const SHARE_ID = '019a1f00-0000-7000-8000-000000000017';
   const TRASHED_ID = '019a1f00-0000-7000-8000-000000000018';
+  const PARENT_ID = '019a1f00-0000-7000-8000-000000000019';
 
   const rootPage = {
     id: ROOT_ID,
@@ -168,7 +219,10 @@ describe('PageService movePageToSpace', () => {
   };
 
   // answers the shares delete with the root page's share, the trashed pages lookup with trashedPageIds, everything else with no rows
-  function makeService({ trashedPageIds = [] as string[] } = {}) {
+  function makeService({
+    trashedPageIds = [] as string[],
+    accessiblePageIds = [ROOT_ID, CHILD_ID],
+  } = {}) {
     const queries: CompiledQuery[] = [];
     const driver = new DummyDriver();
     driver.acquireConnection = async () =>
@@ -203,16 +257,27 @@ describe('PageService movePageToSpace', () => {
 
     const pageRepo = {
       lockPageHierarchySpaces: jest.fn(async () => undefined),
-      findById: jest.fn(async () => rootPage),
+      findById: jest.fn(async (..._args: any[]) => rootPage),
       getPageAndDescendants: jest.fn(async () => [rootPage, childPage]),
       nextPagePosition: jest.fn(async () => POSITION),
       updatePage: jest.fn(async () => undefined),
       updatePages: jest.fn(async () => undefined),
     };
     const pagePermissionRepo = {
-      filterAccessiblePageIds: jest.fn(async () => [ROOT_ID, CHILD_ID]),
+      filterAccessiblePageIds: jest.fn(async () => accessiblePageIds),
+      preserveRestrictionsOnDetach: jest.fn(async () => undefined),
+    };
+    const sent: any[] = [];
+    const wsService = {
+      invalidateSpaceRestrictionCache: jest.fn(async () => undefined),
+      removeBaseSubscribersWithoutAccess: jest.fn(async () => undefined),
+      emitToSpace: (spaceId: string, event: any) =>
+        sent.push({ to: spaceId, event }),
+      emitPageEvent: async (spaceId: string, pageId: string, event: any) =>
+        sent.push({ to: spaceId, viewersOf: pageId, event }),
     };
     const aiQueue = { add: jest.fn(async () => undefined) };
+    const eventEmitter = { emit: jest.fn() };
     const shareService = {
       isSharingAllowed: jest.fn(
         async (workspaceId: string, spaceId: string) =>
@@ -230,19 +295,17 @@ describe('PageService movePageToSpace', () => {
       {} as any,
       aiQueue as any,
       {} as any,
-      {} as any,
+      eventEmitter as any,
       {} as any,
       { movePageWatchersToSpace: jest.fn(async () => undefined) } as any,
       {} as any,
       {} as any,
-      {
-        invalidateSpaceRestrictionCache: jest.fn(async () => undefined),
-        removeBaseSubscribersWithoutAccess: jest.fn(async () => undefined),
-      } as any,
+      wsService as any,
       { recheckAccess: jest.fn(async () => undefined) } as any,
       shareService as any,
       {} as any,
       {} as any,
+      { enqueuePageHistory: jest.fn() } as any,
       {} as any,
       undefined,
     );
@@ -273,8 +336,20 @@ describe('PageService movePageToSpace', () => {
       pageAccessQueries,
       pageRepo,
       aiQueue,
+      eventEmitter,
+      sent,
     };
   }
+
+  it('refuses to move a page the user cannot open', async () => {
+    const { service, pageRepo } = makeService({ accessiblePageIds: [] });
+
+    await expect(
+      service.movePageToSpace(rootPage as any, OPEN_SPACE_ID, USER_ID),
+    ).rejects.toThrow(ForbiddenException);
+
+    expect(pageRepo.updatePage).not.toHaveBeenCalled();
+  });
 
   it('deletes the shares of moved pages when the target space has public sharing disabled', async () => {
     const { service, sharesQueries } = makeService();
@@ -298,8 +373,8 @@ describe('PageService movePageToSpace', () => {
     ]);
   });
 
-  it('moves shares with their pages when the target space allows public sharing', async () => {
-    const { service, sharesQueries } = makeService();
+  it('moves allowed shares and emits the IDs of the moved pages', async () => {
+    const { service, sharesQueries, eventEmitter } = makeService();
 
     const result = await service.movePageToSpace(
       rootPage as any,
@@ -316,6 +391,14 @@ describe('PageService movePageToSpace', () => {
       }),
     ]);
     expect(result.deletedShares).toEqual([]);
+    expect(eventEmitter.emit).toHaveBeenCalledWith(
+      EventName.PAGE_MOVED_TO_SPACE,
+      {
+        workspaceId: WORKSPACE_ID,
+        pageIds: [ROOT_ID, CHILD_ID],
+        spaceId: OPEN_SPACE_ID,
+      },
+    );
   });
 
   it('clears the space home when its page moves to another space', async () => {
@@ -331,10 +414,26 @@ describe('PageService movePageToSpace', () => {
   });
 
   it('moves trashed sub-pages and their restrictions with the root, keeping their parents', async () => {
-    const { service, pageUpdateQueries, pageAccessQueries, pageRepo, aiQueue } =
-      makeService({ trashedPageIds: [TRASHED_ID] });
+    const {
+      service,
+      pageUpdateQueries,
+      pageAccessQueries,
+      pageRepo,
+      aiQueue,
+      eventEmitter,
+    } = makeService({ trashedPageIds: [TRASHED_ID] });
 
-    await service.movePageToSpace(rootPage as any, OPEN_SPACE_ID, USER_ID);
+    const result = await service.movePageToSpace(
+      rootPage as any,
+      OPEN_SPACE_ID,
+      USER_ID,
+    );
+
+    expect(result.childPageIds).toEqual([CHILD_ID]);
+    expect(eventEmitter.emit).toHaveBeenCalledWith(
+      EventName.PAGE_MOVED_TO_SPACE,
+      expect.objectContaining({ pageIds: [ROOT_ID, CHILD_ID, TRASHED_ID] }),
+    );
 
     expect(pageUpdateQueries()).toEqual([
       expect.objectContaining({
@@ -359,5 +458,62 @@ describe('PageService movePageToSpace', () => {
       expect.objectContaining({ pageIds: [ROOT_ID, CHILD_ID] }),
       expect.anything(),
     );
+  });
+
+  it('sends a move to open tabs of both spaces', async () => {
+    const { service, pageRepo, sent } = makeService({
+      accessiblePageIds: [ROOT_ID],
+    });
+    jest.spyOn(service, 'nextPagePosition').mockResolvedValue('a5');
+    const moved = { ...rootPage, spaceId: OPEN_SPACE_ID, hasChildren: true };
+    const leftBehind = { ...childPage, parentPageId: null };
+    pageRepo.findById.mockImplementation(async (id: string, opts?: any) => {
+      if (opts?.trx) return rootPage;
+      return (id === ROOT_ID ? moved : leftBehind) as any;
+    });
+
+    await service.movePageToSpace(
+      { ...rootPage, parentPageId: PARENT_ID } as any,
+      OPEN_SPACE_ID,
+      USER_ID,
+    );
+
+    expect(sent).toEqual([
+      {
+        to: SOURCE_SPACE_ID,
+        event: {
+          operation: 'deleteTreeNode',
+          spaceId: SOURCE_SPACE_ID,
+          payload: { node: { id: ROOT_ID, parentPageId: PARENT_ID } },
+        },
+      },
+      {
+        to: OPEN_SPACE_ID,
+        viewersOf: ROOT_ID,
+        event: {
+          operation: 'addTreeNode',
+          spaceId: OPEN_SPACE_ID,
+          payload: {
+            parentId: null,
+            data: expect.objectContaining({
+              name: rootPage.title,
+              hasChildren: true,
+            }),
+          },
+        },
+      },
+      {
+        to: SOURCE_SPACE_ID,
+        viewersOf: CHILD_ID,
+        event: {
+          operation: 'addTreeNode',
+          spaceId: SOURCE_SPACE_ID,
+          payload: {
+            parentId: null,
+            data: expect.objectContaining({ name: childPage.title }),
+          },
+        },
+      },
+    ]);
   });
 });

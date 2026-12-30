@@ -1,4 +1,4 @@
-/* Colors are light only. The confirm modal repeats these rules in theme/modals-provider.module.css. */
+/* The confirm modal repeats these rules in theme/modals-provider.module.css. */
 
 /* Sticks to the bottom of the scrolling body and spans its padding to reach the modal edges. */
 .root {
@@ -15,15 +15,8 @@
   padding: var(--dds-modal-footer-padding-y) var(--mb-padding, var(--dds-space-modal));
   border-top: rem(1px) solid transparent;
 
-  @mixin where-light {
-    background-color: var(--dds-surface-subtle);
-    border-top-color: var(--dds-line-header);
-  }
-
-  @mixin where-dark {
-    background-color: var(--mantine-color-body);
-    border-top-color: var(--mantine-color-default-border);
-  }
+  background-color: var(--dds-surface-subtle);
+  border-top-color: var(--dds-line-header);
 }
 
 /* Hidden when its conditional actions are all absent. */

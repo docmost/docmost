@@ -1,18 +1,21 @@
 import { Editor, Extension } from "@tiptap/core";
-import { PluginKey, Plugin, PluginSpec, TextSelection, Transaction } from "@tiptap/pm/state";
+import { EditorState, PluginKey, Plugin, PluginSpec, TextSelection, Transaction } from "@tiptap/pm/state";
 import { Node as ProseMirrorNode } from "@tiptap/pm/model";
 import { EditorProps, EditorView } from "@tiptap/pm/view";
 import { columnResizingPluginKey } from "@tiptap/pm/tables";
 import { cellAround } from "@tiptap/pm/tables";
 import {
-  cellInfoFromResolvedCell,
   DraggingDOMs,
+  followCellSelection,
+  followHandles,
   getDndRelatedDOMs,
   getHoveringCell,
+  handlesAtCell,
   HoveringCellInfo,
+  isRemoteChange,
 } from "./utils";
 import { getDragOverColumn, getDragOverRow } from "./calc-drag-over";
-import { findTable } from "../utils/query";
+import { findTable, isCellSelection } from "../utils/query";
 import { moveColumn, moveRow } from "../utils";
 import { PreviewController } from "./preview/preview-controller";
 import { DropIndicatorController } from "./preview/drop-indicator-controller";
@@ -42,20 +45,22 @@ class TableHandlePluginSpec implements PluginSpec<TableHandleState> {
   private _previewController: PreviewController;
   private _dropIndicatorController: DropIndicatorController;
 
-  private _hoveringCell?: HoveringCellInfo;
   private _disposables: (() => void)[] = [];
   private _draggingDirection: "col" | "row" = "col";
   private _draggingIndex = -1;
   private _droppingIndex = -1;
   private _draggingDOMs?: DraggingDOMs;
   private _startCoords = { x: 0, y: 0 };
+  private _startDoc?: ProseMirrorNode;
   private _dragging = false;
 
   state = {
     init: (): TableHandleState => INITIAL_STATE,
     apply: (tr: Transaction, prev: TableHandleState): TableHandleState => {
-      const meta = tr.getMeta(TableDndKey) as Partial<TableHandleState> | null;
-      if (!meta) return prev;
+      const meta: Partial<TableHandleState> = {
+        ...followHandles(tr, prev),
+        ...tr.getMeta(TableDndKey),
+      };
       let changed = false;
       for (const key in meta) {
         if (!Object.is(prev[key as keyof TableHandleState], meta[key as keyof TableHandleState])) {
@@ -65,6 +70,18 @@ class TableHandlePluginSpec implements PluginSpec<TableHandleState> {
       }
       return changed ? { ...prev, ...meta } : prev;
     },
+  };
+
+  // y-tiptap restores selected cells as text inside the head cell.
+  appendTransaction = (
+    trs: readonly Transaction[],
+    { selection }: EditorState,
+    newState: EditorState,
+  ): Transaction | null => {
+    if (!isCellSelection(selection) || isCellSelection(newState.selection)) return null;
+    if (!trs.some(isRemoteChange)) return null;
+    const followed = followCellSelection(trs, selection);
+    return followed && newState.tr.setSelection(followed);
   };
 
   constructor(public editor: Editor) {
@@ -129,14 +146,9 @@ class TableHandlePluginSpec implements PluginSpec<TableHandleState> {
     const hoveringCell = getHoveringCell(view, event);
     if (hoveringCell) {
       if (current?.hoveringCell?.cellPos === hoveringCell.cellPos) return;
-      this._hoveringCell = hoveringCell;
-      const $cell = view.state.doc.resolve(hoveringCell.cellPos);
-      const tableInfo = findTable($cell);
-      this._dispatchMeta({
-        hoveringCell,
-        tableNode: tableInfo?.node ?? null,
-        tablePos: tableInfo?.pos ?? null,
-      });
+      this._dispatchMeta(
+        handlesAtCell(view.state.doc.resolve(hoveringCell.cellPos)),
+      );
       return;
     }
 
@@ -145,25 +157,17 @@ class TableHandlePluginSpec implements PluginSpec<TableHandleState> {
     // handles stay visible.
     const $cellPos = cellAround(view.state.selection.$head);
     if ($cellPos) {
-      const cellInfo = cellInfoFromResolvedCell($cellPos);
-      if (current?.hoveringCell?.cellPos === cellInfo.cellPos) return;
-      this._hoveringCell = cellInfo;
-      const tableInfo = findTable($cellPos);
-      this._dispatchMeta({
-        hoveringCell: cellInfo,
-        tableNode: tableInfo?.node ?? null,
-        tablePos: tableInfo?.pos ?? null,
-      });
+      if (current?.hoveringCell?.cellPos === $cellPos.pos) return;
+      this._dispatchMeta(handlesAtCell($cellPos));
       return;
     }
 
-    this._hoveringCell = undefined;
     if (current?.hoveringCell == null && current?.tableNode == null && current?.tablePos == null) return;
     this._dispatchMeta({ hoveringCell: null, tableNode: null, tablePos: null });
   };
 
-  private _onSelectionUpdate = () => {
-    if (!this.editor.isEditable) return;
+  private _onSelectionUpdate = ({ transaction }: { transaction: Transaction }) => {
+    if (!this.editor.isEditable || isRemoteChange(transaction)) return;
 
     const current = TableDndKey.getState(this.editor.state);
     if (current?.frozen || current?.dragging) return;
@@ -171,16 +175,9 @@ class TableHandlePluginSpec implements PluginSpec<TableHandleState> {
     const $cellPos = cellAround(this.editor.state.selection.$head);
     if (!$cellPos) return;
 
-    const cellInfo = cellInfoFromResolvedCell($cellPos);
-    if (current?.hoveringCell?.cellPos === cellInfo.cellPos) return;
+    if (current?.hoveringCell?.cellPos === $cellPos.pos) return;
 
-    this._hoveringCell = cellInfo;
-    const tableInfo = findTable($cellPos);
-    this._dispatchMeta({
-      hoveringCell: cellInfo,
-      tableNode: tableInfo?.node ?? null,
-      tablePos: tableInfo?.pos ?? null,
-    });
+    this._dispatchMeta(handlesAtCell($cellPos));
   };
 
   private _dispatchMeta = (patch: Partial<TableHandleState>) => {
@@ -197,20 +194,22 @@ class TableHandlePluginSpec implements PluginSpec<TableHandleState> {
     clientX: number,
     clientY: number,
   ): boolean => {
-    if (!this._hoveringCell) return false;
+    const hoveringCell = TableDndKey.getState(this.editor.state)?.hoveringCell;
+    if (!hoveringCell) return false;
     this._dragging = true;
     this._draggingDirection = orientation;
     this._startCoords = { x: clientX, y: clientY };
+    this._startDoc = this.editor.state.doc;
 
     const draggingIndex =
       (orientation === "col"
-        ? this._hoveringCell.colIndex
-        : this._hoveringCell.rowIndex) ?? 0;
+        ? hoveringCell.colIndex
+        : hoveringCell.rowIndex) ?? 0;
     this._draggingIndex = draggingIndex;
 
     const relatedDoms = getDndRelatedDOMs(
       this.editor.view,
-      this._hoveringCell.cellPos,
+      hoveringCell.cellPos,
       draggingIndex,
       orientation,
     );
@@ -232,7 +231,7 @@ class TableHandlePluginSpec implements PluginSpec<TableHandleState> {
     const currentTable = findTable(state.selection.$from);
     const hoverTable = (() => {
       try {
-        return findTable(state.doc.resolve(this._hoveringCell.cellPos));
+        return findTable(state.doc.resolve(hoveringCell.cellPos));
       } catch {
         return undefined;
       }
@@ -243,7 +242,7 @@ class TableHandlePluginSpec implements PluginSpec<TableHandleState> {
       (!currentTable || currentTable.pos !== hoverTable.pos)
     ) {
       try {
-        const $inside = state.doc.resolve(this._hoveringCell.cellPos + 1);
+        const $inside = state.doc.resolve(hoveringCell.cellPos + 1);
         tr.setSelection(TextSelection.near($inside, 1));
       } catch {}
     }
@@ -317,7 +316,12 @@ class TableHandlePluginSpec implements PluginSpec<TableHandleState> {
     this._draggingDOMs = undefined;
     this._dropIndicatorController.onDragEnd();
     this._previewController.onDragEnd();
-    this._dispatchMeta({ dragging: null });
+    // The stored cell is not followed during a drag.
+    const { doc, selection } = this.editor.state;
+    this._dispatchMeta({
+      dragging: null,
+      ...(doc !== this._startDoc && handlesAtCell(cellAround(selection.$head))),
+    });
   };
 }
 
@@ -361,20 +365,10 @@ export const TableHandleCommandsExtension = Extension.create({
             // Re-sync `hoveringCell` to the cursor's cell as we unfreeze:
             // `selectionUpdate` was gated while frozen, so the stored
             // hoveringCell may be stale.
-            const patch: Partial<TableHandleState> = { frozen: false };
-            const $cellPos = cellAround(state.selection.$head);
-            if ($cellPos) {
-              const cellInfo = cellInfoFromResolvedCell($cellPos);
-              const tableInfo = findTable($cellPos);
-              patch.hoveringCell = cellInfo;
-              patch.tableNode = tableInfo?.node ?? null;
-              patch.tablePos = tableInfo?.pos ?? null;
-            } else {
-              patch.hoveringCell = null;
-              patch.tableNode = null;
-              patch.tablePos = null;
-            }
-            tr.setMeta(TableDndKey, patch);
+            tr.setMeta(TableDndKey, {
+              frozen: false,
+              ...handlesAtCell(cellAround(state.selection.$head)),
+            });
             tr.setMeta("addToHistory", false);
           }
           return true;

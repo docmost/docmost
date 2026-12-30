@@ -33,6 +33,7 @@ export class WorkspaceRepo {
     'enforceSso',
     'plan',
     'enforceMfa',
+    'analyticsRetentionDays',
     'trashRetentionDays',
     'isScimEnabled',
   ];
@@ -208,10 +209,30 @@ export class WorkspaceRepo {
       .executeTakeFirst();
   }
 
+  async updateAnalyticsSettings(
+    workspaceId: string,
+    prefKey: 'disabled' | 'pageAccess',
+    prefValue: boolean | string,
+    trx?: KyselyTransaction,
+  ) {
+    const db = dbOrTx(this.db, trx);
+    return db
+      .updateTable('workspaces')
+      .set({
+        settings: sql`COALESCE(settings, '{}'::jsonb)
+                || jsonb_build_object('analytics', COALESCE(settings->'analytics', '{}'::jsonb)
+                || jsonb_build_object('${sql.raw(prefKey)}', ${sql.lit(prefValue)}))`,
+        updatedAt: new Date(),
+      })
+      .where('id', '=', workspaceId)
+      .returning(this.baseFields)
+      .executeTakeFirst();
+  }
+
   async updateAiSettings(
     workspaceId: string,
     prefKey: string,
-    prefValue: string | boolean,
+    prefValue: string | boolean | string[],
     trx?: KyselyTransaction,
   ) {
     const db = dbOrTx(this.db, trx);
@@ -220,7 +241,7 @@ export class WorkspaceRepo {
       .set({
         settings: sql`COALESCE(settings, '{}'::jsonb)
                 || jsonb_build_object('ai', COALESCE(settings->'ai', '{}'::jsonb)
-                || jsonb_build_object('${sql.raw(prefKey)}', ${sql.lit(prefValue)}))`,
+                || jsonb_build_object(${prefKey}::text, ${JSON.stringify(prefValue)}::text::jsonb))`,
         updatedAt: new Date(),
       })
       .where('id', '=', workspaceId)

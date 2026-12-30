@@ -1,24 +1,51 @@
-import { Logger, OnModuleDestroy } from '@nestjs/common';
+import {
+  Logger,
+  OnApplicationBootstrap,
+  OnModuleDestroy,
+} from '@nestjs/common';
 import { OnWorkerEvent, Processor, WorkerHost } from '@nestjs/bullmq';
 import { Job } from 'bullmq';
+import { RedisService } from '@nestjs-labs/nestjs-ioredis';
 import { QueueJob, QueueName } from '../../integrations/queue/constants';
 import { IPageHistoryJob } from '../../integrations/queue/constants/queue.interface';
 import { PageHistoryRecorderService } from '../services/page-history-recorder.service';
 
-@Processor(QueueName.HISTORY_QUEUE)
-export class HistoryProcessor extends WorkerHost implements OnModuleDestroy {
+@Processor(QueueName.HISTORY_QUEUE, { autorun: false })
+export class HistoryProcessor
+  extends WorkerHost
+  implements OnApplicationBootstrap, OnModuleDestroy
+{
   private readonly logger = new Logger(HistoryProcessor.name);
 
   constructor(
     private readonly pageHistoryRecorder: PageHistoryRecorderService,
+    private readonly redisService: RedisService,
   ) {
     super();
   }
 
-  async process(job: Job<IPageHistoryJob, void>): Promise<void> {
-    if (job.name !== QueueJob.PAGE_HISTORY) return;
+  onApplicationBootstrap(): void {
+    // The global DatabaseModule finishes API migrations before this hook.
+    void this.worker.run().catch((err) => {
+      this.logger.error('History worker stopped unexpectedly', err);
+    });
+  }
 
-    await this.pageHistoryRecorder.recordPageHistory(job.data.pageId);
+  async process(job: Job<IPageHistoryJob, void>): Promise<void> {
+    const { pageId } = job.data;
+    if (job.name === QueueJob.PAGE_HISTORY) {
+      await this.pageHistoryRecorder.recordPageHistory(pageId);
+    } else if (job.name === QueueJob.LEGACY_PAGE_HISTORY) {
+      // Acknowledge only the old writer's contributors, after the snapshot commits.
+      const redis = this.redisService.getOrThrow();
+      const key = 'history:contributors:' + pageId;
+      const legacyContributorIds = await redis.smembers(key);
+      await this.pageHistoryRecorder.recordPageHistory(pageId, {
+        legacyContributorIds,
+      });
+      if (legacyContributorIds.length)
+        await redis.srem(key, ...legacyContributorIds);
+    }
   }
 
   @OnWorkerEvent('active')

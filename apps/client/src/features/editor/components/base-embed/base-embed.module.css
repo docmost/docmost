@@ -74,3 +74,8 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+.noAccess {
+  border-radius: 8px;
+  background-color: light-dark(var(--mantine-color-gray-0), var(--dds-canvas));
+}

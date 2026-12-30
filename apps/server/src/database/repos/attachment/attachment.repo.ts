@@ -13,6 +13,8 @@ import {
 import { AttachmentType } from '../../../core/attachment/attachment.constants';
 import { PaginationOptions } from '@docmost/db/pagination/pagination-options';
 import { executeWithCursorPagination } from '@docmost/db/pagination/cursor-pagination';
+import { restrictedAncestorQuery } from '../page/restricted-ancestor-query';
+import { pageShareQuery } from '../share/page-share-query';
 
 @Injectable()
 export class AttachmentRepo {
@@ -45,6 +47,8 @@ export class AttachmentRepo {
     opts?: {
       trx?: KyselyTransaction;
       includeCreator?: boolean;
+      includeSpaceSettings?: boolean;
+      pageShareId?: string;
     },
   ) {
     const db = dbOrTx(this.db, opts?.trx);
@@ -53,6 +57,37 @@ export class AttachmentRepo {
       .selectFrom('attachments')
       .select(this.baseFields)
       .$if(opts?.includeCreator, (qb) => qb.select(this.withCreator))
+      .$if(!!opts?.pageShareId, (qb) =>
+        qb
+          .where('attachments.deletedAt', 'is', null)
+          .where(({ exists, ref }) =>
+            exists(
+              pageShareQuery(
+                db,
+                ref('attachments.pageId'),
+                ref('attachments.workspaceId'),
+              )
+                .select('s.id')
+                .where('s.id', '=', opts.pageShareId)
+                .where('s.spaceId', '=', ref('attachments.spaceId')),
+            ),
+          )
+          .where(({ not, exists, ref }) =>
+            not(exists(restrictedAncestorQuery(db, ref('attachments.pageId')))),
+          ),
+      )
+      .$if(opts?.includeSpaceSettings, (qb) =>
+        qb.select((eb) =>
+          jsonObjectFrom(
+            eb
+              .selectFrom('spaces')
+              .select('spaces.settings')
+              .whereRef('spaces.id', '=', 'attachments.spaceId')
+              .whereRef('spaces.workspaceId', '=', 'attachments.workspaceId')
+              .where('spaces.deletedAt', 'is', null),
+          ).as('space'),
+        ),
+      )
       .where('id', '=', attachmentId)
       .executeTakeFirst();
   }

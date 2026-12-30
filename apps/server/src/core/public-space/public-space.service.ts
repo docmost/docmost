@@ -10,6 +10,7 @@ import { PagePermissionRepo } from '@docmost/db/repos/page/page-permission.repo'
 import { HtmlBlockRepo } from '@docmost/db/repos/html-block/html-block.repo';
 import { isHtmlBlocksEnabled } from '../../common/helpers/prosemirror/html-block.utils';
 import { ShareService } from '../share/share.service';
+import { isPublicSpacePublishingEnabled } from '../share/share.util';
 import { TransclusionService } from '../page/transclusion/transclusion.service';
 import { TransclusionLookup } from '../page/transclusion/transclusion.types';
 import {
@@ -44,10 +45,9 @@ export class PublicSpaceService {
   }
 
   isPublicSpacesAllowed(workspace: Workspace): boolean {
-    const settings = workspace.settings as any;
-    return (
-      this.environmentService.isBetaPublicSpaces() &&
-      settings?.publicSpaces?.enabled === true
+    return isPublicSpacePublishingEnabled(
+      workspace,
+      this.environmentService.isBetaPublicSpaces(),
     );
   }
 
@@ -163,8 +163,15 @@ export class PublicSpaceService {
     }
 
     if (includeContent) {
-      page.content = await this.shareService.updatePublicAttachments(page);
-      page.coverPhoto = await this.shareService.updatePublicCoverPhoto(page);
+      const source = { type: 'public-space', spaceId: space.id } as const;
+      page.content = await this.shareService.updatePublicAttachments(
+        page,
+        source,
+      );
+      page.coverPhoto = await this.shareService.updatePublicCoverPhoto(
+        page,
+        source,
+      );
     }
 
     return {
@@ -240,6 +247,7 @@ export class PublicSpaceService {
       items: await this.shareService.sanitizeTransclusionItemsForPublic(
         items,
         workspace.id,
+        () => ({ type: 'public-space', spaceId: space.id }),
       ),
     };
   }

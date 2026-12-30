@@ -36,9 +36,12 @@ export default function MovePageModal({
       await movePageToSpace({ pageId, spaceId: targetSpace.id });
       queryClient.removeQueries({
         predicate: (item) =>
-          ["pages", "sidebar-pages", "root-sidebar-pages"].includes(
-            item.queryKey[0] as string,
-          ),
+          [
+            "pages",
+            "sidebar-pages",
+            "root-sidebar-pages",
+            "analytics",
+          ].includes(item.queryKey[0] as string),
       });
       queryClient.invalidateQueries({ queryKey: ["space"] });
 

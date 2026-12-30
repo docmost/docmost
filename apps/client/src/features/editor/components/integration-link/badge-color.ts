@@ -1,27 +1,14 @@
-// Light-scheme badge text; hexes replace shade 9 for hues that miss AA 4.5:1.
-const BADGE_TEXT_LIGHT: Record<string, string> = {
-  dark: "var(--mantine-color-dark-9)",
-  gray: "var(--mantine-color-gray-9)",
-  red: "var(--mantine-color-red-9)",
-  pink: "var(--mantine-color-pink-9)",
-  grape: "var(--mantine-color-grape-9)",
-  violet: "var(--mantine-color-violet-9)",
-  indigo: "var(--mantine-color-indigo-9)",
-  blue: "var(--mantine-color-blue-9)",
-  cyan: "var(--mantine-color-cyan-9)",
-  teal: "var(--mantine-color-teal-9)",
-  green: "#277c38",
-  lime: "#4e7e0b",
-  yellow: "#ad5900",
-  orange: "#c3410e",
-};
+import "./badge-color.css";
+
+// Hues with a contrast-checked text colour in badge-color.css.
+const BADGE_COLORS = new Set([
+  "dark", "gray", "red", "pink", "grape", "violet", "indigo",
+  "blue", "cyan", "teal", "green", "lime", "yellow", "orange",
+]);
 
 export function badgeTextColor(color?: string): string | undefined {
-  if (!color) return undefined;
-  const light = BADGE_TEXT_LIGHT[color];
-  if (!light) return undefined;
-  // Dark scheme keeps Mantine's own light-variant text.
-  return `light-dark(${light}, var(--mantine-color-${color}-light-color))`;
+  if (!color || !BADGE_COLORS.has(color)) return undefined;
+  return `var(--integration-badge-${color}-text)`;
 }
 
 export function toBadgeColor(raw?: string): string {
@@ -44,7 +31,5 @@ export function toBadgeColor(raw?: string): string {
     return "gray";
   }
   // Only palette names with a contrast-checked text colour pass through.
-  return Object.prototype.hasOwnProperty.call(BADGE_TEXT_LIGHT, raw)
-    ? raw
-    : "gray";
+  return BADGE_COLORS.has(raw) ? raw : "gray";
 }

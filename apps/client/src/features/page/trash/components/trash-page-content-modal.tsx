@@ -3,6 +3,7 @@ import { IconTable } from "@tabler/icons-react";
 import { useTranslation } from "react-i18next";
 import ReadonlyPageEditor from "@/features/editor/readonly-page-editor.tsx";
 import { EmptyState } from "@/components/ui/empty-state.tsx";
+import classes from "./trash-page-content-modal.module.css";
 
 interface Props {
   opened: boolean;
@@ -35,7 +36,7 @@ export default function TrashPageContentModal({
           <Modal.CloseButton aria-label={t("Close")} />
         </Modal.Header>
         <Modal.Body p={0}>
-          <ScrollArea h="650" w="100%" scrollbarSize={5}>
+          <ScrollArea className={classes.preview} h="650" w="100%" scrollbarSize={5}>
             {isBase ? (
               <EmptyState
                 icon={IconTable}

@@ -44,7 +44,7 @@ describe('PagePermissionRepo canUserAccessPageExpression', () => {
 
   it('walks up from the outer pages row through every ancestor once, trashed or in another space', () => {
     expect(text).toContain(
-      'with recursive ancestors as ( select p.id, p.parent_page_id from pages p where p.id = pages.id union select p.id, p.parent_page_id from pages p join ancestors a on p.id = a.parent_page_id )',
+      'with recursive ancestors as ( select p.id, p.parent_page_id from pages p where p.id = pages.id union select p.id, p.parent_page_id from pages p join (select parent_page_id from ancestors limit 1) a on p.id = a.parent_page_id )',
     );
     expect(text).not.toMatch(/space_id|deleted_at/);
   });
@@ -52,8 +52,9 @@ describe('PagePermissionRepo canUserAccessPageExpression', () => {
   it('refuses when any of them has a restriction without a permission for the user', () => {
     expect(text.startsWith('not exists (')).toBe(true);
     expect(text).toContain(
-      'select 1 from ancestors a join page_access pa on pa.page_id = a.id where not exists ( select 1 from page_permissions pp where pp.page_access_id = pa.id and (pp.user_id = $',
+      'select 1 from ancestors a where (select not exists ( select 1 from page_permissions pp where pp.page_access_id = pa.id and (pp.user_id = $',
     );
+    expect(text).toContain('from page_access pa where pa.page_id = a.id) )');
   });
 
   it('binds the user directly and through their groups', () => {

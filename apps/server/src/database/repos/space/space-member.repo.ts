@@ -298,11 +298,13 @@ export class SpaceMemberRepo {
   ): Promise<Set<string>> {
     if (userIds.length === 0) return new Set();
 
+    // Everyone can exceed the parameter limit when expanded in both branches.
+    const candidates = sql<string>`ANY(${userIds}::uuid[])`;
     const rows = await this.db
       .selectFrom('spaceMembers')
       .innerJoin('spaces', 'spaces.id', 'spaceMembers.spaceId')
       .select('spaceMembers.userId')
-      .where('spaceMembers.userId', 'in', userIds)
+      .where('spaceMembers.userId', '=', candidates)
       .where('spaceMembers.spaceId', '=', spaceId)
       .where('spaces.deletedAt', 'is', null)
       .unionAll(
@@ -311,7 +313,7 @@ export class SpaceMemberRepo {
           .innerJoin('groupUsers', 'groupUsers.groupId', 'spaceMembers.groupId')
           .innerJoin('spaces', 'spaces.id', 'spaceMembers.spaceId')
           .select('groupUsers.userId')
-          .where('groupUsers.userId', 'in', userIds)
+          .where('groupUsers.userId', '=', candidates)
           .where('spaceMembers.spaceId', '=', spaceId)
           .where('spaces.deletedAt', 'is', null),
       )

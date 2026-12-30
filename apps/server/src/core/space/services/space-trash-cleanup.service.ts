@@ -4,7 +4,10 @@ import { InjectKysely } from 'nestjs-kysely';
 import { KyselyDB } from '@docmost/db/types/kysely.types';
 import { SpaceRepo } from '@docmost/db/repos/space/space.repo';
 import { SpaceService } from './space.service';
-import { DEFAULT_TRASH_RETENTION_DAYS } from '../../../common/helpers/constants';
+import {
+  DEFAULT_TRASH_RETENTION_DAYS,
+  MAX_TRASH_RETENTION_DAYS,
+} from '../../../common/helpers/constants';
 
 @Injectable()
 export class SpaceTrashCleanupService {
@@ -30,8 +33,10 @@ export class SpaceTrashCleanupService {
       let totalCleaned = 0;
 
       for (const workspace of workspaces) {
-        const retentionDays =
-          workspace.trashRetentionDays ?? DEFAULT_TRASH_RETENTION_DAYS;
+        const retentionDays = Math.min(
+          workspace.trashRetentionDays ?? DEFAULT_TRASH_RETENTION_DAYS,
+          MAX_TRASH_RETENTION_DAYS,
+        );
 
         const retentionDate = new Date();
         retentionDate.setDate(retentionDate.getDate() - retentionDays);

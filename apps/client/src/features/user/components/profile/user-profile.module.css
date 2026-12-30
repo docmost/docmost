@@ -61,8 +61,7 @@
   top: -1px;
   left: 8px;
   right: 8px;
-  border-top: 1px solid
-    light-dark(var(--dds-line-row), var(--mantine-color-dark-5));
+  border-top: 1px solid var(--dds-line-row);
 }
 
 .recentList > .recentRow:hover::before,
@@ -107,15 +106,12 @@
   height: 36px;
   padding: 0 8px;
   border-radius: var(--mantine-radius-sm);
-  color: light-dark(var(--dds-text), var(--mantine-color-bright));
+  color: var(--dds-text);
   text-decoration: none;
 }
 
 a.spaceRow:hover {
-  background-color: light-dark(
-    var(--dds-hover-secondary),
-    var(--mantine-color-dark-6)
-  );
+  background-color: var(--dds-hover-secondary);
 }
 
 .spaceName {

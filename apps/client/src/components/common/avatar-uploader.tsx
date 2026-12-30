@@ -5,6 +5,7 @@ import { IconTrash, IconUpload } from "@tabler/icons-react";
 import { CustomAvatar } from "@/components/ui/custom-avatar.tsx";
 import { AvatarIconType } from "@/features/attachments/types/attachment.types.ts";
 import { notifications } from "@mantine/notifications";
+import classes from "./avatar-uploader.module.css";
 
 interface AvatarUploaderProps {
   currentImageUrl?: string | null;
@@ -125,7 +126,10 @@ export default function AvatarUploader({
 
       <Menu shadow="md" width={200} withArrow disabled={disabled || isLoading}>
         <Menu.Target>
-          <Box style={{ position: "relative", display: "inline-block" }}>
+          <Box
+            className={classes.trigger}
+            style={{ position: "relative", display: "inline-block" }}
+          >
             <CustomAvatar
               component="button"
               size={size}

@@ -2,10 +2,9 @@ import { isAxiosError } from "axios";
 import { useEffect, useId, useMemo, useState } from "react";
 import { flushSync } from "react-dom";
 import {
-  ActionIcon,
+  Button,
   MantineThemeProvider,
   Portal,
-  Tooltip,
 } from "@mantine/core";
 import { useLocalStorage } from "@mantine/hooks";
 import {
@@ -42,27 +41,33 @@ type PanelProps = {
 type AddPagePropertyAction = { pageId: string; open: () => void };
 const addPagePropertyActionAtom = atom(null as AddPagePropertyAction | null);
 
-export function AddPagePropertyButton({ pageId }: { pageId: string }) {
+type AddPagePropertyButtonProps = {
+  pageId: string;
+  className?: string;
+};
+
+export function AddPagePropertyButton({
+  pageId,
+  className,
+}: AddPagePropertyButtonProps) {
   const { t } = useTranslation();
   const action = useAtomValue(addPagePropertyActionAtom);
   if (!action || action.pageId !== pageId) return null;
 
   return (
-    <Tooltip
-      label={t("Add property")}
-      withArrow
-      openDelay={250}
-      withinPortal={false}
+    <Button
+      variant="subtle"
+      color="gray"
+      c="dimmed"
+      size="compact-sm"
+      fw={500}
+      className={className}
+      leftSection={<IconPlaylistAdd size={16} stroke={1.75} />}
+      aria-haspopup="dialog"
+      onClick={action.open}
     >
-      <ActionIcon
-        variant="subtle"
-        color="gray"
-        aria-label={t("Add property")}
-        onClick={action.open}
-      >
-        <IconPlaylistAdd size={20} stroke={1.5} />
-      </ActionIcon>
-    </Tooltip>
+      {t("Add property")}
+    </Button>
   );
 }
 
@@ -148,14 +153,14 @@ function Properties({
       setDialog(null);
     }
   }, [denied, drafts]);
-  const showBylineAction = editable && loaded && properties.length === 0;
+  const showTitleAction = editable && loaded && properties.length === 0;
   useEffect(() => {
-    if (!showBylineAction) return;
+    if (!showTitleAction) return;
     const action = { pageId, open: () => setDialog("create") };
     setAddPropertyAction(action);
     return () =>
       setAddPropertyAction((current) => (current === action ? null : current));
-  }, [showBylineAction, pageId, setAddPropertyAction]);
+  }, [showTitleAction, pageId, setAddPropertyAction]);
 
   const rowsId = useId();
   const className = clsx("print-hide", classes.panel);

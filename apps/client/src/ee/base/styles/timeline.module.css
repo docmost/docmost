@@ -460,7 +460,7 @@
 
 @media (hover: hover) {
   .row:hover .tableCell {
-    background-color: light-dark(var(--mantine-color-gray-0), var(--mantine-color-dark-7));
+    background-color: light-dark(var(--mantine-color-gray-0), var(--dds-surface-subtle));
   }
 }
 

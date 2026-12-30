@@ -50,7 +50,7 @@
     &:where(:not(:disabled, [data-disabled])) {
       background-color: light-dark(
         var(--mantine-color-gray-1),
-        var(--mantine-color-dark-5)
+        var(--dds-hover-ghost)
       );
       color: light-dark(var(--mantine-color-gray-9), var(--mantine-color-white));
     }
@@ -81,7 +81,7 @@
   &:is(:focus, [data-menu-active], [data-selected]) {
     background-color: light-dark(
       var(--mantine-color-gray-1),
-      var(--mantine-color-dark-5)
+      var(--dds-hover-ghost)
     );
     color: light-dark(var(--mantine-color-gray-9), var(--mantine-color-white));
   }
@@ -155,6 +155,23 @@
     color: light-dark(#37352f, var(--mantine-color-dark-0));
   }
 
+  &[data-text-color] {
+    color: var(--text-color);
+
+    @mixin dark {
+      color: var(--text-color-dark, var(--text-color));
+    }
+  }
+
+  &[data-highlight-color] {
+    background-color: var(--highlight-color);
+
+    @mixin dark {
+      color: var(--mantine-color-dark-0);
+      background-color: var(--highlight-color-dark, var(--highlight-color));
+    }
+  }
+
   &[aria-pressed="true"] {
     box-shadow:
       0 0 0 2px var(--swatch-gap),
@@ -193,6 +210,10 @@
   height: rem(3px);
   border-radius: rem(1px);
   background-color: var(--text-color, currentColor);
+
+  @mixin dark {
+    background-color: var(--text-color-dark, var(--text-color, currentColor));
+  }
 }
 
 .importedTextColor {

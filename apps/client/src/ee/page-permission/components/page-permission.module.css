@@ -112,7 +112,7 @@
     background-color: var(--mantine-color-gray-0);
   }
   @mixin dark {
-    background-color: var(--mantine-color-dark-6);
+    background-color: var(--dds-surface-subtle);
   }
 }
 

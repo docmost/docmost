@@ -5,7 +5,6 @@ import { Superscript } from '@tiptap/extension-superscript';
 import SubScript from '@tiptap/extension-subscript';
 import { Typography } from '@tiptap/extension-typography';
 import { TextStyle } from '@tiptap/extension-text-style';
-import { Youtube } from '@tiptap/extension-youtube';
 import { TaskList, TaskItem } from '@tiptap/extension-list';
 import {
   Heading,
@@ -34,6 +33,7 @@ import {
   Excalidraw,
   Embed,
   Mention,
+  Youtube,
   Subpages,
   RecentlyUpdated,
   ItemsByLabel,

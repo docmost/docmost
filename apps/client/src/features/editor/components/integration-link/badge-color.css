@@ -1,0 +1,35 @@
+/* Light-scheme badge text; hexes replace shade 9 for hues that miss AA 4.5:1. */
+:root {
+  --integration-badge-dark-text: var(--mantine-color-dark-9);
+  --integration-badge-gray-text: var(--mantine-color-gray-9);
+  --integration-badge-red-text: var(--mantine-color-red-9);
+  --integration-badge-pink-text: var(--mantine-color-pink-9);
+  --integration-badge-grape-text: var(--mantine-color-grape-9);
+  --integration-badge-violet-text: var(--mantine-color-violet-9);
+  --integration-badge-indigo-text: var(--mantine-color-indigo-9);
+  --integration-badge-blue-text: var(--mantine-color-blue-9);
+  --integration-badge-cyan-text: var(--mantine-color-cyan-9);
+  --integration-badge-teal-text: var(--mantine-color-teal-9);
+  --integration-badge-green-text: #277c38;
+  --integration-badge-lime-text: #4e7e0b;
+  --integration-badge-yellow-text: #ad5900;
+  --integration-badge-orange-text: #c3410e;
+}
+
+/* Dark scheme keeps Mantine's own light-variant text. */
+:root[data-mantine-color-scheme="dark"] {
+  --integration-badge-dark-text: var(--mantine-color-dark-light-color);
+  --integration-badge-gray-text: var(--mantine-color-gray-light-color);
+  --integration-badge-red-text: var(--mantine-color-red-light-color);
+  --integration-badge-pink-text: var(--mantine-color-pink-light-color);
+  --integration-badge-grape-text: var(--mantine-color-grape-light-color);
+  --integration-badge-violet-text: var(--mantine-color-violet-light-color);
+  --integration-badge-indigo-text: var(--mantine-color-indigo-light-color);
+  --integration-badge-blue-text: var(--mantine-color-blue-light-color);
+  --integration-badge-cyan-text: var(--mantine-color-cyan-light-color);
+  --integration-badge-teal-text: var(--mantine-color-teal-light-color);
+  --integration-badge-green-text: var(--mantine-color-green-light-color);
+  --integration-badge-lime-text: var(--mantine-color-lime-light-color);
+  --integration-badge-yellow-text: var(--mantine-color-yellow-light-color);
+  --integration-badge-orange-text: var(--mantine-color-orange-light-color);
+}

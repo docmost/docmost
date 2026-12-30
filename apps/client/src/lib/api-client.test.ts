@@ -33,14 +33,15 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 describe("api client on 401", () => {
-  it("rejects the background banner poll without sending the reader to the login page", async () => {
-    await expect(
-      api.post("/announcements/visible", undefined, {
-        adapter: respondWith(401),
-      }),
-    ).rejects.toMatchObject({ response: { status: 401 } });
-    expect(location.href).toBe(PAGE_URL);
-  });
+  it.each(["/announcements/visible", "/pages/visit"])(
+    "rejects %s in the background without redirecting to login",
+    async (url) => {
+      await expect(
+        api.post(url, undefined, { adapter: respondWith(401) }),
+      ).rejects.toMatchObject({ response: { status: 401 } });
+      expect(location.href).toBe(PAGE_URL);
+    },
+  );
 
   it("sends the reader to the login page for any other request", async () => {
     await expect(

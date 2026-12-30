@@ -1,7 +1,7 @@
 /* Design tokens for the public docs hub, transcribed from the "1a solid brand
- * band" direction of the Directory design spec (a fixed light look). Declared
- * on :root like --docs-* so cover/brand customization can override them at
- * runtime. */
+ * band" direction of the Directory design spec. Declared on :root like --docs-*
+ * so cover/brand customization can override them at runtime. Dark keeps the
+ * brand band and takes the rest from the Docmost dark colors. */
 :root {
   --docs-hub-max: 80rem;
   --docs-hub-bg: #ffffff;
@@ -26,6 +26,23 @@
   --docs-hub-card-border-hover: #c4c8d0;
   --docs-hub-card-shadow-hover: 0 12px 32px rgba(15, 23, 42, 0.14);
   --docs-hub-tile-fg: #ffffff;
+}
+
+:root[data-mantine-color-scheme="dark"] {
+  --docs-hub-bg: var(--mantine-color-body);
+  --docs-hub-fg: var(--dds-text);
+  --docs-hub-muted: var(--dds-text-secondary);
+  --docs-hub-nav-fg: var(--dds-text-secondary);
+  --docs-hub-footer-fg: var(--dds-text-tertiary);
+  --docs-hub-border: var(--dds-line-section);
+  --docs-hub-search-bg: var(--dds-panel);
+  --docs-hub-search-fg: var(--dds-text);
+  --docs-hub-search-placeholder: var(--dds-text-tertiary);
+  --docs-hub-card-bg: var(--dds-panel);
+  --docs-hub-card-border: var(--dds-line-section);
+  --docs-hub-card-shadow: var(--dds-shadow-card);
+  --docs-hub-card-border-hover: var(--dds-field-border);
+  --docs-hub-card-shadow-hover: var(--dds-shadow-popover);
 }
 
 .root {

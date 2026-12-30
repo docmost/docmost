@@ -4,7 +4,13 @@ import {
   AiContentResponse,
   AiStreamChunk,
   AiStreamError,
+  McpTool,
 } from "@/ee/ai/types/ai.types.ts";
+
+export async function getMcpTools(): Promise<McpTool[]> {
+  const response = await api.post<McpTool[]>("/mcp/tools");
+  return response.data;
+}
 
 export async function generateAiContent(
   data: AiGenerateDto,

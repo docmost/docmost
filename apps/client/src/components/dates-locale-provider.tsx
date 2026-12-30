@@ -20,8 +20,10 @@ const DEFAULT_LANGUAGE = "en-US";
 
 const DAYJS_LOCALES: Record<string, DayjsLocale> = {
   "en-US": { id: "en", weekStart: 0, load: () => Promise.resolve() },
+  "da-DK": { id: "da", weekStart: 1, load: () => import("dayjs/locale/da") },
   "de-DE": { id: "de", weekStart: 1, load: () => import("dayjs/locale/de") },
   "es-ES": { id: "es", weekStart: 1, load: () => import("dayjs/locale/es") },
+  "fi-FI": { id: "fi", weekStart: 1, load: () => import("dayjs/locale/fi") },
   "fr-FR": { id: "fr", weekStart: 1, load: () => import("dayjs/locale/fr") },
   "it-IT": { id: "it", weekStart: 1, load: () => import("dayjs/locale/it") },
   "ja-JP": { id: "ja", weekStart: 0, load: () => import("dayjs/locale/ja") },
@@ -29,6 +31,7 @@ const DAYJS_LOCALES: Record<string, DayjsLocale> = {
   "nl-NL": { id: "nl", weekStart: 1, load: () => import("dayjs/locale/nl") },
   "pt-BR": { id: "pt-br", weekStart: 0, load: () => import("dayjs/locale/pt-br") },
   "ru-RU": { id: "ru", weekStart: 1, load: () => import("dayjs/locale/ru") },
+  "sv-SE": { id: "sv", weekStart: 1, load: () => import("dayjs/locale/sv") },
   "uk-UA": { id: "uk", weekStart: 1, load: () => import("dayjs/locale/uk") },
   "zh-CN": { id: "zh-cn", weekStart: 1, load: () => import("dayjs/locale/zh-cn") },
 };

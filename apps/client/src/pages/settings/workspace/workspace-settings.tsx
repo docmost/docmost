@@ -4,7 +4,10 @@ import WorkspaceIcon from "@/features/workspace/components/settings/components/w
 import { useTranslation } from "react-i18next";
 import { isBetaPublicSpaces, isCloud } from "@/lib/config.ts";
 import ManageHostname from "@/ee/components/manage-hostname.tsx";
-import { Divider } from "@mantine/core";
+import { Divider, Title } from "@mantine/core";
+import DisableAnalytics from "@/ee/analytics/components/disable-analytics";
+import PageAnalyticsAccess from "@/ee/analytics/components/page-analytics-access";
+import AnalyticsRetention from "@/ee/analytics/components/analytics-retention";
 import AllowMemberTemplates from "@/ee/security/components/allow-member-templates.tsx";
 import WorkspaceDefaultPageEditMode from "@/features/workspace/components/settings/components/workspace-default-page-edit-mode.tsx";
 import WorkspaceDefaultLanguage from "@/features/workspace/components/settings/components/workspace-default-language.tsx";
@@ -15,7 +18,7 @@ import useUserRole from "@/hooks/use-user-role.tsx";
 
 export default function WorkspaceSettings() {
   const { t } = useTranslation();
-  const { isAdmin } = useUserRole();
+  const { isAdmin, isOwner } = useUserRole();
 
   return (
     <>
@@ -51,6 +54,17 @@ export default function WorkspaceSettings() {
 
           <Divider my="lg" />
           <WorkspaceDefaultPageEditMode />
+
+          <Title order={2} size="h5" mt="xl">
+            {t("Analytics")}
+          </Title>
+          <Divider my="md" />
+          <DisableAnalytics />
+
+          <Divider my="lg" />
+          <PageAnalyticsAccess />
+
+          {isOwner && <AnalyticsRetention />}
         </>
       )}
     </>

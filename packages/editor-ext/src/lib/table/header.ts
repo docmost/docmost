@@ -1,4 +1,5 @@
 import { TableHeader as TiptapTableHeader } from "@tiptap/extension-table";
+import { cellSpanAttribute } from "./utils/cell-span";
 
 export const TableHeader = TiptapTableHeader.extend({
   name: "tableHeader",
@@ -8,6 +9,8 @@ export const TableHeader = TiptapTableHeader.extend({
   addAttributes() {
     return {
       ...this.parent?.(),
+      colspan: cellSpanAttribute("colspan"),
+      rowspan: cellSpanAttribute("rowspan"),
       backgroundColor: {
         default: null,
         parseHTML: (element) =>

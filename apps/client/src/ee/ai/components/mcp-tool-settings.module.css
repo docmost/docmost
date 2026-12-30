@@ -1,0 +1,23 @@
+.group {
+  background-color: var(--dds-hover-ghost);
+  border-radius: var(--dds-radius-control);
+}
+
+.tools {
+  padding-inline-start: rem(64px);
+  overflow-wrap: anywhere;
+}
+
+.label {
+  overflow-wrap: anywhere;
+  color: var(--dds-text);
+}
+
+.actions {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  padding-block: var(--mantine-spacing-sm);
+  background-color: var(--dds-canvas);
+  border-top: rem(1px) solid var(--dds-line-section);
+}

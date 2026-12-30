@@ -16,7 +16,7 @@ const renderTag = (node: ReactNode) => render(<MantineProvider env="test">{node}
 const rootOf = (label: string) => screen.getByText(label).closest(`.${classes.root}`) as HTMLElement;
 
 describe("Tag", () => {
-  it("is neutral by default: the ghost background and secondary text, today's gray light Badge in dark", () => {
+  it("is neutral by default: the ghost background and secondary text", () => {
     renderTag(<Tag>Archived</Tag>);
     const root = rootOf("Archived");
     expect(root.style.getPropertyValue("--badge-bg")).toBe("var(--dds-hover-ghost, var(--mantine-color-gray-light))");
@@ -31,7 +31,7 @@ describe("Tag", () => {
     expect(rootOf("Beta").querySelector("svg")).toBeNull();
   });
 
-  it("marks internal content with the yellow status colors, today's yellow light Badge in dark", () => {
+  it("marks internal content with the yellow status colors", () => {
     renderTag(<Tag variant="internal">Internal</Tag>);
     const root = rootOf("Internal");
     expect(root.style.getPropertyValue("--badge-bg")).toBe(

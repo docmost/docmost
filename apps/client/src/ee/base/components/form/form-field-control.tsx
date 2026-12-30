@@ -246,7 +246,7 @@ export function FormFieldControl({
                 tabIndex={rovingTabIndex(choices, choice.id, selected)}
                 onClick={() => onChange(choice.id)}
               >
-                <Radio.Indicator size="sm" />
+                <Radio.Indicator size="sm" className={classes.radioIndicator} />
                 <span className={classes.optionLabel}>{choice.name}</span>
               </Radio.Card>
             ))}

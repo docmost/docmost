@@ -13,9 +13,7 @@ import {
   VerificationStatus,
 } from '../page/verification/page-verification-status.utils';
 import { verifiedPageFilter } from '@docmost/db/repos/page/verified-page-filter';
-
-// eslint-disable-next-line @typescript-eslint/no-require-imports
-const tsquery = require('pg-tsquery')();
+import { buildSearchTsquery } from './search.utils';
 
 @Injectable()
 export class SearchService {
@@ -47,8 +45,12 @@ export class SearchService {
     if (query.length < 1 && !browseByFilters) {
       return { items: [] };
     }
-    const searchQuery = tsquery(query + '*');
+    const searchQuery = buildSearchTsquery(query);
     const titleOnly = searchParams.titleOnly === true;
+    // no words left to match, e.g. only punctuation
+    if (!browseByFilters && !titleOnly && !searchQuery) {
+      return { items: [] };
+    }
     const titleQuery = query;
     // escape LIKE wildcards; ranking keeps the raw query
     const titleLikeQuery = query.replace(/[\\%_]/g, '\\$&');
@@ -59,29 +61,14 @@ export class SearchService {
         ? sql<number>`word_similarity(lower(${titleQuery}), lower(pages.title))`.as(
             'rank',
           )
-        : sql<number>`ts_rank(tsv, to_tsquery('english', f_unaccent(${searchQuery})))`.as(
-            'rank',
-          );
+        : sql<number>`ts_rank(tsv, ${searchQuery})`.as('rank');
+    const orderColumn = browseByFilters ? 'updatedAt' : 'rank';
 
-    let queryResults = this.db
+    let matches = this.db
       .selectFrom('pages')
-      .select([
-        'id',
-        'slugId',
-        'title',
-        'icon',
-        'parentPageId',
-        'creatorId',
-        'createdAt',
-        'updatedAt',
-        rankColumn,
-      ])
+      .select(['id', 'updatedAt', rankColumn])
       .$if(!browseByFilters && !titleOnly, (qb) =>
-        qb.where(
-          'tsv',
-          '@@',
-          sql<string>`to_tsquery('english', f_unaccent(${searchQuery}))`,
-        ),
+        qb.where('tsv', '@@', searchQuery),
       )
       .$if(!browseByFilters && titleOnly, (qb) =>
         qb.where((eb) =>
@@ -109,29 +96,19 @@ export class SearchService {
         qb.where((eb) => verifiedPageFilter(eb)),
       )
       .where('deletedAt', 'is', null)
-      .$if(browseByFilters, (qb) => qb.orderBy('updatedAt', 'desc'))
-      .$if(!browseByFilters, (qb) => qb.orderBy('rank', 'desc'))
-      .limit(searchParams.limit || 25)
-      .offset(searchParams.offset || 0);
-
-    if (!searchParams.shareId && !opts.publicPageIds) {
-      queryResults = queryResults.select((eb) =>
-        this.pageRepo.withSpace(eb, { includeArchivedAt: true }),
-      );
-    }
+      .orderBy(orderColumn, 'desc')
+      .orderBy('id', 'desc');
 
     if (searchParams.spaceId && opts.userId) {
-      queryResults = queryResults.where('spaceId', '=', searchParams.spaceId);
+      matches = matches.where('spaceId', '=', searchParams.spaceId);
     } else if (opts.userId && !searchParams.spaceId) {
       // only search spaces the user is a member of
-      queryResults = queryResults
-        .where(
-          'spaceId',
-          'in',
-          this.spaceMemberRepo.getUserSpaceIdsQuery(opts.userId, {
-            excludeArchived: !searchParams.includeArchived,
-          }),
-        )
+      const userSpaceIds = this.spaceMemberRepo.getUserSpaceIdsQuery(
+        opts.userId,
+        { excludeArchived: !searchParams.includeArchived },
+      );
+      matches = matches
+        .where('spaceId', 'in', userSpaceIds)
         .where('workspaceId', '=', opts.workspaceId);
     } else if (opts.publicPageIds && !opts.userId) {
       // Public space search: the allowed id set is computed from live DB
@@ -139,7 +116,7 @@ export class SearchService {
       if (opts.publicPageIds.length === 0) {
         return { items: [] };
       }
-      queryResults = queryResults
+      matches = matches
         .where('id', 'in', opts.publicPageIds)
         .where('workspaceId', '=', opts.workspaceId);
     } else if (searchParams.shareId && !searchParams.spaceId && !opts.userId) {
@@ -171,7 +148,7 @@ export class SearchService {
       }
 
       if (pageIdsToSearch.length > 0) {
-        queryResults = queryResults
+        matches = matches
           .where('id', 'in', pageIdsToSearch)
           .where('workspaceId', '=', opts.workspaceId);
       } else {
@@ -181,28 +158,42 @@ export class SearchService {
       return { items: [] };
     }
 
-    //@ts-ignore
-    let results: any[] = await queryResults.execute();
-
-    // Filter results by page-level permissions (if user is authenticated)
-    if (opts.userId && results.length > 0) {
-      const pageIds = results.map((r: any) => r.id);
-      const accessibleIds =
-        await this.pagePermissionRepo.filterAccessiblePageIds({
-          pageIds,
-          userId: opts.userId,
-          spaceId: searchParams.spaceId,
-        });
-      const accessibleSet = new Set(accessibleIds);
-      results = results.filter((r: any) => accessibleSet.has(r.id));
-    }
+    const results: any[] = await this.db
+      .selectFrom(matches.as('matches'))
+      .innerJoin('pages', 'pages.id', 'matches.id')
+      .select([
+        'pages.id',
+        'pages.slugId',
+        'pages.title',
+        'pages.icon',
+        'pages.parentPageId',
+        'pages.creatorId',
+        'pages.createdAt',
+        'pages.updatedAt',
+        'matches.rank',
+      ])
+      .$if(!searchParams.shareId && !opts.publicPageIds, (qb) =>
+        qb.select((eb) =>
+          this.pageRepo.withSpace(eb, { includeArchivedAt: true }),
+        ),
+      )
+      .$if(Boolean(opts.userId), (qb) =>
+        qb.where(
+          this.pagePermissionRepo.canUserAccessPageExpression(opts.userId),
+        ),
+      )
+      .orderBy(`matches.${orderColumn}`, 'desc')
+      .orderBy('matches.id', 'desc')
+      .limit(searchParams.limit || 25)
+      .offset(searchParams.offset || 0)
+      .execute();
 
     if (!browseByFilters && !titleOnly && results.length > 0) {
       const highlights = await this.db
         .selectFrom('pages')
         .select([
           'id',
-          sql<string>`ts_headline('english', substring(text_content, 1, 100000), to_tsquery('english', f_unaccent(${searchQuery})),'MinWords=9, MaxWords=10, MaxFragments=3')`.as(
+          sql<string>`ts_headline('english', substring(text_content, 1, 100000), ${searchQuery},'MinWords=9, MaxWords=10, MaxFragments=3')`.as(
             'highlight',
           ),
         ])
@@ -299,10 +290,9 @@ export class SearchService {
     }
 
     if (suggestion.includePages) {
-      let pageSearch = this.db
+      let matches = this.db
         .selectFrom('pages')
         .select(['id', 'slugId', 'title', 'icon', 'spaceId'])
-        .select((eb) => this.pageRepo.withSpace(eb))
         .where((eb) =>
           eb(
             sql`LOWER(f_unaccent(pages.title))`,
@@ -312,7 +302,7 @@ export class SearchService {
         )
         .where('deletedAt', 'is', null)
         .where('workspaceId', '=', workspaceId)
-        .limit(limit);
+        .offset(0);
 
       // search all spaces the user has access to, prioritizing the current space
       // archived spaces are left out, except the current one
@@ -322,28 +312,22 @@ export class SearchService {
       });
 
       if (userSpaceIds?.length > 0) {
-        pageSearch = pageSearch.where('spaceId', 'in', userSpaceIds);
+        matches = matches.where('spaceId', 'in', userSpaceIds);
 
         if (suggestion?.spaceId) {
-          pageSearch = pageSearch.orderBy(
+          matches = matches.orderBy(
             sql`CASE WHEN pages."space_id" = ${suggestion.spaceId} THEN 0 ELSE 1 END`,
             'asc',
           );
         }
 
-        pages = await pageSearch.execute();
-      }
-
-      // Filter by page-level permissions
-      if (pages.length > 0) {
-        const pageIds = pages.map((p) => p.id);
-        const accessibleIds =
-          await this.pagePermissionRepo.filterAccessiblePageIds({
-            pageIds,
-            userId,
-          });
-        const accessibleSet = new Set(accessibleIds);
-        pages = pages.filter((p) => accessibleSet.has(p.id));
+        pages = await this.db
+          .selectFrom(matches.as('pages'))
+          .selectAll('pages')
+          .select((eb) => this.pageRepo.withSpace(eb))
+          .where(this.pagePermissionRepo.canUserAccessPageExpression(userId))
+          .limit(limit)
+          .execute();
       }
     }
 

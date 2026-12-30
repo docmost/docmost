@@ -74,6 +74,64 @@ it("keeps unopened branches lazy when pages arrive over the socket", () => {
   unmount();
 });
 
+it("places pages by their position when the event has no index", () => {
+  const { store, socket, parent, page, unmount } = setup();
+  const child = (id: string, position: string) => ({
+    ...page,
+    id,
+    position,
+    parentPageId: parent.id,
+  });
+  store.set(treeDataAtom, [
+    { ...parent, children: [child("first", "a0"), child("last", "a2")] },
+    page,
+  ]);
+  const added = [
+    child("copy", "a1"),
+    child("new", "a3"),
+    { ...page, id: "root copy", position: "a0V" },
+    { ...page, id: "new root", position: "a2" },
+  ];
+  for (const data of added) {
+    socket.emit("message", {
+      operation: "addTreeNode",
+      spaceId: "team",
+      payload: { parentId: data.parentPageId, data },
+    });
+  }
+
+  const ids = (nodes: SpaceTreeNode[]) => nodes.map((node) => node.id);
+  const roots = store.get(treeDataAtom);
+  expect(ids(roots)).toEqual(["parent", "root copy", "page", "new root"]);
+  expect(ids(roots[0].children)).toEqual(["first", "copy", "last", "new"]);
+
+  socket.emit("message", {
+    operation: "moveTreeNode",
+    spaceId: "team",
+    payload: {
+      id: page.id,
+      parentId: null,
+      oldParentId: null,
+      position: "a4",
+      pageData: {
+        ...page,
+        title: page.name,
+        icon: null,
+        isBase: false,
+        position: "a4",
+        updatedAt: new Date(),
+      },
+    },
+  });
+  expect(ids(store.get(treeDataAtom))).toEqual([
+    "parent",
+    "root copy",
+    "new root",
+    "page",
+  ]);
+  unmount();
+});
+
 it("shows a page moved from an unopened branch into a loaded branch", () => {
   const { store, socket, parent, page, unmount } = setup();
   const sibling = { ...page, id: "sibling", parentPageId: page.id };

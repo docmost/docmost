@@ -284,7 +284,7 @@ export function PillsMenusSection() {
 
       <KitGroup
         title="Paper and card"
-        description="withBorder turns into the card: radius 10 and the card shadow, no border. A shadow prop keeps its shadow, and dark keeps Mantine's border."
+        description="withBorder turns into the card: radius 10 and the card shadow, no border. A shadow prop keeps its shadow."
       >
         <StateGrid
           cells={[

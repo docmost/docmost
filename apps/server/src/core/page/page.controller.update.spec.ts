@@ -5,6 +5,7 @@ import { UpdatePageDto } from './dto/update-page.dto';
 const PAGE_ID = '019a1f00-0000-7000-8000-000000000011';
 const SPACE_ID = '019a1f00-0000-7000-8000-000000000012';
 const USER_ID = '019a1f00-0000-7000-8000-000000000013';
+const WORKSPACE_ID = '019a1f00-0000-7000-8000-000000000014';
 
 describe('PageController update', () => {
   function makeController(page: Record<string, unknown>) {
@@ -12,14 +13,27 @@ describe('PageController update', () => {
       update: jest.fn(async () => ({ ...page, title: 'Renamed' })),
       getPageProperties: jest.fn().mockResolvedValue({
         properties: [{ name: 'Estimate', value: 0 }],
-        permissions: { canEdit: false, hasRestriction: true },
+        permissions: {
+          canEdit: false,
+          hasRestriction: true,
+          isSpaceAdmin: false,
+        },
       }),
     };
     const pageRepo = {
       findById: jest.fn(async () => page),
     };
     const pageAccessService = {
-      validateCanEdit: jest.fn(async () => ({ hasRestriction: false })),
+      validateCanEdit: jest.fn(async () => ({
+        canEdit: true,
+        hasRestriction: false,
+        isSpaceAdmin: false,
+      })),
+      getPagePermissions: jest.fn((_user, _workspace, access) => ({
+        canEdit: access.canEdit,
+        hasRestriction: access.hasRestriction,
+        canViewAnalytics: true,
+      })),
       validateCanViewWithPermissions: jest.fn(async () => ({
         canEdit: false,
         hasRestriction: true,
@@ -42,7 +56,7 @@ describe('PageController update', () => {
   }
 
   const dto = { pageId: PAGE_ID, title: 'Renamed' } as UpdatePageDto;
-  const workspace = { id: 'workspace' } as any;
+  const workspace = { id: WORKSPACE_ID } as any;
   const user = { id: USER_ID, workspaceId: workspace.id } as any;
 
   it.each(['json', 'markdown', 'html'])(
@@ -65,9 +79,15 @@ describe('PageController update', () => {
       expect(
         pageAccessService.validateCanViewWithPermissions,
       ).not.toHaveBeenCalled();
+      expect(pageAccessService.getPagePermissions).toHaveBeenCalledWith(
+        user,
+        workspace,
+        { canEdit: false, hasRestriction: true, isSpaceAdmin: false },
+      );
       expect(result.permissions).toStrictEqual({
         canEdit: false,
         hasRestriction: true,
+        canViewAnalytics: true,
       });
       expect(pageService.getPageProperties).toHaveBeenCalledWith(
         page,
@@ -88,6 +108,7 @@ describe('PageController update', () => {
       workspace,
     );
     expect(result.properties).toBeUndefined();
+    expect(result.permissions.canViewAnalytics).toBe(true);
     expect(
       pageAccessService.validateCanViewWithPermissions,
     ).toHaveBeenCalledWith(page, user, { skipCache: true });
@@ -107,15 +128,20 @@ describe('PageController update', () => {
 
   it('updates a page', async () => {
     const page = { id: PAGE_ID, spaceId: SPACE_ID, deletedAt: null };
-    const { controller, pageService } = makeController(page);
+    const { controller, pageService, pageAccessService } = makeController(page);
 
-    const result = await controller.update(dto, user);
+    const result = await controller.update(dto, user, workspace);
 
+    expect(pageAccessService.validateCanEdit).toHaveBeenCalledWith(page, user);
     expect(pageService.update).toHaveBeenCalledWith(page, dto, user);
     expect(result).toStrictEqual({
       ...page,
       title: 'Renamed',
-      permissions: { canEdit: true, hasRestriction: false },
+      permissions: {
+        canEdit: true,
+        hasRestriction: false,
+        canViewAnalytics: true,
+      },
     });
   });
 
@@ -123,9 +149,9 @@ describe('PageController update', () => {
     const page = { id: PAGE_ID, spaceId: SPACE_ID, deletedAt: new Date() };
     const { controller, pageService } = makeController(page);
 
-    await expect(controller.update(dto, user)).rejects.toBeInstanceOf(
-      NotFoundException,
-    );
+    await expect(
+      controller.update(dto, user, workspace),
+    ).rejects.toBeInstanceOf(NotFoundException);
     expect(pageService.update).not.toHaveBeenCalled();
   });
 });
