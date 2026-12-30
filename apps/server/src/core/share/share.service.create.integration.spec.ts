@@ -22,7 +22,7 @@ const databaseUrl = process.env.SHARE_TEST_DATABASE_URL;
       dialect: new PostgresJSDialect({ postgres: pg }),
       plugins: [new CamelCasePlugin()],
     });
-    const shares = new ShareRepo(db, null);
+    const shares = new ShareRepo(db, null, null);
     const service = new ShareService(
       shares,
       new PageRepo(db, null, null, null),

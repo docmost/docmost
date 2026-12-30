@@ -44,7 +44,7 @@ describe('PagePermissionRepo canUserAccessPageExpression', () => {
 
   it('walks up from the outer pages row through every ancestor once, trashed or in another space', () => {
     expect(text).toContain(
-      'with recursive ancestors as ( select p.id, p.parent_page_id from pages p where p.id = pages.id union select p.id, p.parent_page_id from pages p join ancestors a on p.id = a.parent_page_id )',
+      'with recursive ancestors as ( select p.id, p.parent_page_id from pages p where p.id = pages.id union select p.id, p.parent_page_id from pages p join (select parent_page_id from ancestors limit 1) a on p.id = a.parent_page_id )',
     );
     expect(text).not.toMatch(/space_id|deleted_at/);
   });

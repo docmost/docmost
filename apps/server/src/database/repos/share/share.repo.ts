@@ -14,12 +14,14 @@ import { ExpressionBuilder, sql } from 'kysely';
 import { DB } from '@docmost/db/types/db';
 import { jsonObjectFrom } from 'kysely/helpers/postgres';
 import { SpaceMemberRepo } from '@docmost/db/repos/space/space-member.repo';
+import { PagePermissionRepo } from '@docmost/db/repos/page/page-permission.repo';
 
 @Injectable()
 export class ShareRepo {
   constructor(
     @InjectKysely() private readonly db: KyselyDB,
     private spaceMemberRepo: SpaceMemberRepo,
+    private pagePermissionRepo: PagePermissionRepo,
   ) {}
 
   private baseFields: Array<keyof Share> = [
@@ -159,21 +161,30 @@ export class ShareRepo {
   }
 
   async getShares(userId: string, pagination: PaginationOptions) {
-    const query = this.db
+    const direction = pagination.beforeCursor ? 'asc' : 'desc';
+    const shares = this.db
       .selectFrom('shares')
       .select(this.baseFields)
+      .where('spaceId', 'in', this.spaceMemberRepo.getUserSpaceIdsQuery(userId))
+      .orderBy('updatedAt', direction)
+      .orderBy('id', direction);
+
+    const query = this.db
+      .selectFrom(shares.as('shares'))
+      .innerJoin('pages', 'pages.id', 'shares.pageId')
+      .selectAll('shares')
       .select((eb) => this.withPage(eb))
       .select((eb) => this.withSpace(eb, userId))
       .select((eb) => this.withCreator(eb))
-      .where('spaceId', 'in', this.spaceMemberRepo.getUserSpaceIdsQuery(userId));
+      .where(this.pagePermissionRepo.canUserAccessPageExpression(userId));
 
     return executeWithCursorPagination(query, {
       perPage: pagination.limit,
       cursor: pagination.cursor,
       beforeCursor: pagination.beforeCursor,
       fields: [
-        { expression: 'updatedAt', direction: 'desc' },
-        { expression: 'id', direction: 'desc' },
+        { expression: 'shares.updatedAt', direction: 'desc' },
+        { expression: 'shares.id', direction: 'desc' },
       ],
       parseCursor: (cursor) => ({
         updatedAt: new Date(cursor.updatedAt),

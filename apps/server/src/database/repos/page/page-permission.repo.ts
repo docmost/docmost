@@ -893,6 +893,7 @@ export class PagePermissionRepo {
 
   // The unaliased outer pages row must stay visible to the recursive predicate.
   // One page_access lookup per ancestor keeps the plan off a page_access scan per row.
+  // A page has one parent, limit 1 lets the planner expect that.
   canUserAccessPageExpression(
     userId: string,
     workspaceId?: string,
@@ -906,7 +907,7 @@ export class PagePermissionRepo {
         select p.id, p.parent_page_id ${workspace} from pages p where p.id = pages.id
         union
         select p.id, p.parent_page_id ${workspace} from pages p
-        join ancestors a on p.id = a.parent_page_id
+        join (select parent_page_id from ancestors limit 1) a on p.id = a.parent_page_id
       )
       select 1 from ancestors a
       where ${otherWorkspace}(select ${this.lacksPageAccessGrant(userId)} from page_access pa where pa.page_id = a.id)
@@ -932,14 +933,13 @@ export class PagePermissionRepo {
     ), true)`;
   }
 
-  // For live pages in lists that sort every candidate: collects what the user can't open once.
+  // For counts and reports of live pages: collects what the user can't open once.
   canUserAccessPagesExpression(
     userId: string,
     spaceIds: PageSpaceScope,
   ): RawBuilder<SqlBool> {
-    return sql<SqlBool>`not exists (
-      select 1 from ${this.inaccessiblePages(userId, spaceIds)} as inaccessible
-      where inaccessible.id = pages.id
+    return sql<SqlBool>`pages.id not in (
+      select unnest(array${this.inaccessiblePages(userId, spaceIds)})
     )`;
   }
 
@@ -952,18 +952,21 @@ export class PagePermissionRepo {
   }
 
   private inaccessiblePages(userId: string, spaceIds: PageSpaceScope) {
+    const pagesWithoutGrant = this.db
+      .selectFrom('pageAccess as pa')
+      .select('pa.pageId')
+      // Analytics can supply an empty scope or thousands of spaces.
+      .where((eb) =>
+        Array.isArray(spaceIds)
+          ? sql<SqlBool>`pa.space_id = ANY(${spaceIds}::uuid[])`
+          : eb('pa.spaceId', 'in', spaceIds),
+      )
+      .where(this.lacksPageAccessGrant(userId));
+
     return this.db
       .withRecursive('inaccessiblePages', (qb) =>
         qb
-          .selectFrom('pageAccess as pa')
-          .select('pa.pageId as id')
-          // Analytics can supply an empty scope or thousands of spaces.
-          .where((eb) =>
-            Array.isArray(spaceIds)
-              ? sql<SqlBool>`pa.space_id = ANY(${spaceIds}::uuid[])`
-              : eb('pa.spaceId', 'in', spaceIds),
-          )
-          .where(this.lacksPageAccessGrant(userId))
+          .selectNoFrom(sql<string>`unnest(array${pagesWithoutGrant})`.as('id'))
           .union((eb) =>
             eb
               .selectFrom('pages as p')

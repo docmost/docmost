@@ -140,7 +140,7 @@ const LISTS: [string, keyof Seeded['newestFirst'], List][] = [
       pageRepo: new PageRepo(db as any, spaceMembers, null, permissions),
       labelRepo: new LabelRepo(db as any, spaceMembers, permissions),
       backlinkRepo: new BacklinkRepo(db as any, spaceMembers),
-      shareRepo: new ShareRepo(db as any, spaceMembers),
+      shareRepo: new ShareRepo(db as any, spaceMembers, permissions),
       spaceRepo: new SpaceRepo(db as any, null),
       publicSpaceRepo: new PublicSpaceRepo(db as any),
       workspaceId,

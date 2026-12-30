@@ -307,9 +307,48 @@ export class LabelRepo {
       pagination: PaginationOptions;
     },
   ) {
-    let query = this.db
+    const direction = opts.pagination.beforeCursor ? 'asc' : 'desc';
+    let labeledPages = this.db
       .selectFrom('pages')
       .innerJoin('pageLabels', 'pageLabels.pageId', 'pages.id')
+      .select([
+        'pages.id',
+        'pages.slugId',
+        'pages.title',
+        'pages.icon',
+        'pages.isBase',
+        'pages.spaceId',
+        'pages.creatorId',
+        'pages.createdAt',
+        'pages.updatedAt',
+      ])
+      .where('pageLabels.labelId', '=', labelId)
+      .where('pages.deletedAt', 'is', null)
+      .orderBy('pages.updatedAt', direction)
+      .orderBy('pages.id', direction);
+
+    if (opts.spaceId) {
+      labeledPages = labeledPages.where('pages.spaceId', '=', opts.spaceId);
+    } else {
+      labeledPages = labeledPages.where(
+        'pages.spaceId',
+        'in',
+        this.spaceMemberRepo.getUserSpaceIdsQuery(userId, {
+          excludeArchived: true,
+        }),
+      );
+    }
+
+    if (opts.query) {
+      labeledPages = labeledPages.where(
+        'pages.title',
+        'ilike',
+        `%${opts.query}%`,
+      );
+    }
+
+    const query = this.db
+      .selectFrom(labeledPages.as('pages'))
       .select((eb) => [
         'pages.id',
         'pages.slugId',
@@ -341,34 +380,7 @@ export class LabelRepo {
             .orderBy('pl.id', 'asc'),
         ).as('labels'),
       ])
-      .where('pageLabels.labelId', '=', labelId)
-      .where('pages.deletedAt', 'is', null);
-
-    if (opts.spaceId) {
-      query = query
-        .where('pages.spaceId', '=', opts.spaceId)
-        .where(
-          this.pagePermissionRepo.canUserAccessPagesExpression(userId, [
-            opts.spaceId,
-          ]),
-        );
-    } else {
-      const userSpaceIds = this.spaceMemberRepo.getUserSpaceIdsQuery(userId, {
-        excludeArchived: true,
-      });
-      query = query
-        .where('pages.spaceId', 'in', userSpaceIds)
-        .where(
-          this.pagePermissionRepo.canUserAccessPagesExpression(
-            userId,
-            userSpaceIds,
-          ),
-        );
-    }
-
-    if (opts.query) {
-      query = query.where('pages.title', 'ilike', `%${opts.query}%`);
-    }
+      .where(this.pagePermissionRepo.canUserAccessPageExpression(userId));
 
     return executeWithCursorPagination(query, {
       perPage: opts.pagination.limit,

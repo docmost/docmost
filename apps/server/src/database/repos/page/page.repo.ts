@@ -9,7 +9,10 @@ import {
   User,
 } from '@docmost/db/types/entity.types';
 import { PaginationOptions } from '@docmost/db/pagination/pagination-options';
-import { executeWithCursorPagination } from '@docmost/db/pagination/cursor-pagination';
+import {
+  executeWithCursorPagination,
+  limitToCursorPage,
+} from '@docmost/db/pagination/cursor-pagination';
 import { validate as isValidUUID } from 'uuid';
 import {
   ExpressionBuilder,
@@ -660,20 +663,7 @@ export class PageRepo {
     const userSpaceIds = this.spaceMemberRepo.getUserSpaceIdsQuery(userId, {
       excludeArchived: true,
     });
-    const query = this.db
-      .selectFrom('pages')
-      .select(this.baseFields)
-      .select((eb) => [this.withSpace(eb), this.withLastUpdatedBy(eb)])
-      .where('spaceId', 'in', userSpaceIds)
-      .where('deletedAt', 'is', null)
-      .where(
-        this.pagePermissionRepo.canUserAccessPagesExpression(
-          userId,
-          userSpaceIds,
-        ),
-      );
-
-    return executeWithCursorPagination(query, {
+    const paging = {
       perPage: pagination.limit,
       cursor: pagination.cursor,
       beforeCursor: pagination.beforeCursor,
@@ -681,44 +671,70 @@ export class PageRepo {
         { expression: 'updatedAt', direction: 'desc' },
         { expression: 'id', direction: 'desc' },
       ],
-      parseCursor: (cursor) => ({
+      parseCursor: (cursor: { updatedAt: string; id: string }) => ({
         updatedAt: new Date(cursor.updatedAt),
         id: cursor.id,
       }),
-    });
+    } as const;
+
+    // Enough pages from each space to fill the list on its own.
+    const recentPageIds = this.db
+      .selectFrom(
+        sql<{ id: string }>`unnest(array${userSpaceIds})`.as<'space'>(
+          sql`space(id)`,
+        ),
+      )
+      .innerJoinLateral(
+        (eb) =>
+          limitToCursorPage(
+            eb
+              .selectFrom('pages')
+              .select(['pages.id', 'pages.updatedAt'])
+              .whereRef('pages.spaceId', '=', 'space.id')
+              .where('pages.deletedAt', 'is', null)
+              .where(this.pagePermissionRepo.canUserAccessPageExpression(userId)),
+            paging,
+          ).as('recent'),
+        (join) => join.onTrue(),
+      )
+      .select('recent.id');
+
+    const query = this.db
+      .selectFrom('pages')
+      .select(this.baseFields)
+      .select((eb) => [this.withSpace(eb), this.withLastUpdatedBy(eb)])
+      .where('id', 'in', recentPageIds);
+
+    return executeWithCursorPagination(query, paging);
   }
 
   async getCreatedByPages(creatorId: string, requestingUserId: string, pagination: PaginationOptions, spaceId?: string) {
-    let query = this.db
+    const direction = pagination.beforeCursor ? 'asc' : 'desc';
+    let createdPages = this.db
       .selectFrom('pages')
       .select(this.baseFields)
-      .select((eb) => this.withSpace(eb))
       .where('creatorId', '=', creatorId)
-      .where('deletedAt', 'is', null);
+      .where('deletedAt', 'is', null)
+      .orderBy('updatedAt', direction)
+      .orderBy('id', direction);
 
     if (spaceId) {
-      query = query
-        .where('spaceId', '=', spaceId)
-        .where(
-          this.pagePermissionRepo.canUserAccessPagesExpression(
-            requestingUserId,
-            [spaceId],
-          ),
-        );
+      createdPages = createdPages.where('spaceId', '=', spaceId);
     } else {
       const userSpaceIds = this.spaceMemberRepo.getUserSpaceIdsQuery(
         requestingUserId,
         { excludeArchived: true },
       );
-      query = query
-        .where('spaceId', 'in', userSpaceIds)
-        .where(
-          this.pagePermissionRepo.canUserAccessPagesExpression(
-            requestingUserId,
-            userSpaceIds,
-          ),
-        );
+      createdPages = createdPages.where('spaceId', 'in', userSpaceIds);
     }
+
+    const query = this.db
+      .selectFrom(createdPages.as('pages'))
+      .selectAll('pages')
+      .select((eb) => this.withSpace(eb))
+      .where(
+        this.pagePermissionRepo.canUserAccessPageExpression(requestingUserId),
+      );
 
     return executeWithCursorPagination(query, {
       perPage: pagination.limit,
