@@ -57,6 +57,7 @@ export const Status = Node.create<StatusOption, StatusStorage>({
     return {
       text: {
         default: '',
+        validate: 'string',
         parseHTML: (element: HTMLElement) => element.textContent || '',
       },
       color: {
@@ -82,7 +83,7 @@ export const Status = Node.create<StatusOption, StatusStorage>({
         'data-type': this.name,
         'data-color': HTMLAttributes.color,
       },
-      HTMLAttributes.text,
+      String(HTMLAttributes.text ?? ''),
     ];
   },
 

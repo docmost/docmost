@@ -55,7 +55,9 @@ export const LinkMention = Node.create<LinkPreviewOptions>({
       [
         "a",
         { href: safeUrl, target: "_blank", rel: "noopener noreferrer" },
-        HTMLAttributes["data-title"] || safeUrl,
+        (typeof HTMLAttributes["data-title"] === "string"
+          ? HTMLAttributes["data-title"]
+          : "") || safeUrl,
       ],
     ];
   },
