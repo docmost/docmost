@@ -31,7 +31,7 @@ import { EnvironmentModule } from '../integrations/environment/environment.modul
     CollaborationHandler,
     TransclusionService,
   ],
-  exports: [CollaborationGateway, PageHistoryRecorderService],
+  exports: [CollaborationGateway, PageHistoryRecorderService, CollabHistoryService],
   imports: [
     TokenModule,
     WatcherModule,

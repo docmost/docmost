@@ -31,4 +31,14 @@ describe('createPinoConfig request serializer', () => {
   it('falls back to the socket address when no ip was resolved', () => {
     expect(serializeRequest(raw)).toMatchObject({ ip: '172.18.0.2' });
   });
+
+  it.each([
+    ['/api/auth/exchange?token=abc&redirect=%2Fhome', '/api/auth/exchange'],
+    ['/api/files/public/f1/a.png?jwt=abc', '/api/files/public/f1/a.png'],
+    ['/api/pdf-export/download/t1?token=abc', '/api/pdf-export/download/t1'],
+  ])('drops the query string from %s', (url, expected) => {
+    expect(serializeRequest({ ...raw, method: 'GET', url })).toMatchObject({
+      url: expected,
+    });
+  });
 });

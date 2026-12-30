@@ -10,6 +10,7 @@ import React, {
 import {
   MessageType,
   WebSocketStatus,
+  onAuthenticationFailedParameters,
   onStatelessParameters,
 } from "@hocuspocus/provider";
 import type { Doc as YDoc } from "yjs";
@@ -76,7 +77,9 @@ import SearchNavigationDialog from "@/features/editor/components/search-and-repl
 import { useSearchNavigationParams } from "@/features/editor/components/search-and-replace/use-search-navigation-params.ts";
 import { useDebouncedCallback, useDocumentVisibility } from "@mantine/hooks";
 import { useIdle } from "@/hooks/use-idle.ts";
+import { useFirstPageVisibility } from "@/hooks/use-first-page-visibility";
 import { queryClient } from "@/main.tsx";
+import { redirectToLogin } from "@/lib/api-client";
 import { IPage } from "@/features/page/types/page.types.ts";
 import { useParams, useSearchParams } from "react-router-dom";
 import { extractPageSlugId, platformModifierKey } from "@/lib";
@@ -128,7 +131,8 @@ export default function PageEditor({
   const { pageSlug } = useParams();
   const slugId = extractPageSlugId(pageSlug);
   const [socket] = useState(getCollabSocket);
-  const hasCollabToken = !!collabQuery?.token;
+  const { ready } = useFirstPageVisibility(pageId);
+  const canConnect = ready && !!collabQuery?.token;
   const [syncedDocument, setSyncedDocument] = useState<YDoc | null>(null);
   const [roomDeniedWrite, setRoomDeniedWrite] = useState(false);
   const [roomVersion, setRoomVersion] = useState(0);
@@ -153,18 +157,20 @@ export default function PageEditor({
   }, [t]);
   const { editMode, isCheckingLock, isLocked } = usePageEditMode(pageId);
   const verifiedReadOnly = isLocked && editMode === PageEditMode.Read;
-  const canReplayDrafts = editable && !roomDeniedWrite && !isCheckingLock && editMode === PageEditMode.Edit;
+  // leave drafts for another tab until this one can sync
+  const canReplayDrafts =
+    ready && editable && !roomDeniedWrite && !isCheckingLock && editMode === PageEditMode.Edit;
   const localDoc = usePageYdoc(pageId, user?.id, onStorageError, canReplayDrafts, verifiedReadOnly);
-  const canMountEditor = Boolean(hasCollabToken && user && localDoc);
+  const canMountEditor = Boolean(canConnect && user && localDoc);
   const showStatic =
     !canMountEditor ||
     !(localDoc.hasCachedDocument || syncedDocument === localDoc.ydoc);
 
   useEffect(() => {
-    if (!hasCollabToken) return;
+    if (!canConnect) return;
     acquireCollabSocket();
     return () => releaseCollabSocket();
-  }, [hasCollabToken]);
+  }, [canConnect]);
 
   const restrictPage = (access: "read" | "none") => {
     setRoomDeniedWrite(true);
@@ -194,6 +200,10 @@ export default function PageEditor({
   const handleStateless = ({ payload }: onStatelessParameters) => {
     try {
       const message = JSON.parse(payload);
+      if (message?.type === "session.ended") {
+        redirectToLogin({ loggedOut: true });
+        return;
+      }
       if (message?.type === "page.reauthenticate") {
         if (roomDeniedWrite) setRoomVersion((version) => version + 1);
         return;
@@ -218,7 +228,13 @@ export default function PageEditor({
     }
   };
 
-  const handleAuthenticationFailed = () => {
+  const handleAuthenticationFailed = ({
+    reason,
+  }: onAuthenticationFailedParameters) => {
+    if (reason === "session.ended") {
+      redirectToLogin({ loggedOut: true });
+      return;
+    }
     const payload = jwtDecode(collabQuery?.token);
     const now = Date.now().valueOf() / 1000;
     const isTokenExpired = now >= payload.exp;

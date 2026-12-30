@@ -5,8 +5,9 @@
         outline: none;
     }
 
-    &.selection,
-    & *::selection {
+    /* .ProseMirror makes this as specific as core.css's dark selection rule, so it still wins in dark mode */
+    .ProseMirror &.selection,
+    .ProseMirror & *::selection {
         background-color: transparent;
     }
 

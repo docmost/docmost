@@ -1,7 +1,13 @@
 import { Injectable } from '@nestjs/common';
 import { Agent, Dispatcher } from 'undici';
-import { createEnvProxyAgent, hasProxyEnv } from '../../common/proxy-fetch';
 import {
+  createEnvProxyAgent,
+  createTunnelClientFactory,
+  hasProxyEnv,
+  hasSocksProxyEnv,
+} from '../../common/proxy-fetch';
+import {
+  OutboundUrlError,
   OutboundUrlGuard,
   OutboundValidateOptions,
 } from './outbound-url.guard';
@@ -18,8 +24,8 @@ export type AgentLease = {
   release: () => Promise<void>;
 };
 
-export type OutboundLeaseOptions = OutboundValidateOptions & {
-  viaProxy?: boolean; // Uses HTTP(S)_PROXY when set; hosts it skips still connect to the pinned address.
+export type OutboundLeaseOptions = Pick<OutboundValidateOptions, 'publicOnly'> & {
+  viaProxy?: boolean; // Uses HTTP(S)_PROXY when set, still connecting to the pinned address.
 };
 
 export type IOutboundAgentFactory = {
@@ -40,8 +46,14 @@ export class OutboundAgentFactory implements IOutboundAgentFactory {
     tls?: OutboundTlsOptions,
     leaseOptions?: OutboundLeaseOptions,
   ): Promise<AgentLease> {
+    const viaProxy = leaseOptions?.viaProxy && hasProxyEnv();
+    if (viaProxy && hasSocksProxyEnv()) {
+      throw new OutboundUrlError('SOCKS proxies are not supported for this request');
+    }
+
     const pinned = await this.urlGuard.validate(url, {
       publicOnly: leaseOptions?.publicOnly,
+      preferIpv4: viaProxy,
     });
 
     const lookup = (_hostname: string, options: any, callback: any) => {
@@ -64,10 +76,12 @@ export class OutboundAgentFactory implements IOutboundAgentFactory {
       headersTimeout: OUTBOUND_REQUEST_TIMEOUT_MS,
       bodyTimeout: OUTBOUND_REQUEST_TIMEOUT_MS,
     };
-    const agent =
-      leaseOptions?.viaProxy && hasProxyEnv()
-        ? createEnvProxyAgent(agentOptions)
-        : new Agent(agentOptions);
+    const agent = viaProxy
+      ? createEnvProxyAgent({
+          ...agentOptions,
+          clientFactory: createTunnelClientFactory(pinned),
+        })
+      : new Agent(agentOptions);
 
     return {
       dispatcher: agent,

@@ -10,6 +10,8 @@ import { SearchSpotlightFilters } from "./search-spotlight-filters.tsx";
 import { useUnifiedSearch } from "../hooks/use-unified-search.ts";
 import { useAiSearch } from "../../../ee/ai/hooks/use-ai-search.ts";
 import { SearchResultItem } from "./search-result-item.tsx";
+import { RecentlyViewedPages } from "./recently-viewed-pages";
+import { useSearchTracking } from "@/ee/analytics/hooks/use-search-tracking";
 import { AiSearchResult } from "../../../ee/ai/components/ai-search-result.tsx";
 import { useHasFeature } from "@/ee/hooks/use-feature";
 import { Feature } from "@/ee/features";
@@ -17,12 +19,18 @@ import { useAtomValue } from "jotai";
 import { workspaceAtom } from "@/features/user/atoms/current-user-atom.ts";
 import { hintVectorCache } from "@/ee/ai/services/ai-search-service.ts";
 import { getAiVectorDriver } from "@/lib/config.ts";
+import { isRateLimitError } from "@/lib/api-error";
+import classes from "./search-spotlight.module.css";
 
 interface SearchSpotlightProps {
   spaceId?: string;
 }
 export function SearchSpotlight({ spaceId }: SearchSpotlightProps) {
   const workspace = useAtomValue(workspaceAtom);
+  const opened = React.useSyncExternalStore(
+    searchSpotlightStore.subscribe,
+    () => searchSpotlightStore.getState().opened,
+  );
   const { t } = useTranslation();
   const hasAiFeature = useHasFeature(Feature.AI);
   const hasAttachmentIndexing = useHasFeature(Feature.ATTACHMENT_INDEXING);
@@ -39,6 +47,7 @@ export function SearchSpotlight({ spaceId }: SearchSpotlightProps) {
     verifiedOnly?: boolean;
   }>({
     contentType: "page",
+    spaceId,
   });
   const [isAiMode, setIsAiMode] = useState(false);
   const isArchivedSpaceSelected = !!filters.spaceArchived;
@@ -82,6 +91,7 @@ export function SearchSpotlight({ spaceId }: SearchSpotlightProps) {
   const {
     data: searchResults,
     isFetching,
+    error: searchError,
   } = useUnifiedSearch(
     searchParams,
     !isAiMode // Disable regular search when in AI mode
@@ -125,6 +135,28 @@ export function SearchSpotlight({ spaceId }: SearchSpotlightProps) {
     !!filters.verifiedOnly;
   // while the debounce is pending the empty list is not a settled "no results"
   const isQuerySettled = query === debouncedSearchQuery;
+  const rateLimitNote = isRateLimitError(searchError)
+    ? t("Too many searches. Wait a minute and try again.")
+    : null;
+
+  const searchTracking = useSearchTracking();
+  const { settle: settleSearch } = searchTracking;
+  useEffect(() => {
+    if (isAiMode || !isQuerySettled || isFetching || !searchResults) return;
+    settleSearch(
+      debouncedSearchQuery,
+      searchResults.length,
+      filters.spaceId ?? undefined,
+    );
+  }, [
+    isAiMode,
+    isQuerySettled,
+    isFetching,
+    searchResults,
+    debouncedSearchQuery,
+    filters.spaceId,
+    settleSearch,
+  ]);
 
   // Determine result type for rendering
   const isAttachmentSearch =
@@ -136,6 +168,7 @@ export function SearchSpotlight({ spaceId }: SearchSpotlightProps) {
       result={result}
       isAttachmentResult={isAttachmentSearch}
       showSpace={!filters.spaceId}
+      onSelect={searchTracking.select}
     />
   ));
 
@@ -167,7 +200,9 @@ export function SearchSpotlight({ spaceId }: SearchSpotlightProps) {
       <Spotlight.Root
         size="xl"
         maxHeight={600}
+        classNames={{ body: classes.body, actionsList: classes.actionsList }}
         onSpotlightOpen={handleSpotlightOpen}
+        onSpotlightClose={searchTracking.close}
         store={searchSpotlightStore}
         query={query}
         onQueryChange={setQuery}
@@ -224,7 +259,7 @@ export function SearchSpotlight({ spaceId }: SearchSpotlightProps) {
                 : ""
             : (query.length > 0 || isFilterBrowse) && !isFetching
               ? resultItems.length === 0
-                ? t("No results found")
+                ? (rateLimitNote ?? t("No results found"))
                 : t("{{count}} results found", { count: resultItems.length })
               : ""}
         </VisuallyHidden>
@@ -253,24 +288,23 @@ export function SearchSpotlight({ spaceId }: SearchSpotlightProps) {
                 <Spotlight.Empty>{t("No answer available")}</Spotlight.Empty>
               )}
             </>
+          ) : query.length === 0 && !isFilterBrowse ? (
+            filters.contentType === "page" && !isArchivedSpaceSelected ? (
+              opened && <RecentlyViewedPages spaceId={filters.spaceId} />
+            ) : (
+              <Spotlight.Empty>{t("Start typing to search...")}</Spotlight.Empty>
+            )
           ) : (
             <>
-              {query.length === 0 && !isFilterBrowse && resultItems.length === 0 && (
-                <Spotlight.Empty>{t("Start typing to search...")}</Spotlight.Empty>
+              {!isFetching && isQuerySettled && resultItems.length === 0 && (
+                <Spotlight.Empty>
+                  {rateLimitNote ?? t("No results found...")}
+                </Spotlight.Empty>
               )}
-
-              {(query.length > 0 || isFilterBrowse) &&
-                !isFetching &&
-                isQuerySettled &&
-                resultItems.length === 0 && (
-                  <Spotlight.Empty>{t("No results found...")}</Spotlight.Empty>
-                )}
 
               {resultItems.length > 0 && <>{resultItems}</>}
 
-              {(query.length > 0 || isFilterBrowse) &&
-                isFetching &&
-                resultItems.length === 0 && (
+              {isFetching && resultItems.length === 0 && (
                 <Spotlight.Empty>
                   <Text size="sm" style={{ marginTop: 10 }}>
                     {t("Searching...")}

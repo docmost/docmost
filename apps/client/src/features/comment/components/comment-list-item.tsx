@@ -154,10 +154,9 @@ function CommentListItem({
                 onEditComment={handleEditToggle}
                 onDeleteComment={handleDeleteComment}
                 onResolveComment={handleResolveComment}
-                canEdit={isAuthor}
+                canEdit={canComment && isAuthor}
                 canManage={
-                  isAuthor ||
-                  userSpaceRole === "admin"
+                  canComment && (isAuthor || userSpaceRole === "admin")
                 }
                 isResolved={comment.resolvedAt != null}
                 isParentComment={!comment.parentCommentId}

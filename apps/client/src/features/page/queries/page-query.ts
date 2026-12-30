@@ -19,6 +19,7 @@ import {
   movePage,
   getPageBreadcrumbs,
   getRecentChanges,
+  getRecentlyViewedPages,
   getCreatedByPages,
   getAllSidebarPages,
   getDeletedPages,
@@ -319,6 +320,17 @@ export async function fetchAllAncestorChildren(params: SidebarPagesParams) {
   return buildTree(allItems);
 }
 
+export const RECENTLY_VIEWED_PAGES_KEY = ["recently-viewed-pages"];
+
+export function useRecentlyViewedPagesQuery() {
+  return useQuery({
+    queryKey: RECENTLY_VIEWED_PAGES_KEY,
+    queryFn: ({ signal }) => getRecentlyViewedPages(signal),
+    gcTime: 0,
+    refetchOnMount: "always",
+  });
+}
+
 const recentChangesQuery = (spaceId?: string) =>
   infiniteQueryOptions({
     queryKey: ["recent-changes", spaceId],
@@ -552,7 +564,7 @@ export function updateCacheOnMovePage(
     const remainingChildren =
       oldParentCache?.pages.flatMap((p) => p.items).length ?? 0;
 
-    if (remainingChildren === 0) {
+    if (oldParentCache && remainingChildren === 0) {
       // Update hasChildren in all caches where old parent appears
       const allSideBarMatches = queryClient.getQueriesData({
         predicate: (query) =>

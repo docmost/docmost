@@ -17,6 +17,7 @@ import {
   SpaceCaslAction,
   SpaceCaslSubject,
 } from "@/features/space/permissions/permissions.type.ts";
+import classes from "./deleted-page-banner.module.css";
 
 type DeletedPageBannerProps = {
   slugId: string;
@@ -66,7 +67,7 @@ export function DeletedPageBanner({ slugId }: DeletedPageBannerProps) {
   const hasAnyAction = canRestore || canPermanentlyDelete;
 
   return (
-    <Paper radius="sm" mb="md" px="md" py="xs" bg="red.0">
+    <Paper radius="sm" mb="md" px="md" py="xs" className={classes.banner}>
       <Group justify="space-between" wrap="wrap" gap="sm">
         <Text size="sm" style={{ flex: 1, minWidth: 0 }}>
           <Trans

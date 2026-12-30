@@ -77,7 +77,7 @@ export default function AiChatLayout() {
             <div
               style={{
                 padding: "var(--mantine-spacing-sm) var(--mantine-spacing-lg)",
-                color: "var(--mantine-color-red-6)",
+                color: "var(--mantine-color-red-text)",
                 fontSize: "var(--mantine-font-size-sm)",
               }}
             >

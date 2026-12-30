@@ -1,0 +1,4 @@
+/* The editor paints the page color, which would band the dialog surface in dark */
+.preview :global(.ProseMirror) {
+  background-color: transparent;
+}

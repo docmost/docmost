@@ -17,6 +17,8 @@ export const HTML_BLOCK_LOADING_HEIGHT = 160;
 export const HTML_BLOCK_SANDBOX =
   "allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox";
 
+export const HTML_BLOCK_PDF_SANDBOX = "allow-scripts";
+
 export const VALID_SANDBOX_FLAGS: ReadonlySet<string> = new Set([
   "allow-downloads",
   "allow-forms",

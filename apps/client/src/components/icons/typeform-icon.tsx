@@ -1,4 +1,5 @@
 import { rem } from '@mantine/core';
+import classes from './icons.module.css';
 
 interface Props {
   size?: number | string;
@@ -9,6 +10,7 @@ export function TypeformIcon({ size }: Props) {
     <svg
       xmlns="http://www.w3.org/2000/svg"
       viewBox="0 0 24 24"
+      className={classes.monochrome}
       style={{ width: rem(size), height: rem(size) }}
     >
       <path

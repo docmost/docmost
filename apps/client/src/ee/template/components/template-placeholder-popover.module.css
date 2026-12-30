@@ -1,0 +1,4 @@
+.popover {
+  border: 2px solid
+    light-dark(var(--mantine-primary-color-6), var(--mantine-primary-color-4));
+}

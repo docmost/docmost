@@ -34,12 +34,10 @@ export function renderFootnotesList(): string {
   return `<ol class="footnotes">\n${items.join('\n')}\n</ol>\n`;
 }
 
+// Has no start(), as marked ends text at every "[" itself.
 export const footnoteRefExtension = {
   name: 'footnoteRef',
   level: 'inline',
-  start(src: string) {
-    return src.indexOf('[^');
-  },
   tokenizer(src: string): FootnoteRefToken | undefined {
     const match = /^\[\^([^\]\s]+)\]/.exec(src);
     if (match) {
@@ -62,14 +60,13 @@ export const footnoteRefExtension = {
 export const footnoteDefExtension = {
   name: 'footnoteDef',
   level: 'block',
-  start(src: string) {
-    return src.match(/^\[\^[^\]\s]+\]:/m)?.index ?? -1;
-  },
   tokenizer(src: string): FootnoteDefToken | undefined {
     const firstLine = /^\[\^([^\]\s]+)\]:[ \t]*/.exec(src);
     if (!firstLine) return undefined;
 
-    const lines = src.split('\n');
+    // up to the first line that is not indented, apart from a blank line before one that is
+    const end = src.search(/\n(?![ \t]{2,}\S|[ \t]*\n[ \t]{2,}\S)/);
+    const lines = (end === -1 ? src : src.slice(0, end + 1)).split('\n');
     const contentLines = [lines[0].slice(firstLine[0].length)];
     let consumed = 1;
     while (consumed < lines.length) {

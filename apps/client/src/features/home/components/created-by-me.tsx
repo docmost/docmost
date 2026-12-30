@@ -1,7 +1,5 @@
 import {
   Text,
-  Group,
-  UnstyledButton,
   Badge,
   Table,
   Button,
@@ -12,7 +10,7 @@ import { buildPageUrl, getPageTitle } from "@/features/page/page.utils";
 import { formattedDate } from "@/lib/time";
 import { useCreatedByQuery } from "@/features/page/queries/page-query";
 import { usePagePrefetch } from "@/features/page/hooks/use-page-prefetch";
-import { PageListIcon } from "@/components/common/page-list-icon";
+import { PageListEntry } from "@/components/common/page-list-entry";
 import { IconFiles } from "@tabler/icons-react";
 import { EmptyState } from "@/components/ui/empty-state";
 import { getSpaceUrl } from "@/lib/config";
@@ -55,24 +53,21 @@ export default function CreatedByMe({ spaceId }: Props) {
             {pages.map((page) => (
               <Table.Tr key={page.id} className={rowClasses.row}>
                 <Table.Td>
-                  <UnstyledButton
-                    className={rowClasses.link}
-                    component={Link}
+                  <PageListEntry
                     to={buildPageUrl(
                       page?.space.slug,
                       page.slugId,
                       page.title,
                     )}
+                    title={getPageTitle(page.title, page.isBase, t)}
+                    icon={page.icon}
+                    isBase={page.isBase}
                     onMouseEnter={() => prefetchPage(page.id)}
                     onMouseLeave={cancelPagePrefetch}
-                  >
-                    <Group wrap="nowrap">
-                      <PageListIcon icon={page.icon} isBase={page.isBase} />
-                      <Text fw={500} size="sm" lineClamp={1}>
-                        {getPageTitle(page.title, page.isBase, t)}
-                      </Text>
-                    </Group>
-                  </UnstyledButton>
+                    meta={t("Created {{time}}", {
+                      time: formattedDate(page.createdAt),
+                    })}
+                  />
                 </Table.Td>
                 {!spaceId && (
                   <Table.Td>
@@ -87,15 +82,6 @@ export default function CreatedByMe({ spaceId }: Props) {
                     </Badge>
                   </Table.Td>
                 )}
-                <Table.Td>
-                  <Text
-                    c="dimmed"
-                    style={{ whiteSpace: "nowrap" }}
-                    size="xs"
-                  >
-                    {formattedDate(page.createdAt)}
-                  </Text>
-                </Table.Td>
               </Table.Tr>
             ))}
           </Table.Tbody>

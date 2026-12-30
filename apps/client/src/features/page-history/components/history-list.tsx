@@ -183,7 +183,7 @@ function HistoryList({ pageId }: Props) {
 
   return (
     <>
-      <ScrollArea h={620} w="100%" type="scroll" scrollbarSize={5}>
+      <ScrollArea h={620} w="100%" type="scroll" scrollbars="y" scrollbarSize={5}>
         {historyItems.map((historyItem, index) => (
           <HistoryItem
             key={historyItem.id}

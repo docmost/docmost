@@ -4,7 +4,10 @@ export class CollabWsAdapter {
   private readonly wss: WebSocketServer;
 
   constructor() {
-    this.wss = new WebSocketServer({ noServer: true });
+    this.wss = new WebSocketServer({
+      noServer: true,
+      maxPayload: 5 * 1024 * 1024,
+    });
   }
 
   handleUpgrade(path: string, httpServer: any) {

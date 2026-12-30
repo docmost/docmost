@@ -1,6 +1,7 @@
 import type { Node, Schema } from '@tiptap/pm/model';
 import { DOMSerializer } from '@tiptap/pm/model';
 import { Window } from 'happy-dom';
+import './css-text-parser';
 
 /**
  * Returns the HTML string representation of a given document node.

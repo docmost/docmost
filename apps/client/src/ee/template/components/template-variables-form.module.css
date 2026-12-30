@@ -16,15 +16,6 @@
   overscroll-behavior: contain;
 }
 
-.document > :first-child {
-  padding-top: var(--mantine-spacing-xl);
-  margin-bottom: var(--mantine-spacing-lg);
-}
-
-.document :global(.tiptap) {
-  padding-bottom: var(--mantine-spacing-xl);
-}
-
 .footer {
   display: flex;
   flex: none;
@@ -72,7 +63,7 @@
   padding: 0.35rem 0.6rem;
   border: 1px solid var(--mantine-color-default-border);
   border-radius: var(--mantine-radius-sm);
-  background-color: var(--mantine-color-body);
+  background-color: var(--dds-panel);
   color: var(--mantine-color-text);
   font-family: var(--mantine-font-family);
   font-size: var(--mantine-font-size-sm);

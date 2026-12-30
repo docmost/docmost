@@ -38,10 +38,6 @@
 
 .linkActive {
   font-weight: 500;
-  border-left-color: light-dark(
-    var(--mantine-color-grey-5),
-    var(--mantine-color-grey-3)
-  );
   color: light-dark(var(--mantine-color-gray-7), var(--mantine-color-dark-1));
 
   &,

@@ -31,6 +31,9 @@ export default function SsoError() {
     email_missing: t(
       "Your identity provider didn't share an email address. Contact your workspace admin.",
     ),
+    email_not_verified: t(
+      "Your identity provider hasn't verified your email address. If you were invited, use the link in your invitation email. Otherwise, contact your workspace admin.",
+    ),
     feature_unavailable: t(
       "Single sign-on isn't available on this workspace's plan. Contact your workspace admin.",
     ),

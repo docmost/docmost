@@ -6,6 +6,7 @@ import {
   IMovePageToSpace,
   IPage,
   IPageInput,
+  IRecentlyViewedPage,
   SidebarPagesParams,
 } from '@/features/page/types/page.types';
 import { QueryParams } from "@/lib/types";
@@ -106,6 +107,21 @@ export async function getPageBreadcrumbs(
   pageId: string,
 ): Promise<Partial<IPage[]>> {
   const req = await api.post("/pages/breadcrumbs", { pageId });
+  return req.data;
+}
+
+export async function visitPage(pageId: string): Promise<void> {
+  await api.post("/pages/visit", { pageId });
+}
+
+export async function getRecentlyViewedPages(
+  signal: AbortSignal,
+): Promise<IRecentlyViewedPage[]> {
+  const req = await api.post<IRecentlyViewedPage[]>(
+    "/pages/recently-viewed",
+    undefined,
+    { signal },
+  );
   return req.data;
 }
 

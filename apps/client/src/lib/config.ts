@@ -73,6 +73,10 @@ export function isLinkPreviewDisabled(): boolean {
   return castToBoolean(getConfigValue("DISABLE_LINK_PREVIEWS"));
 }
 
+export function isDisableInvitationMessages(): boolean {
+  return castToBoolean(getConfigValue("DISABLE_INVITATION_MESSAGES"));
+}
+
 export function getAiVectorDriver(): string {
   return getConfigValue("AI_VECTOR_DRIVER");
 }

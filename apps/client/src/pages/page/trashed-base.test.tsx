@@ -4,7 +4,7 @@ import { act, cleanup, render, screen } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { queryClient } from "@/main";
-import { getPageById } from "@/features/page/services/page-service";
+import { getPageById, visitPage } from "@/features/page/services/page-service";
 import type { IPage } from "@/features/page/types/page.types";
 import { getBaseInfo } from "@/ee/base/services/base-service";
 import BasePage from "@/ee/base/pages/base-page";
@@ -19,6 +19,7 @@ vi.mock("@/ee/base/services/base-service", () => ({ getBaseInfo: vi.fn() }));
 vi.mock("@/features/page/services/page-service", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/features/page/services/page-service")>()),
   getPageById: vi.fn(),
+  visitPage: vi.fn().mockResolvedValue(undefined),
 }));
 vi.mock("@/features/editor/full-editor", () => ({
   FullEditor: ({ content }: { content: string }) => <div>{content}</div>,
@@ -103,12 +104,14 @@ describe("opening pages and bases", () => {
     openPage(`/s/general/p/triage-${page.slugId}`);
     expect(screen.getByText("This page is being imported")).toBeTruthy();
     expect(getPageById).not.toHaveBeenCalled();
+    expect(visitPage).not.toHaveBeenCalled();
 
     await act(() => vi.advanceTimersByTimeAsync(4100));
     expect(screen.getByText("The original Notion body")).toBeTruthy();
     expect(screen.queryByText("This page is being imported")).toBeNull();
     await act(() => vi.advanceTimersByTimeAsync(8000));
     expect(getPageById).toHaveBeenCalledTimes(1);
+    expect(visitPage).toHaveBeenCalledExactlyOnceWith(page.id);
   });
 
   it.each([`/s/general/p/triage-${page.slugId}`, `/base/${page.id}`])(

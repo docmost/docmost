@@ -76,7 +76,8 @@ export enum QueueJob {
   GENERATE_PAGE_EMBEDDINGS = 'generate-page-embeddings',
   DELETE_PAGE_EMBEDDINGS = 'delete-page-embeddings',
 
-  PAGE_HISTORY = 'page-history',
+  LEGACY_PAGE_HISTORY = 'page-history',
+  PAGE_HISTORY = 'page-history-snapshot',
 
   COMMENT_NOTIFICATION = 'comment-notification',
   COMMENT_RESOLVED_NOTIFICATION = 'comment-resolved-notification',

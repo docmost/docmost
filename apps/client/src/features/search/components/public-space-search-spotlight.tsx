@@ -7,6 +7,7 @@ import { useDebouncedValue } from "@mantine/hooks";
 import { usePublicSpaceSearchQuery } from "@/features/search/queries/search-query";
 import { buildPublicSpaceUrl } from "@/features/page/page.utils.ts";
 import { getPageIcon } from "@/lib";
+import { isRateLimitError } from "@/lib/api-error";
 import { useTranslation } from "react-i18next";
 import { publicSpaceSearchSpotlightStore } from "@/features/search/constants.ts";
 import DOMPurify from "dompurify";
@@ -22,7 +23,7 @@ export function PublicSpaceSearchSpotlight({
   const [titleOnly, setTitleOnly] = useState(false);
   const [debouncedSearchQuery] = useDebouncedValue(query, 300);
 
-  const { data: searchResults } = usePublicSpaceSearchQuery({
+  const { data: searchResults, error } = usePublicSpaceSearchQuery({
     query: debouncedSearchQuery,
     spaceSlug,
     ...(titleOnly && { titleOnly: true }),
@@ -101,7 +102,11 @@ export function PublicSpaceSearchSpotlight({
           )}
 
           {query.length > 0 && pages.length === 0 && (
-            <Spotlight.Empty>{t("No results found...")}</Spotlight.Empty>
+            <Spotlight.Empty>
+              {isRateLimitError(error)
+                ? t("Too many searches. Wait a minute and try again.")
+                : t("No results found...")}
+            </Spotlight.Empty>
           )}
 
           {pages.length > 0 && pages}

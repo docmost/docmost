@@ -9,8 +9,12 @@ import {
   sectionPageSizeDefaults,
 } from 'docx';
 import { Node as ProsemirrorNode } from 'prosemirror-model';
-import { TableMap } from '@tiptap/pm/tables';
 import { imageDimensionsFromData } from 'image-dimensions';
+import {
+  getMaxTableColumns,
+  getTableColumnWidths as getEditorColumnWidths,
+} from '../table/utils/column-widths';
+import { parseCellSpan } from '../table/utils/cell-span';
 import { IFootnotes, SerializationState } from './types';
 
 // twips between the margins of docx's default page
@@ -120,17 +124,30 @@ function sum(values: number[]) {
   return values.reduce((total, value) => total + value, 0);
 }
 
+// The columns each cell covers, by row and cell index.
+function getCellColumns(table: ProsemirrorNode) {
+  const maxColumns = getMaxTableColumns(table);
+  const filledUntil: number[] = [];
+  const cells = table.children.map((row, rowIndex) => {
+    let column = 0;
+    return row.children.map(({ attrs }) => {
+      while (filledUntil[column] > rowIndex) column += 1;
+      const left = column;
+      const right = Math.min(left + parseCellSpan('colspan', attrs.colspan), maxColumns);
+      for (; column < right; column += 1) {
+        filledUntil[column] = rowIndex + parseCellSpan('rowspan', attrs.rowspan);
+      }
+      return { left, right };
+    });
+  });
+  return { columnCount: filledUntil.length, cells };
+}
+
 // Spreads TEXT_WIDTH over the columns in their editor proportions. Columns never resized
 // have no colwidth and share what the resized ones leave of the editor width.
 export function getTableColumnWidths(table: ProsemirrorNode): number[] {
-  const colwidths: number[] = [];
-  table.firstChild?.forEach((cell) => {
-    for (let i = 0; i < cell.attrs.colspan; i += 1) {
-      colwidths.push(cell.attrs.colwidth?.[i] ?? 0);
-    }
-  });
-
-  const columnCount = TableMap.get(table).width;
+  const colwidths = getEditorColumnWidths(table);
+  const { columnCount } = getCellColumns(table);
   const resized = colwidths.filter((width) => width > 0);
   const unresizedCount = columnCount - resized.length;
   const share = unresizedCount ? (EDITOR_WIDTH - sum(resized)) / unresizedCount : 0;
@@ -144,17 +161,9 @@ export function getTableColumnWidths(table: ProsemirrorNode): number[] {
 
 // Each cell, by row and cell index, is as wide as the columns it spans.
 export function getTableCellWidths(table: ProsemirrorNode, columnWidths: number[]): number[][] {
-  const map = TableMap.get(table);
-  const cellWidths: number[][] = [];
-  table.forEach((row, rowOffset) => {
-    const rowWidths: number[] = [];
-    row.forEach((_cell, cellOffset) => {
-      const { left, right } = map.findCell(rowOffset + 1 + cellOffset);
-      rowWidths.push(sum(columnWidths.slice(left, right)));
-    });
-    cellWidths.push(rowWidths);
-  });
-  return cellWidths;
+  return getCellColumns(table).cells.map((row) =>
+    row.map(({ left, right }) => sum(columnWidths.slice(left, right))),
+  );
 }
 
 export function buildDoc(state: SerializationState, opts?: IPropertiesOptions): Document {

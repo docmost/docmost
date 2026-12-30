@@ -1,5 +1,4 @@
 .card {
-  background-color: var(--mantine-color-body);
   width: 220px;
 
   @mixin hover {
@@ -14,7 +13,7 @@
 }
 
 .cardSection {
-  background: light-dark(var(--mantine-color-gray-1), var(--mantine-color-dark-6));
+  background: light-dark(var(--mantine-color-gray-1), var(--mantine-color-dark-5));
 }
 
 .title {

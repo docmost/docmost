@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { PageService } from './services/page.service';
 import { PageController } from './page.controller';
 import { PageHistoryService } from './services/page-history.service';
+import { PageVisitCleanupService } from './services/page-visit-cleanup.service';
 import { TrashCleanupService } from './services/trash-cleanup.service';
 import { BacklinkService } from './services/backlink.service';
 import { StorageModule } from '../../integrations/storage/storage.module';
@@ -18,6 +19,7 @@ import { PageVerificationInvalidationModule } from './verification/page-verifica
   providers: [
     PageService,
     PageHistoryService,
+    PageVisitCleanupService,
     TrashCleanupService,
     BacklinkService,
   ],

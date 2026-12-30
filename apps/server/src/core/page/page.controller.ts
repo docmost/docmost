@@ -21,11 +21,13 @@ import {
   PageHistoryIdDto,
   PageIdDto,
   PageInfoDto,
+  PageVisitDto,
 } from './dto/page.dto';
 import { PageHistoryService } from './services/page-history.service';
 import { AuthUser } from '../../common/decorators/auth-user.decorator';
 import { AuthWorkspace } from '../../common/decorators/auth-workspace.decorator';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
+import { RequireSessionAuth } from '../../common/decorators/require-session-auth.decorator';
 import { OAuthScope } from '../../common/decorators/oauth-scope.decorator';
 import { PaginationOptions } from '@docmost/db/pagination/pagination-options';
 import { Page, User, Workspace } from '@docmost/db/types/entity.types';
@@ -101,12 +103,19 @@ export class PageController {
         ? undefined
         : await this.pageService.getPageProperties(page, user, workspace);
     // The field read already checked current page permissions in its transaction.
-    const { canEdit, hasRestriction } =
+    const access =
       fieldRead?.permissions ??
       (await this.pageAccessService.validateCanViewWithPermissions(page, user, {
         skipCache: true,
       }));
-    const permissions = { canEdit: canEdit && !page.isImporting, hasRestriction };
+    const permissions = this.pageAccessService.getPagePermissions(
+      user,
+      workspace,
+      access,
+    );
+    if (page.isImporting) {
+      permissions.canEdit = false;
+    }
     const properties = fieldRead?.properties;
 
     if (dto.format && dto.format !== 'json' && page.content) {
@@ -251,10 +260,15 @@ export class PageController {
       createPageDto,
     );
 
-    const { canEdit, hasRestriction } =
-      await this.pageAccessService.validateCanViewWithPermissions(page, user);
-
-    const permissions = { canEdit, hasRestriction };
+    const access = await this.pageAccessService.validateCanViewWithPermissions(
+      page,
+      user,
+    );
+    const permissions = this.pageAccessService.getPagePermissions(
+      user,
+      workspace,
+      access,
+    );
 
     this.auditService.log({
       event: AuditEvent.PAGE_CREATED,
@@ -287,17 +301,18 @@ export class PageController {
   @HttpCode(HttpStatus.OK)
   @Post('update')
   @OAuthScope('write')
-  async update(@Body() updatePageDto: UpdatePageDto, @AuthUser() user: User) {
+  async update(
+    @Body() updatePageDto: UpdatePageDto,
+    @AuthUser() user: User,
+    @AuthWorkspace() workspace: Workspace,
+  ) {
     const page = await this.pageRepo.findById(updatePageDto.pageId);
 
     if (!page || page.deletedAt) {
       throw new NotFoundException('Page not found');
     }
 
-    const { hasRestriction } = await this.pageAccessService.validateCanEdit(
-      page,
-      user,
-    );
+    const access = await this.pageAccessService.validateCanEdit(page, user);
 
     const updatedPage = await this.pageService.update(
       page,
@@ -305,7 +320,11 @@ export class PageController {
       user,
     );
 
-    const permissions = { canEdit: true, hasRestriction };
+    const permissions = this.pageAccessService.getPagePermissions(
+      user,
+      workspace,
+      access,
+    );
 
     if (
       updatePageDto.format &&
@@ -423,6 +442,20 @@ export class PageController {
     return this.pageRepo.findById(pageIdDto.pageId, {
       includeHasChildren: true,
     });
+  }
+
+  @RequireSessionAuth()
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @Post('visit')
+  async recordPageVisit(@Body() dto: PageVisitDto, @AuthUser() user: User) {
+    await this.pageRepo.recordPageVisit(user.id, user.workspaceId, dto.pageId);
+  }
+
+  @RequireSessionAuth()
+  @HttpCode(HttpStatus.OK)
+  @Post('recently-viewed')
+  async getRecentlyViewedPages(@AuthUser() user: User) {
+    return this.pageRepo.getRecentlyViewedPages(user.id, user.workspaceId);
   }
 
   @ApiKeyScope('read')

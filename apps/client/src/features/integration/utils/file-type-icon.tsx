@@ -11,6 +11,7 @@ import {
   IconWorld,
 } from "@tabler/icons-react";
 import type { ReactNode } from "react";
+import classes from "./file-type-icon.module.css";
 
 type Props = {
   name?: string;
@@ -25,26 +26,15 @@ export function fileTypeIcon({ name, mimeType, kind = "file", size = 18 }: Props
   if (kind === "site") return <IconWorld size={size} stroke={1.5} />;
   const extension = name?.split(".").pop()?.toLowerCase() ?? "";
   if (["doc", "docx", "txt", "md", "one"].includes(extension)) {
-    return <IconFileText size={size} stroke={1.5} color="light-dark(#2b579a, var(--mantine-color-blue-4))" />;
+    return <IconFileText size={size} stroke={1.5} className={classes.document} />;
   }
   if (["xls", "xlsx", "csv"].includes(extension)) {
-    return (
-      <IconFileSpreadsheet
-        size={size}
-        stroke={1.5}
-        color="light-dark(#217346, var(--mantine-color-green-4))"
-      />
-    );
+    return <IconFileSpreadsheet size={size} stroke={1.5} className={classes.spreadsheet} />;
   }
   if (["ppt", "pptx"].includes(extension)) {
-    return (
-      <IconPresentation size={size} stroke={1.5} color="light-dark(#d24726, var(--mantine-color-orange-4))" />
-    );
+    return <IconPresentation size={size} stroke={1.5} className={classes.presentation} />;
   }
-  if (extension === "pdf")
-    return (
-      <IconFileTypePdf size={size} stroke={1.5} color="light-dark(#c8102e, var(--mantine-color-red-4))" />
-    );
+  if (extension === "pdf") return <IconFileTypePdf size={size} stroke={1.5} className={classes.pdf} />;
   if (mimeType?.startsWith("image/") || ["png", "jpg", "jpeg", "gif", "svg"].includes(extension)) {
     return <IconPhoto size={size} stroke={1.5} />;
   }

@@ -15,3 +15,7 @@ export function getApiErrorMessage(
   }
   return fallback;
 }
+
+export function isRateLimitError(error: unknown): boolean {
+  return isAxiosError(error) && error.response?.status === 429;
+}

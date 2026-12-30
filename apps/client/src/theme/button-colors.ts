@@ -38,7 +38,7 @@ export function docmostButtonRole({ theme, variant, color }: DocmostButtonInput)
 }
 
 // Icon buttons use the tertiary color, accent ghosts included, and text buttons the text color.
-// Fallbacks are the theme's resolved colors, used in dark.
+// Fallbacks are the theme's resolved colors.
 export function docmostButtonColors(input: DocmostButtonInput, kind: "button" | "icon"): DocmostButtonColors {
   const role = docmostButtonRole(input);
   if (!role) return {};
@@ -69,7 +69,7 @@ export function docmostButtonColors(input: DocmostButtonInput, kind: "button" | 
     case "ghostAccent":
       return {
         hover: docmostColorVar("hoverGhost", today.hover),
-        color: docmostColorVar(kind === "icon" ? "textTertiary" : "accent", today.color),
+        color: docmostColorVar(kind === "icon" ? "textTertiary" : "accentText", today.color),
       };
     case "ghostDestructive":
       return { hover: docmostColorVar("destructiveHover", today.hover), color: docmostColorVar("error", today.color) };

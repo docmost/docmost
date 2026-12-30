@@ -36,8 +36,8 @@ export function FunctionPalette({
       variant="contained"
       radius="md"
       chevronSize={14}
+      classNames={{ item: classes.fnGroupItem, panel: classes.fnGroupPanel }}
       styles={{
-        item: { borderColor: "var(--mantine-color-gray-2)" },
         control: { padding: "7px 12px", minHeight: 0 },
         label: {
           padding: 0,
@@ -46,7 +46,6 @@ export function FunctionPalette({
           textTransform: "capitalize",
         },
         content: { padding: "6px 10px 10px" },
-        panel: { background: "var(--mantine-color-gray-0)" },
       }}
     >
       {CATEGORIES.map((cat) => {

@@ -1,8 +1,8 @@
 diff --git a/dist/index.cjs b/dist/index.cjs
-index 68918b0008d27d2548b002ce98cb4b43e9ae87cd..85f1aa42cb1be41ceb2529cbb3bc0fe7988cbc29 100644
+index 8bc77d569876c021ccd66d33e6ddd01603c06c7f..63bea22337433fabe44a9e42a02db7d38918fd40 100644
 --- a/dist/index.cjs
 +++ b/dist/index.cjs
-@@ -210,7 +210,13 @@ function findBestDragTarget(view, coords, options) {
+@@ -207,7 +207,13 @@ function findBestDragTarget(view, coords, options) {
  	});
  	if (!posInfo) return null;
  	const { doc } = view.state;
@@ -17,7 +17,7 @@ index 68918b0008d27d2548b002ce98cb4b43e9ae87cd..85f1aa42cb1be41ceb2529cbb3bc0fe7
  	const rules = [];
  	if (options.defaultRules) rules.push(...defaultRules);
  	rules.push(...options.rules);
-@@ -245,7 +251,7 @@ function findBestDragTarget(view, coords, options) {
+@@ -242,7 +248,7 @@ function findBestDragTarget(view, coords, options) {
  	}).filter((candidate) => candidate !== null);
  	const nodeAfter = $pos.nodeAfter;
  	if (nodeAfter && nodeAfter.isAtom && !nodeAfter.isInline) {
@@ -26,7 +26,7 @@ index 68918b0008d27d2548b002ce98cb4b43e9ae87cd..85f1aa42cb1be41ceb2529cbb3bc0fe7
  		const depth = $pos.depth + 1;
  		const parent = $pos.parent;
  		const index = $pos.index();
-@@ -551,6 +557,9 @@ function dragHandler(event, editor, nestedOptions, dragContext, dragImagePropert
+@@ -545,6 +551,9 @@ function dragHandler(event, editor, nestedOptions, dragContext, dragImagePropert
  	wrapper.style.top = "-10000px";
  	document.body.append(wrapper);
  	event.dataTransfer.clearData();
@@ -36,7 +36,7 @@ index 68918b0008d27d2548b002ce98cb4b43e9ae87cd..85f1aa42cb1be41ceb2529cbb3bc0fe7
  	const dragImageX = getDragImageOffset(direction, wrapper.getBoundingClientRect().width);
  	event.dataTransfer.setDragImage(wrapper, dragImageX, 0);
  	let cleanedUp = false;
-@@ -733,7 +742,9 @@ const DragHandlePlugin = ({ pluginKey = dragHandlePluginDefaultKey, element, edi
+@@ -724,7 +733,9 @@ const DragHandlePlugin = ({ pluginKey = dragHandlePluginDefaultKey, element, edi
  	}
  	function onDragStart(e) {
  		onElementDragStart === null || onElementDragStart === void 0 || onElementDragStart(e);
@@ -47,7 +47,7 @@ index 68918b0008d27d2548b002ce98cb4b43e9ae87cd..85f1aa42cb1be41ceb2529cbb3bc0fe7
  			node: currentNode,
  			pos: currentNodePos
  		}, dragImageProperties);
-@@ -854,6 +865,21 @@ const DragHandlePlugin = ({ pluginKey = dragHandlePluginDefaultKey, element, edi
+@@ -845,6 +856,21 @@ const DragHandlePlugin = ({ pluginKey = dragHandlePluginDefaultKey, element, edi
  						if (locked) element.draggable = false;
  						else element.draggable = true;
  						if (view.state.doc.eq(oldState.doc) || currentNodePos === -1) return;
@@ -70,10 +70,10 @@ index 68918b0008d27d2548b002ce98cb4b43e9ae87cd..85f1aa42cb1be41ceb2529cbb3bc0fe7
  						domNode = getOuterDomNode(view, domNode);
  						if (domNode === view.dom) return;
 diff --git a/dist/index.js b/dist/index.js
-index 260b9cce27da1eeab3772c703300a52d29dde06c..b2e61340c82c25ab0714ae748fbc40f6840dfb9b 100644
+index 920623aef7565d49b8c34bd22925564cfe12d4ce..c2705d7de3637d65b8a1ebe2b2d2076d2b38c744 100644
 --- a/dist/index.js
 +++ b/dist/index.js
-@@ -206,7 +206,13 @@ function findBestDragTarget(view, coords, options) {
+@@ -203,7 +203,13 @@ function findBestDragTarget(view, coords, options) {
  	});
  	if (!posInfo) return null;
  	const { doc } = view.state;
@@ -88,7 +88,7 @@ index 260b9cce27da1eeab3772c703300a52d29dde06c..b2e61340c82c25ab0714ae748fbc40f6
  	const rules = [];
  	if (options.defaultRules) rules.push(...defaultRules);
  	rules.push(...options.rules);
-@@ -241,7 +247,7 @@ function findBestDragTarget(view, coords, options) {
+@@ -238,7 +244,7 @@ function findBestDragTarget(view, coords, options) {
  	}).filter((candidate) => candidate !== null);
  	const nodeAfter = $pos.nodeAfter;
  	if (nodeAfter && nodeAfter.isAtom && !nodeAfter.isInline) {
@@ -97,7 +97,7 @@ index 260b9cce27da1eeab3772c703300a52d29dde06c..b2e61340c82c25ab0714ae748fbc40f6
  		const depth = $pos.depth + 1;
  		const parent = $pos.parent;
  		const index = $pos.index();
-@@ -547,6 +553,9 @@ function dragHandler(event, editor, nestedOptions, dragContext, dragImagePropert
+@@ -541,6 +547,9 @@ function dragHandler(event, editor, nestedOptions, dragContext, dragImagePropert
  	wrapper.style.top = "-10000px";
  	document.body.append(wrapper);
  	event.dataTransfer.clearData();
@@ -107,7 +107,7 @@ index 260b9cce27da1eeab3772c703300a52d29dde06c..b2e61340c82c25ab0714ae748fbc40f6
  	const dragImageX = getDragImageOffset(direction, wrapper.getBoundingClientRect().width);
  	event.dataTransfer.setDragImage(wrapper, dragImageX, 0);
  	let cleanedUp = false;
-@@ -729,7 +738,9 @@ const DragHandlePlugin = ({ pluginKey = dragHandlePluginDefaultKey, element, edi
+@@ -720,7 +729,9 @@ const DragHandlePlugin = ({ pluginKey = dragHandlePluginDefaultKey, element, edi
  	}
  	function onDragStart(e) {
  		onElementDragStart === null || onElementDragStart === void 0 || onElementDragStart(e);
@@ -118,7 +118,7 @@ index 260b9cce27da1eeab3772c703300a52d29dde06c..b2e61340c82c25ab0714ae748fbc40f6
  			node: currentNode,
  			pos: currentNodePos
  		}, dragImageProperties);
-@@ -850,6 +861,21 @@ const DragHandlePlugin = ({ pluginKey = dragHandlePluginDefaultKey, element, edi
+@@ -841,6 +852,21 @@ const DragHandlePlugin = ({ pluginKey = dragHandlePluginDefaultKey, element, edi
  						if (locked) element.draggable = false;
  						else element.draggable = true;
  						if (view.state.doc.eq(oldState.doc) || currentNodePos === -1) return;

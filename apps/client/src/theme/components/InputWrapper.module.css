@@ -1,4 +1,4 @@
-/* Zero-specificity rules, so feature styles override them. Colors are light only. */
+/* Zero-specificity rules, so feature styles override them. */
 
 /* Size props set the font size variables inline, so font-size is set directly.
    The asterisk uses --mantine-color-error. */
@@ -13,12 +13,10 @@
   font-size: var(--dds-description-size);
   line-height: var(--dds-description-line-height);
 
-  @mixin where-light {
-    color: var(--dds-text-tertiary);
-  }
+  color: var(--dds-text-tertiary);
 }
 
-/* The color is --mantine-color-error, the Docmost error color in light. */
+/* The color is --mantine-color-error, the Docmost error color. */
 :where(.error) {
   font-size: var(--dds-description-size);
   line-height: var(--dds-description-line-height);

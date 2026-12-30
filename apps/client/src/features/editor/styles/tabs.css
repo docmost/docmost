@@ -49,7 +49,7 @@
     inset-inline: 0;
     bottom: 0;
     height: 2px;
-    background: light-dark(var(--mantine-color-dark-7), var(--mantine-color-gray-2));
+    background: light-dark(var(--mantine-color-dark-7), var(--dds-text));
   }
 
   .dm-tabs__slot[data-dragging] {
@@ -87,7 +87,7 @@
 
   .dm-tabs__tab:hover,
   .dm-tabs__tab[data-active] {
-    color: light-dark(var(--mantine-color-dark-7), var(--mantine-color-gray-0));
+    color: light-dark(var(--mantine-color-dark-7), var(--dds-text));
   }
 
   .dm-tabs__tab:focus-visible {

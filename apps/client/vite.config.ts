@@ -24,6 +24,7 @@ export default defineConfig(({ mode }) => {
     HTML_BLOCKS_SANDBOX,
     UNSPLASH_ACCESS_KEY,
     DISABLE_LINK_PREVIEWS,
+    DISABLE_INVITATION_MESSAGES,
   } = loadEnv(mode, envPath, "");
 
   return {
@@ -47,6 +48,7 @@ export default defineConfig(({ mode }) => {
         HTML_BLOCKS_SANDBOX,
         UNSPLASH_ENABLED: UNSPLASH_ACCESS_KEY?.trim() ? "true" : undefined,
         DISABLE_LINK_PREVIEWS,
+        DISABLE_INVITATION_MESSAGES,
       },
       APP_VERSION: JSON.stringify(process.env.npm_package_version),
     },
@@ -80,6 +82,8 @@ export default defineConfig(({ mode }) => {
           target: APP_URL,
           changeOrigin: false,
         },
+        "/mcp": { target: APP_URL, changeOrigin: false },
+        "/.well-known/oauth-": { target: APP_URL, changeOrigin: false },
         "/socket.io": {
           target: APP_URL,
           ws: true,

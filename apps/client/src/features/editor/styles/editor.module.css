@@ -17,9 +17,10 @@
     }
 }
 
-.coverRow {
+.titleActions {
     display: flex;
     align-items: center;
+    gap: 4px;
     height: 28px;
     margin-bottom: 4px;
     padding-left: calc(3rem - 8px);
@@ -27,6 +28,17 @@
     @media (max-width: $mantine-breakpoint-sm) {
         padding-left: calc(1rem - 8px);
     }
+
+    /* sits in the gap under the cover, so the title never shifts */
+    &[data-below-cover] {
+        position: absolute;
+        bottom: 100%;
+        inset-inline: 0;
+    }
+}
+
+.titleArea {
+    position: relative;
 }
 
 .loadingContent {
@@ -133,27 +145,29 @@
     to { opacity: 1; }
 }
 
-.addCover {
+.titleAction {
     opacity: 0;
+    pointer-events: none;
     transition: opacity 120ms ease;
-
-    &:focus-visible {
-        opacity: 1;
-    }
-
-    @media (hover: none) {
-        opacity: 1;
-    }
 }
 
-.titleArea:hover .addCover {
+.titleArea[data-hovered] .titleAction,
+.titleArea[data-title-focused] .titleAction,
+.titleActions:focus-within .titleAction {
     opacity: 1;
+    pointer-events: auto;
 }
 
 .byline {
     min-height: var(--ai-size-md, 1.75rem);
     margin-block: -0.5em var(--mantine-spacing-md);
     padding-left: 3rem;
+
+    /* Reserve the shield's space until we know whether it has a status label. */
+    & > [data-verification-pending],
+    & > [data-verification-pending] ~ [data-page-views] {
+        visibility: hidden;
+    }
 
     @media (max-width: $mantine-breakpoint-sm) {
         padding-left: 1rem;

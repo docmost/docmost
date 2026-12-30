@@ -63,6 +63,12 @@
   color: var(--mantine-color-dimmed);
 }
 
+.monthDay.monthDay:where([data-outside]) {
+  @mixin dark {
+    color: var(--dds-text-tertiary);
+  }
+}
+
 .monthDayCreatable::after {
   content: "+";
   position: absolute;

@@ -1,0 +1,9 @@
+/* Dark tooltips sit on a raised graphite surface instead of Mantine's light gray; light keeps Mantine's look.
+   Zero-specificity rules, so feature styles and a color prop override them. */
+:where(.tooltip) {
+  @mixin where-dark {
+    --tooltip-bg: var(--mantine-color-dark-4);
+    --tooltip-color: var(--dds-text);
+    box-shadow: var(--dds-shadow-popover);
+  }
+}

@@ -50,8 +50,9 @@ api.interceptors.response.use(
           ) {
             break;
           }
-          // the banner poll runs in the background; an idle reader stays on the page
-          if (url === "/api/announcements/visible") break;
+          // background requests should leave the reader on the page
+          if (url === "/api/announcements/visible" || url === "/api/pages/visit")
+            break;
 
           // Handle unauthorized error
           redirectToLogin();
@@ -87,7 +88,15 @@ api.interceptors.response.use(
   },
 );
 
-function redirectToLogin() {
+// stays set after a successful logout, so callers must leave with a full page load
+let loggingOut = false;
+
+export function setLoggingOut(value: boolean): void {
+  loggingOut = value;
+}
+
+export function redirectToLogin(options?: { loggedOut?: boolean }): void {
+  if (loggingOut) return;
   const exemptPaths = [
     APP_ROUTE.AUTH.LOGIN,
     APP_ROUTE.AUTH.SIGNUP,
@@ -101,12 +110,15 @@ function redirectToLogin() {
   ];
   const { pathname, search, hash } = window.location;
   if (!exemptPaths.some((path) => pathname.startsWith(path))) {
-    if (pathname === APP_ROUTE.HOME) {
-      window.location.href = APP_ROUTE.AUTH.LOGIN;
-    } else {
-      const params = new URLSearchParams({ redirect: pathname + search + hash });
-      window.location.href = `${APP_ROUTE.AUTH.LOGIN}?${params.toString()}`;
+    const params = new URLSearchParams();
+    if (options?.loggedOut) params.set("logout", "1");
+    if (pathname !== APP_ROUTE.HOME) {
+      params.set("redirect", pathname + search + hash);
     }
+    const query = params.toString();
+    window.location.href = query
+      ? `${APP_ROUTE.AUTH.LOGIN}?${query}`
+      : APP_ROUTE.AUTH.LOGIN;
   }
 }
 

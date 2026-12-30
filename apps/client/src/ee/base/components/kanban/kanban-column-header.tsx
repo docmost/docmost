@@ -4,7 +4,7 @@ import { ActionIcon, Text } from "@mantine/core";
 import { IconPlus, IconGripVertical } from "@tabler/icons-react";
 import clsx from "clsx";
 import { IBaseProperty, KanbanColumn } from "@/ee/base/types/base.types";
-import { choiceColor } from "@/ee/base/components/cells/choice-color";
+import { choiceColor, NO_COLOR_DOT } from "@/ee/base/components/cells/choice-color";
 import { useKanbanColumnDnd } from "@/ee/base/hooks/use-kanban-column-dnd";
 import { BaseDropEdgeIndicator } from "@/ee/base/components/grid/base-drop-edge-indicator";
 import { KanbanColumnTitle } from "@/ee/base/components/kanban/kanban-column-title";
@@ -25,7 +25,7 @@ export function KanbanColumnHeader({ column, pageId, property, count, canEdit, o
   const { t } = useTranslation();
   const dotColor = column.color
     ? choiceColor(column.color).color as string
-    : "light-dark(var(--mantine-color-gray-4), var(--mantine-color-dark-3))";
+    : NO_COLOR_DOT;
 
   const headerRef = useRef<HTMLDivElement>(null);
   const handleRef = useRef<HTMLDivElement>(null);

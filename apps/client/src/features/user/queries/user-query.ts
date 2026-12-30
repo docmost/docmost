@@ -1,4 +1,6 @@
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import { useAtomValue } from "jotai";
+import { workspaceAtom } from "@/features/user/atoms/current-user-atom";
 import {
   getUserProfile,
   getUserRecentPages,
@@ -9,8 +11,9 @@ export function useUserProfileQuery(
   userId: string | undefined,
   options?: { enabled?: boolean },
 ) {
+  const workspaceId = useAtomValue(workspaceAtom)?.id;
   return useQuery({
-    queryKey: ["user-profile", userId],
+    queryKey: ["user-profile", userId, workspaceId],
     queryFn: () => getUserProfile(userId),
     enabled: !!userId && (options?.enabled ?? true),
     staleTime: 60_000,
@@ -19,8 +22,9 @@ export function useUserProfileQuery(
 }
 
 export function useUserSpacesQuery(userId: string | undefined) {
+  const workspaceId = useAtomValue(workspaceAtom)?.id;
   return useInfiniteQuery({
-    queryKey: ["user-spaces", userId],
+    queryKey: ["user-spaces", userId, workspaceId],
     queryFn: ({ pageParam }) =>
       getUserSpaces({ userId, cursor: pageParam, limit: 10 }),
     initialPageParam: undefined as string | undefined,
@@ -32,8 +36,9 @@ export function useUserSpacesQuery(userId: string | undefined) {
 }
 
 export function useUserRecentPagesQuery(userId: string | undefined) {
+  const workspaceId = useAtomValue(workspaceAtom)?.id;
   return useInfiniteQuery({
-    queryKey: ["user-recent-pages", userId],
+    queryKey: ["user-recent-pages", userId, workspaceId],
     queryFn: ({ pageParam }) =>
       getUserRecentPages({ userId, cursor: pageParam, limit: 10 }),
     initialPageParam: undefined as string | undefined,
@@ -43,4 +48,3 @@ export function useUserRecentPagesQuery(userId: string | undefined) {
     refetchOnMount: true,
   });
 }
-

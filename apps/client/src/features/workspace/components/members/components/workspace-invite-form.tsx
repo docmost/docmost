@@ -18,6 +18,7 @@ import { useCreateInvitationMutation } from "@/features/workspace/queries/worksp
 import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { ModalFooter } from "@/components/ui/modal-footer";
+import { isDisableInvitationMessages } from "@/lib/config";
 
 const MESSAGE_MAX_LENGTH = 500;
 
@@ -127,56 +128,57 @@ export function WorkspaceInviteForm({ onClose }: Props) {
           onChange={handleGroupSelect}
         />
 
-        {messageOpen ? (
-          <Box mt="sm">
-            <Group justify="space-between" wrap="nowrap">
-              <Input.Label htmlFor={messageId}>
-                {t("Message")}{" "}
-                <Text span c="dimmed" fw={400} inherit>
-                  {t("(optional)")}
-                </Text>
-              </Input.Label>
-              <Button
-                variant="subtle"
-                color="gray"
-                size="compact-sm"
-                aria-label={t("Remove message")}
-                onClick={removeMessage}
-              >
-                {t("Remove")}
-              </Button>
-            </Group>
-            <Textarea
-              id={messageId}
-              description={t(
-                "Included in the invitation email. Links will be removed.",
-              )}
-              variant="filled"
-              autosize
-              minRows={4}
-              maxRows={8}
-              maxLength={MESSAGE_MAX_LENGTH}
-              value={message}
-              onChange={(event) => setMessage(event.currentTarget.value)}
-              autoFocus
-            />
-            <Text size="xs" c="dimmed" ta="right" mt={4}>
-              {message.length} / {MESSAGE_MAX_LENGTH}
-            </Text>
-          </Box>
-        ) : (
-          <Button
-            ref={addMessageRef}
-            type="button"
-            variant="subtle"
-            size="compact-sm"
-            mt="sm"
-            leftSection={<IconPlus size={14} />}
-            onClick={() => setMessageOpen(true)}
-          >
-            {t("Add a custom message")}
-          </Button>
-        )}
+        {!isDisableInvitationMessages() &&
+          (messageOpen ? (
+            <Box mt="sm">
+              <Group justify="space-between" wrap="nowrap">
+                <Input.Label htmlFor={messageId}>
+                  {t("Message")}{" "}
+                  <Text span c="dimmed" fw={400} inherit>
+                    {t("(optional)")}
+                  </Text>
+                </Input.Label>
+                <Button
+                  variant="subtle"
+                  color="gray"
+                  size="compact-sm"
+                  aria-label={t("Remove message")}
+                  onClick={removeMessage}
+                >
+                  {t("Remove")}
+                </Button>
+              </Group>
+              <Textarea
+                id={messageId}
+                description={t(
+                  "Included in the invitation email. Links will be removed.",
+                )}
+                variant="filled"
+                autosize
+                minRows={4}
+                maxRows={8}
+                maxLength={MESSAGE_MAX_LENGTH}
+                value={message}
+                onChange={(event) => setMessage(event.currentTarget.value)}
+                autoFocus
+              />
+              <Text size="xs" c="dimmed" ta="right" mt={4}>
+                {message.length} / {MESSAGE_MAX_LENGTH}
+              </Text>
+            </Box>
+          ) : (
+            <Button
+              ref={addMessageRef}
+              type="button"
+              variant="subtle"
+              size="compact-sm"
+              mt="sm"
+              leftSection={<IconPlus size={14} />}
+              onClick={() => setMessageOpen(true)}
+            >
+              {t("Add a custom message")}
+            </Button>
+          ))}
 
         <ModalFooter>
           <Button

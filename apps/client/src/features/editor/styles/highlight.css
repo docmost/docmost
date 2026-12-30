@@ -1,23 +1,122 @@
 /* Highlight colors with dark mode support */
 
+/* Dark shades of TEXT_COLORS (color-selector.tsx), for page text, swatches and the toolbar bar */
+/* Blue */
+[data-text-color="#2563EB" i] {
+  --text-color-dark: #78acf9;
+}
+
+/* Green */
+[data-text-color="#008A00" i] {
+  --text-color-dark: #6bc670;
+}
+
+/* Purple */
+[data-text-color="#9333EA" i] {
+  --text-color-dark: #be8cf9;
+}
+
+/* Red */
+[data-text-color="#E00000" i] {
+  --text-color-dark: #f46f64;
+}
+
+/* Yellow */
+[data-text-color="#EAB308" i] {
+  --text-color-dark: #efca55;
+}
+
+/* Orange */
+[data-text-color="#FFA500" i] {
+  --text-color-dark: #f9a041;
+}
+
+/* Pink */
+[data-text-color="#BA4081" i] {
+  --text-color-dark: #ef8cc0;
+}
+
+/* Gray */
+[data-text-color="#A8A29E" i] {
+  --text-color-dark: #afaaa6;
+}
+
+/* Brown */
+[data-text-color="#92400E" i] {
+  --text-color-dark: #c38464;
+}
+
+/* Dark shades of HIGHLIGHT_COLORS (color-selector.tsx), for page highlights and the picker swatches */
+/* Blue */
+mark[data-color="#98d8f2"],
+[data-highlight-color="#98d8f2"] {
+  --highlight-color-dark: rgba(37, 99, 235, 0.35);
+}
+
+/* Green */
+mark[data-color="#7edb6c"],
+[data-highlight-color="#7edb6c"] {
+  --highlight-color-dark: rgba(0, 138, 0, 0.35);
+}
+
+/* Purple */
+mark[data-color="#e0d6ed"],
+[data-highlight-color="#e0d6ed"] {
+  --highlight-color-dark: rgba(147, 51, 234, 0.35);
+}
+
+/* Red */
+mark[data-color="#ffc6c2"],
+[data-highlight-color="#ffc6c2"] {
+  --highlight-color-dark: rgba(224, 0, 0, 0.35);
+}
+
+/* Yellow */
+mark[data-color="#faf594"],
+[data-highlight-color="#faf594"] {
+  --highlight-color-dark: rgba(234, 179, 8, 0.35);
+}
+
+/* Orange */
+mark[data-color="#f5c8a9"],
+[data-highlight-color="#f5c8a9"] {
+  --highlight-color-dark: rgba(255, 165, 0, 0.45);
+}
+
+/* Pink */
+mark[data-color="#f5cfe0"],
+[data-highlight-color="#f5cfe0"] {
+  --highlight-color-dark: rgba(186, 64, 129, 0.35);
+}
+
+/* Gray */
+mark[data-color="#dfdfd7"],
+[data-highlight-color="#dfdfd7"] {
+  --highlight-color-dark: rgba(168, 162, 158, 0.35);
+}
+
+/* Brown */
+mark[data-color="#d7c4b7"],
+[data-highlight-color="#d7c4b7"] {
+  --highlight-color-dark: rgba(146, 64, 14, 0.35);
+}
+
 .ProseMirror {
   @mixin dark {
     /* Imported text colors are picked for a light page and go unreadable on
        the dark surface, so lift their lightness. */
-    span[data-text-color]:not(
-        [data-text-color="#2563EB" i],
-        [data-text-color="#008A00" i],
-        [data-text-color="#9333EA" i],
-        [data-text-color="#E00000" i],
-        [data-text-color="#EAB308" i],
-        [data-text-color="#FFA500" i],
-        [data-text-color="#BA4081" i],
-        [data-text-color="#A8A29E" i],
-        [data-text-color="#92400E" i]
-      ) {
-      color: oklch(
-        from var(--text-color, currentcolor) max(l, 0.72) min(c, 0.16) h
+    span[data-text-color] {
+      color: var(
+        --text-color-dark,
+        oklch(from var(--text-color, currentcolor) max(l, 0.72) min(c, 0.16) h)
       ) !important;
+    }
+  }
+
+  @mixin dark {
+    a:has(mark),
+    mark a {
+      color: var(--dds-text);
     }
   }
 
@@ -25,7 +124,7 @@
   mark[data-color="#98d8f2"] {
     background-color: light-dark(
       rgb(224 242 254),
-      rgba(37, 99, 235, 0.35)
+      var(--highlight-color-dark)
     ) !important;
   }
 
@@ -33,7 +132,7 @@
   mark[data-color="#7edb6c"] {
     background-color: light-dark(
       rgb(220 252 231),
-      rgba(0, 138, 0, 0.35)
+      var(--highlight-color-dark)
     ) !important;
   }
 
@@ -41,7 +140,7 @@
   mark[data-color="#e0d6ed"] {
     background-color: light-dark(
       rgb(243 232 255),
-      rgba(147, 51, 234, 0.35)
+      var(--highlight-color-dark)
     ) !important;
   }
 
@@ -49,7 +148,7 @@
   mark[data-color="#ffc6c2"] {
     background-color: light-dark(
       rgb(255 228 230),
-      rgba(224, 0, 0, 0.35)
+      var(--highlight-color-dark)
     ) !important;
   }
 
@@ -57,7 +156,7 @@
   mark[data-color="#faf594"] {
     background-color: light-dark(
       rgb(254 249 195),
-      rgba(234, 179, 8, 0.35)
+      var(--highlight-color-dark)
     ) !important;
   }
 
@@ -65,7 +164,7 @@
   mark[data-color="#f5c8a9"] {
     background-color: light-dark(
       rgb(251, 236, 221),
-      rgba(255, 165, 0, 0.45)
+      var(--highlight-color-dark)
     ) !important;
   }
 
@@ -73,7 +172,7 @@
   mark[data-color="#f5cfe0"] {
     background-color: light-dark(
       rgb(252, 241, 246),
-      rgba(186, 64, 129, 0.35)
+      var(--highlight-color-dark)
     ) !important;
   }
 
@@ -81,7 +180,7 @@
   mark[data-color="#dfdfd7"] {
     background-color: light-dark(
       rgb(238 238 235),
-      rgba(168, 162, 158, 0.35)
+      var(--highlight-color-dark)
     ) !important;
   }
 
@@ -89,72 +188,78 @@
   mark[data-color="#d7c4b7"] {
     background-color: light-dark(
       rgb(215 196 183),
-      rgba(146, 64, 14, 0.35)
+      var(--highlight-color-dark)
     ) !important;
   }
 }
 
 
-/* Highlight background colors with light-dark support - solid colors for trigger button */
+/* Highlight background colors for the trigger button, as the page paints them */
 .color-selector-trigger[data-highlight-color="#98d8f2"] {
     background-color: light-dark(
             rgb(224 242 254),
-            rgb(30 64 175)
+            var(--highlight-color-dark)
     ) !important;
 }
 
 .color-selector-trigger[data-highlight-color="#7edb6c"] {
     background-color: light-dark(
             rgb(220 252 231),
-            rgb(21 128 61)
+            var(--highlight-color-dark)
     ) !important;
 }
 
 .color-selector-trigger[data-highlight-color="#e0d6ed"] {
     background-color: light-dark(
             rgb(243 232 255),
-            rgb(107 33 168)
+            var(--highlight-color-dark)
     ) !important;
 }
 
 .color-selector-trigger[data-highlight-color="#ffc6c2"] {
     background-color: light-dark(
             rgb(255 228 230),
-            rgb(185 28 28)
+            var(--highlight-color-dark)
     ) !important;
 }
 
 .color-selector-trigger[data-highlight-color="#faf594"] {
     background-color: light-dark(
             rgb(254 249 195),
-            rgb(161 98 7)
+            var(--highlight-color-dark)
     ) !important;
 }
 
 .color-selector-trigger[data-highlight-color="#f5c8a9"] {
     background-color: light-dark(
             rgb(251 236 221),
-            rgb(194 65 12)
+            var(--highlight-color-dark)
     ) !important;
 }
 
 .color-selector-trigger[data-highlight-color="#f5cfe0"] {
     background-color: light-dark(
             rgb(252 241 246),
-            rgb(157 23 77)
+            var(--highlight-color-dark)
     ) !important;
 }
 
 .color-selector-trigger[data-highlight-color="#dfdfd7"] {
     background-color: light-dark(
             rgb(238 238 235),
-            rgb(115 115 115)
+            var(--highlight-color-dark)
     ) !important;
 }
 
 .color-selector-trigger[data-highlight-color="#d7c4b7"] {
     background-color: light-dark(
             rgb(215 196 183),
-            rgb(120 53 15)
+            var(--highlight-color-dark)
     ) !important;
+}
+
+.color-selector-trigger[data-highlight-color] {
+  @mixin dark {
+    color: var(--mantine-color-white) !important;
+  }
 }

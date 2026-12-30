@@ -7,6 +7,7 @@ import { useDebouncedValue } from "@mantine/hooks";
 import { useShareSearchQuery } from "@/features/search/queries/search-query";
 import { buildSharedPageUrl } from "@/features/page/page.utils.ts";
 import { getPageIcon } from "@/lib";
+import { isRateLimitError } from "@/lib/api-error";
 import { useTranslation } from "react-i18next";
 import { shareSearchSpotlightStore } from "@/features/search/constants.ts";
 import DOMPurify from "dompurify";
@@ -19,7 +20,7 @@ export function ShareSearchSpotlight({ shareId }: ShareSearchSpotlightProps) {
   const [query, setQuery] = useState("");
   const [debouncedSearchQuery] = useDebouncedValue(query, 300);
 
-  const { data: searchResults } = useShareSearchQuery({
+  const { data: searchResults, error } = useShareSearchQuery({
     query: debouncedSearchQuery,
     shareId,
   });
@@ -83,7 +84,11 @@ export function ShareSearchSpotlight({ shareId }: ShareSearchSpotlightProps) {
           )}
 
           {query.length > 0 && pages.length === 0 && (
-            <Spotlight.Empty>{t("No results found...")}</Spotlight.Empty>
+            <Spotlight.Empty>
+              {isRateLimitError(error)
+                ? t("Too many searches. Wait a minute and try again.")
+                : t("No results found...")}
+            </Spotlight.Empty>
           )}
 
           {pages.length > 0 && pages}

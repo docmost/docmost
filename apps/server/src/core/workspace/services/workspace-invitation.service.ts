@@ -133,7 +133,9 @@ export class WorkspaceInvitationService {
     authUser: User,
   ): Promise<void> {
     const { emails, role, groupIds } = inviteUserDto;
-    const message = normalizeInvitationMessage(inviteUserDto.message);
+    const message = this.environmentService.isDisableInvitationMessages()
+      ? null
+      : normalizeInvitationMessage(inviteUserDto.message);
 
     if (isAdminActingOnOwner(authUser.role, role)) {
       throw new ForbiddenException();
@@ -565,7 +567,9 @@ export class WorkspaceInvitationService {
       inviteLink,
       expiresInDays: INVITATION_EXPIRY_DAYS,
       invitedByName: stripLinks(invitedByName).replace(/\s+/g, ' ').trim(),
-      message,
+      message: this.environmentService.isDisableInvitationMessages()
+        ? null
+        : message,
     });
 
     await this.mailService.sendToQueue({

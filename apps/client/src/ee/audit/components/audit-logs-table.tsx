@@ -75,6 +75,33 @@ function ChangesDiff({ changes }: { changes: IAuditLog["changes"] }) {
         const hasBefore = before && key in before;
         const hasAfter = after && key in after;
 
+        if (
+          key === "mcpTools" &&
+          Array.isArray(before?.mcpTools) &&
+          Array.isArray(after?.mcpTools)
+        ) {
+          const previous: string[] = before.mcpTools;
+          const current: string[] = after.mcpTools;
+          const enabled = current.filter((name) => !previous.includes(name));
+          const disabled = previous.filter((name) => !current.includes(name));
+          return (
+            <Fragment key={key}>
+              {enabled.length > 0 && (
+                <Text fz="xs">
+                  <Text span inherit fw={500}>{t("Enabled MCP tools")}</Text>{" "}
+                  {enabled.join(", ")}
+                </Text>
+              )}
+              {disabled.length > 0 && (
+                <Text fz="xs">
+                  <Text span inherit fw={500}>{t("Disabled MCP tools")}</Text>{" "}
+                  {disabled.join(", ")}
+                </Text>
+              )}
+            </Fragment>
+          );
+        }
+
         return (
           <Group key={key} gap={6} mb={2} wrap="nowrap" align="center">
             <Text

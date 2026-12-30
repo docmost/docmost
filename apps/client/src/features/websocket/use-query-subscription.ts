@@ -13,6 +13,7 @@ import { IPagination } from "@/lib/types";
 import {
   invalidateOnCreatePage,
   invalidateOnDeletePage,
+  RECENTLY_VIEWED_PAGES_KEY,
   refreshPageTrashQueries,
   updateCacheOnMovePage,
   invalidateOnUpdatePage,
@@ -38,16 +39,30 @@ export const useQuerySubscription = () => {
   const { t } = useTranslation();
   const navigateRef = React.useRef(navigate);
   const tRef = React.useRef(t);
-  navigateRef.current = navigate;
-  tRef.current = t;
+  React.useLayoutEffect(() => {
+    navigateRef.current = navigate;
+    tRef.current = t;
+  }, [navigate, t]);
 
   React.useEffect(() => {
-    const refreshPageProperties = () => {
+    const refreshAccess = (resetAnalytics = true) => {
+      void queryClient.resetQueries({ queryKey: RECENTLY_VIEWED_PAGES_KEY });
+      if (resetAnalytics) {
+        void queryClient.resetQueries({ queryKey: ["analytics"] });
+      }
       void queryClient.resetQueries({ queryKey: ["page-properties"] });
-      void queryClient.resetQueries({ queryKey: ["page-verification-revision"] });
+      void queryClient.resetQueries({
+        queryKey: ["page-verification-revision"],
+      });
       void queryClient.resetQueries({
         queryKey: ["page-verification-changes"],
       });
+    };
+    // The initial connection can finish after the page has loaded its analytics.
+    let hasConnected = socket?.connected ?? false;
+    const onConnect = () => {
+      refreshAccess(hasConnected);
+      hasConnected = true;
     };
     const onMessage = (data: WebSocketEvent) => {
       let entity = null;
@@ -61,7 +76,7 @@ export const useQuerySubscription = () => {
           break;
         }
         case "accessChanged":
-          refreshPageProperties();
+          refreshAccess();
           // A change in space role can change who manages an existing review
           // even if the user's document editing permissions stay the same.
           void queryClient.invalidateQueries({
@@ -72,7 +87,11 @@ export const useQuerySubscription = () => {
           break;
         case "invalidate":
           if (data.entity[0] === "page-labels")
-            void refreshSystemPageProperties(queryClient, "pageLabels", data.id);
+            void refreshSystemPageProperties(
+              queryClient,
+              "pageLabels",
+              data.id,
+            );
           queryClient.invalidateQueries({
             queryKey: [...data.entity, data.id].filter(Boolean),
           });
@@ -208,7 +227,11 @@ export const useQuerySubscription = () => {
           void queryClient.invalidateQueries({
             queryKey: ["page-verification-changes", data.pageId],
           });
-          void refreshSystemPageProperties(queryClient, "verificationStatus", data.pageId);
+          void refreshSystemPageProperties(
+            queryClient,
+            "verificationStatus",
+            data.pageId,
+          );
           queryClient.invalidateQueries({
             queryKey: ["page-verification-info", data.pageId],
           });
@@ -251,10 +274,10 @@ export const useQuerySubscription = () => {
       }
     };
     socket?.on("message", onMessage);
-    socket?.on("connect", refreshPageProperties);
+    socket?.on("connect", onConnect);
     return () => {
       socket?.off("message", onMessage);
-      socket?.off("connect", refreshPageProperties);
+      socket?.off("connect", onConnect);
     };
   }, [queryClient, socket]);
 };

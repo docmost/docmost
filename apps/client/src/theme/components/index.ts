@@ -24,6 +24,7 @@ import { switchTheme } from "./Switch";
 import { tableTheme } from "./Table";
 import { tabsTheme } from "./Tabs";
 import { titleTheme } from "./Title";
+import { tooltipTheme } from "./Tooltip";
 
 // One Component.extend per restyled component, each with its own CSS module.
 export const docmostComponents: NonNullable<MantineThemeOverride["components"]> = {
@@ -53,4 +54,5 @@ export const docmostComponents: NonNullable<MantineThemeOverride["components"]> 
   Tabs: tabsTheme,
   TagsInput: tagsInputTheme,
   Title: titleTheme,
+  Tooltip: tooltipTheme,
 };

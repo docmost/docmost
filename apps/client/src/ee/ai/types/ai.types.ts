@@ -39,3 +39,10 @@ export interface AiStreamChunk {
 export interface AiStreamError {
   error: string;
 }
+
+export interface McpTool {
+  name: string;
+  defaultEnabled: boolean;
+  group: string;
+  description: string;
+}

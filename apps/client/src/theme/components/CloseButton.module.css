@@ -14,24 +14,18 @@
 }
 
 :where(.root[data-variant='subtle']) {
-  @mixin where-light {
-    color: var(--dds-text-tertiary);
-  }
+  color: var(--dds-text-tertiary);
 }
 
 :where(.root[data-variant='subtle']:not([data-disabled], :disabled)) {
   @mixin where-hover {
-    @mixin where-light {
-      background-color: var(--dds-hover-ghost);
-    }
+    background-color: var(--dds-hover-ghost);
   }
 }
 
-/* Disabled like every button; dark keeps Mantine's 0.6 opacity. */
+/* Disabled like every button. */
 :where(.root[data-variant='subtle']:is(:disabled, [data-disabled])) {
-  @mixin where-light {
-    background-color: var(--dds-disabled-bg);
-    color: var(--dds-disabled-text);
-    opacity: 1;
-  }
+  background-color: var(--dds-disabled-bg);
+  color: var(--dds-disabled-text);
+  opacity: 1;
 }

@@ -1,0 +1,20 @@
+.entry {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  column-gap: var(--mantine-spacing-md);
+}
+
+.icon {
+  display: flex;
+  font-size: var(--mantine-font-size-md);
+  line-height: 1;
+}
+
+.meta {
+  grid-column: 2;
+  display: flex;
+  min-width: 0;
+  /* keeps the spaces around separators once text runs become flex items */
+  white-space: pre;
+}

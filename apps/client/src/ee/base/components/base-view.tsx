@@ -138,7 +138,7 @@ function BaseViewContent({
 }: BaseViewProps) {
   const { t } = useTranslation();
   // Subscribe so other clients' edits, schema changes, and async-job completions reconcile into cache.
-  useBaseSocket(pageId);
+  useBaseSocket(pageId, { standalone: !embedded });
   const { data: base, isLoading: baseLoading, error: baseError } =
     useBaseQuery(pageId);
 

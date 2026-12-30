@@ -1,4 +1,4 @@
-import { EnvHttpProxyAgent, fetch as undiciFetch } from 'undici';
+import { EnvHttpProxyAgent, Pool, ProxyAgent, fetch as undiciFetch } from 'undici';
 
 const LOOPBACK_BYPASS = ['localhost', '127.0.0.1', '::1'];
 
@@ -11,6 +11,32 @@ export function hasProxyEnv(): boolean {
       process.env.http_proxy ||
       process.env.https_proxy,
   );
+}
+
+export function hasSocksProxyEnv(): boolean {
+  return [
+    process.env.HTTP_PROXY,
+    process.env.HTTPS_PROXY,
+    process.env.http_proxy,
+    process.env.https_proxy,
+  ].some((url) => /^\s*socks/i.test(url ?? ''));
+}
+
+/** Opens every tunnel to the given address. */
+export function createTunnelClientFactory(target: {
+  address: string;
+  family: number;
+}): ProxyAgent.Options['clientFactory'] {
+  const host = target.family === 6 ? `[${target.address}]` : target.address;
+  return (origin, options) =>
+    new Pool(origin, options).compose((dispatch) => (request, handler) => {
+      const port = request.path.slice(request.path.lastIndexOf(':') + 1);
+      const path = `${host}:${port}`;
+      return dispatch(
+        { ...request, path, headers: { ...request.headers, host: path } },
+        handler,
+      );
+    });
 }
 
 export function createEnvProxyAgent(

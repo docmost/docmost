@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectKysely } from 'nestjs-kysely';
+import { sql } from 'kysely';
 import { KyselyDB, KyselyTransaction } from '../../types/kysely.types';
 import { Label } from '@docmost/db/types/entity.types';
 import { dbOrTx } from '@docmost/db/utils';
@@ -52,6 +53,28 @@ export class LabelRepo {
       .where('type', '=', type)
       .where('workspaceId', '=', workspaceId)
       .executeTakeFirst();
+  }
+
+  async findByNamesAndWorkspace(
+    names: string[],
+    workspaceId: string,
+    type: LabelType,
+    opts?: { withLock?: boolean; trx?: KyselyTransaction },
+  ): Promise<Label[]> {
+    if (names.length === 0) return [];
+    let query = dbOrTx(this.db, opts?.trx)
+      .selectFrom('labels')
+      .selectAll()
+      .where('name', 'in', names.map(normalizeLabelName))
+      .where('type', '=', type)
+      .where('workspaceId', '=', workspaceId);
+
+    if (opts?.withLock && opts?.trx) {
+      // same order as LabelService.addLabelsToPage, to avoid deadlocks
+      query = query.orderBy(sql`name collate "C"`).forUpdate();
+    }
+
+    return query.execute();
   }
 
   async findOrCreate(
@@ -284,14 +307,54 @@ export class LabelRepo {
       pagination: PaginationOptions;
     },
   ) {
-    let query = this.db
+    const direction = opts.pagination.beforeCursor ? 'asc' : 'desc';
+    let labeledPages = this.db
       .selectFrom('pages')
       .innerJoin('pageLabels', 'pageLabels.pageId', 'pages.id')
+      .select([
+        'pages.id',
+        'pages.slugId',
+        'pages.title',
+        'pages.icon',
+        'pages.isBase',
+        'pages.spaceId',
+        'pages.creatorId',
+        'pages.createdAt',
+        'pages.updatedAt',
+      ])
+      .where('pageLabels.labelId', '=', labelId)
+      .where('pages.deletedAt', 'is', null)
+      .orderBy('pages.updatedAt', direction)
+      .orderBy('pages.id', direction);
+
+    if (opts.spaceId) {
+      labeledPages = labeledPages.where('pages.spaceId', '=', opts.spaceId);
+    } else {
+      labeledPages = labeledPages.where(
+        'pages.spaceId',
+        'in',
+        this.spaceMemberRepo.getUserSpaceIdsQuery(userId, {
+          excludeArchived: true,
+        }),
+      );
+    }
+
+    if (opts.query) {
+      labeledPages = labeledPages.where(
+        'pages.title',
+        'ilike',
+        `%${opts.query}%`,
+      );
+    }
+
+    const query = this.db
+      .selectFrom(labeledPages.as('pages'))
       .select((eb) => [
         'pages.id',
         'pages.slugId',
         'pages.title',
         'pages.icon',
+        'pages.isBase',
         'pages.spaceId',
         'pages.createdAt',
         'pages.updatedAt',
@@ -317,24 +380,7 @@ export class LabelRepo {
             .orderBy('pl.id', 'asc'),
         ).as('labels'),
       ])
-      .where('pageLabels.labelId', '=', labelId)
-      .where('pages.deletedAt', 'is', null);
-
-    if (opts.spaceId) {
-      query = query.where('pages.spaceId', '=', opts.spaceId);
-    } else {
-      query = query.where(
-        'pages.spaceId',
-        'in',
-        this.spaceMemberRepo.getUserSpaceIdsQuery(userId, {
-          excludeArchived: true,
-        }),
-      );
-    }
-
-    if (opts.query) {
-      query = query.where('pages.title', 'ilike', `%${opts.query}%`);
-    }
+      .where(this.pagePermissionRepo.canUserAccessPageExpression(userId));
 
     return executeWithCursorPagination(query, {
       perPage: opts.pagination.limit,
@@ -494,15 +540,25 @@ export class LabelRepo {
       .where('pages.deletedAt', 'is', null);
 
     if (spaceId) {
-      query = query.where('pages.spaceId', '=', spaceId);
+      query = query
+        .where('pages.spaceId', '=', spaceId)
+        .where(
+          this.pagePermissionRepo.canUserAccessPagesExpression(userId, [
+            spaceId,
+          ]),
+        );
     } else {
-      query = query.where(
-        'pages.spaceId',
-        'in',
-        this.spaceMemberRepo.getUserSpaceIdsQuery(userId, {
-          excludeArchived: true,
-        }),
-      );
+      const userSpaceIds = this.spaceMemberRepo.getUserSpaceIdsQuery(userId, {
+        excludeArchived: true,
+      });
+      query = query
+        .where('pages.spaceId', 'in', userSpaceIds)
+        .where(
+          this.pagePermissionRepo.canUserAccessPagesExpression(
+            userId,
+            userSpaceIds,
+          ),
+        );
     }
 
     const result = await query.executeTakeFirst();

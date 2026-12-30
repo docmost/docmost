@@ -124,6 +124,9 @@ function makeService(pageContent: any = content, extraRows: any[] = []) {
     }),
   };
   const pageRepo = {
+    insertPageCopies: jest.fn(async (copies) => {
+      inserted.push(copies);
+    }),
     getPageAndDescendants: jest.fn(async () => [page]),
     copyPageProperties: jest.fn(async () => undefined),
     findById: jest.fn(async () => page),
@@ -143,6 +146,8 @@ function makeService(pageContent: any = content, extraRows: any[] = []) {
     findByIds: jest.fn().mockResolvedValue([]),
     insertMany: jest.fn().mockResolvedValue(undefined),
   };
+  const history = { enqueueNewPages: jest.fn() };
+  const ws = { emitPageEvent: jest.fn() };
 
   const service = new PageService(
     pageRepo as any,
@@ -158,11 +163,12 @@ function makeService(pageContent: any = content, extraRows: any[] = []) {
     {} as any,
     transclusionService as any,
     labelRepo as any,
+    ws as any,
     {} as any,
     {} as any,
     {} as any,
     {} as any,
-    {} as any,
+    history as any,
     htmlBlockRepo as any,
     { hasFeature: () => true } as any,
   );
@@ -174,6 +180,8 @@ function makeService(pageContent: any = content, extraRows: any[] = []) {
     pageRepo,
     pagePermissionRepo,
     htmlBlockRepo,
+    history,
+    ws,
     trx,
     setIsolationLevel,
   };
@@ -199,6 +207,57 @@ describe('PageService.duplicatePage', () => {
     expect(pageRepo.copyPageProperties).toHaveBeenCalledWith(
       new Map([[page.id, inserted[0][0].id]]), SPACE_ID, user, trx,
     );
+  });
+
+  it('records the source of a copied page without inheriting prior edits', async () => {
+    const { service, page, inserted, history, pageRepo, trx } = makeService();
+    page.pendingHistoryAttributions = [{ userId: 'prior', source: 'editor' }];
+    await service.duplicatePage(page, undefined, user, { source: 'mcp' });
+
+    const [copy] = inserted[0];
+    expect(copy).not.toHaveProperty('pendingHistoryAttributions');
+    expect(pageRepo.insertPageCopies).toHaveBeenCalledWith(
+      [copy],
+      { source: 'mcp', userId: USER_ID },
+      trx,
+    );
+    expect(history.enqueueNewPages).toHaveBeenCalledWith([copy.id]);
+  });
+
+  it('adds only copies made by a tool to open page trees', async () => {
+    const { service, page, inserted, pageRepo, ws } = makeService();
+    const child = { ...page, id: CHILD_PAGE_ID, parentPageId: page.id };
+    pageRepo.getPageAndDescendants.mockResolvedValue([page, child]);
+    pageRepo.findById.mockImplementation(async (id?: string) =>
+      inserted[0].find((copy) => copy.id === id),
+    );
+
+    await service.duplicatePage(page, undefined, user);
+    expect(ws.emitPageEvent).not.toHaveBeenCalled();
+
+    inserted.length = 0;
+    await service.duplicatePage(page, undefined, user, { source: 'mcp' });
+
+    const [copy] = inserted[0];
+    expect(ws.emitPageEvent.mock.calls).toEqual([
+      [
+        SPACE_ID,
+        copy.id,
+        {
+          operation: 'addTreeNode',
+          spaceId: SPACE_ID,
+          payload: {
+            parentId: null,
+            data: expect.objectContaining({
+              id: copy.id,
+              name: copy.title,
+              position: copy.position,
+              hasChildren: true,
+            }),
+          },
+        },
+      ],
+    ]);
   });
 
   it('points file and image nodes at the copied attachments', async () => {

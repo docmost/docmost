@@ -152,7 +152,7 @@
     }
 
     @mixin dark {
-      background: var(--mantine-color-dark-5);
+      background: var(--dds-hover-ghost);
     }
   }
 }

@@ -307,7 +307,7 @@
 .focusField {
   width: rem(220px);
   padding: rem(7px) rem(12px);
-  border: rem(1px) solid var(--dds-accent);
+  border: rem(1px) solid var(--dds-accent-text);
   border-radius: var(--dds-radius-control);
   background-color: var(--dds-panel);
   box-shadow: 0 0 0 var(--dds-focus-ring) var(--dds-accent-ring);
@@ -326,7 +326,7 @@
   color: var(--dds-text);
   font-size: var(--dds-body-size);
   font-weight: var(--dds-label-weight);
-  outline: var(--dds-focus-outline) solid var(--dds-accent);
+  outline: var(--dds-focus-outline) solid var(--dds-accent-text);
   outline-offset: var(--dds-focus-offset);
 }
 

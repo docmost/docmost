@@ -1,0 +1,3 @@
+.banner {
+  background-color: light-dark(var(--mantine-color-red-0), var(--dds-status-red-bg));
+}

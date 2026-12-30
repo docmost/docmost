@@ -28,8 +28,7 @@ import { SetupVerificationForm } from "./setup-verification-form";
 import { ManageVerificationForm } from "./manage-verification-form";
 import { ReviewChangesModal } from "./review-changes-modal";
 import {
-  getStatusColor,
-  getStatusCssColor,
+  getStatusTextClassName,
   getStatusLabel,
 } from "./verification-status";
 
@@ -66,7 +65,7 @@ export function PageVerificationModal({
           <IconShieldCheck
             size={20}
             stroke={1.5}
-            color={status === "none" ? undefined : getStatusCssColor(status)}
+            className={status === "none" ? undefined : getStatusTextClassName(status)}
           />
           <Text fw={600}>
             {status === "none" ? t("Set up verification") : t("Verify page")}
@@ -133,7 +132,10 @@ export function PageVerificationBadge({
       </Tooltip>
     );
   }
-  if (isLoading || !verificationInfo) return null;
+  if (isLoading) {
+    return <ActionIcon component="span" data-verification-pending aria-hidden />;
+  }
+  if (!verificationInfo) return null;
 
   const status = verificationInfo?.status ?? "none";
 
@@ -165,10 +167,10 @@ export function PageVerificationBadge({
           >
             <IconRosetteDiscountCheckFilled
               size={18}
-              color={getStatusCssColor(status)}
+              className={getStatusTextClassName(status)}
               aria-hidden="true"
             />
-            <Text size="sm" c={getStatusColor(status)}>
+            <Text size="sm" className={getStatusTextClassName(status)}>
               {getStatusLabel(status, t)}
             </Text>
           </UnstyledButton>

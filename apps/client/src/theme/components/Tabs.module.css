@@ -1,10 +1,8 @@
-/* Default-variant tabs. Zero-specificity rules, so feature styles override them. Colors are light only. */
+/* Default-variant tabs. Zero-specificity rules, so feature styles override them. */
 
 /* The list line in the section line color, also under a hovered tab. */
 :where(.list) {
-  @mixin where-light {
-    --tab-border-color: var(--dds-line-section);
-  }
+  --tab-border-color: var(--dds-line-section);
 }
 
 /* A 1px line under the list; the selected tab's 2px underline sits over it. */
@@ -16,24 +14,18 @@
 :where(.tab) {
   font-weight: var(--dds-label-weight);
 
-  @mixin where-light {
-    --tab-hover-color: transparent;
-    color: var(--dds-text-secondary);
-  }
+  --tab-hover-color: transparent;
+  color: var(--dds-text-secondary);
 }
 
 :where(.tab:not([data-active], [data-disabled], :disabled)) {
   @mixin where-hover {
-    @mixin where-light {
-      color: var(--dds-text);
-    }
+    color: var(--dds-text);
   }
 }
 
 /* The selected tab's underline is always the accent, even when a feature passes a color. */
 :where(.tab[data-active]) {
-  @mixin where-light {
-    color: var(--dds-text);
-    border-color: var(--dds-accent);
-  }
+  color: var(--dds-text);
+  border-color: var(--dds-accent-text);
 }

@@ -358,6 +358,7 @@ export interface PageTransclusions {
 }
 
 export interface PageHistory {
+  attributions: Json | null;
   content: Json | null;
   contributorIds: Generated<string[] | null>;
   coverPhoto: string | null;
@@ -373,6 +374,13 @@ export interface PageHistory {
   updatedAt: Generated<Timestamp>;
   version: number | null;
   workspaceId: string;
+}
+
+export interface PageHistoryPending {
+  attributions: Json;
+  pageCreatedAt: Timestamp;
+  pageId: string;
+  updatedAt: Timestamp;
 }
 
 export interface Pages {
@@ -412,6 +420,17 @@ export interface PublicSpaces {
   settings: Json | null;
   spaceId: string;
   updatedAt: Generated<Timestamp>;
+  workspaceId: string;
+}
+
+export interface SearchQueries {
+  clickedPageId: string | null;
+  createdAt: Generated<Timestamp>;
+  id: Generated<string>;
+  query: string;
+  resultCount: Generated<number>;
+  spaceId: string | null;
+  userId: string;
   workspaceId: string;
 }
 
@@ -547,6 +566,7 @@ export interface WorkspaceInvitations {
 }
 
 export interface Workspaces {
+  analyticsRetentionDays: Generated<number | null>;
   auditRetentionDays: Generated<number>;
   trashRetentionDays: Generated<number>;
   billingEmail: string | null;
@@ -724,6 +744,21 @@ export interface PageVerifications {
   creatorId: string | null;
   createdAt: Generated<Timestamp>;
   updatedAt: Generated<Timestamp>;
+}
+
+export interface PageViews {
+  createdAt: Generated<Timestamp>;
+  id: Generated<string>;
+  pageId: string;
+  spaceId: string;
+  userId: string;
+  workspaceId: string;
+}
+
+export interface PageVisits {
+  pageId: string;
+  userId: string;
+  visitedAt: Generated<Timestamp>;
 }
 
 export interface PageVerifiers {
@@ -909,12 +944,16 @@ export interface DB {
   pagePermissions: PagePermissions;
   pageProperties: PageProperties;
   pageHistory: PageHistory;
+  pageHistoryPending: PageHistoryPending;
   pageLabels: PageLabels;
   pageVerifications: PageVerifications;
   pageVerifiers: PageVerifiers;
+  pageViews: PageViews;
+  pageVisits: PageVisits;
   pages: Pages;
   publicSpaces: PublicSpaces;
   scimTokens: ScimTokens;
+  searchQueries: SearchQueries;
   shares: Shares;
   siemDestinations: SiemDestinations;
   spaceMembers: SpaceMembers;

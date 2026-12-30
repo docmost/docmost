@@ -137,7 +137,7 @@ describe('PageRepo getRecentlyUpdatedPages', () => {
     expect(query.sql).toContain('p.id = pages.id');
     expect(query.sql).toMatch(/not exists \(select "page_labels"\."page_id"/);
     expect(boundAfter(query, '"labels"."name" in (')).toEqual(['review', 'obsolete']);
-    expect(countOf(query.sql, ' limit ')).toBe(1);
+    expect(countOf(query.sql, ' limit $')).toBe(1);
     expect(query.sql).toMatch(/order by "pages"\."updated_at" desc, "pages"\."id" desc limit \$\d+$/);
     expect(query.parameters[query.parameters.length - 1]).toBe(2);
   });

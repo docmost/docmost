@@ -1,6 +1,7 @@
 import type { Selectable } from 'kysely';
 import type { PageProperties } from '@docmost/db/types/db';
 import type { User } from '@docmost/db/types/entity.types';
+import type { PageAccessResult } from './page-access/page-access.utils';
 
 export type PageProperty = Selectable<PageProperties> & {
   scope: 'page';
@@ -15,6 +16,6 @@ export abstract class PagePropertyReader {
     user: User,
   ): Promise<{
     properties: PageProperty[];
-    permissions: { canEdit: boolean; hasRestriction: boolean };
+    permissions: PageAccessResult;
   }>;
 }

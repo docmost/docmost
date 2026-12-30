@@ -90,15 +90,20 @@ describe('UserProfileService', () => {
     userRepo.findById.mockResolvedValue(undefined);
 
     await expectUserNotFound(service.getProfile('u2', member));
+    await expectUserNotFound(service.getProfile('u2', admin));
   });
 
-  it('hides deactivated users from members', async () => {
+  it('shows deactivated profiles and email to members and admins', async () => {
     target.deactivatedAt = disabledAt;
 
-    await expectUserNotFound(service.getProfile('u2', member));
-    await expect(service.getProfile('u2', admin)).resolves.toEqual(
-      expect.objectContaining({ id: 'u2', deactivatedAt: disabledAt }),
-    );
+    for (const viewer of [member, admin]) {
+      await expect(service.getProfile('u2', viewer)).resolves.toMatchObject({
+        id: 'u2',
+        email: 'ada@example.com',
+        deactivatedAt: disabledAt,
+        deletedAt: null,
+      });
+    }
   });
 
   it('hides deleted users from members and blanks their email for admins', async () => {
@@ -111,8 +116,9 @@ describe('UserProfileService', () => {
     );
   });
 
-  it('checks visibility before listing spaces and pages', async () => {
+  it('hides spaces and pages after a deactivated user is deleted', async () => {
     target.deactivatedAt = disabledAt;
+    target.deletedAt = disabledAt;
 
     await expectUserNotFound(service.getSpaces('u2', member, pagination));
     await expectUserNotFound(service.getRecentPages('u2', member, pagination));
@@ -121,7 +127,8 @@ describe('UserProfileService', () => {
     expect(pageRepo.getRecentPagesByUser).not.toHaveBeenCalled();
   });
 
-  it('returns only basic space details', async () => {
+  it('returns only shared spaces for a deactivated user', async () => {
+    target.deactivatedAt = disabledAt;
     spaceMemberRepo.getSharedSpacesPaginated.mockResolvedValue(
       paginated([
         { id: 's1', name: 'Design', slug: 'design', logo: null },
@@ -144,7 +151,8 @@ describe('UserProfileService', () => {
     expect(spaceMemberRepo.getUserRolesForSpaces).not.toHaveBeenCalled();
   });
 
-  it('lists recent pages through the viewer-scoped query', async () => {
+  it('limits recent pages for a deactivated user to those the viewer can see', async () => {
+    target.deactivatedAt = disabledAt;
     const pages = paginated([{ id: 'p1', title: 'Roadmap' }]);
     pageRepo.getRecentPagesByUser.mockResolvedValue(pages);
 

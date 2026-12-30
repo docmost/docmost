@@ -1,0 +1,15 @@
+.document {
+  color: light-dark(#2b579a, var(--mantine-color-blue-4));
+}
+
+.spreadsheet {
+  color: light-dark(#217346, var(--mantine-color-green-4));
+}
+
+.presentation {
+  color: light-dark(#d24726, var(--mantine-color-orange-4));
+}
+
+.pdf {
+  color: light-dark(#c8102e, var(--mantine-color-red-4));
+}
