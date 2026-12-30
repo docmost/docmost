@@ -55,7 +55,7 @@ export type AddTreeNodeEvent = {
   spaceId: string;
   payload: {
     parentId: string;
-    index: number;
+    index?: number;
     data: SpaceTreeNode;
     restored?: boolean;
   };
@@ -68,7 +68,7 @@ export type MoveTreeNodeEvent = {
     id: string;
     parentId: string;
     oldParentId: string | null;
-    index: number;
+    index?: number;
     position: string;
     pageData: TreePage;
   };

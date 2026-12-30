@@ -69,6 +69,10 @@ export default function SpaceTree({
   spaceIdRef.current = spaceId;
   const pageId = extractPageSlugId(pageSlug);
   const { data: currentPage } = usePageQuery({ pageId });
+  const isInTree = useMemo(
+    () => !!currentPage && !!treeModel.find(data, currentPage.id),
+    [data, currentPage?.id],
+  );
 
   useEffect(() => {
     if (!pressedId) return;
@@ -159,7 +163,10 @@ export default function SpaceTree({
 
         // if not found, fetch and build its ancestors and their children
         if (!currentPage.id) return;
-        const ancestors = await getPageBreadcrumbs(currentPage.id);
+        // fails when the page left the tree because access to it was lost
+        const ancestors = await getPageBreadcrumbs(currentPage.id).catch(
+          () => null,
+        );
 
         if (spaceIdRef.current !== effectSpaceId) return;
 
@@ -212,7 +219,7 @@ export default function SpaceTree({
     };
 
     fetchData();
-  }, [isDataLoaded, currentPage?.id, currentPage?.updatedAt]);
+  }, [isDataLoaded, isInTree, currentPage?.id, currentPage?.updatedAt]);
 
   const openIds = useMemo(
     () => new Set(Object.keys(openTreeNodes).filter((k) => openTreeNodes[k])),

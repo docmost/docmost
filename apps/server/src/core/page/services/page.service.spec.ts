@@ -5,6 +5,7 @@ import { PageRepo } from '@docmost/db/repos/page/page.repo';
 import { Page, User } from '@docmost/db/types/entity.types';
 import { QueueName } from '../../../integrations/queue/constants';
 import { CollabHistoryService } from '../../../collaboration/services/collab-history.service';
+import { WsService } from '../../../ws/ws.service';
 import { PageVerificationInvalidationService } from '../verification/page-verification-invalidation.service';
 import { PageService } from './page.service';
 
@@ -17,6 +18,7 @@ describe('PageService', () => {
   };
   const history = { enqueuePageHistory: jest.fn() };
   const watchers = { add: jest.fn().mockResolvedValue(undefined) };
+  const ws = { emitPageEvent: jest.fn() };
   const verification = {
     invalidateForEdit: jest.fn().mockResolvedValue(null),
     notifyInvalidated: jest.fn(),
@@ -26,8 +28,13 @@ describe('PageService', () => {
   const writer = { id: 'writer' } as User;
   const stored = {
     id: 'page',
+    slugId: 'roadmap001',
     title: 'Roadmap',
     icon: null,
+    spaceId: 'space',
+    parentPageId: null,
+    position: 'a0',
+    isBase: false,
     updatedAt: new Date('2026-01-01'),
     lastUpdatedById: 'previous-writer',
     contributorIds: ['previous-writer'],
@@ -49,6 +56,7 @@ describe('PageService', () => {
         PageService,
         { provide: PageRepo, useValue: pageRepo },
         { provide: CollabHistoryService, useValue: history },
+        { provide: WsService, useValue: ws },
         { provide: KYSELY_MODULE_CONNECTION_TOKEN(), useValue: db },
         { provide: getQueueToken(QueueName.GENERAL_QUEUE), useValue: watchers },
         {
@@ -97,6 +105,85 @@ describe('PageService', () => {
       contributorIds: ['previous-writer', writer.id],
     });
     expect(history.enqueuePageHistory).toHaveBeenCalledTimes(1);
+  });
+
+  it('sends a rename by a tool to open tabs', async () => {
+    const saved = {
+      ...stored,
+      title: 'Plan',
+      updatedAt: new Date('2026-01-02'),
+    };
+    pageRepo.findById.mockResolvedValueOnce(stored).mockResolvedValue(saved);
+
+    await service.update(stored, { pageId: stored.id, title: 'Plan' }, writer, {
+      source: 'mcp',
+    });
+
+    expect(ws.emitPageEvent.mock.calls).toEqual([
+      [
+        'space',
+        stored.id,
+        {
+          operation: 'updateOne',
+          spaceId: 'space',
+          entity: ['pages'],
+          id: stored.id,
+          payload: {
+            slugId: 'roadmap001',
+            title: 'Plan',
+            icon: null,
+            isBase: false,
+            parentPageId: null,
+            updatedAt: saved.updatedAt,
+          },
+        },
+      ],
+    ]);
+  });
+
+  it('adds a page created by a tool to open page trees', async () => {
+    pageRepo.insertPage.mockResolvedValue(stored);
+    jest.spyOn(service, 'nextPagePosition').mockResolvedValue('a0');
+
+    await service.create(
+      writer.id,
+      'workspace',
+      { title: stored.title, spaceId: 'space' },
+      { editSource: { source: 'docmost_ai' } },
+    );
+
+    expect(ws.emitPageEvent.mock.calls).toEqual([
+      [
+        'space',
+        stored.id,
+        {
+          operation: 'addTreeNode',
+          spaceId: 'space',
+          payload: {
+            parentId: null,
+            data: expect.objectContaining({
+              id: stored.id,
+              name: stored.title,
+              position: stored.position,
+              hasChildren: false,
+            }),
+          },
+        },
+      ],
+    ]);
+  });
+
+  it('leaves changes made in a browser for that browser to send', async () => {
+    pageRepo.insertPage.mockResolvedValue(stored);
+    jest.spyOn(service, 'nextPagePosition').mockResolvedValue('a0');
+
+    await service.update(stored, { pageId: stored.id, title: 'Plan' }, writer);
+    await service.create(writer.id, 'workspace', {
+      title: stored.title,
+      spaceId: 'space',
+    });
+
+    expect(ws.emitPageEvent).not.toHaveBeenCalled();
   });
 
   it.each([

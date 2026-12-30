@@ -77,6 +77,7 @@ import { sql } from 'kysely';
 import { TransclusionService } from '../transclusion/transclusion.service';
 import { LabelRepo } from '@docmost/db/repos/label/label.repo';
 import { WsService } from '../../../ws/ws.service';
+import { toTreeEvent } from '../../../ws/ws.utils';
 import { CollabAccessService } from '../../../collaboration/services/collab-access.service';
 import {
   BlockEdit,
@@ -257,9 +258,25 @@ export class PageService {
         .catch((err) =>
           this.logger.warn(`Failed to queue add-page-watchers: ${err.message}`),
         );
+      if (editSource) this.emitTreeEvent('addTreeNode', page);
     }
 
     return page;
+  }
+
+  // browsers send these for their own changes
+  emitTreeEvent(
+    operation: 'addTreeNode' | 'moveTreeNode' | 'updateOne',
+    page: Page & { hasChildren?: boolean },
+    oldParentId?: string,
+  ): void {
+    const { id, spaceId } = page;
+    const payload = { ...page, oldParentId };
+    void this.wsService.emitPageEvent(
+      spaceId,
+      id,
+      toTreeEvent({ operation, spaceId, payload }, page),
+    );
   }
 
   async nextPagePosition(
@@ -419,13 +436,15 @@ export class PageService {
       }
     }
 
-    return await this.pageRepo.findById(page.id, {
+    const updatedPage = await this.pageRepo.findById(page.id, {
       includeSpace: true,
       includeContent: true,
       includeCreator: true,
       includeLastUpdatedBy: true,
       includeContributors: true,
     });
+    if (editSource) this.emitTreeEvent('updateOne', updatedPage);
+    return updatedPage;
   }
 
   private async resolveCoverFields(
@@ -917,7 +936,12 @@ export class PageService {
         );
       }
 
-      return { childPageIds, deletedShares, pageIds: allPageIdsToMove };
+      return {
+        childPageIds,
+        deletedShares,
+        orphanedPageIds: pagesToOrphan.map((page) => page.id),
+        pageIds: allPageIdsToMove,
+      };
     });
 
     this.eventEmitter.emit(EventName.PAGE_MOVED_TO_SPACE, {
@@ -932,6 +956,21 @@ export class PageService {
     );
     await this.wsService.invalidateSpaceRestrictionCache(spaceId);
     await this.wsService.removeBaseSubscribersWithoutAccess([rootPage.id]);
+
+    // browsers do not send this move themselves
+    const { id, parentPageId } = rootPage;
+    // only ids, this also reaches people who could not open the page
+    this.wsService.emitToSpace(rootPage.spaceId, {
+      operation: 'deleteTreeNode',
+      spaceId: rootPage.spaceId,
+      payload: { node: { id, parentPageId } },
+    });
+    for (const pageId of [id, ...result.orphanedPageIds]) {
+      const page = await this.pageRepo.findById(pageId, {
+        includeHasChildren: true,
+      });
+      this.emitTreeEvent('addTreeNode', page);
+    }
 
     return result;
   }
@@ -1338,6 +1377,10 @@ export class PageService {
     const hasChildren = insertedPageIds.length > 1;
     const childPageIds = insertedPageIds.filter((id) => id !== newPageId);
 
+    if (editSource) {
+      this.emitTreeEvent('addTreeNode', { ...duplicatedPage, hasChildren });
+    }
+
     return {
       ...duplicatedPage,
       hasChildren,
@@ -1345,7 +1388,11 @@ export class PageService {
     };
   }
 
-  async movePage(dto: MovePageDto, movedPage: Page) {
+  async movePage(
+    dto: MovePageDto,
+    movedPage: Page,
+    editSource?: PageEditSource,
+  ) {
     // validate position value by attempting to generate a key
     try {
       generateJitteredKeyBetween(dto.position, null);
@@ -1415,13 +1462,24 @@ export class PageService {
           currentPage.spaceId,
           { trx },
         ));
-      return { mayLoseAccess, updatedAt };
+      return {
+        mayLoseAccess,
+        updatedAt,
+        oldParentId: currentPage.parentPageId,
+      };
     });
 
     if (move.mayLoseAccess) {
       await this.collabAccessService.recheckAccess({ pageIds: [movedPage.id] });
       this.wsService.notifyAccessChanged([], [movedPage.spaceId]);
       await this.wsService.removeBaseSubscribersWithoutAccess([movedPage.id]);
+    }
+
+    if (editSource) {
+      const page = await this.pageRepo.findById(movedPage.id, {
+        includeHasChildren: true,
+      });
+      this.emitTreeEvent('moveTreeNode', page, move.oldParentId);
     }
 
     return { updatedAt: move.updatedAt };

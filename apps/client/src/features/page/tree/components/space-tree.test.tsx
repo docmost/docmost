@@ -12,6 +12,7 @@ import { createStore, Provider } from "jotai";
 import { afterEach, expect, it, vi } from "vitest";
 import { treeDataAtom } from "../atoms/tree-data-atom";
 import { openTreeNodesAtom } from "../atoms/open-tree-nodes-atom";
+import { treeModel } from "../model/tree-model";
 import type { PageTreeSort } from "@/features/user/types/user.types";
 import SpaceTree from "./space-tree";
 
@@ -29,11 +30,21 @@ const pages = {
   ],
 };
 
+const open = vi.hoisted(() => ({
+  page: undefined as object | undefined,
+  ancestors: [] as object[],
+  siblings: [] as object[],
+}));
+
 vi.mock("@/main.tsx", () => ({ queryClient: {} }));
 vi.mock("@/features/page/queries/page-query", () => ({
   useGetRootSidebarPagesQuery: () => ({ data: pages }),
-  usePageQuery: () => ({}),
+  usePageQuery: () => ({ data: open.page }),
   useUpdatePageMutation: () => ({}),
+  fetchAllAncestorChildren: async () => open.siblings,
+}));
+vi.mock("@/features/page/services/page-service", () => ({
+  getPageBreadcrumbs: async () => open.ancestors,
 }));
 vi.mock("../hooks/use-tree-mutation", () => ({ useTreeMutation: () => ({}) }));
 vi.mock("./space-tree-node-menu", () => ({ NodeMenu: () => null }));
@@ -53,6 +64,7 @@ vi.mock("@tanstack/react-virtual", () => ({
 
 afterEach(() => {
   cleanup();
+  open.page = undefined;
   vi.unstubAllGlobals();
   window.history.replaceState(null, "", "/");
 });
@@ -158,6 +170,32 @@ it("sorts siblings independently and restores the editable tree without moving p
   expect(store.get(treeDataAtom)).toBe(tree);
   expect(row("Zulu").draggable).toBe(true);
   expect(row("Beta").draggable).toBe(false);
+});
+
+it("finds the open page again after it moves into a branch that is not loaded", async () => {
+  stubMatchMedia();
+  const [first, second] = pages.pages[0].items;
+  open.page = second;
+  const store = createStore();
+  render(
+    <MantineProvider env="test">
+      <Provider store={store}>
+        <BrowserRouter>
+          <SpaceTree spaceId="team" readOnly />
+        </BrowserRouter>
+      </Provider>
+    </MantineProvider>,
+  );
+  const moved = { ...second, parentPageId: first.id };
+  open.ancestors = [{ ...first, parentPageId: null }, moved];
+  open.siblings = [{ ...moved, name: moved.title }];
+
+  await act(async () =>
+    store.set(treeDataAtom, (tree) => treeModel.remove(tree, second.id)),
+  );
+
+  expect(row("Second").getAttribute("aria-level")).toBe("2");
+  expect(row("Second").getAttribute("aria-selected")).toBe("true");
 });
 
 function mousePointer(link: HTMLElement, type: "pointerdown" | "pointerup") {

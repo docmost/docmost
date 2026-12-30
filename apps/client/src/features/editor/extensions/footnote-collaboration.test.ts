@@ -8,6 +8,7 @@ import {
 } from "@docmost/editor-ext";
 import { Editor } from "@tiptap/core";
 import { Collaboration } from "@tiptap/extension-collaboration";
+import { Fragment, Slice } from "@tiptap/pm/model";
 import { StarterKit } from "@tiptap/starter-kit";
 import { yDocToProsemirrorJSON, yUndoPluginKey } from "@tiptap/y-tiptap";
 import * as Y from "yjs";
@@ -170,6 +171,32 @@ it("reads the snapshot's definition order after a later reorder", () => {
       .map((node) => node.getAttribute("data-id")),
   ).toEqual(["A", "B"]);
   doc.destroy();
+});
+
+it("keeps a cited paragraph on its own citation when blocks are pasted before it", () => {
+  const doc = twoNotes();
+  moveFirstCitation(doc);
+  const fragment = doc.getXmlFragment("default");
+  const cited = fragment.get(0) as Y.XmlElement;
+  const citation = cited.get(0) as Y.XmlElement;
+  // Concurrent citation moves can leave an outdated number in storage.
+  citation.setAttribute("referenceNumber", "2");
+  const editor = mount(doc);
+  try {
+    expect(editor.state.doc.nodeAt(1)!.attrs.referenceNumber).toBe("1");
+    const { paragraph } = editor.schema.nodes;
+    const pasted = ["First", "Second"].map((text) =>
+      paragraph.create(null, editor.schema.text(text)),
+    );
+    editor.view.dispatch(
+      editor.state.tr.replace(1, 1, new Slice(Fragment.from(pasted), 1, 1)),
+    );
+    expect(fragment.get(1)).toBe(cited);
+    expect(cited.get(cited.length - 1)).toBe(citation);
+  } finally {
+    editor.destroy();
+    doc.destroy();
+  }
 });
 
 it("adds and removes a citation on a reordered page without changing another definition's text", () => {
