@@ -128,36 +128,24 @@ export type CursorPaginationResult<
   items: CursorPaginationResultRow<TRow, TCursorKey>[];
 };
 
-export async function executeWithCursorPagination<
+type CursorPageOptions<
   DB,
   TB extends keyof DB,
   O,
-  const TFields extends Fields<DB, TB, O>,
-  TCursorKey extends string | boolean | undefined = undefined,
->(
-  qb: SelectQueryBuilder<DB, TB, O>,
-  opts: {
-    perPage: number;
-    cursor?: string;
-    beforeCursor?: string;
-    cursorPerRow?: TCursorKey;
-    fields: TFields;
-    encodeCursor?: CursorEncoder<DB, TB, O, TFields>;
-    decodeCursor?: CursorDecoder<DB, TB, O, TFields>;
-    parseCursor:
-      | CursorParser<DB, TB, O, TFields>
-      | { parse: CursorParser<DB, TB, O, TFields> };
-  },
-): Promise<CursorPaginationResult<O, TCursorKey>> {
-  const encodeCursor = opts.encodeCursor ?? defaultEncodeCursor;
-  const decodeCursor = opts.decodeCursor ?? defaultDecodeCursor;
+  TFields extends Fields<DB, TB, O>,
+> = {
+  perPage: number;
+  cursor?: string;
+  beforeCursor?: string;
+  fields: TFields;
+  decodeCursor?: CursorDecoder<DB, TB, O, TFields>;
+  parseCursor:
+    | CursorParser<DB, TB, O, TFields>
+    | { parse: CursorParser<DB, TB, O, TFields> };
+};
 
-  const parseCursor =
-    typeof opts.parseCursor === 'function'
-      ? opts.parseCursor
-      : opts.parseCursor.parse;
-
-  const fields = opts.fields.map((field) => {
+function withKeys<DB, TB extends keyof DB, O>(sortFields: Fields<DB, TB, O>) {
+  return sortFields.map((field) => {
     let key = field.key;
 
     if (!key && typeof field.expression === 'string') {
@@ -172,19 +160,26 @@ export async function executeWithCursorPagination<
 
     return { ...field, key };
   });
+}
 
-  // Postgres compares microseconds but a Date stops at milliseconds, so cursors
-  // carry timestamps as text. Every timestamp key ends in At.
-  const timestamps = fields.filter(({ key }) => key.endsWith('At'));
+/** Limits a query to the rows of one page, plus one if more follow. */
+export function limitToCursorPage<
+  DB,
+  TB extends keyof DB,
+  O,
+  const TFields extends Fields<DB, TB, O>,
+>(
+  qb: SelectQueryBuilder<DB, TB, O>,
+  opts: CursorPageOptions<DB, TB, O, TFields>,
+): SelectQueryBuilder<DB, TB, O> {
+  const decodeCursor = opts.decodeCursor ?? defaultDecodeCursor;
 
-  function generateCursor(row: O): string {
-    const cursorFieldValues = fields.map(({ key }) => [
-      key,
-      (row as any)[`$${key}`] ?? row[key],
-    ]) as EncodeCursorValues<DB, TB, O, TFields>;
+  const parseCursor =
+    typeof opts.parseCursor === 'function'
+      ? opts.parseCursor
+      : opts.parseCursor.parse;
 
-    return encodeCursor(cursorFieldValues);
-  }
+  const fields = withKeys(opts.fields);
 
   const fieldNames = fields.map((field) => field.key) as FieldNames<
     DB,
@@ -245,13 +240,48 @@ export async function executeWithCursorPagination<
     );
   }
 
-  for (const { key, expression, cursorExpression } of timestamps) {
-    qb = qb.select((eb) =>
-      eb.cast(cursorExpression ?? expression, 'text').as(`$${key}`),
-    ) as typeof qb;
+  return qb.limit(opts.perPage + 1);
+}
+
+export async function executeWithCursorPagination<
+  DB,
+  TB extends keyof DB,
+  O,
+  const TFields extends Fields<DB, TB, O>,
+  TCursorKey extends string | boolean | undefined = undefined,
+>(
+  qb: SelectQueryBuilder<DB, TB, O>,
+  opts: CursorPageOptions<DB, TB, O, TFields> & {
+    cursorPerRow?: TCursorKey;
+    encodeCursor?: CursorEncoder<DB, TB, O, TFields>;
+  },
+): Promise<CursorPaginationResult<O, TCursorKey>> {
+  const encodeCursor = opts.encodeCursor ?? defaultEncodeCursor;
+  const fields = withKeys(opts.fields);
+
+  // Postgres compares microseconds but a Date stops at milliseconds, so cursors
+  // carry timestamps as text. Every timestamp key ends in At.
+  const timestamps = fields.filter(({ key }) => key.endsWith('At'));
+
+  function generateCursor(row: O): string {
+    const cursorFieldValues = fields.map(({ key }) => [
+      key,
+      (row as any)[`$${key}`] ?? row[key],
+    ]) as EncodeCursorValues<DB, TB, O, TFields>;
+
+    return encodeCursor(cursorFieldValues);
   }
 
-  const rows = await qb.limit(opts.perPage + 1).execute();
+  let page = limitToCursorPage(qb, opts);
+
+  for (const { key, expression, cursorExpression } of timestamps) {
+    page = page.select((eb) =>
+      eb.cast(cursorExpression ?? expression, 'text').as(`$${key}`),
+    ) as typeof page;
+  }
+
+  const rows = await page.execute();
+  const reversed = !!opts.beforeCursor && !opts.cursor;
 
   const hasMore = rows.length > opts.perPage;
 

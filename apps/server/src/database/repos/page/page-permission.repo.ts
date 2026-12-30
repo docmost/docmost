@@ -893,6 +893,7 @@ export class PagePermissionRepo {
 
   // The unaliased outer pages row must stay visible to the recursive predicate.
   // One page_access lookup per ancestor keeps the plan off a page_access scan per row.
+  // A page has one parent, limit 1 lets the planner expect that.
   canUserAccessPageExpression(
     userId: string,
     workspaceId?: string,
@@ -906,7 +907,7 @@ export class PagePermissionRepo {
         select p.id, p.parent_page_id ${workspace} from pages p where p.id = pages.id
         union
         select p.id, p.parent_page_id ${workspace} from pages p
-        join ancestors a on p.id = a.parent_page_id
+        join (select parent_page_id from ancestors limit 1) a on p.id = a.parent_page_id
       )
       select 1 from ancestors a
       where ${otherWorkspace}(select ${this.lacksPageAccessGrant(userId)} from page_access pa where pa.page_id = a.id)
