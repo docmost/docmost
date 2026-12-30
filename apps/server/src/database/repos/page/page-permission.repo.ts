@@ -951,18 +951,21 @@ export class PagePermissionRepo {
   }
 
   private inaccessiblePages(userId: string, spaceIds: PageSpaceScope) {
+    const pagesWithoutGrant = this.db
+      .selectFrom('pageAccess as pa')
+      .select('pa.pageId')
+      // Analytics can supply an empty scope or thousands of spaces.
+      .where((eb) =>
+        Array.isArray(spaceIds)
+          ? sql<SqlBool>`pa.space_id = ANY(${spaceIds}::uuid[])`
+          : eb('pa.spaceId', 'in', spaceIds),
+      )
+      .where(this.lacksPageAccessGrant(userId));
+
     return this.db
       .withRecursive('inaccessiblePages', (qb) =>
         qb
-          .selectFrom('pageAccess as pa')
-          .select('pa.pageId as id')
-          // Analytics can supply an empty scope or thousands of spaces.
-          .where((eb) =>
-            Array.isArray(spaceIds)
-              ? sql<SqlBool>`pa.space_id = ANY(${spaceIds}::uuid[])`
-              : eb('pa.spaceId', 'in', spaceIds),
-          )
-          .where(this.lacksPageAccessGrant(userId))
+          .selectNoFrom(sql<string>`unnest(array${pagesWithoutGrant})`.as('id'))
           .union((eb) =>
             eb
               .selectFrom('pages as p')

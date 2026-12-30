@@ -546,28 +546,34 @@ const VISIBLE = [
     await sql`analyze pages, page_access, page_permissions, page_labels`.execute(db);
   };
 
-  // The most rows any step of the queries goes through.
-  const rowsRead = async (
-    { db, queries }: Seeded,
-    load: () => Promise<unknown>,
-  ) => {
-    let most = 0;
-    const visit = (node: any) => {
-      most = Math.max(most, node['Actual Rows'] * node['Actual Loops']);
-      node.Plans?.forEach(visit);
+  const mostRows =
+    (rowsOf: (node: any) => number) =>
+    async ({ db, queries }: Seeded, load: () => Promise<unknown>) => {
+      let most = 0;
+      const visit = (node: any) => {
+        most = Math.max(most, rowsOf(node));
+        node.Plans?.forEach(visit);
+      };
+      queries.length = 0;
+      await load();
+      for (const query of queries.splice(0)) {
+        const { rows } = await db.executeQuery<any>(
+          CompiledQuery.raw(`explain (analyze, format json) ${query.sql}`, [
+            ...query.parameters,
+          ]),
+        );
+        visit(rows[0]['QUERY PLAN'][0].Plan);
+      }
+      return most;
     };
-    queries.length = 0;
-    await load();
-    for (const query of queries.splice(0)) {
-      const { rows } = await db.executeQuery<any>(
-        CompiledQuery.raw(`explain (analyze, format json) ${query.sql}`, [
-          ...query.parameters,
-        ]),
-      );
-      visit(rows[0]['QUERY PLAN'][0].Plan);
-    }
-    return most;
-  };
+
+  // The most rows any step of the queries goes through.
+  const rowsRead = mostRows(
+    (node) => node['Actual Rows'] * node['Actual Loops'],
+  );
+
+  // The most rows PostgreSQL expects in any step of the queries.
+  const rowsExpected = mostRows((node) => node['Plan Rows']);
 
   const LISTS: Record<string, (seeded: Seeded) => Promise<unknown>> = {
     suggestions: ({ search, member, workspaceId }) =>
@@ -646,6 +652,29 @@ const VISIBLE = [
           VISIBLE.filter((name) => name !== 'group open').sort(),
         );
         expect(await rowsRead(seeded, views)).toBeLessThan(20 * FOLDER_SIZE);
+      });
+    },
+  );
+
+  const REPORTS: Record<string, (seeded: Seeded) => Promise<unknown>> = {
+    'a label count': ({ labels, member, space, labelId }) =>
+      labels.getLabelPageCountForUser(labelId, member, space),
+    analytics: ({ permissions, member, workspaceId, space }) =>
+      permissions
+        .getAccessiblePagesQuery(member, workspaceId, [space])
+        .execute(),
+    'a list of closed pages': ({ permissions, member, space }) =>
+      permissions.getInaccessiblePageIds(member, [space]),
+  };
+
+  it.each(Object.entries(REPORTS))(
+    'plans %s for a realistic number of closed pages',
+    async (_name, report) => {
+      await run(async (seeded) => {
+        await addClosedFolder(seeded, FOLDER_SIZE);
+        expect(await rowsExpected(seeded, () => report(seeded))).toBeLessThan(
+          20 * FOLDER_SIZE,
+        );
       });
     },
   );
