@@ -1,4 +1,5 @@
 import { CALLOUT_TYPES } from '@docmost/editor-ext';
+import { parseEmoji } from '../../common/helpers';
 import { getDocumentSchema } from '../../common/helpers/prosemirror/schema';
 import { tiptapExtensions } from '../collaboration.util';
 
@@ -70,19 +71,13 @@ export const writableAttributeSummary = [...writable]
   })
   .join(' ');
 
-// Match one emoji sequence, including flags, keycaps and joined emoji.
-const emoji = new RegExp(
-  '^(?:\\p{RGI_Emoji}|\\p{Extended_Pictographic})$',
-  'v',
-);
-
 function invalidValue(rule: AttributeRule, value: unknown): string | undefined {
   switch (rule.type) {
     case 'string':
       if ('enum' in rule) {
         if (typeof value !== 'string' || !rule.enum.includes(value))
           return `must be one of ${rule.enum.join(', ')}`;
-      } else if (typeof value !== 'string' || !emoji.test(value)) {
+      } else if (typeof value !== 'string' || !parseEmoji(value)) {
         return 'must be one emoji';
       }
       break;

@@ -323,7 +323,12 @@ describe('block edits', () => {
       ],
       [
         page.refAt(3),
-        [{ icon: 'two words' }, { icon: '🔔🔔' }, { type: 'red' }],
+        [
+          { icon: 'two words' },
+          { icon: '🔔🔔' },
+          { icon: '\u{1FFFD}' },
+          { type: 'red' },
+        ],
       ],
       [page.refAt(4, 0), [{ colspan: 2 }, { rowspan: 2 }]],
     ];

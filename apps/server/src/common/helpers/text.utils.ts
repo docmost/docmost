@@ -11,10 +11,18 @@ const INVISIBLE_CHARACTERS = /[\u00AD\u200B\u2060\uFEFF\u202A-\u202E\u2066-\u206
 const FALLBACK_LINK =
   /\b[a-z][a-z0-9+.-]*:\/\/\S*|\bwww\.\S+|\b(?:[a-z0-9-]+\.)+xn--[a-z0-9-]+\b\S*|\b(?:\d{1,3}\.){3}\d{1,3}\b\S*/gi;
 
+const EMOJI = new RegExp('^\\p{RGI_Emoji}$', 'v');
+
 type Range = { start: number; end: number };
 
 export function collapseBlankLines(text: string): string {
   return text.replace(/\n{2,}/g, '\n\n');
+}
+
+export function parseEmoji(value: string): string | undefined {
+  // the selector that turns ❤ into an emoji is often missing, or added where none belongs
+  const base = value.replace(/\uFE0F$/, '');
+  return [base, `${base}\uFE0F`].find((emoji) => EMOJI.test(emoji));
 }
 
 // scripts written without spaces make linkify swallow the sentence around a link

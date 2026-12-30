@@ -1,4 +1,4 @@
-import { collapseBlankLines, stripLinks } from './text.utils';
+import { collapseBlankLines, parseEmoji, stripLinks } from './text.utils';
 
 describe('collapseBlankLines', () => {
   it.each([
@@ -10,6 +10,37 @@ describe('collapseBlankLines', () => {
     ['', ''],
   ])('collapses %j to %j', (input, expected) => {
     expect(collapseBlankLines(input)).toBe(expected);
+  });
+});
+
+describe('parseEmoji', () => {
+  it.each(['🚀', '❤️', '🇩🇪', '1️⃣', '👍🏽', '👨‍👩‍👧‍👦', '🏴󠁧󠁢󠁥󠁮󠁧󠁿'])(
+    'accepts %s',
+    (emoji) => {
+      expect(parseEmoji(emoji)).toBe(emoji);
+    },
+  );
+
+  it.each([
+    ['a missing selector', '\u2764', '\u2764\uFE0F'],
+    ['a spare selector', '\u2B50\uFE0F', '\u2B50'],
+  ])('corrects an emoji with %s', (_label, value, emoji) => {
+    expect(parseEmoji(value)).toBe(emoji);
+  });
+
+  it.each([
+    ['an empty string', ''],
+    ['a word', 'rocket'],
+    ['a shortcode', ':rocket:'],
+    ['a code point written out', 'U+1F680'],
+    ['a letter', 'A'],
+    ['a digit', '1'],
+    ['two emoji', '🚀🚀'],
+    ['an emoji with text', '🚀 Launch'],
+    ['half a flag', '\u{1F1E9}'],
+    ['an unassigned code point', '\u{1FFFD}'],
+  ])('refuses %s', (_label, value) => {
+    expect(parseEmoji(value)).toBeUndefined();
   });
 });
 
