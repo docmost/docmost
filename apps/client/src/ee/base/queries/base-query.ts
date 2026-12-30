@@ -20,7 +20,7 @@ import { IPage } from "@/features/page/types/page.types";
 import { notifications } from "@mantine/notifications";
 import { queryClient } from "@/main";
 import { useTranslation } from "react-i18next";
-import { getApiErrorMessage } from "@/lib/api-error";
+import { getApiErrorMessage, retryNetworkError } from "@/lib/api-error";
 import { invalidateOnDeletePage } from "@/features/page/queries/page-query";
 import { useAtom } from "jotai";
 import { treeDataAtom } from "@/features/page/tree/atoms/tree-data-atom";
@@ -36,6 +36,7 @@ export function useBaseQuery(
     queryFn: () => getBaseInfo(pageId!),
     enabled: !!pageId,
     staleTime: 5 * 60 * 1000,
+    retry: retryNetworkError,
   });
 }
 

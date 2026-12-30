@@ -17,6 +17,7 @@ const features = vi.hoisted(() => ({ current: [] as string[] }));
 const fixture = vi.hoisted(() => ({
   base: undefined as unknown,
   baseLoading: false,
+  baseError: null as unknown,
   rows: undefined as unknown,
 }));
 
@@ -39,7 +40,7 @@ vi.mock("@/ee/base/queries/base-query", () => ({
   useBaseQuery: () => ({
     data: fixture.baseLoading ? undefined : fixture.base,
     isLoading: fixture.baseLoading,
-    error: null,
+    error: fixture.baseError,
   }),
 }));
 vi.mock("@/ee/base/queries/base-row-query", async (importOriginal) => ({
@@ -163,6 +164,7 @@ beforeEach(() => {
   features.current = ["bases", "bases:timeline"];
   fixture.base = baseWith([timelineView(), tableView]);
   fixture.baseLoading = false;
+  fixture.baseError = null;
   queryClient.clear();
   vi.mocked(updateRow).mockReset();
   stubScrollerLayout(1000, 600);
@@ -251,6 +253,21 @@ describe("BaseView timeline licensing", () => {
     expect(document.querySelector('[data-timeline-row="new"]')).not.toBeNull();
     expect(screen.getByRole("button", { name: "Timeline settings" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Table properties" })).toBeTruthy();
+  });
+});
+
+describe("BaseView failed refetch", () => {
+  it("keeps the open base when the network drops", async () => {
+    fixture.baseError = new Error("Network Error");
+    await renderTimelineView();
+    expect(screen.queryByText("Failed to load base")).toBeNull();
+  });
+
+  it("removes the base once access is denied", () => {
+    fixture.baseError = Object.assign(new Error("Forbidden"), { status: 403 });
+    renderBaseView();
+    expect(screen.getByText("Failed to load base")).toBeTruthy();
+    expect(bar()).toBeNull();
   });
 });
 
