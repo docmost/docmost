@@ -48,6 +48,8 @@
     .ProseMirror :global(.ProseMirror){
         /* The editor paints the page color, which would band the raised comment card in dark */
         background-color: transparent;
+        font-size: var(--mantine-font-size-sm);
+        line-height: 1.5;
         border-radius: var(--mantine-radius-sm);
         max-width: 100%;
         white-space: pre-wrap;
@@ -61,6 +63,11 @@
     &[data-editable] .ProseMirror :global(.ProseMirror){
         max-height: 50vh;
         overflow: hidden auto;
+
+        /* iOS Safari zooms the page when a focused field is under 16px */
+        @media (max-width: $mantine-breakpoint-sm) {
+            font-size: var(--mantine-font-size-md);
+        }
     }
 
     .ProseMirror p {
