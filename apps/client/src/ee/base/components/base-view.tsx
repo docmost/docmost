@@ -49,6 +49,7 @@ import { usePageQuery } from "@/features/page/queries/page-query";
 import type { IPage } from "@/features/page/types/page.types";
 import { DeletedPageBanner } from "@/features/page/trash/components/deleted-page-banner";
 import { buildPageUrl } from "@/features/page/page.utils";
+import { getBlockingError } from "@/lib/api-error";
 import { getAppUrl, isBetaBaseForms } from "@/lib/config.ts";
 import { Feature } from "@/ee/features";
 import { useHasFeature } from "@/ee/hooks/use-feature";
@@ -134,8 +135,9 @@ function BaseViewContent({
   const { t } = useTranslation();
   // Subscribe so other clients' edits, schema changes, and async-job completions reconcile into cache.
   useBaseSocket(pageId, { standalone: !embedded });
-  const { data: base, isLoading: baseLoading, error: baseError } =
-    useBaseQuery(pageId);
+  const baseQuery = useBaseQuery(pageId);
+  const { data: base, isLoading: baseLoading } = baseQuery;
+  const baseError = getBlockingError(baseQuery);
 
   const navigate = useNavigate();
   const { data: page } = usePageQuery({ pageId });

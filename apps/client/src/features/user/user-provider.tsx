@@ -17,13 +17,17 @@ import { IconAlertTriangle } from "@tabler/icons-react";
 import { useEntitlements } from "@/ee/entitlement/use-entitlements";
 import { entitlementAtom } from "@/ee/entitlement/entitlement-atom";
 import { useSyncUserTimezone } from "@/features/user/hooks/use-sync-user-timezone";
+import { getBlockingError } from "@/lib/api-error";
 
 export function UserProvider({
   children, pending,
 }: React.PropsWithChildren<{ pending: React.ReactNode }>) {
   const [lastSession, setCurrentUser] = useAtom(currentUserAtom);
   const setEntitlements = useSetAtom(entitlementAtom);
-  const { data, isPending, error, isError, refetch } = useCurrentUser();
+  const currentUserQuery = useCurrentUser();
+  const { data, isPending, refetch } = currentUserQuery;
+  const error = getBlockingError(currentUserQuery);
+  const isError = !!error;
   const { data: entitlements } = useEntitlements();
   const { i18n, t } = useTranslation();
   const [, setSocket] = useAtom(socketAtom);
