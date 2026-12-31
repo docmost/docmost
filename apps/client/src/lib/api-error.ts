@@ -19,3 +19,22 @@ export function getApiErrorMessage(
 export function isRateLimitError(error: unknown): boolean {
   return isAxiosError(error) && error.response?.status === 429;
 }
+
+export function isAccessError(error: unknown): boolean {
+  return [401, 403, 404].includes((error as { status?: number })?.status);
+}
+
+/** The error to show in place of a query's data. Cached data survives a failed refetch unless access is gone. */
+export function getBlockingError<TError>({
+  data,
+  error,
+}: {
+  data: unknown;
+  error: TError | null;
+}): TError | null {
+  return data === undefined || isAccessError(error) ? error : null;
+}
+
+export function retryNetworkError(failureCount: number, error: Error): boolean {
+  return isAxiosError(error) && !error.response && failureCount < 3;
+}
