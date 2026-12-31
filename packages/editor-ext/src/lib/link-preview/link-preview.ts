@@ -17,6 +17,7 @@ export const sanitizeLinkPreviewUrl = sanitizeHttpUrl;
 
 const textAttribute = (name: "title" | "description") => ({
   default: null,
+  validate: "string|null",
   parseHTML: (element: HTMLElement) =>
     element.getAttribute(`data-${name}`) || null,
   renderHTML: (attributes: Partial<LinkPreviewAttributes>) =>

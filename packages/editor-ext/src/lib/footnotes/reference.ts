@@ -73,7 +73,7 @@ const FootnoteReference = Node.create({
           };
         },
       },
-      referenceNumber: {},
+      referenceNumber: { validate: "string|null" },
 
       href: {
         renderHTML(attributes) {
@@ -87,13 +87,16 @@ const FootnoteReference = Node.create({
 
   renderHTML({ HTMLAttributes }) {
     const { referenceNumber, ...attributes } = HTMLAttributes;
+    // Keep the reference number a string: ProseMirror renders a non-string
+    // child as a DOM spec rather than as text.
+    const refNumber = String(referenceNumber ?? "");
     const attrs = mergeAttributes(this.options.HTMLAttributes, attributes);
-    attrs[REFNUM_ATTR] = referenceNumber;
+    attrs[REFNUM_ATTR] = refNumber;
 
     return [
       "sup",
-      { id: `fnref:${referenceNumber}` },
-      ["a", attrs, HTMLAttributes.referenceNumber],
+      { id: `fnref:${refNumber}` },
+      ["a", attrs, refNumber],
     ];
   },
 

@@ -18,17 +18,15 @@ import type { IPage } from "@/features/page/types/page.types";
 import { userAtom } from "@/features/user/atoms/current-user-atom";
 import { PageEditMode } from "@/features/user/types/user.types";
 import { extractPageSlugId } from "@/lib";
+import { getBlockingError, isAccessError } from "@/lib/api-error";
 
 // Fetch the page alongside the first download of the editor chunk.
 export function PageRouteFallback() {
   const { pageSlug } = useParams();
-  const {
-    data: page,
-    error,
-    refetch,
-  } = usePageQuery({ pageId: extractPageSlugId(pageSlug) });
-  if (error) return <PageLoadError error={error} onRetry={refetch} />;
-  return <PageLoading page={page} />;
+  const pageQuery = usePageQuery({ pageId: extractPageSlugId(pageSlug) });
+  const error = getBlockingError(pageQuery);
+  if (error) return <PageLoadError error={error} onRetry={pageQuery.refetch} />;
+  return <PageLoading page={pageQuery.data} />;
 }
 
 export function PageLoadError({
@@ -39,7 +37,7 @@ export function PageLoadError({
   onRetry: () => void;
 }) {
   const { t } = useTranslation();
-  if ([401, 403, 404].includes(error?.status)) {
+  if (isAccessError(error)) {
     return (
       <EmptyState
         icon={IconFileOff}

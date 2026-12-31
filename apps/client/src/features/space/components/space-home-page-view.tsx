@@ -17,6 +17,7 @@ import { DocumentTitle } from "@/components/ui/document-title.tsx";
 import SpacePublicNotice from "@/features/public-space/components/space-public-notice.tsx";
 import SpaceHomePageSkeleton from "@/features/space/components/space-home-page-skeleton.tsx";
 import { PublicPageCover } from "@/features/page-cover/components/public-page-cover.tsx";
+import { getBlockingError } from "@/lib/api-error";
 import {
   ISpace,
   ISpaceHomePage,
@@ -35,15 +36,11 @@ export default function SpaceHomePageView({
 }: SpaceHomePageViewProps) {
   const { t } = useTranslation();
   const [user] = useAtom(userAtom);
-  const {
-    data: page,
-    isLoading,
-    isError,
-    isFetchedAfterMount,
-  } = usePageQuery(
+  const pageQuery = usePageQuery(
     { pageId: homePage.id },
     { staleTime: 0, refetchOnMount: true },
   );
+  const { data: page, isLoading, isError, isFetchedAfterMount } = pageQuery;
   usePageVisit(
     homePage.id,
     isFetchedAfterMount && !isError ? page : undefined,
@@ -56,7 +53,7 @@ export default function SpaceHomePageView({
     return <SpaceHomePageSkeleton />;
   }
 
-  if (isError || !page || page.deletedAt) {
+  if (getBlockingError(pageQuery) || !page || page.deletedAt) {
     return <>{fallback}</>;
   }
 
